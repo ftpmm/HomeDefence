@@ -15,7 +15,7 @@ import monsterForestWasp from '../assets/images/monster_forest_wasp_179635742496
 import monsterOceanCrab from '../assets/images/mob_ocean_crab_round_1796289421145.jpg';
 import monsterOceanJelly from '../assets/images/monster_ocean_jelly_1796357424185.jpg';
 import monsterOceanSprite from '../assets/images/mob_ocean_round_1796289421194.jpg';
-import splashKeyArt from '../assets/images/splash_key_art_q_1796291169479.jpg';
+import splashKeyArt from '../assets/images/splash_key_art_clean_1796377396483.jpg';
 import {
   CoinPack,
   DailyShopItem,
@@ -23,14 +23,19 @@ import {
   HeroConfig,
   HeroId,
   MapConfig,
+  NpcConfig,
+  NpcId,
+  NpcRarity,
   PlayerSaveData,
-  ReinforcementLevels,
   StageConfig,
 } from '../types/game';
 
 const chariotBattleVehicle = '';
 const chestSupplyGold = '';
 const chestSupplyWood = '';
+
+// Set to true to re-enable all rewarded video ad buttons and flows
+export const ADS_ENABLED = false;
 
 export const GAME_IMAGES = {
   splashKeyArt,
@@ -872,147 +877,6 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
   })
 );
 
-export interface ReinforcementMeta {
-  key: keyof ReinforcementLevels;
-  tier: 1 | 2 | 3;
-  name: string;
-  effectText: string;
-  maxLevel: number;
-  baseCoins: number;
-  baseGems: number;
-  perLevelBonusText: string;
-}
-
-export const REINFORCEMENT_TIERS: {
-  tier: 1 | 2 | 3;
-  title: string;
-  subtitle: string;
-  unlockStageReq: number;
-  unlockText: string;
-  accent: string;
-}[] = [
-  {
-    tier: 1,
-    title: '一阶 · 战车装甲改造',
-    subtitle: '提升战车基础炮台火力、装填速度与防线抗压能力',
-    unlockStageReq: 0,
-    unlockText: '初始开放',
-    accent: '#f59e0b',
-  },
-  {
-    tier: 2,
-    title: '二阶 · 英雄潜能觉醒',
-    subtitle: '全面激发暴击率、暴击伤害与破坏宝箱效率',
-    unlockStageReq: 5,
-    unlockText: '通关第 5 关（奇幻森林大Boss）后开放',
-    accent: '#06b6d4',
-  },
-  {
-    tier: 3,
-    title: '三阶 · 核心科技矩阵',
-    subtitle: '解锁开局额外弹道、狂暴延长时间与战利品倍增',
-    unlockStageReq: 10,
-    unlockText: '通关第 10 关（海底世界大Boss）后开放',
-    accent: '#a855f7',
-  },
-];
-
-export const REINFORCEMENT_ITEMS: ReinforcementMeta[] = [
-  // Tier 1
-  {
-    key: 'chariotDamage',
-    tier: 1,
-    name: '高爆弹头强化',
-    effectText: '全队炮台基础攻击力',
-    maxLevel: 20,
-    baseCoins: 50,
-    baseGems: 0,
-    perLevelBonusText: '+8% 伤害/级',
-  },
-  {
-    key: 'chariotFireRate',
-    tier: 1,
-    name: '涡轮供弹引擎',
-    effectText: '全队炮台开火频率',
-    maxLevel: 15,
-    baseCoins: 60,
-    baseGems: 0,
-    perLevelBonusText: '+5% 射速/级',
-  },
-  {
-    key: 'barricadeShield',
-    tier: 1,
-    name: '木栅护盾加固',
-    effectText: '大幅提升防线木栅最大耐久值',
-    maxLevel: 10,
-    baseCoins: 80,
-    baseGems: 0,
-    perLevelBonusText: '+250 防线血量/级',
-  },
-  // Tier 2
-  {
-    key: 'critChanceLv',
-    tier: 2,
-    name: '弱点锁定瞄具',
-    effectText: '会心暴击概率提升',
-    maxLevel: 12,
-    baseCoins: 110,
-    baseGems: 4,
-    perLevelBonusText: '+3% 暴击率/级',
-  },
-  {
-    key: 'critDamageLv',
-    tier: 2,
-    name: '穿甲爆裂火药',
-    effectText: '暴击伤害倍率强化',
-    maxLevel: 12,
-    baseCoins: 120,
-    baseGems: 4,
-    perLevelBonusText: '+15% 暴伤/级',
-  },
-  {
-    key: 'crateMasteryLv',
-    tier: 2,
-    name: '破箱攻坚专精',
-    effectText: '对木箱与黄金宝箱额外伤害',
-    maxLevel: 12,
-    baseCoins: 100,
-    baseGems: 3,
-    perLevelBonusText: '+12% 破箱伤/级',
-  },
-  // Tier 3
-  {
-    key: 'initialStreamLv',
-    tier: 3,
-    name: '双联初始弹仓',
-    effectText: '开局直接获得额外并排弹道',
-    maxLevel: 2,
-    baseCoins: 350,
-    baseGems: 20,
-    perLevelBonusText: '+1 初始弹道/级',
-  },
-  {
-    key: 'overdriveExtendLv',
-    tier: 3,
-    name: '超频时钟电容',
-    effectText: '延长时钟门狂暴射速持续时间',
-    maxLevel: 8,
-    baseCoins: 180,
-    baseGems: 8,
-    perLevelBonusText: '+1.2秒 狂暴/级',
-  },
-  {
-    key: 'lootBonusLv',
-    tier: 3,
-    name: '黄金掠夺协议',
-    effectText: '通关与击杀金币结算增幅',
-    maxLevel: 10,
-    baseCoins: 160,
-    baseGems: 6,
-    perLevelBonusText: '+10% 金币收益/级',
-  },
-];
-
 export const DAILY_SHOP_ITEMS: DailyShopItem[] = [
   // Ad items (免费看广告领取)
   {
@@ -1158,17 +1022,12 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   },
   unlockedHeroes: ['bullet', 'wukong', 'needle', 'flashlight'],
   equippedSlots: ['bullet', 'wukong', 'needle', 'flashlight'],
-  reinforcements: {
-    chariotDamage: 0,
-    chariotFireRate: 0,
-    barricadeShield: 0,
-    critChanceLv: 0,
-    critDamageLv: 0,
-    crateMasteryLv: 0,
-    initialStreamLv: 0,
-    overdriveExtendLv: 0,
-    lootBonusLv: 0,
-  },
+  unlockedNpcs: [],
+  npcLevels: {},
+  npcShards: {},
+  idleAssignedNpcs: [],
+  idleLastClaimAt: 0,
+  idleQuickUsedToday: 0,
   dailyDate: '',
   dailyShopBought: {},
   dailyAdGemsCount: 0,
@@ -1193,3 +1052,261 @@ export const CHECK_IN_REWARDS = [
   { day: 6, label: '钻石 x50', type: 'gems' as const, amount: 50 },
   { day: 7, label: '金币 x600', type: 'coins' as const, amount: 600 },
 ];
+
+export const MAX_IDLE_SLOTS = 6;
+export const MAX_IDLE_HOURS = 24;
+export const MAX_DAILY_QUICK_IDLE = 2;
+export const NPC_MAX_LEVEL = 10;
+export const MAX_IDLE_FREE_CAP_RATIO = 0.4;
+
+export const NPC_RARITY_WEIGHTS: Record<NpcRarity, number> = {
+  common: 1.0,
+  uncommon: 1.35,
+  epic: 1.75,
+  rare: 2.2,
+  mythic: 2.8,
+};
+
+export const NPC_RARITY_LABELS: Record<NpcRarity, string> = {
+  common: '普通',
+  uncommon: '精良',
+  epic: '史诗',
+  rare: '稀有',
+  mythic: '神话',
+};
+
+export function getNpcShardsRequired(level: number): number {
+  const table = [2, 4, 6, 9, 12, 16, 20, 25, 30];
+  return table[Math.min(table.length - 1, Math.max(0, level - 1))] || 30;
+}
+
+export const NPCS: Record<NpcId, NpcConfig> = {
+  npc_scout: {
+    id: 'npc_scout',
+    name: '阿木',
+    title: '林间斥候',
+    rarity: 'common',
+    unlockStage: 1,
+    specialty: '金币侦察',
+    specialtyResource: 'coins',
+    accentColor: '#4ade80',
+    hairColor: '#78350f',
+    outfitColor: '#15803d',
+    skinColor: '#fed7aa',
+    accessory: 'hood',
+    description: '熟悉奇幻森林小径的年轻斥候，擅长搜罗遗落金币与沿途物资。',
+  },
+  npc_forager: {
+    id: 'npc_forager',
+    name: '小艾',
+    title: '采药学徒',
+    rarity: 'common',
+    unlockStage: 1,
+    specialty: '营地补给',
+    specialtyResource: 'stamina',
+    accentColor: '#84cc16',
+    hairColor: '#92400e',
+    outfitColor: '#3f6212',
+    skinColor: '#ffedd5',
+    accessory: 'leaf',
+    description: '随身携带草药篮的精灵学徒，能为防线将士调配体力补给。',
+  },
+  npc_cook: {
+    id: 'npc_cook',
+    name: '胖虎',
+    title: '篝火炊事官',
+    rarity: 'common',
+    unlockStage: 2,
+    specialty: '后勤整备',
+    specialtyResource: 'coins',
+    accentColor: '#fb923c',
+    hairColor: '#451a03',
+    outfitColor: '#ea580c',
+    skinColor: '#fed7aa',
+    accessory: 'chef',
+    description: '热衷研究烤肉秘方的营地大厨，让全队在挂机时保持高昂士气。',
+  },
+  npc_tinker: {
+    id: 'npc_tinker',
+    name: '铁锤',
+    title: '齿轮工匠',
+    rarity: 'uncommon',
+    unlockStage: 3,
+    specialty: '碎片锻造',
+    specialtyResource: 'weaponShards',
+    accentColor: '#38bdf8',
+    hairColor: '#334155',
+    outfitColor: '#0284c7',
+    skinColor: '#fde68a',
+    accessory: 'goggles',
+    description: '戴着护目镜的机械修理师，能从战利品中拆解出可用的武器碎片。',
+  },
+  npc_medic: {
+    id: 'npc_medic',
+    name: '雪梨',
+    title: '战地医护',
+    rarity: 'uncommon',
+    unlockStage: 4,
+    specialty: '体力恢复',
+    specialtyResource: 'stamina',
+    accentColor: '#22d3ee',
+    hairColor: '#f8fafc',
+    outfitColor: '#0369a1',
+    skinColor: '#ffedd5',
+    accessory: 'cross',
+    description: '温柔可靠的医疗兵，大幅加快营地休息时的体力回复。',
+  },
+  npc_sentry: {
+    id: 'npc_sentry',
+    name: '夜鹰',
+    title: '哨塔狙击手',
+    rarity: 'uncommon',
+    unlockStage: 5,
+    specialty: '悬赏整备',
+    specialtyResource: 'tickets',
+    accentColor: '#0ea5e9',
+    hairColor: '#0f172a',
+    outfitColor: '#1e3a8a',
+    skinColor: '#fed7aa',
+    accessory: 'visor',
+    description: '守护第一章边境的老练哨兵，善于追踪首领行踪并筹集悬赏资源。',
+  },
+  npc_diver: {
+    id: 'npc_diver',
+    name: '阿浪',
+    title: '珊瑚潜手',
+    rarity: 'uncommon',
+    unlockStage: 6,
+    specialty: '沉船寻宝',
+    specialtyResource: 'coins',
+    accentColor: '#06b6d4',
+    hairColor: '#1d4ed8',
+    outfitColor: '#0e7490',
+    skinColor: '#fed7aa',
+    accessory: 'snorkel',
+    description: '海底世界出身的矫健潜水员，熟知深海沉船金币箱的位置。',
+  },
+  npc_pearl: {
+    id: 'npc_pearl',
+    name: '贝拉',
+    title: '珍珠商贩',
+    rarity: 'epic',
+    unlockStage: 8,
+    specialty: '宝石提纯',
+    specialtyResource: 'gems',
+    accentColor: '#c084fc',
+    hairColor: '#f472b6',
+    outfitColor: '#7e22ce',
+    skinColor: '#ffedd5',
+    accessory: 'pearl',
+    description: '精明又热心的珊瑚商队老板，擅长将海贝炼化为亮晶晶的钻石。',
+  },
+  npc_archaeologist: {
+    id: 'npc_archaeologist',
+    name: '沙罗',
+    title: '遗迹学者',
+    rarity: 'epic',
+    unlockStage: 11,
+    specialty: '图纸破译',
+    specialtyResource: 'weaponShards',
+    accentColor: '#a855f7',
+    hairColor: '#713f12',
+    outfitColor: '#6b21a8',
+    skinColor: '#fde68a',
+    accessory: 'turban',
+    description: '在失落沙漠中研究古代兵器的学者，产出大量高阶武器碎片。',
+  },
+  npc_guardian: {
+    id: 'npc_guardian',
+    name: '巴图',
+    title: '沙丘卫士',
+    rarity: 'epic',
+    unlockStage: 14,
+    specialty: '试炼统率',
+    specialtyResource: 'tickets',
+    accentColor: '#d946ef',
+    hairColor: '#1e293b',
+    outfitColor: '#86198f',
+    skinColor: '#fdba74',
+    accessory: 'helmet',
+    description: '历经百战的沙漠护卫队长，统筹营地防卫队以高效率巡逻产出。',
+  },
+  npc_alchemist: {
+    id: 'npc_alchemist',
+    name: '薇拉',
+    title: '秘林炼金师',
+    rarity: 'rare',
+    unlockStage: 16,
+    specialty: '秘药点金',
+    specialtyResource: 'gems',
+    accentColor: '#facc15',
+    hairColor: '#c026d3',
+    outfitColor: '#b45309',
+    skinColor: '#ffedd5',
+    accessory: 'witch',
+    description: '栖居幽暗古林的神秘炼金术士，能提纯大量稀缺钻石与金币。',
+  },
+  npc_artisan: {
+    id: 'npc_artisan',
+    name: '洛克',
+    title: '深渊神匠',
+    rarity: 'rare',
+    unlockStage: 19,
+    specialty: '神兵铸片',
+    specialtyResource: 'weaponShards',
+    accentColor: '#eab308',
+    hairColor: '#9a3412',
+    outfitColor: '#92400e',
+    skinColor: '#fed7aa',
+    accessory: 'anvil',
+    description: '掌握古代熔炉技艺的传奇匠师，每小时源源不断锻出武器碎片。',
+  },
+  npc_oracle: {
+    id: 'npc_oracle',
+    name: '汐月',
+    title: '深渊先知',
+    rarity: 'mythic',
+    unlockStage: 21,
+    specialty: '星海增幅',
+    specialtyResource: 'all',
+    accentColor: '#fb7185',
+    hairColor: '#38bdf8',
+    outfitColor: '#be123c',
+    skinColor: '#ffedd5',
+    accessory: 'crown',
+    description: '掌控深渊海沟潮汐预言的神话祭司，全面统筹所有资源挂机收益。',
+  },
+  npc_pharaoh: {
+    id: 'npc_pharaoh',
+    name: '阿努',
+    title: '王陵守秘人',
+    rarity: 'mythic',
+    unlockStage: 26,
+    specialty: '终极圣库',
+    specialtyResource: 'all',
+    accentColor: '#f43f5e',
+    hairColor: '#facc15',
+    outfitColor: '#9f1239',
+    skinColor: '#fde68a',
+    accessory: 'pharaoh',
+    description: '法老王陵的终极守护者，携黄金圣库之力使挂机产出达到当前关卡上限。',
+  },
+};
+
+export const NPC_ORDER: NpcId[] = [
+  'npc_scout',
+  'npc_forager',
+  'npc_cook',
+  'npc_tinker',
+  'npc_medic',
+  'npc_sentry',
+  'npc_diver',
+  'npc_pearl',
+  'npc_archaeologist',
+  'npc_guardian',
+  'npc_alchemist',
+  'npc_artisan',
+  'npc_oracle',
+  'npc_pharaoh',
+];
+

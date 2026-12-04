@@ -3,6 +3,10 @@ const {
   HEROES,
   HERO_ORDER,
   MAPS,
+  MAX_DAILY_QUICK_IDLE,
+  MAX_IDLE_SLOTS,
+  NPCS,
+  NPC_MAX_LEVEL,
   STAGES,
   getWeaponShardsRequired,
 } = require('./js/data/gameData');
@@ -29,6 +33,10 @@ function cloneObj(obj) {
 
 function sanitizeHeroId(id) {
   return id && Object.prototype.hasOwnProperty.call(HEROES, id) ? id : null;
+}
+
+function sanitizeNpcId(id) {
+  return id && Object.prototype.hasOwnProperty.call(NPCS, id) ? id : null;
 }
 
 function normalizeEquippedSlots(slots, unlockedHeroes) {
@@ -99,62 +107,125 @@ function applyShardUnlocks(save) {
   };
 }
 
+function sanitizeSaveObject(parsed) {
+  if (!parsed || typeof parsed !== 'object') {
+    const def = cloneObj(DEFAULT_SAVE);
+    def.idleLastClaimAt = Date.now();
+    return applyShardUnlocks(def);
+  }
+  const heroLevels = { ...DEFAULT_SAVE.heroLevels };
+  Object.entries(parsed.heroLevels || {}).forEach(([k, v]) => {
+    const mapped = sanitizeHeroId(k);
+    if (mapped && typeof v === 'number' && v > 0) {
+      heroLevels[mapped] = Math.max(heroLevels[mapped] || 1, v);
+    }
+  });
+
+  const weaponShards = { ...DEFAULT_SAVE.weaponShards };
+  Object.entries(parsed.weaponShards || {}).forEach(([k, v]) => {
+    const mapped = sanitizeHeroId(k);
+    if (mapped && typeof v === 'number' && v >= 0) {
+      weaponShards[mapped] = v;
+    }
+  });
+
+  const unlockedList = Array.isArray(parsed.unlockedHeroes)
+    ? parsed.unlockedHeroes.map((id) => sanitizeHeroId(String(id))).filter(Boolean)
+    : DEFAULT_SAVE.unlockedHeroes;
+  const unlockedHeroes = Array.from(
+    new Set([...DEFAULT_SAVE.unlockedHeroes, ...unlockedList])
+  );
+
+  const equippedList = Array.isArray(parsed.equippedSlots)
+    ? parsed.equippedSlots
+        .map((id) => sanitizeHeroId(String(id)))
+        .filter((id) => id && unlockedHeroes.includes(id))
+    : DEFAULT_SAVE.equippedSlots;
+  const equippedSlots = normalizeEquippedSlots(equippedList, unlockedHeroes);
+
+  const unlockedNpcs = Array.from(
+    new Set(
+      (Array.isArray(parsed.unlockedNpcs) ? parsed.unlockedNpcs : [])
+        .map((id) => sanitizeNpcId(String(id)))
+        .filter(Boolean)
+    )
+  );
+  const npcLevels = {};
+  Object.entries(parsed.npcLevels || {}).forEach(([k, v]) => {
+    const mapped = sanitizeNpcId(k);
+    if (mapped && typeof v === 'number' && v >= 1) {
+      npcLevels[mapped] = Math.min(NPC_MAX_LEVEL, Math.floor(v));
+    }
+  });
+  unlockedNpcs.forEach((id) => {
+    npcLevels[id] = npcLevels[id] || 1;
+  });
+
+  const npcShards = {};
+  Object.entries(parsed.npcShards || {}).forEach(([k, v]) => {
+    const mapped = sanitizeNpcId(k);
+    if (mapped && typeof v === 'number' && v >= 0) {
+      npcShards[mapped] = Math.floor(v);
+    }
+  });
+
+  const idleAssignedNpcs = Array.from(
+    new Set(
+      (Array.isArray(parsed.idleAssignedNpcs) ? parsed.idleAssignedNpcs : [])
+        .map((id) => sanitizeNpcId(String(id)))
+        .filter((id) => id && unlockedNpcs.includes(id))
+    )
+  ).slice(0, MAX_IDLE_SLOTS);
+
+  return applyShardUnlocks({
+    ...cloneObj(DEFAULT_SAVE),
+    ...parsed,
+    heroLevels,
+    weaponShards,
+    unlockedHeroes,
+    equippedSlots,
+    unlockedNpcs,
+    npcLevels,
+    npcShards,
+    idleAssignedNpcs,
+    idleLastClaimAt:
+      typeof parsed.idleLastClaimAt === 'number' && parsed.idleLastClaimAt > 0
+        ? parsed.idleLastClaimAt
+        : Date.now(),
+    idleQuickUsedToday:
+      typeof parsed.idleQuickUsedToday === 'number' && parsed.idleQuickUsedToday >= 0
+        ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday))
+        : 0,
+    soundVolume:
+      typeof parsed.soundVolume === 'number'
+        ? Math.max(0, Math.min(1, parsed.soundVolume))
+        : DEFAULT_SAVE.soundVolume,
+    musicVolume:
+      typeof parsed.musicVolume === 'number'
+        ? Math.max(0, Math.min(1, parsed.musicVolume))
+        : DEFAULT_SAVE.musicVolume,
+    claimedMapMilestones: {
+      ...DEFAULT_SAVE.claimedMapMilestones,
+      ...(parsed.claimedMapMilestones || {}),
+    },
+    dailyShopBought: parsed.dailyShopBought || {},
+    firstRechargeClaimed: parsed.firstRechargeClaimed || {},
+  });
+}
+
 function loadSaveData() {
   try {
     const raw = getStorage(SAVE_KEY);
-    if (!raw) return applyShardUnlocks(cloneObj(DEFAULT_SAVE));
-    const parsed = JSON.parse(raw);
-
-    const heroLevels = { ...DEFAULT_SAVE.heroLevels };
-    Object.entries(parsed.heroLevels || {}).forEach(([k, v]) => {
-      const mapped = sanitizeHeroId(k);
-      if (mapped && typeof v === 'number' && v > 0) {
-        heroLevels[mapped] = Math.max(heroLevels[mapped] || 1, v);
-      }
-    });
-
-    const weaponShards = { ...DEFAULT_SAVE.weaponShards };
-    Object.entries(parsed.weaponShards || {}).forEach(([k, v]) => {
-      const mapped = sanitizeHeroId(k);
-      if (mapped && typeof v === 'number' && v >= 0) {
-        weaponShards[mapped] = v;
-      }
-    });
-
-    const unlockedList = Array.isArray(parsed.unlockedHeroes)
-      ? parsed.unlockedHeroes.map((id) => sanitizeHeroId(String(id))).filter(Boolean)
-      : DEFAULT_SAVE.unlockedHeroes;
-    const unlockedHeroes = Array.from(
-      new Set([...DEFAULT_SAVE.unlockedHeroes, ...unlockedList])
-    );
-
-    const equippedList = Array.isArray(parsed.equippedSlots)
-      ? parsed.equippedSlots
-          .map((id) => sanitizeHeroId(String(id)))
-          .filter((id) => id && unlockedHeroes.includes(id))
-      : DEFAULT_SAVE.equippedSlots;
-    const equippedSlots = normalizeEquippedSlots(equippedList, unlockedHeroes);
-
-    return applyShardUnlocks({
-      ...cloneObj(DEFAULT_SAVE),
-      ...parsed,
-      heroLevels,
-      weaponShards,
-      unlockedHeroes,
-      equippedSlots,
-      reinforcements: {
-        ...DEFAULT_SAVE.reinforcements,
-        ...(parsed.reinforcements || {}),
-      },
-      claimedMapMilestones: {
-        ...DEFAULT_SAVE.claimedMapMilestones,
-        ...(parsed.claimedMapMilestones || {}),
-      },
-      dailyShopBought: parsed.dailyShopBought || {},
-      firstRechargeClaimed: parsed.firstRechargeClaimed || {},
-    });
+    if (!raw) {
+      const def = cloneObj(DEFAULT_SAVE);
+      def.idleLastClaimAt = Date.now();
+      return applyShardUnlocks(def);
+    }
+    return sanitizeSaveObject(JSON.parse(raw));
   } catch (e) {
-    return applyShardUnlocks(cloneObj(DEFAULT_SAVE));
+    const def = cloneObj(DEFAULT_SAVE);
+    def.idleLastClaimAt = Date.now();
+    return applyShardUnlocks(def);
   }
 }
 
@@ -221,6 +292,12 @@ function resetSave() {
   persistSave(cloneObj(DEFAULT_SAVE));
 }
 
+function replaceSaveFromCloud(rawCloudSave) {
+  const sanitized = sanitizeSaveObject(rawCloudSave);
+  persistSave(sanitized);
+  return sanitized;
+}
+
 function enterScreen(nextState) {
   screenState = nextState;
   hits.clear();
@@ -244,7 +321,7 @@ function enterScreen(nextState) {
       label:
         loadingTarget === 'BATTLE'
           ? `正在部署第 ${save.selectedStage} 关战车与怪潮`
-          : '正在进入家园防御主界面',
+          : '正在进入游戏主界面',
       durationMs: loadingTarget === 'BATTLE' ? 950 : 1100,
       preloadUrls: [loadingTarget === 'BATTLE' ? targetMap.battleBg : targetMap.lobbyBg],
       biomeType: loadingTarget === 'BATTLE' ? targetMap.bossType : undefined,
@@ -266,7 +343,8 @@ function enterScreen(nextState) {
         loadingTarget = 'BATTLE';
         enterScreen('LOADING');
       },
-      resetSave
+      resetSave,
+      replaceSaveFromCloud
     );
     return;
   }
@@ -300,6 +378,30 @@ function enterScreen(nextState) {
             });
           }
 
+          const nextUnlockedNpcs = [...(prev.unlockedNpcs || [])];
+          const nextNpcLevels = { ...(prev.npcLevels || {}) };
+          const nextAssignedNpcs = [...(prev.idleAssignedNpcs || [])];
+          if (result.rescuedNpcs) {
+            result.rescuedNpcs.forEach((npcId) => {
+              if (NPCS[npcId] && !nextUnlockedNpcs.includes(npcId)) {
+                nextUnlockedNpcs.push(npcId);
+                nextNpcLevels[npcId] = nextNpcLevels[npcId] || 1;
+                if (nextAssignedNpcs.length < MAX_IDLE_SLOTS && !nextAssignedNpcs.includes(npcId)) {
+                  nextAssignedNpcs.push(npcId);
+                }
+              }
+            });
+          }
+
+          const nextNpcShards = { ...(prev.npcShards || {}) };
+          if (result.npcShardDrops) {
+            Object.entries(result.npcShardDrops).forEach(([id, amt]) => {
+              if (NPCS[id] && amt > 0) {
+                nextNpcShards[id] = (nextNpcShards[id] || 0) + amt;
+              }
+            });
+          }
+
           return {
             ...prev,
             coins: prev.coins + result.coinsEarned,
@@ -309,6 +411,11 @@ function enterScreen(nextState) {
             maxUnlockedStage: nextUnlock,
             selectedStage: nextSelected,
             weaponShards: nextShards,
+            unlockedNpcs: nextUnlockedNpcs,
+            npcLevels: nextNpcLevels,
+            npcShards: nextNpcShards,
+            idleAssignedNpcs: nextAssignedNpcs.slice(0, MAX_IDLE_SLOTS),
+            idleLastClaimAt: prev.idleLastClaimAt > 0 ? prev.idleLastClaimAt : Date.now(),
           };
         });
       },

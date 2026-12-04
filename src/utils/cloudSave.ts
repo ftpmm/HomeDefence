@@ -1,0 +1,316 @@
+import { DEFAULT_SAVE, HEROES, MAX_DAILY_QUICK_IDLE, MAX_IDLE_SLOTS, NPC_MAX_LEVEL, NPCS } from '../data/gameData';
+import { HeroId, NpcId, PlayerSaveData } from '../types/game';
+
+export interface CloudSavePayload {
+  version: number;
+  updatedAt: number;
+  saveData: PlayerSaveData;
+  stage?: number;
+  unlockedCount?: number;
+}
+
+export interface CloudSaveMeta {
+  exists: boolean;
+  updatedAt?: number;
+  stage?: number;
+  unlockedCount?: number;
+}
+
+export interface CloudSaveResult<T = void> {
+  ok: boolean;
+  message: string;
+  data?: T;
+  updatedAt?: number;
+  notConfigured?: boolean;
+}
+
+/**
+ * 云存档服务接口定义：
+ * 业务方或打包端可通过 registerCloudSaveProvider() 注入微信云开发 / 自建服务端 / Firebase 等实现。
+ */
+export interface CloudSaveProvider {
+  readonly name: string;
+  isConfigured(): boolean;
+  uploadSave(save: PlayerSaveData): Promise<CloudSaveResult<CloudSavePayload>>;
+  downloadSave(): Promise<CloudSaveResult<CloudSavePayload>>;
+  getCloudMeta(): Promise<CloudSaveResult<CloudSaveMeta>>;
+}
+
+function sanitizeHeroId(id: string): HeroId | null {
+  return id in HEROES ? (id as HeroId) : null;
+}
+
+function sanitizeNpcId(id: string): NpcId | null {
+  return id in NPCS ? (id as NpcId) : null;
+}
+
+export function normalizeCloudSaveData(
+  parsed: Partial<PlayerSaveData> | null | undefined
+): PlayerSaveData {
+  if (!parsed || typeof parsed !== 'object') {
+    return { ...DEFAULT_SAVE, idleLastClaimAt: Date.now() };
+  }
+
+  const rawLevels = (parsed.heroLevels || {}) as Record<string, number>;
+  const heroLevels: Partial<Record<HeroId, number>> = { ...DEFAULT_SAVE.heroLevels };
+  Object.entries(rawLevels).forEach(([k, v]) => {
+    const mapped = sanitizeHeroId(k);
+    if (mapped && typeof v === 'number' && v > 0) {
+      heroLevels[mapped] = Math.max(heroLevels[mapped] || 1, v);
+    }
+  });
+
+  const rawShards = (parsed.weaponShards || {}) as Record<string, number>;
+  const weaponShards: Partial<Record<HeroId, number>> = { ...DEFAULT_SAVE.weaponShards };
+  Object.entries(rawShards).forEach(([k, v]) => {
+    const mapped = sanitizeHeroId(k);
+    if (mapped && typeof v === 'number' && v >= 0) {
+      weaponShards[mapped] = v;
+    }
+  });
+
+  const unlockedList = Array.isArray(parsed.unlockedHeroes)
+    ? parsed.unlockedHeroes
+        .map((id) => sanitizeHeroId(String(id)))
+        .filter((id): id is HeroId => id !== null)
+    : DEFAULT_SAVE.unlockedHeroes;
+  const unlockedHeroes = Array.from(
+    new Set<HeroId>([...DEFAULT_SAVE.unlockedHeroes, ...unlockedList])
+  );
+
+  const equippedList = Array.isArray(parsed.equippedSlots)
+    ? parsed.equippedSlots
+        .map((id) => sanitizeHeroId(String(id)))
+        .filter((id): id is HeroId => id !== null && unlockedHeroes.includes(id))
+    : DEFAULT_SAVE.equippedSlots;
+
+  const uniqueSlots = Array.from(new Set<HeroId>(equippedList));
+  if (uniqueSlots.length === 0 || !HEROES[uniqueSlots[0]]?.canStarter) {
+    const starterIdx = uniqueSlots.findIndex((id) => HEROES[id]?.canStarter);
+    if (starterIdx > 0) {
+      const [starter] = uniqueSlots.splice(starterIdx, 1);
+      uniqueSlots.unshift(starter);
+    } else if (starterIdx === -1) {
+      const fallback = unlockedHeroes.find((id) => HEROES[id]?.canStarter) || 'bullet';
+      uniqueSlots.unshift(fallback);
+    }
+  }
+
+  const unlockedNpcs = Array.from(
+    new Set<NpcId>(
+      Array.isArray(parsed.unlockedNpcs)
+        ? parsed.unlockedNpcs
+            .map((id) => sanitizeNpcId(String(id)))
+            .filter((id): id is NpcId => id !== null)
+        : []
+    )
+  );
+  const npcLevels: Partial<Record<NpcId, number>> = {};
+  Object.entries((parsed.npcLevels || {}) as Record<string, number>).forEach(([k, v]) => {
+    const mapped = sanitizeNpcId(k);
+    if (mapped && typeof v === 'number' && v >= 1) {
+      npcLevels[mapped] = Math.min(NPC_MAX_LEVEL, Math.floor(v));
+    }
+  });
+  unlockedNpcs.forEach((id) => {
+    npcLevels[id] = npcLevels[id] || 1;
+  });
+
+  const npcShards: Partial<Record<NpcId, number>> = {};
+  Object.entries((parsed.npcShards || {}) as Record<string, number>).forEach(([k, v]) => {
+    const mapped = sanitizeNpcId(k);
+    if (mapped && typeof v === 'number' && v >= 0) {
+      npcShards[mapped] = Math.floor(v);
+    }
+  });
+
+  const idleAssignedNpcs = Array.from(
+    new Set<NpcId>(
+      Array.isArray(parsed.idleAssignedNpcs)
+        ? parsed.idleAssignedNpcs
+            .map((id) => sanitizeNpcId(String(id)))
+            .filter((id): id is NpcId => id !== null && unlockedNpcs.includes(id))
+        : []
+    )
+  ).slice(0, MAX_IDLE_SLOTS);
+
+  return {
+    ...DEFAULT_SAVE,
+    ...parsed,
+    heroLevels,
+    weaponShards,
+    unlockedHeroes,
+    equippedSlots: uniqueSlots.slice(0, 4),
+    unlockedNpcs,
+    npcLevels,
+    npcShards,
+    idleAssignedNpcs,
+    idleLastClaimAt:
+      typeof parsed.idleLastClaimAt === 'number' && parsed.idleLastClaimAt > 0
+        ? parsed.idleLastClaimAt
+        : Date.now(),
+    idleQuickUsedToday:
+      typeof parsed.idleQuickUsedToday === 'number' && parsed.idleQuickUsedToday >= 0
+        ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday))
+        : 0,
+    soundVolume:
+      typeof parsed.soundVolume === 'number'
+        ? Math.max(0, Math.min(1, parsed.soundVolume))
+        : DEFAULT_SAVE.soundVolume,
+    musicVolume:
+      typeof parsed.musicVolume === 'number'
+        ? Math.max(0, Math.min(1, parsed.musicVolume))
+        : DEFAULT_SAVE.musicVolume,
+    claimedMapMilestones: {
+      ...DEFAULT_SAVE.claimedMapMilestones,
+      ...(parsed.claimedMapMilestones || {}),
+    },
+    dailyShopBought: parsed.dailyShopBought || {},
+    firstRechargeClaimed: parsed.firstRechargeClaimed || {},
+  };
+}
+
+function getEndpoint(): string {
+  try {
+    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+    return (env?.VITE_CLOUD_SAVE_ENDPOINT || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+class DefaultCloudSaveProvider implements CloudSaveProvider {
+  public readonly name = 'default-http-interface';
+
+  isConfigured(): boolean {
+    return getEndpoint().length > 0;
+  }
+
+  async getCloudMeta(): Promise<CloudSaveResult<CloudSaveMeta>> {
+    const endpoint = getEndpoint();
+    if (!endpoint) {
+      return {
+        ok: false,
+        notConfigured: true,
+        message: '已预留云存档接口（wx-minigame 目录已内置微信云开发实现）',
+      };
+    }
+    try {
+      const res = await fetch(`${endpoint}?action=meta`, { method: 'GET' });
+      if (!res.ok) {
+        return { ok: false, message: `查询云端存档失败 (${res.status})` };
+      }
+      const json = (await res.json()) as CloudSaveMeta;
+      return { ok: true, message: '查询成功', data: json, updatedAt: json.updatedAt };
+    } catch {
+      return { ok: false, message: '网络异常，无法连接云存档接口' };
+    }
+  }
+
+  async uploadSave(save: PlayerSaveData): Promise<CloudSaveResult<CloudSavePayload>> {
+    const endpoint = getEndpoint();
+    if (!endpoint) {
+      return {
+        ok: false,
+        notConfigured: true,
+        message: '当前为接口预留模式：请配置 VITE_CLOUD_SAVE_ENDPOINT 或注入 CloudSaveProvider',
+      };
+    }
+    try {
+      const payload: CloudSavePayload = {
+        version: 2,
+        updatedAt: Date.now(),
+        saveData: save,
+        stage: save.selectedStage,
+        unlockedCount: save.unlockedHeroes.length,
+      };
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'upload', ...payload }),
+      });
+      if (!res.ok) {
+        return { ok: false, message: `上传云存档失败 (${res.status})` };
+      }
+      return {
+        ok: true,
+        message: '已同步存档到云端',
+        data: payload,
+        updatedAt: payload.updatedAt,
+      };
+    } catch {
+      return { ok: false, message: '上传失败，请检查网络连接' };
+    }
+  }
+
+  async downloadSave(): Promise<CloudSaveResult<CloudSavePayload>> {
+    const endpoint = getEndpoint();
+    if (!endpoint) {
+      return {
+        ok: false,
+        notConfigured: true,
+        message: '当前为接口预留模式：请配置 VITE_CLOUD_SAVE_ENDPOINT 或注入 CloudSaveProvider',
+      };
+    }
+    try {
+      const res = await fetch(`${endpoint}?action=download`, { method: 'GET' });
+      if (!res.ok) {
+        return { ok: false, message: `拉取云存档失败 (${res.status})` };
+      }
+      const json = (await res.json()) as Partial<CloudSavePayload>;
+      if (!json || !json.saveData) {
+        return { ok: false, message: '云端暂无可恢复的存档数据' };
+      }
+      const normalized = normalizeCloudSaveData(json.saveData);
+      const updatedAt = typeof json.updatedAt === 'number' ? json.updatedAt : Date.now();
+      return {
+        ok: true,
+        message: '已从云端同步存档',
+        updatedAt,
+        data: {
+          version: json.version || 2,
+          updatedAt,
+          saveData: normalized,
+          stage: normalized.selectedStage,
+          unlockedCount: normalized.unlockedHeroes.length,
+        },
+      };
+    } catch {
+      return { ok: false, message: '拉取失败，请检查网络连接' };
+    }
+  }
+}
+
+let activeProvider: CloudSaveProvider = new DefaultCloudSaveProvider();
+
+export function registerCloudSaveProvider(provider: CloudSaveProvider): void {
+  activeProvider = provider;
+}
+
+export function getCloudSaveProvider(): CloudSaveProvider {
+  return activeProvider;
+}
+
+export async function getCloudSaveMeta(): Promise<CloudSaveResult<CloudSaveMeta>> {
+  return activeProvider.getCloudMeta();
+}
+
+export async function uploadSaveToCloud(
+  save: PlayerSaveData
+): Promise<CloudSaveResult<CloudSavePayload>> {
+  return activeProvider.uploadSave(save);
+}
+
+export async function downloadSaveFromCloud(): Promise<CloudSaveResult<CloudSavePayload>> {
+  return activeProvider.downloadSave();
+}
+
+export function formatCloudSyncTime(ts?: number): string {
+  if (!ts || !Number.isFinite(ts)) return '';
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${mm}-${dd} ${hh}:${mi}`;
+}

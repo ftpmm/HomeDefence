@@ -1,4 +1,5 @@
 const {
+  ADS_ENABLED,
   CHECK_IN_REWARDS,
   HEROES,
   HERO_ORDER,
@@ -20,6 +21,8 @@ const {
   makeLinearGradient,
   wrapLines,
 } = require('../utils/canvasUi');
+const { formatCloudTime } = require('../utils/cloudSave');
+const { renderIdleModal } = require('./idleModal');
 
 function renderLobbyModals(ctx, W, H, hits, lobby) {
   const { save, todayKey } = lobby;
@@ -29,8 +32,10 @@ function renderLobbyModals(ctx, W, H, hits, lobby) {
     renderHeroInspectModal(ctx, W, H, hits, lobby);
   }
 
-  // 2. Utility Modal (SETTINGS / CHECKIN / CHAPTER_INFO / CODEX / PROFILE / SHOP_HELP / WEAPON_HELP)
-  if (lobby.modal && lobby.modal !== 'NONE') {
+  // 2. Idle Dispatch or Utility Modal (SETTINGS / CHECKIN / CHAPTER_INFO / CODEX / PROFILE / SHOP_HELP / WEAPON_HELP)
+  if (lobby.modal === 'IDLE') {
+    renderIdleModal(ctx, W, H, hits, lobby);
+  } else if (lobby.modal && lobby.modal !== 'NONE') {
     renderUtilityModal(ctx, W, H, hits, lobby);
   }
 
@@ -40,7 +45,7 @@ function renderLobbyModals(ctx, W, H, hits, lobby) {
   }
 
   // 4. Rewarded Ad Modal
-  if (lobby.pendingAdAction) {
+  if (ADS_ENABLED && lobby.pendingAdAction) {
     renderAdModal(ctx, W, H, hits, lobby);
   }
 
@@ -386,7 +391,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
   const mw = Math.min(368, W - 26);
   const maxMh = Math.round(H * 0.82);
   let mh = 320;
-  if (modal === 'SETTINGS') mh = 340;
+  if (modal === 'SETTINGS') mh = 434;
   else if (modal === 'CHECKIN') mh = 445;
   else if (modal === 'CHAPTER_INFO') mh = 290;
   else if (modal === 'CODEX') mh = maxMh;
@@ -623,7 +628,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       },
     });
 
-    by += 96;
+    by += 92;
     drawAudioSliderCard({
       cardY: by,
       iconName: 'music',
@@ -656,19 +661,97 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       },
     });
 
-    by += 102;
+    by += 94;
+    // Cloud Save Sync Card (微信云开发)
+    const cloudH = 104;
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, cloudH, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    drawVectorIcon(ctx, 'cloud', bx + 22, by + 22, 18, '#38bdf8', 2);
+    ctx.font = `700 14px ${FONT_STACK}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.fillText('云端存档同步', bx + 40, by + 22);
+
+    const meta = lobby.cloudMeta;
+    const statusLabel =
+      meta && meta.exists
+        ? `第${meta.stage || 1}关 · ${formatCloudTime(meta.updatedAt)}`
+        : '微信云开发';
+    ctx.font = `600 11px ${FONT_STACK}`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'right';
+    ctx.fillText(statusLabel, bx + bw - 14, by + 22, 145);
+
+    const halfW = Math.floor((bw - 34) / 2);
+    const upX = bx + 12;
+    const dlX = upX + halfW + 10;
+    const cBtnY = by + 39;
+    const cBtnH = 34;
+
+    const upBusy = lobby.cloudBusy === 'upload';
+    const dlBusy = lobby.cloudBusy === 'download';
+
+    draw3DButton(ctx, upX, cBtnY, halfW, cBtnH, {
+      radius: 10,
+      topColor: upBusy ? '#64748b' : '#38bdf8',
+      bottomColor: upBusy ? '#475569' : '#0891b2',
+      borderWidth: 0,
+      lipColor: upBusy ? '#334155' : '#0e7490',
+      lipDepth: 2,
+    });
+    ctx.font = `800 12px ${FONT_STACK}`;
+    ctx.fillStyle = '#020617';
+    ctx.textAlign = 'center';
+    ctx.fillText(upBusy ? '上传中...' : '上传至云端', upX + halfW / 2, cBtnY + cBtnH / 2);
+    hits.add(upX, cBtnY, halfW, cBtnH, () => {
+      if (lobby.syncUploadCloud) lobby.syncUploadCloud();
+    });
+
+    draw3DButton(ctx, dlX, cBtnY, halfW, cBtnH, {
+      radius: 10,
+      topColor: dlBusy ? '#64748b' : '#fcd34d',
+      bottomColor: dlBusy ? '#475569' : '#f59e0b',
+      borderWidth: 0,
+      lipColor: dlBusy ? '#334155' : '#b45309',
+      lipDepth: 2,
+    });
+    ctx.font = `800 12px ${FONT_STACK}`;
+    ctx.fillStyle = '#020617';
+    ctx.textAlign = 'center';
+    ctx.fillText(dlBusy ? '拉取中...' : '从云端拉取', dlX + halfW / 2, cBtnY + cBtnH / 2);
+    hits.add(dlX, cBtnY, halfW, cBtnH, () => {
+      if (lobby.syncDownloadCloud) lobby.syncDownloadCloud();
+    });
+
+    ctx.font = `600 10.5px ${FONT_STACK}`;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      lobby.cloudNotice || '可随时将进度同步至微信云数据库或从云端恢复',
+      bx + 12,
+      by + 90,
+      bw - 24
+    );
+
+    by += cloudH + 12;
     ctx.fillStyle = 'rgba(136, 19, 55, 0.55)';
     ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, 42, 14);
+    ctx.roundRect(bx, by, bw, 40, 14);
     ctx.fill();
     ctx.stroke();
     ctx.font = `700 12px ${FONT_STACK}`;
     ctx.fillStyle = '#fecdd3';
     ctx.textAlign = 'center';
-    ctx.fillText('重置本地存档进度', bx + bw / 2, by + 21);
-    hits.add(bx, by, bw, 42, () => {
+    ctx.fillText('重置本地存档进度', bx + bw / 2, by + 20);
+    hits.add(bx, by, bw, 40, () => {
       lobby.onResetSave();
     });
   } else if (modal === 'CHECKIN') {
@@ -1000,14 +1083,18 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       },
       {
         title: '普通宝箱 · 必出优秀补给',
-        text: '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费看广告开启 3 次）。',
+        text: ADS_ENABLED
+          ? '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费看广告开启 3 次）。'
+          : '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器。',
         bg: 'rgba(8, 47, 73, 0.55)',
         border: 'rgba(14, 165, 233, 0.45)',
         tc: '#7dd3fc',
       },
       {
         title: '史诗宝箱 · 必出精良强化',
-        text: '开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器（每日可免费看广告开启 2 次）。',
+        text: ADS_ENABLED
+          ? '开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器（每日可免费看广告开启 2 次）。'
+          : '开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器。',
         bg: 'rgba(59, 7, 100, 0.55)',
         border: 'rgba(168, 85, 247, 0.45)',
         tc: '#d8b4fe',

@@ -4,14 +4,19 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { SplashScreen } from './components/SplashScreen';
 import {
+  ADS_ENABLED,
   DEFAULT_SAVE,
   getWeaponShardsRequired,
   HERO_ORDER,
   HEROES,
   MAPS,
+  MAX_DAILY_QUICK_IDLE,
+  MAX_IDLE_SLOTS,
+  NPC_MAX_LEVEL,
+  NPCS,
   STAGES,
 } from './data/gameData';
-import { HeroId, PlayerSaveData, ScreenState } from './types/game';
+import { HeroId, NpcId, PlayerSaveData, ScreenState } from './types/game';
 import { soundFX } from './utils/sound';
 import { preloadAllSprites } from './utils/spriteLoader';
 
@@ -83,10 +88,19 @@ function applyShardUnlocks(save: PlayerSaveData): PlayerSaveData {
   };
 }
 
+function sanitizeNpcId(id: string): NpcId | null {
+  return id in NPCS ? (id as NpcId) : null;
+}
+
 function loadSaveData(): PlayerSaveData {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return DEFAULT_SAVE;
+    if (!raw) {
+      return {
+        ...DEFAULT_SAVE,
+        idleLastClaimAt: Date.now(),
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<PlayerSaveData>;
 
     const rawLevels = (parsed.heroLevels || {}) as Record<string, number>;
@@ -123,6 +137,53 @@ function loadSaveData(): PlayerSaveData {
       : DEFAULT_SAVE.equippedSlots;
     const equippedSlots = normalizeEquippedSlots(equippedList, unlockedHeroes);
 
+    const unlockedNpcs = Array.from(
+      new Set<NpcId>(
+        Array.isArray(parsed.unlockedNpcs)
+          ? parsed.unlockedNpcs
+              .map((id) => sanitizeNpcId(String(id)))
+              .filter((id): id is NpcId => id !== null)
+          : []
+      )
+    );
+    const npcLevels: Partial<Record<NpcId, number>> = {};
+    Object.entries((parsed.npcLevels || {}) as Record<string, number>).forEach(([k, v]) => {
+      const mapped = sanitizeNpcId(k);
+      if (mapped && typeof v === 'number' && v >= 1) {
+        npcLevels[mapped] = Math.min(NPC_MAX_LEVEL, Math.floor(v));
+      }
+    });
+    unlockedNpcs.forEach((id) => {
+      npcLevels[id] = npcLevels[id] || 1;
+    });
+
+    const npcShards: Partial<Record<NpcId, number>> = {};
+    Object.entries((parsed.npcShards || {}) as Record<string, number>).forEach(([k, v]) => {
+      const mapped = sanitizeNpcId(k);
+      if (mapped && typeof v === 'number' && v >= 0) {
+        npcShards[mapped] = Math.floor(v);
+      }
+    });
+
+    const idleAssignedNpcs = Array.from(
+      new Set<NpcId>(
+        Array.isArray(parsed.idleAssignedNpcs)
+          ? parsed.idleAssignedNpcs
+              .map((id) => sanitizeNpcId(String(id)))
+              .filter((id): id is NpcId => id !== null && unlockedNpcs.includes(id))
+          : []
+      )
+    ).slice(0, MAX_IDLE_SLOTS);
+
+    const idleLastClaimAt =
+      typeof parsed.idleLastClaimAt === 'number' && parsed.idleLastClaimAt > 0
+        ? parsed.idleLastClaimAt
+        : Date.now();
+    const idleQuickUsedToday =
+      typeof parsed.idleQuickUsedToday === 'number' && parsed.idleQuickUsedToday >= 0
+        ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday))
+        : 0;
+
     return applyShardUnlocks({
       ...DEFAULT_SAVE,
       ...parsed,
@@ -130,10 +191,12 @@ function loadSaveData(): PlayerSaveData {
       weaponShards,
       unlockedHeroes,
       equippedSlots,
-      reinforcements: {
-        ...DEFAULT_SAVE.reinforcements,
-        ...(parsed.reinforcements || {}),
-      },
+      unlockedNpcs,
+      npcLevels,
+      npcShards,
+      idleAssignedNpcs,
+      idleLastClaimAt,
+      idleQuickUsedToday,
       claimedMapMilestones: {
         ...DEFAULT_SAVE.claimedMapMilestones,
         ...(parsed.claimedMapMilestones || {}),
@@ -142,7 +205,10 @@ function loadSaveData(): PlayerSaveData {
       firstRechargeClaimed: parsed.firstRechargeClaimed || {},
     });
   } catch {
-    return DEFAULT_SAVE;
+    return {
+      ...DEFAULT_SAVE,
+      idleLastClaimAt: Date.now(),
+    };
   }
 }
 
@@ -238,6 +304,8 @@ export default function App() {
       gemsEarned: number;
       kills: number;
       shardDrops?: Partial<Record<HeroId, number>>;
+      rescuedNpcs?: NpcId[];
+      npcShardDrops?: Partial<Record<NpcId, number>>;
     }) => {
       setSave((prev) => {
         const cleared =
@@ -261,6 +329,30 @@ export default function App() {
           });
         }
 
+        const nextUnlockedNpcs = [...(prev.unlockedNpcs || [])];
+        const nextNpcLevels: Partial<Record<NpcId, number>> = { ...(prev.npcLevels || {}) };
+        const nextAssignedNpcs = [...(prev.idleAssignedNpcs || [])];
+        if (result.rescuedNpcs) {
+          result.rescuedNpcs.forEach((npcId) => {
+            if (npcId in NPCS && !nextUnlockedNpcs.includes(npcId)) {
+              nextUnlockedNpcs.push(npcId);
+              nextNpcLevels[npcId] = nextNpcLevels[npcId] || 1;
+              if (nextAssignedNpcs.length < MAX_IDLE_SLOTS && !nextAssignedNpcs.includes(npcId)) {
+                nextAssignedNpcs.push(npcId);
+              }
+            }
+          });
+        }
+
+        const nextNpcShards: Partial<Record<NpcId, number>> = { ...(prev.npcShards || {}) };
+        if (result.npcShardDrops) {
+          (Object.entries(result.npcShardDrops) as [NpcId, number][]).forEach(([id, amt]) => {
+            if (id in NPCS && amt > 0) {
+              nextNpcShards[id] = (nextNpcShards[id] || 0) + amt;
+            }
+          });
+        }
+
         return applyShardUnlocks({
           ...prev,
           coins: prev.coins + result.coinsEarned,
@@ -270,6 +362,11 @@ export default function App() {
           maxUnlockedStage: nextUnlock,
           selectedStage: nextSelected,
           weaponShards: nextShards,
+          unlockedNpcs: nextUnlockedNpcs,
+          npcLevels: nextNpcLevels,
+          npcShards: nextNpcShards,
+          idleAssignedNpcs: nextAssignedNpcs.slice(0, MAX_IDLE_SLOTS),
+          idleLastClaimAt: prev.idleLastClaimAt > 0 ? prev.idleLastClaimAt : Date.now(),
         });
       });
     },
@@ -281,7 +378,7 @@ export default function App() {
       <aside className="hidden lg:flex flex-col gap-5 w-72 text-slate-200">
         <div>
           <h2 className="font-display text-2xl font-extrabold text-amber-300 tracking-wide">
-            家园防御战
+            怪物别想靠近
           </h2>
           <p className="text-sm text-slate-400 mt-1.5 leading-relaxed">
             6 张主题地图共 30 关 · 每张地图前 4 关为小 Boss，第 5 关迎战大 Boss！
@@ -295,7 +392,10 @@ export default function App() {
             <span className="text-white font-bold">← / →</span> 移动战车。
           </p>
           <p className="text-slate-400 leading-relaxed">
-            战局内击碎木箱与黄金宝箱即可直接获取弹道、攻速、火力与新英雄强化；通关后前往「强化」分阶段解锁战车改造、英雄潜能与核心科技，或在「商店」通过每日商品与广告补充钻石和体力。
+            战局内击碎木箱与黄金宝箱即可直接获取弹道、攻速、火力与新英雄强化；通关后前往「上阵」培养武器并搭配阵容，
+            {ADS_ENABLED
+              ? '或在「商店」通过每日商品与广告补充钻石和体力。'
+              : '或在「商店」通过每日商品与补给礼包补充钻石和体力。'}
           </p>
         </div>
 
@@ -368,7 +468,7 @@ export default function App() {
               label={
                 loadingTarget === 'BATTLE'
                   ? `正在部署第 ${save.selectedStage} 关战车与怪潮`
-                  : '正在进入家园防御主界面'
+                  : '正在进入游戏主界面'
               }
               durationMs={loadingTarget === 'BATTLE' ? 950 : 1100}
               preloadUrls={

@@ -7,10 +7,15 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Clock,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
   Crown,
   Gift,
   HelpCircle,
   Info,
+  Loader2,
   Lock,
   Music,
   PlayCircle,
@@ -30,6 +35,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  ADS_ENABLED,
   CHECK_IN_REWARDS,
   COIN_PACKS,
   DAILY_SHOP_ITEMS,
@@ -37,9 +43,11 @@ import {
   HEROES,
   HERO_ORDER,
   MAPS,
-  REINFORCEMENT_ITEMS,
-  REINFORCEMENT_TIERS,
+  MAX_IDLE_SLOTS,
+  NPCS,
+  NPC_MAX_LEVEL,
   STAGES,
+  getNpcShardsRequired,
   getWeaponShardsRequired,
   getWeaponUpgradeCoins,
 } from '../data/gameData';
@@ -49,14 +57,30 @@ import {
   DiamondPack,
   HeroId,
   LobbyTab,
+  NpcId,
   PlayerSaveData,
-  ReinforcementLevels,
   WeaponRarity,
 } from '../types/game';
 import { soundFX } from '../utils/sound';
+import {
+  CloudSaveMeta,
+  downloadSaveFromCloud,
+  formatCloudSyncTime,
+  getCloudSaveMeta,
+  normalizeCloudSaveData,
+  uploadSaveToCloud,
+} from '../utils/cloudSave';
+import {
+  calculateAccumulatedIdleRewards,
+  calculateQuickIdleRewards,
+  getRemainingQuickIdle,
+  pickBestIdleLineup,
+  rollWeaponShardDistribution,
+} from '../utils/idleSystem';
 import { preloadAndDecodeImage } from '../utils/spriteLoader';
 import { AdModal } from './AdModal';
 import { ChestIcon, HeroAvatar, LockBadgeIcon, ResourceIcon, ShardIcon } from './HeroAvatar';
+import { IdleModal } from './IdleModal';
 import {
   ShopChestGraphic,
   ShopPackCoinGraphic,
@@ -90,7 +114,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onStartBattle,
 }) => {
   const [activeTab, setActiveTab] = useState<LobbyTab>('BATTLE');
-  const [upgradeSubTab, setUpgradeSubTab] = useState<'TECH' | 'HEROES'>('HEROES');
   const [leftRailOpen, setLeftRailOpen] = useState(true);
   const [rightRailOpen, setRightRailOpen] = useState(true);
   const [modal, setModal] = useState<
@@ -98,6 +121,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     | 'SETTINGS'
     | 'CODEX'
     | 'CHECKIN'
+    | 'IDLE'
     | 'CHAPTER_INFO'
     | 'PROFILE'
     | 'SHOP_HELP'
@@ -112,6 +136,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [pendingDiamondPack, setPendingDiamondPack] = useState<DiamondPack | null>(null);
   const [rewardShowcase, setRewardShowcase] = useState<RewardShowcaseState | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [cloudBusy, setCloudBusy] = useState<'upload' | 'download' | null>(null);
+  const [cloudMeta, setCloudMeta] = useState<CloudSaveMeta | null>(null);
+  const [cloudNotice, setCloudNotice] = useState<string | null>(null);
 
   const currentStage =
     STAGES.find((s) => s.globalStage === save.selectedStage) || STAGES[0];
@@ -125,6 +152,23 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       preloadAndDecodeImage(m.battleBg);
     });
   }, []);
+
+  useEffect(() => {
+    if (modal !== 'SETTINGS') return;
+    let cancelled = false;
+    getCloudSaveMeta().then((res) => {
+      if (cancelled) return;
+      if (res.ok && res.data) {
+        setCloudMeta(res.data);
+        setCloudNotice(null);
+      } else if (res.notConfigured) {
+        setCloudNotice('接口已预留，微信小游戏端已接入微信云开发');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [modal]);
 
   const mapStages = STAGES.filter((s) => s.mapId === mapCfg.id);
   const mapClearedCount = mapStages.filter((s) =>
@@ -261,41 +305,189 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     });
   };
 
-  const handleUpgradeReinforcement = (
-    key: keyof ReinforcementLevels,
-    baseCoins: number,
-    baseGems: number,
-    maxLevel: number,
-    name: string
+  const idleQuickLeft = getRemainingQuickIdle(save, todayKey);
+  const idlePreview = calculateAccumulatedIdleRewards(save);
+  const hasIdleBadge =
+    idlePreview.rewards.coins >= 5 ||
+    idleQuickLeft > 0 ||
+    ((save.unlockedNpcs || []).length > (save.idleAssignedNpcs || []).length &&
+      (save.idleAssignedNpcs || []).length < MAX_IDLE_SLOTS);
+
+  const applyIdleRewardBundle = (
+    rewards: { coins: number; gems: number; weaponShards: number; stamina: number; tickets: number },
+    title: string,
+    subtitle: string,
+    extraUpdate?: (prev: PlayerSaveData) => Partial<PlayerSaveData>
   ) => {
-    const lv = save.reinforcements[key] || 0;
-    if (lv >= maxLevel) {
-      showToast(`${name}已满级`);
+    const shardDist = rollWeaponShardDistribution(rewards.weaponShards, save.unlockedHeroes);
+    soundFX.playChestUnlock();
+    onUpdateSave((prev) => {
+      const nextShards: Partial<Record<HeroId, number>> = { ...(prev.weaponShards || {}) };
+      (Object.keys(shardDist) as HeroId[]).forEach((hid) => {
+        nextShards[hid] = (nextShards[hid] || 0) + (shardDist[hid] || 0);
+      });
+      return {
+        ...prev,
+        coins: prev.coins + rewards.coins,
+        gems: prev.gems + rewards.gems,
+        stamina: Math.min(prev.maxStamina + 50, prev.stamina + rewards.stamina),
+        tickets: prev.tickets + rewards.tickets,
+        weaponShards: nextShards,
+        ...(extraUpdate ? extraUpdate(prev) : {}),
+      };
+    });
+
+    const items: RewardShowcaseItem[] = [];
+    if (rewards.coins > 0) items.push({ type: 'coin', label: '金币', amountText: `+${rewards.coins}` });
+    if (rewards.gems > 0) items.push({ type: 'gem', label: '钻石', amountText: `+${rewards.gems}` });
+    (Object.keys(shardDist) as HeroId[]).forEach((hid) => {
+      const amt = shardDist[hid] || 0;
+      if (amt > 0) {
+        items.push({
+          type: 'hero',
+          heroId: hid,
+          label: `${HEROES[hid].name}碎片`,
+          amountText: `+${amt}`,
+        });
+      }
+    });
+    if (rewards.stamina > 0) items.push({ type: 'meat', label: '体力', amountText: `+${rewards.stamina}` });
+    if (rewards.tickets > 0) items.push({ type: 'ticket', label: '试炼券', amountText: `+${rewards.tickets}` });
+
+    setRewardShowcase({
+      title,
+      subtitle,
+      items,
+    });
+  };
+
+  const handleClaimIdle = () => {
+    const now = Date.now();
+    const summary = calculateAccumulatedIdleRewards(save, now);
+    const { rewards } = summary;
+    const totalRes =
+      rewards.coins + rewards.gems + rewards.weaponShards + rewards.stamina + rewards.tickets;
+    if (summary.rates.teamStats.assignedCount === 0) {
+      soundFX.playDamage();
+      showToast('请先在下方上阵至少 1 名 NPC');
       return;
     }
-    const coinCost = Math.round(baseCoins * (1 + lv * 0.45));
-    const gemCost = baseGems > 0 ? Math.round(baseGems * (1 + lv * 0.35)) : 0;
-    if (save.coins < coinCost) {
-      soundFX.playDamage();
-      showToast(`金币不足（需要 ${coinCost} 金币）`);
+    if (totalRes <= 0) {
+      soundFX.playClick();
+      showToast('挂机积累时间较短，暂未产出整份资源');
       return;
     }
-    if (save.gems < gemCost) {
+    applyIdleRewardBundle(
+      rewards,
+      '挂机收益已到账',
+      `已派出 ${summary.rates.teamStats.assignedCount}/${MAX_IDLE_SLOTS} 名 NPC 巡逻`,
+      () => ({ idleLastClaimAt: now })
+    );
+  };
+
+  const handleQuickIdle = () => {
+    if (idleQuickLeft <= 0) {
       soundFX.playDamage();
-      showToast(`钻石不足（需要 ${gemCost} 钻石，可看广告获取）`);
+      showToast('今日快速挂机次数已用完');
+      return;
+    }
+    const { rewards, rates } = calculateQuickIdleRewards(save);
+    if (rates.teamStats.assignedCount === 0 || rates.teamStats.efficiency <= 0) {
+      soundFX.playDamage();
+      showToast('请先在下方上阵至少 1 名 NPC');
+      return;
+    }
+    applyIdleRewardBundle(
+      rewards,
+      '快速挂机 (2小时)',
+      `今日剩余快速挂机 ${Math.max(0, idleQuickLeft - 1)}/2 次`,
+      (prev) => {
+        const usedToday = prev.dailyDate === todayKey ? prev.idleQuickUsedToday || 0 : 0;
+        return {
+          dailyDate: todayKey,
+          idleQuickUsedToday: usedToday + 1,
+        };
+      }
+    );
+  };
+
+  const handleToggleAssignNpc = (npcId: NpcId) => {
+    if (!(save.unlockedNpcs || []).includes(npcId)) {
+      soundFX.playDamage();
+      showToast(`请先在第 ${NPCS[npcId].unlockStage} 关起击碎囚笼营救该 NPC`);
+      return;
+    }
+    const cur = save.idleAssignedNpcs || [];
+    if (cur.includes(npcId)) {
+      soundFX.playClick();
+      onUpdateSave((prev) => ({
+        ...prev,
+        idleAssignedNpcs: (prev.idleAssignedNpcs || []).filter((id) => id !== npcId),
+      }));
+      showToast(`已将「${NPCS[npcId].name}」撤出巡逻槽`);
+    } else {
+      if (cur.length >= MAX_IDLE_SLOTS) {
+        soundFX.playDamage();
+        showToast(`巡逻编制已满 (${MAX_IDLE_SLOTS}/${MAX_IDLE_SLOTS})，请先点击槽位下阵`);
+        return;
+      }
+      soundFX.playPop();
+      onUpdateSave((prev) => ({
+        ...prev,
+        idleAssignedNpcs: [...(prev.idleAssignedNpcs || []), npcId].slice(0, MAX_IDLE_SLOTS),
+      }));
+      showToast(`已派遣「${NPCS[npcId].name}」加入巡逻`);
+    }
+  };
+
+  const handleAutoAssignNpcs = () => {
+    const best = pickBestIdleLineup(save);
+    if (best.length === 0) {
+      soundFX.playDamage();
+      showToast('暂未营救任何 NPC，请在战斗关卡击碎绿色囚笼营救！');
       return;
     }
     soundFX.playGateBuff();
     onUpdateSave((prev) => ({
       ...prev,
-      coins: prev.coins - coinCost,
-      gems: prev.gems - gemCost,
-      reinforcements: {
-        ...prev.reinforcements,
-        [key]: lv + 1,
-      },
+      idleAssignedNpcs: pickBestIdleLineup(prev),
     }));
-    showToast(`${name} 强化至 Lv.${lv + 1}！`);
+    showToast(`已自动配置最优 ${best.length} 名巡逻 NPC！`);
+  };
+
+  const handleUpgradeNpc = (npcId: NpcId) => {
+    const cfg = NPCS[npcId];
+    if (!(save.unlockedNpcs || []).includes(npcId)) {
+      soundFX.playDamage();
+      showToast(`尚未营救「${cfg.name}」`);
+      return;
+    }
+    const lv = save.npcLevels?.[npcId] || 1;
+    if (lv >= NPC_MAX_LEVEL) {
+      soundFX.playClick();
+      showToast(`「${cfg.name}」已达最高等级 Lv.${NPC_MAX_LEVEL}`);
+      return;
+    }
+    const req = getNpcShardsRequired(lv);
+    const cur = save.npcShards?.[npcId] || 0;
+    if (cur < req) {
+      soundFX.playDamage();
+      showToast(`碎片不足（需要 ${req} 个「${cfg.name}」碎片，重复营救可获得）`);
+      return;
+    }
+    soundFX.playGateBuff();
+    onUpdateSave((prev) => {
+      const prevLv = prev.npcLevels?.[npcId] || 1;
+      const prevShards = prev.npcShards?.[npcId] || 0;
+      const need = getNpcShardsRequired(prevLv);
+      if (prevLv >= NPC_MAX_LEVEL || prevShards < need) return prev;
+      return {
+        ...prev,
+        npcLevels: { ...(prev.npcLevels || {}), [npcId]: prevLv + 1 },
+        npcShards: { ...(prev.npcShards || {}), [npcId]: prevShards - need },
+      };
+    });
+    showToast(`「${cfg.name}」升至 Lv.${lv + 1}，挂机效率提升！`);
   };
 
   const handleUpgradeHero = (heroId: HeroId) => {
@@ -528,6 +720,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   };
 
   const openAdShopItem = (item: DailyShopItem) => {
+    if (!ADS_ENABLED) {
+      showToast('广告功能暂未开放');
+      return;
+    }
     setPendingAdAction({
       title: item.title,
       rewardText: item.subtitle,
@@ -543,6 +739,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       return;
     }
     if (item.currency === 'ad') {
+      if (!ADS_ENABLED) return;
       soundFX.playClick();
       openAdShopItem(item);
       return;
@@ -554,7 +751,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     }
     if (item.currency === 'gems' && save.gems < item.price) {
       soundFX.playDamage();
-      showToast(`钻石不足（需要 ${item.price}，可看广告免费领）`);
+      showToast(
+        ADS_ENABLED
+          ? `钻石不足（需要 ${item.price}，可看广告免费领）`
+          : `钻石不足（需要 ${item.price}）`
+      );
       return;
     }
     soundFX.playChestUnlock();
@@ -700,6 +901,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     const adLimit = variant === 'normal' ? 3 : 2;
     const gemCost = variant === 'normal' ? 100 : 300;
     if (viaAd) {
+      if (!ADS_ENABLED) return;
       const used = dailyBought[adKey] || 0;
       if (used >= adLimit) {
         soundFX.playDamage();
@@ -750,6 +952,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
   const handleBuyCoinPack = (pack: CoinPack) => {
     if (pack.currency === 'ad') {
+      if (!ADS_ENABLED) return;
       const used = dailyBought[pack.id] || 0;
       const limit = pack.dailyLimit || 5;
       if (used >= limit) {
@@ -812,8 +1015,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       }
       if (save.stamina < 3) {
         soundFX.playClick();
-        openAdShopItem(DAILY_SHOP_ITEMS[1]); // Offer quick Ad stamina refill
-        showToast('体力不足！观看广告或前往商店补充体力');
+        if (ADS_ENABLED) {
+          openAdShopItem(DAILY_SHOP_ITEMS[1]); // Offer quick Ad stamina refill
+          showToast('体力不足！观看广告或前往商店补充体力');
+        } else {
+          setActiveTab('SHOP');
+          showToast('体力不足！请前往商店补充体力');
+        }
         return;
       }
       soundFX.playClick();
@@ -830,8 +1038,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       onStartBattle('dungeon');
     }
   };
-
-  const maxClearedStage = save.clearedStages.length > 0 ? Math.max(...save.clearedStages) : 0;
 
   return (
     <div className="relative w-full h-full flex flex-col overflow-hidden bg-cyan-200 select-none">
@@ -878,7 +1084,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             onClick={() => {
               soundFX.playClick();
               if (activeTab === 'SHOP') {
-                openAdShopItem(DAILY_SHOP_ITEMS[1]);
+                if (ADS_ENABLED) {
+                  openAdShopItem(DAILY_SHOP_ITEMS[1]);
+                } else {
+                  showToast('体力不足时可通过签到或等级补给恢复');
+                }
               } else {
                 setActiveTab('SHOP');
               }
@@ -915,15 +1125,19 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </span>
           </button>
 
-          {/* Gems button triggers quick Watch-Ad-for-Diamonds! */}
+          {/* Gems button triggers quick Watch-Ad-for-Diamonds when enabled, otherwise goes to Shop */}
           <button
             type="button"
             onClick={() => {
               soundFX.playClick();
-              openAdShopItem(DAILY_SHOP_ITEMS[0]);
+              if (ADS_ENABLED) {
+                openAdShopItem(DAILY_SHOP_ITEMS[0]);
+              } else {
+                setActiveTab('SHOP');
+              }
             }}
             className="relative flex items-center bg-[#3a251d]/80 border border-amber-950/80 rounded-full px-2 py-1 text-white shadow-sm"
-            title="点击看广告领取钻石"
+            title={ADS_ENABLED ? '点击看广告领取钻石' : '前往钻石商店'}
           >
             <div className="relative shrink-0">
               <ResourceIcon type="gem" size={18} />
@@ -1051,7 +1265,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </button>
             </div>
 
-            {/* Right Floating Dock: Check-in + Watch Ad for Gems */}
+            {/* Right Floating Dock: Check-in + Idle Dispatch + optional Watch Ad for Gems */}
             <div className="absolute right-2.5 top-2 flex flex-col items-center gap-2 bg-slate-900/45 border border-slate-600/60 rounded-xl p-1.5 backdrop-blur-[2px]">
               {rightRailOpen && (
                 <>
@@ -1073,13 +1287,29 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     type="button"
                     onClick={() => {
                       soundFX.playClick();
-                      openAdShopItem(DAILY_SHOP_ITEMS[0]);
+                      setModal('IDLE');
                     }}
-                    className="flex flex-col items-center gap-0.5 w-11 py-1 rounded-lg hover:bg-white/10 text-white transition"
+                    className="relative flex flex-col items-center gap-0.5 w-11 py-1 rounded-lg hover:bg-white/10 text-white transition"
                   >
-                    <PlayCircle className="w-6 h-6 text-emerald-300" />
-                    <span className="text-[10px] font-bold">领钻石</span>
+                    <Clock className="w-6 h-6 text-emerald-300" />
+                    <span className="text-[10px] font-bold">挂机</span>
+                    {hasIdleBadge && (
+                      <span className="absolute top-0.5 right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white" />
+                    )}
                   </button>
+                  {ADS_ENABLED && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFX.playClick();
+                        openAdShopItem(DAILY_SHOP_ITEMS[0]);
+                      }}
+                      className="flex flex-col items-center gap-0.5 w-11 py-1 rounded-lg hover:bg-white/10 text-white transition"
+                    >
+                      <PlayCircle className="w-6 h-6 text-emerald-300" />
+                      <span className="text-[10px] font-bold">领钻石</span>
+                    </button>
+                  )}
                 </>
               )}
               <button
@@ -1239,7 +1469,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
         )}
 
-        {/* UPGRADE TAB: 上阵武器 (Weapon Loadout & 19-Weapon Arsenal) + 战车改造 */}
+        {/* UPGRADE TAB: 上阵武器 (Weapon Loadout & 19-Weapon Arsenal) */}
         {activeTab === 'UPGRADE' && (() => {
           const totalWeaponLv = HERO_ORDER.reduce(
             (acc, id) => acc + (save.unlockedHeroes.includes(id) ? save.heroLevels[id] || 1 : 0),
@@ -1247,8 +1477,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           );
           const damageEnhancePct = (
             Math.max(0, totalWeaponLv - 4) * 0.35 +
-            Math.max(0, save.unlockedHeroes.length - 4) * 0.5 +
-            (save.reinforcements.chariotDamage || 0) * 0.7
+            Math.max(0, save.unlockedHeroes.length - 4) * 0.5
           ).toFixed(2);
 
           const getRarityCardBg = (rarity: WeaponRarity, unlocked: boolean) => {
@@ -1286,138 +1515,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             return HERO_ORDER.indexOf(a) - HERO_ORDER.indexOf(b);
           });
 
-          if (upgradeSubTab === 'TECH') {
-            return (
-              <div className="flex-1 mx-3 my-2 rounded-2xl bg-slate-900/92 border-2 border-cyan-400/50 backdrop-blur-md p-3.5 flex flex-col overflow-hidden text-white">
-                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFX.playClick();
-                        setUpgradeSubTab('HEROES');
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#8c73d6] hover:brightness-110 border border-purple-300/40 text-xs font-extrabold text-white flex items-center gap-1 transition"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                      <span>上阵武器</span>
-                    </button>
-                    <h2 className="text-sm font-extrabold text-amber-300">战车强化系统</h2>
-                  </div>
-                  <span className="font-num text-[11px] text-slate-400">
-                    已通关 {maxClearedStage}/30
-                  </span>
-                </div>
-
-                <div className="flex-1 overflow-y-auto game-scroll space-y-3 pt-3 pr-1">
-                  {REINFORCEMENT_TIERS.map((tierInfo) => {
-                    const unlocked = maxClearedStage >= tierInfo.unlockStageReq;
-                    const items = REINFORCEMENT_ITEMS.filter((i) => i.tier === tierInfo.tier);
-
-                    return (
-                      <div
-                        key={tierInfo.tier}
-                        className={`rounded-2xl border p-3 space-y-2 ${
-                          unlocked
-                            ? 'bg-slate-800/85 border-slate-700'
-                            : 'bg-slate-950/75 border-slate-800 opacity-80'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <h3
-                              className="text-sm font-extrabold"
-                              style={{ color: unlocked ? tierInfo.accent : '#94a3b8' }}
-                            >
-                              {tierInfo.title}
-                            </h3>
-                            <p className="text-[11px] text-slate-400">{tierInfo.subtitle}</p>
-                          </div>
-                          {!unlocked && (
-                            <div className="flex items-center gap-1 text-[11px] font-bold text-rose-300 shrink-0">
-                              <Lock className="w-3.5 h-3.5" />
-                              <span>未解锁</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {!unlocked ? (
-                          <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-bold text-amber-300 text-center">
-                            {tierInfo.unlockText}
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            {items.map((item) => {
-                              const lv = save.reinforcements[item.key] || 0;
-                              const isMax = lv >= item.maxLevel;
-                              const coinCost = Math.round(item.baseCoins * (1 + lv * 0.45));
-                              const gemCost =
-                                item.baseGems > 0
-                                  ? Math.round(item.baseGems * (1 + lv * 0.35))
-                                  : 0;
-
-                              return (
-                                <div
-                                  key={item.key}
-                                  className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80"
-                                >
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-xs font-extrabold text-white truncate">
-                                        {item.name}
-                                      </span>
-                                      <span className="font-num text-[11px] font-bold text-amber-300">
-                                        Lv.{lv}/{item.maxLevel}
-                                      </span>
-                                    </div>
-                                    <p className="text-[11px] text-cyan-300 mt-0.5">
-                                      {item.effectText} · {item.perLevelBonusText}
-                                    </p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    disabled={isMax}
-                                    onClick={() =>
-                                      handleUpgradeReinforcement(
-                                        item.key,
-                                        item.baseCoins,
-                                        item.baseGems,
-                                        item.maxLevel,
-                                        item.name
-                                      )
-                                    }
-                                    className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shrink-0 whitespace-nowrap"
-                                  >
-                                    {isMax ? (
-                                      <span>已满级</span>
-                                    ) : (
-                                      <>
-                                        <span className="flex items-center gap-0.5 font-num">
-                                          <ResourceIcon type="coin" size={13} />
-                                          {coinCost}
-                                        </span>
-                                        {gemCost > 0 && (
-                                          <span className="flex items-center gap-0.5 font-num">
-                                            <ResourceIcon type="gem" size={13} />
-                                            {gemCost}
-                                          </span>
-                                        )}
-                                      </>
-                                    )}
-                                  </button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          }
-
           return (
             <div className="relative flex-1 flex flex-col overflow-hidden bg-[#1e212d] text-white px-2 pt-3">
               {/* Top Lavender Showcase Panel: 上阵武器 */}
@@ -1433,37 +1530,24 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   <div className="w-3.5 h-6 bg-[#d97706] border-2 border-[#0b0d14] rounded-r-md -ml-1.5 translate-y-1" />
                 </div>
 
-                {/* Damage Enhancement Row + Tech Switch */}
-                <div className="flex items-center justify-between gap-1.5 mb-2">
-                  <div className="w-16 shrink-0" />
-                  <div className="flex items-center gap-1.5">
-                    <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#6957a3] border border-[#3e316b] shadow-inner">
-                      <Swords className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      <span className="font-num text-[11px] font-extrabold text-white text-stroke-sm">
-                        伤害增强: {damageEnhancePct}%
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFX.playClick();
-                        setModal('WEAPON_HELP');
-                      }}
-                      className="w-6 h-6 rounded-full bg-gradient-to-b from-[#fbbf24] to-[#ea580c] border-2 border-[#0b0d14] flex items-center justify-center text-white font-extrabold text-xs shadow-sm active:scale-95 transition shrink-0"
-                      aria-label="武器说明"
-                    >
-                      ?
-                    </button>
+                {/* Damage Enhancement Row */}
+                <div className="flex items-center justify-center gap-1.5 mb-2">
+                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#6957a3] border border-[#3e316b] shadow-inner">
+                    <Swords className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="font-num text-[11px] font-extrabold text-white text-stroke-sm">
+                      伤害增强: {damageEnhancePct}%
+                    </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
                       soundFX.playClick();
-                      setUpgradeSubTab('TECH');
+                      setModal('WEAPON_HELP');
                     }}
-                    className="px-2 py-0.5 rounded-lg bg-slate-900/75 hover:bg-slate-800 border border-[#0b0d14] text-[10px] font-extrabold text-cyan-300 shrink-0 transition"
+                    className="w-6 h-6 rounded-full bg-gradient-to-b from-[#fbbf24] to-[#ea580c] border-2 border-[#0b0d14] flex items-center justify-center text-white font-extrabold text-xs shadow-sm active:scale-95 transition shrink-0"
+                    aria-label="武器说明"
                   >
-                    战车改造
+                    ?
                   </button>
                 </div>
 
@@ -1741,15 +1825,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         100
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenChest('normal', true)}
-                      disabled={(dailyBought['chest_normal_ad'] || 0) >= 3}
-                      title="看广告免费开启"
-                      className="w-11 h-9 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 disabled:from-slate-600 disabled:to-slate-700 border-2 border-[#0b0d14] shadow-[0_3px_0_#14532d] active:translate-y-0.5 flex items-center justify-center transition shrink-0"
-                    >
-                      <Video className="w-5 h-5 text-white fill-white" />
-                    </button>
+                    {ADS_ENABLED && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenChest('normal', true)}
+                        disabled={(dailyBought['chest_normal_ad'] || 0) >= 3}
+                        title="看广告免费开启"
+                        className="w-11 h-9 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 disabled:from-slate-600 disabled:to-slate-700 border-2 border-[#0b0d14] shadow-[0_3px_0_#14532d] active:translate-y-0.5 flex items-center justify-center transition shrink-0"
+                      >
+                        <Video className="w-5 h-5 text-white fill-white" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1788,15 +1874,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         300
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenChest('epic', true)}
-                      disabled={(dailyBought['chest_epic_ad'] || 0) >= 2}
-                      title="看广告免费开启"
-                      className="w-11 h-9 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 disabled:from-slate-600 disabled:to-slate-700 border-2 border-[#0b0d14] shadow-[0_3px_0_#14532d] active:translate-y-0.5 flex items-center justify-center transition shrink-0"
-                    >
-                      <Video className="w-5 h-5 text-white fill-white" />
-                    </button>
+                    {ADS_ENABLED && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenChest('epic', true)}
+                        disabled={(dailyBought['chest_epic_ad'] || 0) >= 2}
+                        title="看广告免费开启"
+                        className="w-11 h-9 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 disabled:from-slate-600 disabled:to-slate-700 border-2 border-[#0b0d14] shadow-[0_3px_0_#14532d] active:translate-y-0.5 flex items-center justify-center transition shrink-0"
+                      >
+                        <Video className="w-5 h-5 text-white fill-white" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1860,7 +1948,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
 
               <div className="grid grid-cols-3 gap-2.5 px-3">
-                {COIN_PACKS.map((pack) => {
+                {COIN_PACKS.filter((p) => ADS_ENABLED || p.currency !== 'ad').map((pack) => {
                   const used = dailyBought[pack.id] || 0;
                   const adExhausted = pack.currency === 'ad' && used >= (pack.dailyLimit || 5);
                   return (
@@ -1912,7 +2000,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   (i) =>
                     i.id !== 'ad_gems_pack' &&
                     i.id !== 'ad_coins_pack' &&
-                    i.id !== 'gem_coins_chest'
+                    i.id !== 'gem_coins_chest' &&
+                    (ADS_ENABLED || i.currency !== 'ad')
                 ).map((item) => {
                   const bought = dailyBought[item.id] || 0;
                   const soldOut = bought >= item.dailyLimit;
@@ -2102,7 +2191,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       )}
 
       {/* Rewarded Ad Modal */}
-      {pendingAdAction && (
+      {ADS_ENABLED && pendingAdAction && (
         <AdModal
           title={pendingAdAction.title}
           rewardText={pendingAdAction.rewardText}
@@ -2373,8 +2462,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         );
       })()}
 
+      {/* Idle Dispatch Modal */}
+      {modal === 'IDLE' && (
+        <IdleModal
+          save={save}
+          todayKey={todayKey}
+          onClose={() => setModal('NONE')}
+          onClaimIdle={handleClaimIdle}
+          onQuickIdle={handleQuickIdle}
+          onToggleAssignNpc={handleToggleAssignNpc}
+          onAutoAssignNpcs={handleAutoAssignNpcs}
+          onUpgradeNpc={handleUpgradeNpc}
+        />
+      )}
+
       {/* Utility Modals */}
-      {modal !== 'NONE' && (
+      {modal !== 'NONE' && modal !== 'IDLE' && (
         <div className="absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-slate-600/80 p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)] max-h-[85vh] flex flex-col relative overflow-hidden">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-yellow-300 to-cyan-400" />
@@ -2550,6 +2653,86 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           className="w-full h-2 rounded-lg bg-slate-700 appearance-none cursor-pointer accent-emerald-400"
                         />
                       </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Cloud className="w-5 h-5 text-sky-400 shrink-0" />
+                          <span className="text-sm font-bold">云端存档同步</span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-slate-400 truncate">
+                          {cloudMeta?.exists
+                            ? `第${cloudMeta.stage || 1}关 · ${formatCloudSyncTime(cloudMeta.updatedAt)}`
+                            : '接口已预留'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={cloudBusy !== null}
+                          onClick={async () => {
+                            soundFX.playClick();
+                            setCloudBusy('upload');
+                            const res = await uploadSaveToCloud(save);
+                            setCloudBusy(null);
+                            setCloudNotice(res.message);
+                            if (res.ok && res.data) {
+                              setCloudMeta({
+                                exists: true,
+                                updatedAt: res.data.updatedAt,
+                                stage: save.selectedStage,
+                                unlockedCount: save.unlockedHeroes.length,
+                              });
+                            }
+                            showToast(res.message);
+                          }}
+                          className="py-2 px-2.5 rounded-xl bg-gradient-to-b from-sky-400 to-cyan-600 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-[0_2px_0_#0e7490] active:translate-y-0.5 disabled:opacity-60 transition"
+                        >
+                          {cloudBusy === 'upload' ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <CloudUpload className="w-3.5 h-3.5" />
+                          )}
+                          <span>上传至云端</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={cloudBusy !== null}
+                          onClick={async () => {
+                            soundFX.playClick();
+                            setCloudBusy('download');
+                            const res = await downloadSaveFromCloud();
+                            setCloudBusy(null);
+                            setCloudNotice(res.message);
+                            if (res.ok && res.data?.saveData) {
+                              const nextSave = normalizeCloudSaveData(res.data.saveData);
+                              onUpdateSave(() => nextSave);
+                              setCloudMeta({
+                                exists: true,
+                                updatedAt: res.data.updatedAt,
+                                stage: nextSave.selectedStage,
+                                unlockedCount: nextSave.unlockedHeroes.length,
+                              });
+                              soundFX.playPop();
+                            }
+                            showToast(res.message);
+                          }}
+                          className="py-2 px-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-[0_2px_0_#b45309] active:translate-y-0.5 disabled:opacity-60 transition"
+                        >
+                          {cloudBusy === 'download' ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <CloudDownload className="w-3.5 h-3.5" />
+                          )}
+                          <span>从云端拉取</span>
+                        </button>
+                      </div>
+                      {cloudNotice && (
+                        <p className="text-[11px] text-slate-300/90 leading-snug">
+                          {cloudNotice}
+                        </p>
+                      )}
                     </div>
 
                     <button
@@ -2919,13 +3102,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   <div className="p-3 rounded-2xl bg-sky-950/50 border border-sky-500/40 space-y-1">
                     <div className="font-extrabold text-sky-300">普通宝箱 · 必出优秀补给</div>
                     <p className="text-slate-300">
-                      开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费看广告开启 3 次）。
+                      开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器
+                      {ADS_ENABLED ? '（每日可免费看广告开启 3 次）。' : '。'}
                     </p>
                   </div>
                   <div className="p-3 rounded-2xl bg-purple-950/50 border border-purple-500/40 space-y-1">
                     <div className="font-extrabold text-purple-300">史诗宝箱 · 必出精良强化</div>
                     <p className="text-slate-300">
-                      开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器（每日可免费看广告开启 2 次）。
+                      开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器
+                      {ADS_ENABLED ? '（每日可免费看广告开启 2 次）。' : '。'}
                     </p>
                   </div>
                 </div>

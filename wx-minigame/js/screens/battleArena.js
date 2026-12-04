@@ -1,4 +1,5 @@
-const { HEROES, MAPS, STAGES } = require('../data/gameData');
+const { HEROES, MAPS, NPCS, STAGES } = require('../data/gameData');
+const { pickStageRescueNpc } = require('../utils/idleSystem');
 const { soundFX } = require('../utils/sound');
 const { getImage, preloadAsset, preloadBiomeSprites } = require('../utils/spriteLoader');
 const {
@@ -27,7 +28,7 @@ class BattleArena {
     this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
     this.mapCfg = MAPS.find((m) => m.id === this.stage.mapId) || MAPS[0];
 
-    this.maxBarricadeHp = 1000 + ((save.reinforcements && save.reinforcements.barricadeShield) || 0) * 250;
+    this.maxBarricadeHp = 1000;
     this.bgReady = Boolean(getImage(this.mapCfg.battleBg));
     if (!this.bgReady) {
       preloadAsset(this.mapCfg.battleBg).then(() => {
@@ -97,17 +98,16 @@ class BattleArena {
     const curSave = this.save;
     const rawStart = curSave.equippedSlots[0];
     const startHero = rawStart && HEROES[rawStart] && HEROES[rawStart].canStarter ? rawStart : 'bullet';
-    const r = curSave.reinforcements || {};
     const duration = this.mode === 'dungeon' ? 48 : this.stage.durationSec;
 
     const initialModifiers = {
-      damageMult: Number((1 + (r.chariotDamage || 0) * 0.08).toFixed(2)),
-      fireRateMult: Number((1 + (r.chariotFireRate || 0) * 0.05).toFixed(2)),
-      extraStreams: r.initialStreamLv || 0,
+      damageMult: 1,
+      fireRateMult: 1,
+      extraStreams: 0,
       pierceCount: 0,
-      critChance: Math.min(0.75, 0.08 + (r.critChanceLv || 0) * 0.03),
-      critDamageMult: Number((1.75 + (r.critDamageLv || 0) * 0.15).toFixed(2)),
-      crateDamageMult: Number((1 + (r.crateMasteryLv || 0) * 0.12).toFixed(2)),
+      critChance: 0.08,
+      critDamageMult: 1.75,
+      crateDamageMult: 1,
       spreadShot: false,
     };
 
@@ -150,6 +150,10 @@ class BattleArena {
       waveTimer: 0.5,
       bossSummonTimer: 4.5,
       crateTimer: 1.0,
+      rescueSpawnedCount: 0,
+      spawnedRescueNpcs: [],
+      rescuedNpcs: [],
+      npcShardDrops: {},
       paused: false,
       ended: false,
       endingAnim: null,
@@ -271,7 +275,7 @@ class BattleArena {
       : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
     const curSave = this.save;
     const luckyCatBonus = s.squad.includes('luckycat') ? 1.2 : 1;
-    const lootMult = (1 + ((curSave.reinforcements && curSave.reinforcements.lootBonusLv) || 0) * 0.1) * luckyCatBonus;
+    const lootMult = luckyCatBonus;
     const baseWinCoins = Math.round(this.stage.rewardCoins * (this.mode === 'dungeon' ? 1.6 : 1));
     const totalCoins = Math.round(
       (victory ? s.coins + baseWinCoins : Math.round(s.coins * 0.65)) * lootMult
@@ -305,6 +309,11 @@ class BattleArena {
       gemsEarned: gems,
       kills: s.kills,
       shardDrops: victory ? shardDrops : undefined,
+      rescuedNpcs: s.rescuedNpcs && s.rescuedNpcs.length > 0 ? [...s.rescuedNpcs] : undefined,
+      npcShardDrops:
+        s.npcShardDrops && Object.keys(s.npcShardDrops).length > 0
+          ? { ...s.npcShardDrops }
+          : undefined,
     };
     this.endResult = summary;
     this.onFinish(summary);
@@ -825,10 +834,46 @@ class BattleArena {
 
       if (c.hp <= 0) {
         s.crates.splice(crateIdx, 1);
-        s.coins += c.isGolden ? 32 : 16;
-        this._spawnParticles(s, c.x, c.y, c.isGolden ? '#facc15' : '#d97706', 16);
+        s.coins += c.isRescueCage ? 24 : c.isGolden ? 32 : 16;
+        this._spawnParticles(
+          s,
+          c.x,
+          c.y,
+          c.isRescueCage ? '#4ade80' : c.isGolden ? '#facc15' : '#d97706',
+          16
+        );
 
-        if (c.isGolden && c.rewardHero) {
+        if (c.isRescueCage && c.rescueNpcId) {
+          soundFX.playChestUnlock();
+          const npcId = c.rescueNpcId;
+          const npcCfg = NPCS[npcId];
+          const alreadyOwned =
+            (this.save.unlockedNpcs || []).includes(npcId) ||
+            s.rescuedNpcs.includes(npcId);
+          if (!alreadyOwned) {
+            s.rescuedNpcs.push(npcId);
+            s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + 60);
+            this._addFloatingText(
+              s,
+              c.x,
+              c.y,
+              `成功解救 ${(npcCfg && npcCfg.name) || 'NPC'}！`,
+              '#4ade80',
+              1.35
+            );
+          } else {
+            const shardGain = this.stage.isMajorBoss ? 3 : 2;
+            s.npcShardDrops[npcId] = (s.npcShardDrops[npcId] || 0) + shardGain;
+            this._addFloatingText(
+              s,
+              c.x,
+              c.y,
+              `${(npcCfg && npcCfg.name) || 'NPC'} 碎片 +${shardGain}！`,
+              '#38bdf8',
+              1.25
+            );
+          }
+        } else if (c.isGolden && c.rewardHero) {
           soundFX.playChestUnlock();
           if (!s.squad.includes(c.rewardHero) && s.squad.length < 4) {
             s.squad = [...s.squad, c.rewardHero];
@@ -1206,6 +1251,47 @@ class BattleArena {
           rewardHero: shouldDropHero ? rewardHero : undefined,
           rewardType: shouldDropHero ? 'hero' : chosen.type,
           badgeLabel: shouldDropHero ? ((HEROES[rewardHero] && HEROES[rewardHero].name) || rewardHero) : chosen.label,
+        });
+      }
+    }
+
+    // Spawn NPC Rescue Cages in normal stages
+    if (this.mode === 'normal' && !s.bossSpawned) {
+      const maxRescueThisStage = this.stage.isMajorBoss || this.stage.globalStage >= 3 ? 2 : 1;
+      const triggerPct = s.rescueSpawnedCount === 0 ? 0.34 : 0.66;
+      if (s.rescueSpawnedCount < maxRescueThisStage && progress >= triggerPct) {
+        const lane = !isLaneTopBusy(0) ? 0 : !isLaneTopBusy(1) ? 1 : (Math.random() < 0.5 ? 0 : 1);
+        const center = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+        const knownOwned = [
+          ...(this.save.unlockedNpcs || []),
+          ...s.rescuedNpcs,
+        ];
+        const pickedNpc = pickStageRescueNpc(
+          this.stage.globalStage,
+          knownOwned,
+          s.spawnedRescueNpcs
+        );
+        const npcCfg = NPCS[pickedNpc];
+        const isOwned = knownOwned.includes(pickedNpc);
+        const cageHp = Math.round((240 + progress * 240) * this.stage.crateHpMult);
+        s.rescueSpawnedCount += 1;
+        s.spawnedRescueNpcs.push(pickedNpc);
+        s.crates.push({
+          id: s.nextId++,
+          lane,
+          x: center,
+          y: -(s.topOverflow || 0) - 52,
+          w: 72,
+          h: 54,
+          hp: cageHp,
+          maxHp: cageHp,
+          speed: 24,
+          hitFlash: 0,
+          isGolden: false,
+          isRescueCage: true,
+          rescueNpcId: pickedNpc,
+          rewardType: 'npc_rescue',
+          badgeLabel: `${isOwned ? '碎片' : '解救'}·${(npcCfg && npcCfg.name) || 'NPC'}`,
         });
       }
     }

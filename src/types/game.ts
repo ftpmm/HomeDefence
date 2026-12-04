@@ -90,21 +90,6 @@ export interface StageConfig {
   rewardGems: number;
 }
 
-export interface ReinforcementLevels {
-  // Tier 1: 战车改造 (Unlocked from Stage 1)
-  chariotDamage: number;
-  chariotFireRate: number;
-  barricadeShield: number;
-  // Tier 2: 英雄潜能 (Unlocked after clearing Stage 5)
-  critChanceLv: number;
-  critDamageLv: number;
-  crateMasteryLv: number;
-  // Tier 3: 核心科技 (Unlocked after clearing Stage 10)
-  initialStreamLv: number;
-  overdriveExtendLv: number;
-  lootBonusLv: number;
-}
-
 export type ShopCurrency = 'coins' | 'gems' | 'ad';
 
 export interface DailyShopItem {
@@ -143,6 +128,48 @@ export interface CoinPack {
   dailyLimit?: number;
 }
 
+export type NpcRarity = WeaponRarity;
+
+export type NpcId =
+  | 'npc_scout'
+  | 'npc_forager'
+  | 'npc_cook'
+  | 'npc_tinker'
+  | 'npc_medic'
+  | 'npc_sentry'
+  | 'npc_diver'
+  | 'npc_pearl'
+  | 'npc_archaeologist'
+  | 'npc_guardian'
+  | 'npc_alchemist'
+  | 'npc_artisan'
+  | 'npc_oracle'
+  | 'npc_pharaoh';
+
+export interface NpcConfig {
+  id: NpcId;
+  name: string;
+  title: string;
+  rarity: NpcRarity;
+  unlockStage: number;
+  specialty: string;
+  specialtyResource: 'coins' | 'gems' | 'weaponShards' | 'stamina' | 'tickets' | 'all';
+  accentColor: string;
+  hairColor: string;
+  outfitColor: string;
+  skinColor: string;
+  accessory: 'hood' | 'leaf' | 'chef' | 'goggles' | 'cross' | 'visor' | 'snorkel' | 'pearl' | 'turban' | 'helmet' | 'witch' | 'anvil' | 'crown' | 'pharaoh';
+  description: string;
+}
+
+export interface IdleRewardBundle {
+  coins: number;
+  gems: number;
+  weaponShards: number;
+  stamina: number;
+  tickets: number;
+}
+
 export interface PlayerSaveData {
   stamina: number;
   maxStamina: number;
@@ -157,7 +184,12 @@ export interface PlayerSaveData {
   weaponShards: Partial<Record<HeroId, number>>;
   unlockedHeroes: HeroId[];
   equippedSlots: HeroId[];
-  reinforcements: ReinforcementLevels;
+  unlockedNpcs: NpcId[];
+  npcLevels: Partial<Record<NpcId, number>>;
+  npcShards: Partial<Record<NpcId, number>>;
+  idleAssignedNpcs: NpcId[];
+  idleLastClaimAt: number;
+  idleQuickUsedToday: number;
   dailyDate: string;
   dailyShopBought: Record<string, number>;
   dailyAdGemsCount: number;

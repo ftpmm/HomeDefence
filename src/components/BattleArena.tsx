@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BarChart3, Flame, Heart, Home, Pause, Play, RotateCcw } from 'lucide-react';
-import { HEROES, MAPS, STAGES } from '../data/gameData';
+import { HEROES, MAPS, NPCS, STAGES } from '../data/gameData';
 import {
   BattleModifiers,
   HeroDamageStat,
   HeroId,
+  NpcId,
   PlayerSaveData,
 } from '../types/game';
+import { pickStageRescueNpc } from '../utils/idleSystem';
+import { drawNpcCanvasIcon } from '../utils/npcCanvasIcon';
 import { soundFX } from '../utils/sound';
 import {
   getCachedHeroIcon,
@@ -16,6 +19,7 @@ import {
   SpriteKey,
 } from '../utils/spriteLoader';
 import { HeroAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
+import { NpcAvatar } from './NpcAvatar';
 
 interface BattleArenaProps {
   save: PlayerSaveData;
@@ -28,6 +32,8 @@ interface BattleArenaProps {
     gemsEarned: number;
     kills: number;
     shardDrops?: Partial<Record<HeroId, number>>;
+    rescuedNpcs?: NpcId[];
+    npcShardDrops?: Partial<Record<NpcId, number>>;
   }) => void;
   onNextStage: (nextStage: number) => void;
   onExitToLobby: () => void;
@@ -222,7 +228,9 @@ type CrateBuffType =
   | 'pierce'
   | 'crit'
   | 'spread'
-  | 'heal';
+  | 'spread'
+  | 'heal'
+  | 'npc_rescue';
 
 interface CrateEntity {
   id: number;
@@ -236,6 +244,8 @@ interface CrateEntity {
   speed: number;
   hitFlash: number;
   isGolden: boolean;
+  isRescueCage?: boolean;
+  rescueNpcId?: NpcId;
   rewardHero?: HeroId;
   rewardType: CrateBuffType;
   badgeLabel: string;
@@ -340,9 +350,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const stage = STAGES.find((s) => s.globalStage === lockedStageNum) || STAGES[0];
   const mapCfg = MAPS.find((m) => m.id === stage.mapId) || MAPS[0];
 
-  const [maxBarricadeHp] = useState(
-    () => 1000 + (save.reinforcements.barricadeShield || 0) * 250
-  );
+  const [maxBarricadeHp] = useState(1000);
   const saveRef = useRef(save);
   saveRef.current = save;
   const onFinishRef = useRef(onFinish);
@@ -379,6 +387,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     gemsEarned: number;
     kills: number;
     shardDrops?: Partial<Record<HeroId, number>>;
+    rescuedNpcs?: NpcId[];
+    npcShardDrops?: Partial<Record<NpcId, number>>;
   } | null>(null);
 
   const simRef = useRef<{
@@ -420,6 +430,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     waveTimer: number;
     bossSummonTimer: number;
     crateTimer: number;
+    rescueSpawnedCount: number;
+    spawnedRescueNpcs: NpcId[];
+    rescuedNpcs: NpcId[];
+    npcShardDrops: Partial<Record<NpcId, number>>;
     paused: boolean;
     ended: boolean;
     endingAnim: EndingAnimState | null;
@@ -430,17 +444,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const rawStart = curSave.equippedSlots[0];
     const startHero: HeroId =
       rawStart && HEROES[rawStart]?.canStarter ? rawStart : 'bullet';
-    const r = curSave.reinforcements;
     const duration = mode === 'dungeon' ? 48 : stage.durationSec;
 
     const initialModifiers: BattleModifiers = {
-      damageMult: Number((1 + r.chariotDamage * 0.08).toFixed(2)),
-      fireRateMult: Number((1 + r.chariotFireRate * 0.05).toFixed(2)),
-      extraStreams: r.initialStreamLv || 0,
+      damageMult: 1,
+      fireRateMult: 1,
+      extraStreams: 0,
       pierceCount: 0,
-      critChance: Math.min(0.75, 0.08 + r.critChanceLv * 0.03),
-      critDamageMult: Number((1.75 + r.critDamageLv * 0.15).toFixed(2)),
-      crateDamageMult: Number((1 + r.crateMasteryLv * 0.12).toFixed(2)),
+      critChance: 0.08,
+      critDamageMult: 1.75,
+      crateDamageMult: 1,
       spreadShot: false,
     };
 
@@ -483,6 +496,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       waveTimer: 0.5,
       bossSummonTimer: 4.5,
       crateTimer: 1.0,
+      rescueSpawnedCount: 0,
+      spawnedRescueNpcs: [],
+      rescuedNpcs: [],
+      npcShardDrops: {},
       paused: false,
       ended: false,
       endingAnim: null,
@@ -682,7 +699,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
       const curSave = saveRef.current;
       const luckyCatBonus = s.squad.includes('luckycat') ? 1.2 : 1;
-      const lootMult = (1 + (curSave.reinforcements.lootBonusLv || 0) * 0.1) * luckyCatBonus;
+      const lootMult = luckyCatBonus;
       const baseWinCoins = Math.round(stage.rewardCoins * (mode === 'dungeon' ? 1.6 : 1));
       const totalCoins = Math.round(
         (victory ? s.coins + baseWinCoins : Math.round(s.coins * 0.65)) * lootMult
@@ -715,6 +732,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         gemsEarned: gems,
         kills: s.kills,
         shardDrops: victory ? shardDrops : undefined,
+        rescuedNpcs: s.rescuedNpcs.length > 0 ? [...s.rescuedNpcs] : undefined,
+        npcShardDrops:
+          Object.keys(s.npcShardDrops).length > 0 ? { ...s.npcShardDrops } : undefined,
       };
       setEndResult(summary);
       onFinishRef.current(summary);
@@ -1381,10 +1401,46 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
         if (c.hp <= 0) {
           s.crates.splice(crateIdx, 1);
-          s.coins += c.isGolden ? 32 : 16;
-          spawnParticles(s, c.x, c.y, c.isGolden ? '#facc15' : '#d97706', 16);
+          s.coins += c.isRescueCage ? 24 : c.isGolden ? 32 : 16;
+          spawnParticles(
+            s,
+            c.x,
+            c.y,
+            c.isRescueCage ? '#4ade80' : c.isGolden ? '#facc15' : '#d97706',
+            16
+          );
 
-          if (c.isGolden && c.rewardHero) {
+          if (c.isRescueCage && c.rescueNpcId) {
+            soundFX.playChestUnlock();
+            const npcId = c.rescueNpcId;
+            const npcCfg = NPCS[npcId];
+            const alreadyOwned =
+              (saveRef.current.unlockedNpcs || []).includes(npcId) ||
+              s.rescuedNpcs.includes(npcId);
+            if (!alreadyOwned) {
+              s.rescuedNpcs.push(npcId);
+              s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + 60);
+              addFloatingText(
+                s,
+                c.x,
+                c.y,
+                `成功解救 ${npcCfg?.name || 'NPC'}！`,
+                '#4ade80',
+                1.35
+              );
+            } else {
+              const shardGain = stage.isMajorBoss ? 3 : 2;
+              s.npcShardDrops[npcId] = (s.npcShardDrops[npcId] || 0) + shardGain;
+              addFloatingText(
+                s,
+                c.x,
+                c.y,
+                `${npcCfg?.name || 'NPC'} 碎片 +${shardGain}！`,
+                '#38bdf8',
+                1.25
+              );
+            }
+          } else if (c.isGolden && c.rewardHero) {
             soundFX.playChestUnlock();
             if (!s.squad.includes(c.rewardHero) && s.squad.length < 4) {
               s.squad = [...s.squad, c.rewardHero];
@@ -2579,6 +2635,47 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
+      // Spawn NPC Rescue Cages in normal stages (1st at ~34%, 2nd at ~66% on Stage >= 3 / Major Boss)
+      if (mode === 'normal' && !s.bossSpawned) {
+        const maxRescueThisStage = stage.isMajorBoss || stage.globalStage >= 3 ? 2 : 1;
+        const triggerPct = s.rescueSpawnedCount === 0 ? 0.34 : 0.66;
+        if (s.rescueSpawnedCount < maxRescueThisStage && progress >= triggerPct) {
+          const lane: 0 | 1 = !isLaneTopBusy(0) ? 0 : !isLaneTopBusy(1) ? 1 : (Math.random() < 0.5 ? 0 : 1);
+          const center = lane === 0 ? leftLaneX : rightLaneX;
+          const knownOwned = [
+            ...(saveRef.current.unlockedNpcs || []),
+            ...s.rescuedNpcs,
+          ];
+          const pickedNpc = pickStageRescueNpc(
+            stage.globalStage,
+            knownOwned,
+            s.spawnedRescueNpcs
+          );
+          const npcCfg = NPCS[pickedNpc];
+          const isOwned = knownOwned.includes(pickedNpc);
+          const cageHp = Math.round((240 + progress * 240) * stage.crateHpMult);
+          s.rescueSpawnedCount += 1;
+          s.spawnedRescueNpcs.push(pickedNpc);
+          s.crates.push({
+            id: s.nextId++,
+            lane,
+            x: center,
+            y: -52,
+            w: 72,
+            h: 54,
+            hp: cageHp,
+            maxHp: cageHp,
+            speed: 24,
+            hitFlash: 0,
+            isGolden: false,
+            isRescueCage: true,
+            rescueNpcId: pickedNpc,
+            rewardType: 'npc_rescue',
+            badgeLabel: `${isOwned ? '碎片' : '解救'}·${npcCfg.name}`,
+          });
+        }
+      }
+
       // Bullets movement & special projectile hits
       const survivingBullets: BulletEntity[] = [];
       const spawnedSplitBullets: BulletEntity[] = [];
@@ -3500,7 +3597,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           ctx.ellipse(c.x, chestY + drawH * 0.36, drawW * 0.42, 10, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          if (c.isGolden) {
+          if (c.isRescueCage) {
+            const haloAlpha = 0.28 + Math.sin(now * 0.008 + c.id) * 0.1;
+            const haloGrad = ctx.createRadialGradient(c.x, chestY, 12, c.x, chestY, 56);
+            haloGrad.addColorStop(0, `rgba(74, 222, 128, ${haloAlpha})`);
+            haloGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+            ctx.fillStyle = haloGrad;
+            ctx.beginPath();
+            ctx.arc(c.x, chestY, 56, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (c.isGolden) {
             const haloAlpha = 0.28 + Math.sin(now * 0.007 + c.id) * 0.1;
             const haloGrad = ctx.createRadialGradient(c.x, chestY, 12, c.x, chestY, 58);
             haloGrad.addColorStop(0, `rgba(253, 224, 71, ${haloAlpha})`);
@@ -3665,11 +3771,84 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       for (const item of depthItems) {
         if (item.kind === 'crate') {
           const c = item.crate;
+          const chestY = c.y + 4;
           ctx.save();
+          if (c.isRescueCage && c.rescueNpcId) {
+            // Render Steel Rescue Cage + Cute Q-Chibi NPC Inside
+            ctx.save();
+            ctx.translate(c.x, chestY);
+            if (c.hitFlash > 0) {
+              ctx.scale(1 + c.hitFlash * 0.06, 1 - c.hitFlash * 0.05);
+            }
+            ctx.fillStyle = c.hitFlash > 0 ? '#1e293b' : '#0f172a';
+            ctx.strokeStyle = c.hitFlash > 0 ? '#bbf7d0' : '#4ade80';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(-34, -27, 68, 54, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            const bob = Math.sin(now * 0.009 + c.id) * 2.2;
+            drawNpcCanvasIcon(ctx, c.rescueNpcId, 0, 1 + bob, 44);
+
+            // Prison bars over portrait
+            ctx.strokeStyle = 'rgba(203, 213, 225, 0.85)';
+            ctx.lineWidth = 2.6;
+            [-18, 0, 18].forEach((bx) => {
+              ctx.beginPath();
+              ctx.moveTo(bx, -25);
+              ctx.lineTo(bx, 25);
+              ctx.stroke();
+            });
+            ctx.restore();
+
+            // Top Rescue Tag
+            const tagW = 80;
+            const tagY = chestY - 38;
+            ctx.fillStyle = '#052e16';
+            ctx.strokeStyle = '#4ade80';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(c.x - tagW / 2, tagY - 10, tagW, 20, 7);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#86efac';
+            ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(c.badgeLabel, c.x, tagY + 0.5);
+
+            const hpStr = `${Math.max(0, Math.ceil(c.hp))}`;
+            ctx.font = '800 18px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#0f172a';
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeText(hpStr, c.x, chestY + 15);
+            ctx.fillText(hpStr, c.x, chestY + 15);
+
+            const barW = 54;
+            const barX = c.x - barW / 2;
+            const barY = chestY + 28;
+            const hpRatio = Math.max(0, Math.min(1, c.hp / Math.max(1, c.maxHp)));
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(barX, barY, barW, 6, 3);
+            ctx.fill();
+            ctx.fillStyle = '#4ade80';
+            if (hpRatio > 0) {
+              ctx.beginPath();
+              ctx.roundRect(barX + 1, barY + 1, (barW - 2) * hpRatio, 4, 2);
+              ctx.fill();
+            }
+            ctx.restore();
+            continue;
+          }
+
           const chestSprite = getCachedSprite(c.isGolden ? 'chest_gold' : 'chest_wood');
           const drawW = c.isGolden ? 78 : 74;
           const drawH = c.isGolden ? 76 : 72;
-          const chestY = c.y + 4;
 
           ctx.save();
           ctx.translate(c.x, chestY);
@@ -5472,6 +5651,56 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </div>
                 </div>
               )}
+
+            {((endResult.rescuedNpcs && endResult.rescuedNpcs.length > 0) ||
+              (endResult.npcShardDrops && Object.keys(endResult.npcShardDrops).length > 0)) && (
+              <div className="p-2.5 rounded-xl bg-emerald-950/55 border border-emerald-400/45 text-left">
+                <div className="text-[11px] font-bold text-emerald-300 mb-2">
+                  战场营救 NPC 与碎片
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(endResult.rescuedNpcs || []).map((npcId) => {
+                    const npc = NPCS[npcId];
+                    return (
+                      <div
+                        key={`rescue-${npcId}`}
+                        className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900/90 border border-emerald-400/60"
+                      >
+                        <NpcAvatar npcId={npcId} size={30} />
+                        <div className="leading-tight">
+                          <div className="text-[11px] font-extrabold text-emerald-300">
+                            {npc?.name || npcId}
+                          </div>
+                          <div className="text-[10px] font-bold text-amber-300">新解救</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {endResult.npcShardDrops &&
+                    (Object.entries(endResult.npcShardDrops) as [NpcId, number][]).map(
+                      ([npcId, amt]) => {
+                        const npc = NPCS[npcId];
+                        return (
+                          <div
+                            key={`nshard-${npcId}`}
+                            className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900/90 border border-cyan-400/55"
+                          >
+                            <NpcAvatar npcId={npcId} size={30} />
+                            <div className="leading-tight">
+                              <div className="text-[11px] font-extrabold text-white">
+                                {npc?.name || npcId}
+                              </div>
+                              <div className="text-[10px] font-num font-bold text-cyan-300">
+                                碎片 ×{amt}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
+                    )}
+                </div>
+              </div>
+            )}
 
             <div className="pt-2 flex gap-2">
               {endResult.victory && mode === 'normal' && stage.globalStage < 30 ? (

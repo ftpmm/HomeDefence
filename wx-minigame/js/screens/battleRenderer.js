@@ -1,4 +1,4 @@
-const { HEROES } = require('../data/gameData');
+const { HEROES, NPCS } = require('../data/gameData');
 const { soundFX } = require('../utils/sound');
 const {
   getDarkSprite,
@@ -13,6 +13,7 @@ const {
   draw3DButton,
   drawCoverImage,
   drawHeroIcon,
+  drawNpcIcon,
   drawOutlinedText,
   drawResourceIcon,
   drawShardIcon,
@@ -132,7 +133,16 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.ellipse(c.x, chestY + drawH * 0.36, drawW * 0.42, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (c.isGolden) {
+      if (c.isRescueCage) {
+        const haloAlpha = 0.28 + Math.sin(simNowMs * 0.008 + c.id) * 0.1;
+        const haloGrad = ctx.createRadialGradient(c.x, chestY, 12, c.x, chestY, 56);
+        haloGrad.addColorStop(0, `rgba(74, 222, 128, ${haloAlpha})`);
+        haloGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        ctx.fillStyle = haloGrad;
+        ctx.beginPath();
+        ctx.arc(c.x, chestY, 56, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (c.isGolden) {
         const haloAlpha = 0.28 + Math.sin(simNowMs * 0.007 + c.id) * 0.1;
         const haloGrad = ctx.createRadialGradient(c.x, chestY, 12, c.x, chestY, 58);
         haloGrad.addColorStop(0, `rgba(253, 224, 71, ${haloAlpha})`);
@@ -298,10 +308,78 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     if (item.kind === 'crate') {
       const c = item.crate;
       ctx.save();
+      const chestY = c.y + 4;
+      if (c.isRescueCage && c.rescueNpcId) {
+        ctx.save();
+        ctx.translate(c.x, chestY);
+        if (c.hitFlash > 0) {
+          ctx.scale(1 + c.hitFlash * 0.06, 1 - c.hitFlash * 0.05);
+        }
+        ctx.fillStyle = c.hitFlash > 0 ? '#1e293b' : '#0f172a';
+        ctx.strokeStyle = c.hitFlash > 0 ? '#bbf7d0' : '#4ade80';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-34, -27, 68, 54, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        const bob = Math.sin(simNowMs * 0.009 + c.id) * 2.2;
+        drawNpcIcon(ctx, c.rescueNpcId, 0, 1 + bob, 44);
+
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.85)';
+        ctx.lineWidth = 2.6;
+        [-18, 0, 18].forEach((bx) => {
+          ctx.beginPath();
+          ctx.moveTo(bx, -25);
+          ctx.lineTo(bx, 25);
+          ctx.stroke();
+        });
+        ctx.restore();
+
+        const tagW = 80;
+        const tagY = chestY - 38;
+        ctx.fillStyle = '#052e16';
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(c.x - tagW / 2, tagY - 10, tagW, 20, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#86efac';
+        ctx.font = `800 10px ${FONT_STACK}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(c.badgeLabel, c.x, tagY + 0.5);
+
+        const hpStr = `${Math.max(0, Math.ceil(c.hp))}`;
+        drawOutlinedText(ctx, hpStr, c.x, chestY + 15, {
+          font: `800 18px ${FONT_NUM}`,
+          fill: '#ffffff',
+          stroke: '#0f172a',
+          lineWidth: 5,
+        });
+
+        const barW = 54;
+        const barX = c.x - barW / 2;
+        const barY = chestY + 28;
+        const hpRatio = Math.max(0, Math.min(1, c.hp / Math.max(1, c.maxHp)));
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, 6, 3);
+        ctx.fill();
+        ctx.fillStyle = '#4ade80';
+        if (hpRatio > 0) {
+          ctx.beginPath();
+          ctx.roundRect(barX + 1, barY + 1, (barW - 2) * hpRatio, 4, 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
+
       const spriteKey = c.isGolden ? 'chest_gold' : 'chest_wood';
       const drawW = c.isGolden ? 78 : 74;
       const drawH = c.isGolden ? 76 : 72;
-      const chestY = c.y + 4;
 
       ctx.save();
       ctx.translate(c.x, chestY);
@@ -2066,8 +2144,12 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     const shardEntries = res.victory && res.shardDrops ? Object.entries(res.shardDrops).filter(([, v]) => v > 0) : [];
     const shardRows = shardEntries.length > 0 ? Math.ceil(shardEntries.length / 4) : 0;
     const shardBoxH = shardEntries.length > 0 ? 44 + shardRows * 58 : 0;
+    const rescueList = res.rescuedNpcs || [];
+    const npcShardEntries = res.npcShardDrops ? Object.entries(res.npcShardDrops).filter(([, v]) => v > 0) : [];
+    const npcBoxCount = rescueList.length + npcShardEntries.length;
+    const npcBoxH = npcBoxCount > 0 ? 64 : 0;
     const mw = 326;
-    const mh = Math.min(H - 40, 274 + stats.length * 22 + (shardBoxH > 0 ? shardBoxH + 10 : 0));
+    const mh = Math.min(H - 34, 274 + stats.length * 22 + (shardBoxH > 0 ? shardBoxH + 10 : 0) + (npcBoxH > 0 ? npcBoxH + 10 : 0));
     const mx = (W - mw) / 2;
     const my = (H - mh) / 2;
 
@@ -2176,6 +2258,63 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
           lineWidth: 3,
           align: 'right',
         });
+      });
+      curY += shardBoxH + 10;
+    }
+
+    // Rescued NPCs & NPC Shards
+    if (npcBoxCount > 0) {
+      ctx.fillStyle = 'rgba(6, 78, 59, 0.45)';
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.48)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(mx + 18, curY, mw - 36, npcBoxH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = `700 11px ${FONT_STACK}`;
+      ctx.fillStyle = '#6ee7b7';
+      ctx.textAlign = 'left';
+      ctx.fillText('战场营救 NPC 与碎片', mx + 28, curY + 16);
+
+      let nx = mx + 26;
+      rescueList.forEach((npcId) => {
+        if (nx + 90 > mx + mw - 20) return;
+        const npc = NPCS[npcId];
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(nx, curY + 26, 86, 30, 8);
+        ctx.fill();
+        ctx.stroke();
+        drawNpcIcon(ctx, npcId, nx + 16, curY + 41, 24);
+        ctx.font = `800 10px ${FONT_STACK}`;
+        ctx.fillStyle = '#6ee7b7';
+        ctx.textAlign = 'left';
+        ctx.fillText((npc && npc.name) || npcId, nx + 32, curY + 35);
+        ctx.fillStyle = '#fcd34d';
+        ctx.fillText('新解救', nx + 32, curY + 48);
+        nx += 92;
+      });
+      npcShardEntries.forEach(([npcId, amt]) => {
+        if (nx + 90 > mx + mw - 20) return;
+        const npc = NPCS[npcId];
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(nx, curY + 26, 86, 30, 8);
+        ctx.fill();
+        ctx.stroke();
+        drawNpcIcon(ctx, npcId, nx + 16, curY + 41, 24);
+        ctx.font = `800 10px ${FONT_STACK}`;
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.fillText((npc && npc.name) || npcId, nx + 32, curY + 35);
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillText(`碎片 ×${amt}`, nx + 32, curY + 48);
+        nx += 92;
       });
     }
 
