@@ -1,0 +1,36 @@
+{
+  "description": "家园防御战 - 微信小游戏 1:1 复刻版",
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "file",
+        "value": "README.md"
+      }
+    ]
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": false,
+    "minified": true,
+    "newFeature": true,
+    "coverView": true,
+    "nodeModules": false,
+    "autoAudits": false,
+    "showShadowRootInWxmlPanel": false,
+    "compileHotReLoad": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    },
+    "useIsolateContext": true,
+    "useCompilerModule": true
+  },
+  "compileType": "game",
+  "libVersion": "3.6.5",
+  "appid": "touristappid",
+  "projectname": "home-defence-wx",
+  "condition": {}
+}

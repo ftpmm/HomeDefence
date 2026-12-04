@@ -12,6 +12,7 @@ import {
   HelpCircle,
   Info,
   Lock,
+  Music,
   PlayCircle,
   Plus,
   RotateCcw,
@@ -2436,6 +2437,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       onClick={() => {
                         const next = !save.soundEnabled;
                         soundFX.enabled = next;
+                        if (next) soundFX.playClick();
                         onUpdateSave((prev) => ({ ...prev, soundEnabled: next }));
                       }}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
@@ -2445,6 +2447,32 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       }`}
                     >
                       {save.soundEnabled ? '开启' : '关闭'}
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80">
+                    <div className="flex items-center gap-2.5">
+                      <Music
+                        className={`w-5 h-5 ${
+                          save.musicEnabled !== false ? 'text-emerald-400' : 'text-slate-400'
+                        }`}
+                      />
+                      <span className="text-sm font-bold">背景音乐</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !(save.musicEnabled !== false);
+                        soundFX.setMusicEnabled(next);
+                        soundFX.playClick();
+                        onUpdateSave((prev) => ({ ...prev, musicEnabled: next }));
+                      }}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
+                        save.musicEnabled !== false
+                          ? 'bg-emerald-500 text-slate-950 shadow-[0_2px_0_#065f46]'
+                          : 'bg-slate-700 text-slate-300'
+                      }`}
+                    >
+                      {save.musicEnabled !== false ? '开启' : '关闭'}
                     </button>
                   </div>
                   <button

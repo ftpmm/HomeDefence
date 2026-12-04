@@ -1,0 +1,533 @@
+const {
+  DEFAULT_SAVE,
+  HEROES,
+  HERO_ORDER,
+  MAPS,
+  STAGES,
+  getWeaponShardsRequired,
+} = require('./js/data/gameData');
+const {
+  computeViewport,
+  ensureRoundRectPolyfill,
+  getStorage,
+  removeStorage,
+  setStorage,
+} = require('./js/utils/adapter');
+const { soundFX } = require('./js/utils/sound');
+const { preloadCoreAssets } = require('./js/utils/spriteLoader');
+const { makeHitRegistry } = require('./js/utils/canvasUi');
+const { SplashScreen } = require('./js/screens/splashScreen');
+const { LoadingScreen } = require('./js/screens/loadingScreen');
+const { LobbyScreen } = require('./js/screens/lobbyScreen');
+const { BattleArena } = require('./js/screens/battleArena');
+
+const SAVE_KEY = 'home_defense_save_v2';
+
+function cloneObj(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function sanitizeHeroId(id) {
+  return id && Object.prototype.hasOwnProperty.call(HEROES, id) ? id : null;
+}
+
+function normalizeEquippedSlots(slots, unlockedHeroes) {
+  const unique = [];
+  (slots || []).forEach((id) => {
+    if (HEROES[id] && unlockedHeroes.includes(id) && !unique.includes(id)) {
+      unique.push(id);
+    }
+  });
+  if (unique.length === 0 || !(HEROES[unique[0]] && HEROES[unique[0]].canStarter)) {
+    const starterIdx = unique.findIndex((id) => HEROES[id] && HEROES[id].canStarter);
+    if (starterIdx > 0) {
+      const starter = unique.splice(starterIdx, 1)[0];
+      unique.unshift(starter);
+    } else if (starterIdx === -1) {
+      const fallbackStarter =
+        unlockedHeroes.find((id) => HEROES[id] && HEROES[id].canStarter) || 'bullet';
+      unique.unshift(fallbackStarter);
+    }
+  }
+  return unique.slice(0, 4);
+}
+
+function applyShardUnlocks(save) {
+  const unlockReq = getWeaponShardsRequired(1);
+  let changed = false;
+  const unlockedHeroes = [...(save.unlockedHeroes || [])];
+  const heroLevels = { ...(save.heroLevels || {}) };
+  const weaponShards = { ...(save.weaponShards || {}) };
+  const maxCleared =
+    save.clearedStages && save.clearedStages.length > 0
+      ? Math.max(...save.clearedStages)
+      : 0;
+
+  HERO_ORDER.forEach((heroId) => {
+    if (!unlockedHeroes.includes(heroId)) {
+      const cfg = HEROES[heroId];
+      const stageReached =
+        cfg &&
+        typeof cfg.unlockStage === 'number' &&
+        (save.clearedStages.includes(cfg.unlockStage) || maxCleared >= cfg.unlockStage);
+      const shards = weaponShards[heroId] || 0;
+      if (stageReached) {
+        unlockedHeroes.push(heroId);
+        heroLevels[heroId] = heroLevels[heroId] || 1;
+        changed = true;
+      } else if (shards >= unlockReq) {
+        unlockedHeroes.push(heroId);
+        heroLevels[heroId] = heroLevels[heroId] || 1;
+        weaponShards[heroId] = shards - unlockReq;
+        changed = true;
+      }
+    }
+  });
+
+  const normalizedSlots = normalizeEquippedSlots(save.equippedSlots, unlockedHeroes);
+  const slotsChanged =
+    normalizedSlots.length !== (save.equippedSlots || []).length ||
+    normalizedSlots.some((id, idx) => save.equippedSlots[idx] !== id);
+
+  if (!changed && !slotsChanged) return save;
+  return {
+    ...save,
+    unlockedHeroes,
+    heroLevels,
+    weaponShards,
+    equippedSlots: slotsChanged ? normalizedSlots : save.equippedSlots,
+  };
+}
+
+function loadSaveData() {
+  try {
+    const raw = getStorage(SAVE_KEY);
+    if (!raw) return applyShardUnlocks(cloneObj(DEFAULT_SAVE));
+    const parsed = JSON.parse(raw);
+
+    const heroLevels = { ...DEFAULT_SAVE.heroLevels };
+    Object.entries(parsed.heroLevels || {}).forEach(([k, v]) => {
+      const mapped = sanitizeHeroId(k);
+      if (mapped && typeof v === 'number' && v > 0) {
+        heroLevels[mapped] = Math.max(heroLevels[mapped] || 1, v);
+      }
+    });
+
+    const weaponShards = { ...DEFAULT_SAVE.weaponShards };
+    Object.entries(parsed.weaponShards || {}).forEach(([k, v]) => {
+      const mapped = sanitizeHeroId(k);
+      if (mapped && typeof v === 'number' && v >= 0) {
+        weaponShards[mapped] = v;
+      }
+    });
+
+    const unlockedList = Array.isArray(parsed.unlockedHeroes)
+      ? parsed.unlockedHeroes.map((id) => sanitizeHeroId(String(id))).filter(Boolean)
+      : DEFAULT_SAVE.unlockedHeroes;
+    const unlockedHeroes = Array.from(
+      new Set([...DEFAULT_SAVE.unlockedHeroes, ...unlockedList])
+    );
+
+    const equippedList = Array.isArray(parsed.equippedSlots)
+      ? parsed.equippedSlots
+          .map((id) => sanitizeHeroId(String(id)))
+          .filter((id) => id && unlockedHeroes.includes(id))
+      : DEFAULT_SAVE.equippedSlots;
+    const equippedSlots = normalizeEquippedSlots(equippedList, unlockedHeroes);
+
+    return applyShardUnlocks({
+      ...cloneObj(DEFAULT_SAVE),
+      ...parsed,
+      heroLevels,
+      weaponShards,
+      unlockedHeroes,
+      equippedSlots,
+      reinforcements: {
+        ...DEFAULT_SAVE.reinforcements,
+        ...(parsed.reinforcements || {}),
+      },
+      claimedMapMilestones: {
+        ...DEFAULT_SAVE.claimedMapMilestones,
+        ...(parsed.claimedMapMilestones || {}),
+      },
+      dailyShopBought: parsed.dailyShopBought || {},
+      firstRechargeClaimed: parsed.firstRechargeClaimed || {},
+    });
+  } catch (e) {
+    return applyShardUnlocks(cloneObj(DEFAULT_SAVE));
+  }
+}
+
+// Create main canvas
+const canvas =
+  typeof wx !== 'undefined' && wx.createCanvas
+    ? wx.createCanvas()
+    : document.createElement('canvas');
+const ctx = canvas.getContext('2d');
+ensureRoundRectPolyfill(ctx);
+
+let viewport = computeViewport();
+function applyCanvasSize() {
+  viewport = computeViewport();
+  canvas.width = Math.max(1, Math.round(viewport.screenW * viewport.dpr));
+  canvas.height = Math.max(1, Math.round(viewport.screenH * viewport.dpr));
+  if (canvas.style) {
+    canvas.style.width = `${viewport.screenW}px`;
+    canvas.style.height = `${viewport.screenH}px`;
+  }
+  if (screenState === 'BATTLE' && activeScreen && activeScreen.setViewport) {
+    activeScreen.setViewport(viewport.logicalW, viewport.logicalH);
+  }
+}
+applyCanvasSize();
+
+// Persistent state & screen router
+let save = loadSaveData();
+soundFX.enabled = save.soundEnabled !== false;
+soundFX.setMusicEnabled(save.musicEnabled !== false);
+preloadCoreAssets();
+
+let screenState = 'SPLASH';
+let loadingTarget = 'LOBBY';
+let battleMode = 'normal';
+let activeScreen = null;
+const hits = makeHitRegistry();
+
+function persistSave(nextSave) {
+  save = applyShardUnlocks(nextSave);
+  soundFX.enabled = save.soundEnabled !== false;
+  soundFX.setMusicEnabled(save.musicEnabled !== false);
+  try {
+    setStorage(SAVE_KEY, JSON.stringify(save));
+  } catch (e) {
+    // ignore storage errors
+  }
+  if (screenState === 'LOBBY' && activeScreen && activeScreen.setSave) {
+    activeScreen.setSave(save);
+  }
+}
+
+function updateSave(updater) {
+  const next = updater(save);
+  persistSave(next);
+}
+
+function resetSave() {
+  removeStorage(SAVE_KEY);
+  persistSave(cloneObj(DEFAULT_SAVE));
+}
+
+function enterScreen(nextState) {
+  screenState = nextState;
+  hits.clear();
+
+  if (nextState === 'SPLASH') {
+    soundFX.setBgmDucked(false);
+    soundFX.playBgm('lobby');
+    activeScreen = new SplashScreen(() => {
+      loadingTarget = 'LOBBY';
+      enterScreen('LOADING');
+    });
+    return;
+  }
+
+  if (nextState === 'LOADING') {
+    soundFX.setBgmDucked(false);
+    soundFX.playBgm(loadingTarget === 'BATTLE' ? 'battle' : 'lobby');
+    const targetStage = STAGES.find((s) => s.globalStage === save.selectedStage) || STAGES[0];
+    const targetMap = MAPS.find((m) => m.id === targetStage.mapId) || MAPS[0];
+    activeScreen = new LoadingScreen({
+      label:
+        loadingTarget === 'BATTLE'
+          ? `正在部署第 ${save.selectedStage} 关战车与怪潮`
+          : '正在进入家园防御主界面',
+      durationMs: loadingTarget === 'BATTLE' ? 950 : 1100,
+      preloadUrls: [loadingTarget === 'BATTLE' ? targetMap.battleBg : targetMap.lobbyBg],
+      biomeType: loadingTarget === 'BATTLE' ? targetMap.bossType : undefined,
+      onComplete: () => {
+        enterScreen(loadingTarget);
+      },
+    });
+    return;
+  }
+
+  if (nextState === 'LOBBY') {
+    soundFX.setBgmDucked(false);
+    soundFX.playBgm('lobby');
+    activeScreen = new LobbyScreen(
+      save,
+      updateSave,
+      (mode) => {
+        battleMode = mode || 'normal';
+        loadingTarget = 'BATTLE';
+        enterScreen('LOADING');
+      },
+      resetSave
+    );
+    return;
+  }
+
+  if (nextState === 'BATTLE') {
+    soundFX.setBgmDucked(false);
+    soundFX.playBgm('battle');
+    activeScreen = new BattleArena(
+      save,
+      battleMode,
+      (result) => {
+        updateSave((prev) => {
+          const cleared =
+            result.victory && !prev.clearedStages.includes(result.globalStage)
+              ? [...prev.clearedStages, result.globalStage]
+              : prev.clearedStages;
+          const nextUnlock = result.victory
+            ? Math.min(30, Math.max(prev.maxUnlockedStage, result.globalStage + 1))
+            : prev.maxUnlockedStage;
+          const nextSelected =
+            result.victory && battleMode === 'normal'
+              ? Math.min(30, result.globalStage + 1)
+              : prev.selectedStage;
+
+          const nextShards = { ...(prev.weaponShards || {}) };
+          if (result.shardDrops) {
+            Object.entries(result.shardDrops).forEach(([id, amt]) => {
+              if (amt > 0) {
+                nextShards[id] = (nextShards[id] || 0) + amt;
+              }
+            });
+          }
+
+          return {
+            ...prev,
+            coins: prev.coins + result.coinsEarned,
+            gems: prev.gems + result.gemsEarned,
+            totalKills: prev.totalKills + result.kills,
+            clearedStages: cleared,
+            maxUnlockedStage: nextUnlock,
+            selectedStage: nextSelected,
+            weaponShards: nextShards,
+          };
+        });
+      },
+      (nextStageNum) => {
+        const clampedStage = Math.min(30, Math.max(1, nextStageNum));
+        updateSave((prev) => ({
+          ...prev,
+          selectedStage: clampedStage,
+          maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage),
+          stamina: Math.max(0, prev.stamina - 3),
+        }));
+        battleMode = 'normal';
+        loadingTarget = 'BATTLE';
+        enterScreen('LOADING');
+      },
+      () => {
+        enterScreen('LOBBY');
+      }
+    );
+    if (activeScreen && activeScreen.setViewport) {
+      activeScreen.setViewport(viewport.logicalW, viewport.logicalH);
+    }
+  }
+}
+
+enterScreen('SPLASH');
+
+// Touch / Pointer handling
+const touchState = {
+  active: false,
+  startX: 0,
+  startY: 0,
+  lastX: 0,
+  lastY: 0,
+  moved: false,
+  scrollTarget: null,
+  scrollStartOffset: 0,
+  draggingBattle: false,
+};
+
+function toLogical(clientX, clientY) {
+  return {
+    x: (clientX - viewport.offsetX) / viewport.scale,
+    y: (clientY - viewport.offsetY) / viewport.scale,
+  };
+}
+
+function onPointerDown(clientX, clientY) {
+  soundFX.unlock();
+  const pt = toLogical(clientX, clientY);
+  touchState.active = true;
+  touchState.startX = pt.x;
+  touchState.startY = pt.y;
+  touchState.lastX = pt.x;
+  touchState.lastY = pt.y;
+  touchState.moved = false;
+  touchState.scrollTarget = hits.findScroll(pt.x, pt.y);
+  touchState.scrollStartOffset = touchState.scrollTarget
+    ? touchState.scrollTarget.state.offset
+    : 0;
+
+  if (
+    screenState === 'BATTLE' &&
+    activeScreen &&
+    !activeScreen.paused &&
+    !activeScreen.endResult
+  ) {
+    const hitBtn = hits.hitTest(pt.x, pt.y);
+    if (!hitBtn) {
+      touchState.draggingBattle = true;
+      activeScreen.handlePointerX(pt.x, viewport.logicalW, viewport.logicalH);
+    } else {
+      touchState.draggingBattle = false;
+    }
+  } else {
+    touchState.draggingBattle = false;
+  }
+}
+
+function onPointerMove(clientX, clientY) {
+  if (!touchState.active) return;
+  const pt = toLogical(clientX, clientY);
+  touchState.lastX = pt.x;
+  touchState.lastY = pt.y;
+  const dist = Math.hypot(pt.x - touchState.startX, pt.y - touchState.startY);
+  if (dist > 6) touchState.moved = true;
+
+  if (touchState.draggingBattle && screenState === 'BATTLE' && activeScreen) {
+    activeScreen.handlePointerX(pt.x, viewport.logicalW, viewport.logicalH);
+    return;
+  }
+
+  if (touchState.scrollTarget && Math.abs(pt.y - touchState.startY) > 6) {
+    const sc = touchState.scrollTarget;
+    const dy = pt.y - touchState.startY;
+    sc.state.offset = Math.max(
+      0,
+      Math.min(sc.state.maxScroll || 0, touchState.scrollStartOffset - dy)
+    );
+  }
+}
+
+function onPointerUp(clientX, clientY) {
+  if (!touchState.active) return;
+  const pt = toLogical(clientX, clientY);
+  const wasTap = !touchState.moved && Math.hypot(pt.x - touchState.startX, pt.y - touchState.startY) <= 10;
+
+  touchState.active = false;
+  touchState.draggingBattle = false;
+  touchState.scrollTarget = null;
+
+  if (wasTap) {
+    const hit = hits.hitTest(pt.x, pt.y);
+    if (hit && hit.onTap) {
+      hit.onTap();
+    }
+  }
+}
+
+if (typeof wx !== 'undefined' && wx.onTouchStart) {
+  wx.onTouchStart((e) => {
+    const t = e.touches && e.touches[0];
+    if (t) onPointerDown(t.clientX, t.clientY);
+  });
+  wx.onTouchMove((e) => {
+    const t = e.touches && e.touches[0];
+    if (t) onPointerMove(t.clientX, t.clientY);
+  });
+  wx.onTouchEnd((e) => {
+    const t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
+    if (t) onPointerUp(t.clientX, t.clientY);
+  });
+  wx.onTouchCancel(() => {
+    touchState.active = false;
+    touchState.draggingBattle = false;
+    touchState.scrollTarget = null;
+  });
+
+  if (wx.onHide) {
+    wx.onHide(() => {
+      soundFX.handleAppHide();
+      if (screenState === 'BATTLE' && activeScreen && !activeScreen.endResult) {
+        activeScreen.setPaused(true);
+      }
+    });
+  }
+  if (wx.onShow) {
+    wx.onShow(() => {
+      soundFX.handleAppShow();
+    });
+  }
+  if (wx.onAudioInterruptionBegin) {
+    wx.onAudioInterruptionBegin(() => {
+      soundFX.handleAppHide();
+    });
+  }
+  if (wx.onAudioInterruptionEnd) {
+    wx.onAudioInterruptionEnd(() => {
+      soundFX.handleAppShow();
+    });
+  }
+  if (wx.onWindowResize) {
+    wx.onWindowResize(() => {
+      applyCanvasSize();
+    });
+  }
+} else if (typeof window !== 'undefined') {
+  canvas.addEventListener('pointerdown', (e) => onPointerDown(e.clientX, e.clientY));
+  window.addEventListener('pointermove', (e) => onPointerMove(e.clientX, e.clientY));
+  window.addEventListener('pointerup', (e) => onPointerUp(e.clientX, e.clientY));
+  window.addEventListener('resize', applyCanvasSize);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) soundFX.handleAppHide();
+      else soundFX.handleAppShow();
+    });
+  }
+}
+
+// Main Frame Loop
+let lastTime = Date.now();
+function tick() {
+  const now = Date.now();
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+  lastTime = now;
+
+  if (activeScreen && activeScreen.update) {
+    activeScreen.update(dt);
+  }
+
+  ctx.save();
+  ctx.setTransform(viewport.dpr, 0, 0, viewport.dpr, 0, 0);
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(0, 0, viewport.screenW, viewport.screenH);
+
+  ctx.beginPath();
+  ctx.rect(viewport.offsetX, viewport.offsetY, viewport.frameW, viewport.frameH);
+  ctx.clip();
+
+  ctx.translate(viewport.offsetX, viewport.offsetY);
+  ctx.scale(viewport.scale, viewport.scale);
+
+  if (activeScreen && activeScreen.render) {
+    activeScreen.render(
+      ctx,
+      viewport.logicalW,
+      viewport.logicalH,
+      hits,
+      viewport.safeTopLogical,
+      viewport.safeBottomLogical
+    );
+  }
+  ctx.restore();
+
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(tick);
+  } else {
+    setTimeout(tick, 16);
+  }
+}
+
+if (typeof requestAnimationFrame === 'function') {
+  requestAnimationFrame(tick);
+} else {
+  setTimeout(tick, 16);
+}

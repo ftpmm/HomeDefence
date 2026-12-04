@@ -159,12 +159,38 @@ export default function App() {
 
   useEffect(() => {
     soundFX.enabled = save.soundEnabled;
+    soundFX.setMusicEnabled(save.musicEnabled !== false);
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(save));
     } catch {
       // Ignore storage quota errors
     }
   }, [save]);
+
+  useEffect(() => {
+    const targetBgm =
+      screen === 'BATTLE' || (screen === 'LOADING' && loadingTarget === 'BATTLE')
+        ? 'battle'
+        : 'lobby';
+    soundFX.setBgmDucked(false);
+    soundFX.playBgm(targetBgm);
+  }, [screen, loadingTarget]);
+
+  useEffect(() => {
+    const onUnlock = () => soundFX.unlock();
+    const onVisibility = () => {
+      if (document.hidden) soundFX.handleAppHide();
+      else soundFX.handleAppShow();
+    };
+    window.addEventListener('pointerdown', onUnlock, true);
+    window.addEventListener('keydown', onUnlock, true);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerdown', onUnlock, true);
+      window.removeEventListener('keydown', onUnlock, true);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   const handleUpdateSave = useCallback(
     (updater: (prev: PlayerSaveData) => PlayerSaveData) => {

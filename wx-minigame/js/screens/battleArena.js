@@ -1,0 +1,1704 @@
+const { HEROES, MAPS, STAGES } = require('../data/gameData');
+const { soundFX } = require('../utils/sound');
+const { getImage, preloadAsset, preloadBiomeSprites } = require('../utils/spriteLoader');
+const {
+  BARRICADE_Y,
+  DIVIDER_HALF,
+  LEFT_LANE_CENTER,
+  RIGHT_LANE_CENTER,
+  ROAD_LEFT,
+  ROAD_RIGHT,
+  VEHICLE_Y,
+  WORLD_W,
+  fireHeroWeapon,
+  updateBulletsAndEffects,
+} = require('./battleWeapons');
+const { getBattleTransform, renderBattleHud, renderBattleWorld } = require('./battleRenderer');
+
+class BattleArena {
+  constructor(save, mode, onFinish, onNextStage, onExitToLobby) {
+    this.save = save;
+    this.mode = mode || 'normal';
+    this.onFinish = onFinish;
+    this.onNextStage = onNextStage;
+    this.onExitToLobby = onExitToLobby;
+
+    this.lockedStageNum = save.selectedStage || 1;
+    this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
+    this.mapCfg = MAPS.find((m) => m.id === this.stage.mapId) || MAPS[0];
+
+    this.maxBarricadeHp = 1000 + ((save.reinforcements && save.reinforcements.barricadeShield) || 0) * 250;
+    this.bgReady = Boolean(getImage(this.mapCfg.battleBg));
+    if (!this.bgReady) {
+      preloadAsset(this.mapCfg.battleBg).then(() => {
+        this.bgReady = true;
+      });
+    }
+    preloadBiomeSprites(this.mapCfg.bossType);
+
+    this.paused = false;
+    this.showStats = false;
+    this.barricadeHp = this.maxBarricadeHp;
+    this.bossHud = null;
+    this.progressPct = 0;
+    this.coinsEarned = 0;
+    this.activeSquad = [save.equippedSlots[0] || 'bullet'];
+    this.overdriveSec = 0;
+    this.liveDps = 0;
+    this.damageStats = [];
+    this.endResult = null;
+    this.bannerNotice =
+      this.mode === 'dungeon'
+        ? `首领悬赏试炼 · ${this.stage.bossName}`
+        : `第 ${this.stage.globalStage} 关 (${this.stage.mapId}-${this.stage.stageInMap}) · ${
+            this.stage.isMajorBoss ? '大Boss决战' : '前哨突围'
+          }`;
+    this.bannerTimer = 2.4;
+
+    this.simNowMs = 0;
+    this.hudTick = 0;
+    this.viewportW = WORLD_W;
+    this.viewportH = 780;
+    this.sim = null;
+
+    this.initSimulation();
+  }
+
+  setViewport(W, H) {
+    this.viewportW = W || WORLD_W;
+    this.viewportH = H || 780;
+    if (this.sim) {
+      const tr = getBattleTransform(this.viewportW, this.viewportH);
+      this.sim.topOverflow = tr.topOverflow;
+      this.sim.bottomOverflow = tr.bottomOverflow;
+    }
+  }
+
+  togglePause() {
+    if (this.endResult) return;
+    this.paused = !this.paused;
+    if (this.sim) {
+      this.sim.paused = this.paused;
+    }
+    soundFX.setBgmDucked(this.paused);
+  }
+
+  setPaused(val) {
+    if (this.endResult) return;
+    this.paused = Boolean(val);
+    if (this.sim) {
+      this.sim.paused = this.paused;
+    }
+    soundFX.setBgmDucked(this.paused);
+  }
+
+  initSimulation() {
+    soundFX.setBgmDucked(false);
+    const curSave = this.save;
+    const rawStart = curSave.equippedSlots[0];
+    const startHero = rawStart && HEROES[rawStart] && HEROES[rawStart].canStarter ? rawStart : 'bullet';
+    const r = curSave.reinforcements || {};
+    const duration = this.mode === 'dungeon' ? 48 : this.stage.durationSec;
+
+    const initialModifiers = {
+      damageMult: Number((1 + (r.chariotDamage || 0) * 0.08).toFixed(2)),
+      fireRateMult: Number((1 + (r.chariotFireRate || 0) * 0.05).toFixed(2)),
+      extraStreams: r.initialStreamLv || 0,
+      pierceCount: 0,
+      critChance: Math.min(0.75, 0.08 + (r.critChanceLv || 0) * 0.03),
+      critDamageMult: Number((1.75 + (r.critDamageLv || 0) * 0.15).toFixed(2)),
+      crateDamageMult: Number((1 + (r.crateMasteryLv || 0) * 0.12).toFixed(2)),
+      spreadShot: false,
+    };
+
+    const s = {
+      vehicleX: WORLD_W / 2,
+      targetX: WORLD_W / 2,
+      keys: { left: false, right: false },
+      barricadeHp: this.maxBarricadeHp,
+      maxBarricadeHp: this.maxBarricadeHp,
+      elapsed: 0,
+      battleActiveSec: 0,
+      totalDuration: duration,
+      bossSpawned: false,
+      bossDefeated: false,
+      kills: 0,
+      coins: 0,
+      overdriveUntil: 0,
+      muzzleFlash: 0,
+      screenShake: 0,
+      squad: [startHero],
+      heroLastFire: {},
+      heroDamage: { [startHero]: 0 },
+      lastSampledHeroDamage: { [startHero]: 0 },
+      dpsSamples: [],
+      heroKills: { [startHero]: 0 },
+      modifiers: initialModifiers,
+      bullets: [],
+      cudgels: [],
+      tornados: [],
+      beams: [],
+      puddles: [],
+      slashes: [],
+      lightningArcs: [],
+      judgements: [],
+      enemies: [],
+      crates: [],
+      particles: [],
+      floaters: [],
+      nextId: 1,
+      waveTimer: 0.5,
+      bossSummonTimer: 4.5,
+      crateTimer: 1.0,
+      paused: false,
+      ended: false,
+      endingAnim: null,
+      topOverflow: getBattleTransform(this.viewportW, this.viewportH).topOverflow,
+      bottomOverflow: getBattleTransform(this.viewportW, this.viewportH).bottomOverflow,
+    };
+
+    const openRows = this.stage.globalStage <= 2 ? 2 : 3;
+    for (let row = 0; row < openRows; row++) {
+      for (let col = 0; col < 3; col++) {
+        const species = row === 0 && col !== 1 ? 'agile' : 'primary';
+        const hpVal = Math.round((species === 'agile' ? 38 : 44) * this.stage.mobHpMult);
+        s.enemies.push({
+          id: s.nextId++,
+          kind: 'puffer',
+          species,
+          lane: 0,
+          x: LEFT_LANE_CENTER + (col - 1) * 42,
+          y: 36 + row * 40,
+          radius: 17,
+          hp: hpVal,
+          maxHp: hpVal,
+          speed: (species === 'agile' ? 42 : 36) * this.stage.mobSpeedMult,
+          hitFlash: 0,
+          wobbleOffset: row * 0.7 + col * 0.5,
+          coinValue: 4,
+          age: 0,
+          nextActionAt: 0,
+          vx: 0,
+          stepDustTimer: 0.25 + (row + col) * 0.14,
+        });
+      }
+    }
+
+    const recruitCandidate = curSave.equippedSlots.find((id) => id !== startHero) || 'wukong';
+
+    s.crates.push({
+      id: s.nextId++,
+      lane: 1,
+      x: RIGHT_LANE_CENTER,
+      y: 255,
+      w: 68,
+      h: 46,
+      hp: Math.round(160 * this.stage.crateHpMult),
+      maxHp: Math.round(160 * this.stage.crateHpMult),
+      speed: 24,
+      hitFlash: 0,
+      isGolden: false,
+      rewardType: 'stream',
+      badgeLabel: '弹道+1',
+    });
+
+    s.crates.push({
+      id: s.nextId++,
+      lane: 1,
+      x: RIGHT_LANE_CENTER,
+      y: 145,
+      w: 72,
+      h: 48,
+      hp: Math.round(280 * this.stage.crateHpMult),
+      maxHp: Math.round(280 * this.stage.crateHpMult),
+      speed: 24,
+      hitFlash: 0,
+      isGolden: true,
+      rewardHero: recruitCandidate,
+      rewardType: 'hero',
+      badgeLabel: (HEROES[recruitCandidate] && HEROES[recruitCandidate].name) || recruitCandidate,
+    });
+
+    this.sim = s;
+    this.simNowMs = 0;
+    this.hudTick = 0;
+    this.barricadeHp = this.maxBarricadeHp;
+    this.bossHud = null;
+    this.progressPct = 0;
+    this.coinsEarned = 0;
+    this.activeSquad = [startHero];
+    this.overdriveSec = 0;
+    this.liveDps = 0;
+    this.damageStats = [];
+    this.endResult = null;
+    this.paused = false;
+    this.showStats = false;
+  }
+
+  handlePointerX(logicalX, viewportW = this.viewportW, viewportH = this.viewportH) {
+    if (!this.sim || this.sim.paused || this.sim.endingAnim || this.endResult) return;
+    const { scale, offsetX } = getBattleTransform(viewportW, viewportH);
+    const relX = (logicalX - offsetX) / Math.max(0.001, scale);
+    this.sim.targetX = Math.max(ROAD_LEFT + 16, Math.min(ROAD_RIGHT - 16, relX));
+  }
+
+  _addFloatingText(s, x, y, text, color, scale = 1) {
+    if (s.floaters.length > 36) s.floaters.shift();
+    s.floaters.push({ x, y, text, color, life: 0.72, scale });
+  }
+
+  _spawnParticles(s, x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 130;
+      s.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+        color,
+        size: 3 + Math.random() * 3.5,
+      });
+    }
+  }
+
+  _finishBattle(s, victory) {
+    if (s.ended) return;
+    const pct = victory
+      ? 100
+      : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
+    const curSave = this.save;
+    const luckyCatBonus = s.squad.includes('luckycat') ? 1.2 : 1;
+    const lootMult = (1 + ((curSave.reinforcements && curSave.reinforcements.lootBonusLv) || 0) * 0.1) * luckyCatBonus;
+    const baseWinCoins = Math.round(this.stage.rewardCoins * (this.mode === 'dungeon' ? 1.6 : 1));
+    const totalCoins = Math.round(
+      (victory ? s.coins + baseWinCoins : Math.round(s.coins * 0.65)) * lootMult
+    );
+    const gems = victory
+      ? Math.round(this.stage.rewardGems * (this.mode === 'dungeon' ? 1.4 : 1))
+      : 0;
+
+    const shardDrops = {};
+    if (victory) {
+      const dropCount = (this.mode === 'dungeon' ? 5 : 3) + this.stage.mapId;
+      const pool =
+        curSave.unlockedHeroes && curSave.unlockedHeroes.length > 0
+          ? curSave.unlockedHeroes
+          : ['bullet', 'wukong', 'needle', 'flashlight'];
+      for (let i = 0; i < dropCount; i++) {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        shardDrops[pick] = (shardDrops[pick] || 0) + 1;
+      }
+    }
+
+    soundFX.setBgmDucked(true);
+    if (victory) soundFX.playVictory();
+    else soundFX.playDefeat();
+
+    const summary = {
+      victory,
+      globalStage: this.stage.globalStage,
+      progressPct: pct,
+      coinsEarned: totalCoins,
+      gemsEarned: gems,
+      kills: s.kills,
+      shardDrops: victory ? shardDrops : undefined,
+    };
+    this.endResult = summary;
+    this.onFinish(summary);
+  }
+
+  _startBossDeathAnimation(s, boss) {
+    if (s.endingAnim || s.ended) return;
+    s.bossDefeated = true;
+    s.screenShake = 14;
+    soundFX.playExplosion(false);
+
+    for (let i = 0; i < s.enemies.length; i++) {
+      const mob = s.enemies[i];
+      if (mob.id !== boss.id) {
+        this._spawnParticles(s, mob.x, mob.y, '#fde047', 6);
+      }
+    }
+    s.enemies = [];
+    s.bullets = [];
+
+    const debris = [];
+    for (let i = 0; i < 10; i++) {
+      const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.3;
+      const spd = 90 + Math.random() * 140;
+      debris.push({
+        x: boss.x,
+        y: boss.y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 40,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 12,
+        size: 6 + Math.random() * 5,
+        color: i % 2 === 0 ? '#fde047' : '#fb7185',
+        stroke: '#0f172a',
+        life: 1.4,
+        maxLife: 1.4,
+        shape: 'shard',
+        gravity: 260,
+      });
+    }
+
+    s.endingAnim = {
+      type: 'boss_death',
+      elapsed: 0,
+      duration: 5.0,
+      modalTriggerAt: 4.65,
+      resultShown: false,
+      bossX: boss.x,
+      bossY: boss.y,
+      bossRadius: boss.radius,
+      bossIsMajor: boss.kind === 'boss',
+      beatIndex: 0,
+      shockwaves: [
+        {
+          x: boss.x,
+          y: boss.y,
+          radius: 12,
+          maxRadius: 150,
+          life: 0.45,
+          maxLife: 0.45,
+          color: '#fde047',
+          lineWidth: 6,
+        },
+      ],
+      debris,
+      ejectedHeroes: [],
+      flashAlpha: 0.72,
+      flashColor: '#fffbeb',
+      vignetteAlpha: 0,
+    };
+  }
+
+  _startPlayerDeathAnimation(s) {
+    if (s.endingAnim || s.ended) return;
+    s.barricadeHp = 0;
+    this.barricadeHp = 0;
+    s.screenShake = 16;
+    s.bullets = [];
+    soundFX.playExplosion(true);
+
+    const debris = [];
+    for (let i = 0; i < 12; i++) {
+      const ang = -Math.PI * (0.1 + Math.random() * 0.8);
+      const spd = 80 + Math.random() * 170;
+      debris.push({
+        x: s.vehicleX + (Math.random() - 0.5) * 50,
+        y: BARRICADE_Y + Math.random() * 18,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 14,
+        size: 5 + Math.random() * 5,
+        color: i % 2 === 0 ? '#94a3b8' : '#b45309',
+        stroke: '#0f172a',
+        life: 1.8,
+        maxLife: 1.8,
+        shape: i % 3 === 0 ? 'bolt' : 'shard',
+        gravity: 340,
+        bounceY: VEHICLE_Y + 34,
+      });
+    }
+
+    s.endingAnim = {
+      type: 'player_death',
+      elapsed: 0,
+      duration: 3.0,
+      modalTriggerAt: 3.0,
+      resultShown: false,
+      bossX: WORLD_W / 2,
+      bossY: 160,
+      bossRadius: 48,
+      bossIsMajor: false,
+      beatIndex: 0,
+      shockwaves: [
+        {
+          x: s.vehicleX,
+          y: BARRICADE_Y,
+          radius: 14,
+          maxRadius: 175,
+          life: 0.5,
+          maxLife: 0.5,
+          color: '#ef4444',
+          lineWidth: 6,
+        },
+      ],
+      debris,
+      ejectedHeroes: [],
+      flashAlpha: 0.62,
+      flashColor: '#ef4444',
+      vignetteAlpha: 0.15,
+    };
+  }
+
+  _updateEndingAnimation(s, dt) {
+    const anim = s.endingAnim;
+    if (!anim) return;
+
+    anim.elapsed += dt;
+    if (s.screenShake > 0) s.screenShake = Math.max(0, s.screenShake - dt * 22);
+    if (anim.flashAlpha > 0) anim.flashAlpha = Math.max(0, anim.flashAlpha - dt * 1.9);
+
+    s.particles = s.particles.filter((p) => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      return p.life > 0;
+    });
+    s.floaters = s.floaters.filter((f) => {
+      f.y -= 34 * dt;
+      f.life -= dt;
+      return f.life > 0;
+    });
+    anim.shockwaves = anim.shockwaves.filter((sw) => {
+      sw.life -= dt;
+      const progress = 1 - Math.max(0, sw.life / sw.maxLife);
+      sw.radius = 10 + (sw.maxRadius - 10) * (1 - Math.pow(1 - progress, 2.2));
+      return sw.life > 0;
+    });
+    anim.debris = anim.debris.filter((d) => {
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.vy += d.gravity * dt;
+      d.rot += d.vRot * dt;
+      if (d.bounceY && d.y > d.bounceY && d.vy > 0) {
+        d.y = d.bounceY;
+        d.vy = -d.vy * 0.42;
+        d.vx *= 0.78;
+      }
+      d.life -= dt;
+      return d.life > 0;
+    });
+    for (let i = 0; i < anim.ejectedHeroes.length; i++) {
+      const eh = anim.ejectedHeroes[i];
+      eh.age += dt;
+      eh.x += eh.vx * dt;
+      eh.y += eh.vy * dt;
+      if (eh.age < 0.35) {
+        eh.vy += 460 * dt;
+      } else {
+        eh.vy = Math.min(48, eh.vy + 140 * dt);
+        eh.vx *= Math.pow(0.25, dt);
+        eh.x += Math.sin(eh.age * 5.5) * 26 * dt;
+      }
+      eh.rot = Math.sin(eh.age * 5) * 0.22;
+    }
+
+    if (anim.type === 'boss_death') {
+      const t = anim.elapsed;
+      if (t < 2.85) {
+        anim.bossX += (WORLD_W / 2 - anim.bossX) * Math.min(1, dt * 3.2);
+        anim.bossY += (205 - anim.bossY) * Math.min(1, dt * 3.2);
+      }
+      anim.vignetteAlpha =
+        t < 3.12
+          ? Math.min(0.58, t * 0.32)
+          : Math.max(0, 0.58 * (1 - (t - 3.12) / 1.2));
+
+      const beatTimes = [0.42, 0.82, 1.22, 1.62, 1.98, 2.34, 2.66];
+      while (anim.beatIndex < beatTimes.length && t >= beatTimes[anim.beatIndex]) {
+        const bIdx = anim.beatIndex++;
+        const ang = bIdx * 2.25 + 0.4;
+        const dist = anim.bossRadius * (0.28 + (bIdx % 3) * 0.22);
+        const bx = anim.bossX + Math.cos(ang) * dist;
+        const by = anim.bossY + Math.sin(ang) * dist;
+        const ringColors = ['#fde047', '#fb7185', '#38bdf8', '#f97316'];
+        const col = ringColors[bIdx % ringColors.length];
+
+        soundFX.playExplosion(bIdx >= 4);
+        s.screenShake = Math.max(s.screenShake, 7 + bIdx * 1.1);
+        this._spawnParticles(s, bx, by, col, 14);
+        anim.shockwaves.push({
+          x: bx,
+          y: by,
+          radius: 8,
+          maxRadius: 72 + bIdx * 8,
+          life: 0.38,
+          maxLife: 0.38,
+          color: col,
+          lineWidth: 4.5,
+        });
+        for (let k = 0; k < 6; k++) {
+          const sa = Math.random() * Math.PI * 2;
+          const ss = 95 + Math.random() * 145;
+          anim.debris.push({
+            x: bx,
+            y: by,
+            vx: Math.cos(sa) * ss,
+            vy: Math.sin(sa) * ss - 35,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 14,
+            size: 5 + Math.random() * 4.5,
+            color: k % 2 === 0 ? '#fde047' : col,
+            stroke: '#0f172a',
+            life: 1.1,
+            maxLife: 1.1,
+            shape: k % 3 === 0 ? 'star' : 'shard',
+            gravity: 220,
+          });
+        }
+      }
+
+      if (anim.beatIndex === 7 && t >= 2.85) {
+        anim.beatIndex = 8;
+        soundFX.playGateBuff();
+        anim.shockwaves.push({
+          x: anim.bossX,
+          y: anim.bossY,
+          radius: 10,
+          maxRadius: 95,
+          life: 0.26,
+          maxLife: 0.26,
+          color: '#e0f2fe',
+          lineWidth: 5,
+        });
+      }
+
+      if (anim.beatIndex === 8 && t >= 3.12) {
+        anim.beatIndex = 9;
+        soundFX.playBossShatter();
+        s.screenShake = 20;
+        anim.flashAlpha = 0.92;
+        anim.flashColor = '#ffffff';
+        this._spawnParticles(s, anim.bossX, anim.bossY, '#fde047', 40);
+        this._spawnParticles(s, anim.bossX, anim.bossY, '#f97316', 24);
+
+        const superRings = [
+          { maxRadius: 260, life: 0.72, color: '#ffffff', lineWidth: 9 },
+          { maxRadius: 210, life: 0.62, color: '#fde047', lineWidth: 7 },
+          { maxRadius: 150, life: 0.5, color: '#f97316', lineWidth: 5 },
+        ];
+        superRings.forEach((sr) => {
+          anim.shockwaves.push({
+            x: anim.bossX,
+            y: anim.bossY,
+            radius: 14,
+            maxRadius: sr.maxRadius,
+            life: sr.life,
+            maxLife: sr.life,
+            color: sr.color,
+            lineWidth: sr.lineWidth,
+          });
+        });
+
+        for (let i = 0; i < 32; i++) {
+          const ang = -Math.PI + Math.random() * Math.PI * 2;
+          const spd = 80 + Math.random() * 210;
+          const isCoin = i < 18;
+          anim.debris.push({
+            x: anim.bossX + (Math.random() - 0.5) * 28,
+            y: anim.bossY + (Math.random() - 0.5) * 28,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 110,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 12,
+            size: isCoin ? 8 : 6 + Math.random() * 4,
+            color: isCoin ? '#facc15' : i % 2 === 0 ? '#fde047' : '#38bdf8',
+            stroke: '#0f172a',
+            life: 2.2,
+            maxLife: 2.2,
+            shape: isCoin ? 'coin' : 'star',
+            gravity: 250,
+            bounceY: VEHICLE_Y + 32,
+          });
+        }
+      }
+
+      if (anim.beatIndex === 9 && t >= 3.85) {
+        anim.beatIndex = 10;
+        soundFX.playChestUnlock();
+        anim.shockwaves.push({
+          x: s.vehicleX,
+          y: VEHICLE_Y - 12,
+          radius: 10,
+          maxRadius: 120,
+          life: 0.55,
+          maxLife: 0.55,
+          color: '#4ade80',
+          lineWidth: 4,
+        });
+        for (let i = 0; i < 16; i++) {
+          const ang = -Math.PI * (0.15 + Math.random() * 0.7);
+          const spd = 120 + Math.random() * 140;
+          anim.debris.push({
+            x: s.vehicleX + (Math.random() - 0.5) * 32,
+            y: VEHICLE_Y - 24,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 10,
+            size: 6.5,
+            color: i % 2 === 0 ? '#fde047' : '#4ade80',
+            stroke: '#0f172a',
+            life: 1.6,
+            maxLife: 1.6,
+            shape: 'star',
+            gravity: 220,
+          });
+        }
+      }
+
+      if (t >= anim.modalTriggerAt && !anim.resultShown) {
+        anim.resultShown = true;
+        this._finishBattle(s, true);
+      }
+      if (t >= anim.duration) {
+        s.ended = true;
+      }
+    } else {
+      const t = anim.elapsed;
+      anim.vignetteAlpha = Math.min(0.68, 0.18 + (t / 2.2) * 0.5);
+
+      if (Math.random() < 0.55) {
+        s.particles.push({
+          x: s.vehicleX + (Math.random() - 0.5) * 44,
+          y: VEHICLE_Y - 8 + (Math.random() - 0.5) * 14,
+          vx: (Math.random() - 0.5) * 28,
+          vy: -35 - Math.random() * 48,
+          life: 0.65 + Math.random() * 0.35,
+          maxLife: 1.0,
+          color: Math.random() < 0.6 ? '#475569' : '#1e293b',
+          size: 6 + Math.random() * 6,
+        });
+      }
+      if (t < 2.2 && Math.random() < 0.38) {
+        s.particles.push({
+          x: s.vehicleX + (Math.random() - 0.5) * 48,
+          y: VEHICLE_Y + (Math.random() - 0.5) * 16,
+          vx: (Math.random() - 0.5) * 120,
+          vy: -50 - Math.random() * 90,
+          life: 0.32,
+          maxLife: 0.32,
+          color: Math.random() < 0.5 ? '#fb923c' : '#38bdf8',
+          size: 2.8 + Math.random() * 2.2,
+        });
+      }
+
+      if (anim.beatIndex === 0 && t >= 0.55) {
+        anim.beatIndex = 1;
+        soundFX.playExplosion(false);
+        s.screenShake = 13;
+        this._spawnParticles(s, s.vehicleX - 32, VEHICLE_Y + 8, '#f97316', 16);
+        this._spawnParticles(s, s.vehicleX + 32, VEHICLE_Y + 8, '#38bdf8', 12);
+        anim.shockwaves.push({
+          x: s.vehicleX,
+          y: VEHICLE_Y + 6,
+          radius: 12,
+          maxRadius: 110,
+          life: 0.4,
+          maxLife: 0.4,
+          color: '#fb923c',
+          lineWidth: 5,
+        });
+        [-1, 1].forEach((dir) => {
+          anim.debris.push({
+            x: s.vehicleX + dir * 36,
+            y: VEHICLE_Y - 10,
+            vx: dir * (120 + Math.random() * 65),
+            vy: -140 - Math.random() * 60,
+            rot: 0,
+            vRot: dir * 11,
+            size: 10,
+            color: '#1e293b',
+            stroke: '#0f172a',
+            life: 2.4,
+            maxLife: 2.4,
+            shape: 'wheel',
+            gravity: 420,
+            bounceY: VEHICLE_Y + 34,
+          });
+        });
+      }
+
+      if (anim.beatIndex === 1 && t >= 1.15) {
+        anim.beatIndex = 2;
+        soundFX.playExplosion(true);
+        s.screenShake = 18;
+        anim.flashAlpha = 0.58;
+        anim.flashColor = '#fb923c';
+        this._spawnParticles(s, s.vehicleX, VEHICLE_Y - 12, '#ef4444', 24);
+        this._spawnParticles(s, s.vehicleX, VEHICLE_Y - 12, '#fde047', 16);
+        anim.shockwaves.push({
+          x: s.vehicleX,
+          y: VEHICLE_Y - 12,
+          radius: 14,
+          maxRadius: 165,
+          life: 0.5,
+          maxLife: 0.5,
+          color: '#ef4444',
+          lineWidth: 6.5,
+        });
+        for (let i = 0; i < 12; i++) {
+          const ang = -Math.PI * (0.08 + Math.random() * 0.84);
+          const spd = 110 + Math.random() * 170;
+          anim.debris.push({
+            x: s.vehicleX,
+            y: VEHICLE_Y - 16,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 14,
+            size: 6 + Math.random() * 4.5,
+            color: i % 2 === 0 ? '#64748b' : '#f97316',
+            stroke: '#0f172a',
+            life: 1.8,
+            maxLife: 1.8,
+            shape: i % 3 === 0 ? 'bolt' : 'shard',
+            gravity: 340,
+            bounceY: VEHICLE_Y + 36,
+          });
+        }
+        s.squad.forEach((heroId, idx) => {
+          const spread = (idx - (s.squad.length - 1) / 2) * 58;
+          anim.ejectedHeroes.push({
+            heroId,
+            x: s.vehicleX + (idx % 2 === 0 ? -14 : 14),
+            y: VEHICLE_Y - 16,
+            vx: spread + (Math.random() - 0.5) * 28,
+            vy: -220 - idx * 22,
+            rot: 0,
+            vRot: 0,
+            age: 0,
+          });
+        });
+      }
+
+      if (anim.beatIndex === 2 && t >= 1.85) {
+        anim.beatIndex = 3;
+        soundFX.playExplosion(false);
+        s.screenShake = 9;
+        this._spawnParticles(s, s.vehicleX, VEHICLE_Y, '#f97316', 14);
+        anim.shockwaves.push({
+          x: s.vehicleX,
+          y: VEHICLE_Y,
+          radius: 10,
+          maxRadius: 95,
+          life: 0.4,
+          maxLife: 0.4,
+          color: '#f59e0b',
+          lineWidth: 4,
+        });
+      }
+
+      if (t >= anim.modalTriggerAt && !anim.resultShown) {
+        anim.resultShown = true;
+        this._finishBattle(s, false);
+        s.ended = true;
+      }
+    }
+  }
+
+  _updateSimulation(s, dt) {
+    const now = this.simNowMs;
+    s.battleActiveSec += dt;
+    if (!s.bossSpawned) {
+      s.elapsed += dt;
+    }
+
+    const moveSpeed = 350;
+    if (s.keys.left) s.targetX -= moveSpeed * dt;
+    if (s.keys.right) s.targetX += moveSpeed * dt;
+    s.targetX = Math.max(ROAD_LEFT + 16, Math.min(ROAD_RIGHT - 16, s.targetX));
+    s.vehicleX += (s.targetX - s.vehicleX) * Math.min(1, dt * 16);
+
+    if (s.muzzleFlash > 0) s.muzzleFlash = Math.max(0, s.muzzleFlash - dt * 8);
+    if (s.screenShake > 0) s.screenShake = Math.max(0, s.screenShake - dt * 28);
+
+    const isOverdrive = now < s.overdriveUntil;
+    const overdriveBonus = isOverdrive ? 1.45 : 1;
+
+    const applyCrateHit = (crateIdx, rawDamage, heroId) => {
+      const c = s.crates[crateIdx];
+      if (!c) return;
+      const crateDmg = rawDamage * s.modifiers.crateDamageMult;
+      c.hp -= crateDmg;
+      c.hitFlash = 1;
+      s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + crateDmg;
+      soundFX.playHit();
+
+      if (c.hp <= 0) {
+        s.crates.splice(crateIdx, 1);
+        s.coins += c.isGolden ? 32 : 16;
+        this._spawnParticles(s, c.x, c.y, c.isGolden ? '#facc15' : '#d97706', 16);
+
+        if (c.isGolden && c.rewardHero) {
+          soundFX.playChestUnlock();
+          if (!s.squad.includes(c.rewardHero) && s.squad.length < 4) {
+            s.squad = [...s.squad, c.rewardHero];
+            this.activeSquad = [...s.squad];
+            this._addFloatingText(
+              s,
+              c.x,
+              c.y,
+              `${(HEROES[c.rewardHero] && HEROES[c.rewardHero].name) || c.rewardHero} 上车助战！`,
+              '#fde047',
+              1.3
+            );
+          } else {
+            s.modifiers.damageMult = Number((s.modifiers.damageMult + 0.14).toFixed(2));
+            this._addFloatingText(s, c.x, c.y, '全队火力 +14%！', '#fde047', 1.25);
+          }
+        } else {
+          soundFX.playCrateBreak();
+          switch (c.rewardType) {
+            case 'stream':
+              s.modifiers.extraStreams = Math.min(2, s.modifiers.extraStreams + 1);
+              this._addFloatingText(s, c.x, c.y, '宝箱强化：主炮弹道 +1！', '#38bdf8', 1.25);
+              break;
+            case 'firerate':
+              s.modifiers.fireRateMult = Number((s.modifiers.fireRateMult * 1.12).toFixed(2));
+              this._addFloatingText(s, c.x, c.y, '宝箱强化：射速 +12%！', '#fde047', 1.25);
+              break;
+            case 'damage':
+              s.modifiers.damageMult = Number((s.modifiers.damageMult + 0.12).toFixed(2));
+              this._addFloatingText(s, c.x, c.y, '宝箱强化：攻击 +12%！', '#fca5a5', 1.25);
+              break;
+            case 'pierce':
+              s.modifiers.pierceCount += 1;
+              this._addFloatingText(s, c.x, c.y, '宝箱强化：穿透 +1！', '#c4b5fd', 1.25);
+              break;
+            case 'crit':
+              s.modifiers.critChance = Math.min(0.75, s.modifiers.critChance + 0.1);
+              this._addFloatingText(s, c.x, c.y, '宝箱强化：暴击 +10%！', '#fde047', 1.25);
+              break;
+            case 'spread':
+              s.modifiers.spreadShot = true;
+              s.modifiers.damageMult = Number((s.modifiers.damageMult + 0.08).toFixed(2));
+              this._addFloatingText(s, c.x, c.y, '宝箱强化：双翼散射！', '#6ee7b7', 1.25);
+              break;
+            case 'heal': {
+              const healVal = Math.round(s.maxBarricadeHp * 0.25);
+              s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + healVal);
+              this._addFloatingText(s, c.x, c.y, `防线修复 +${healVal}！`, '#fda4af', 1.25);
+              break;
+            }
+            default:
+              this._addFloatingText(s, c.x, c.y, '金币 +16', '#fbbf24', 1.15);
+          }
+        }
+      }
+    };
+
+    const applyEnemyHit = (enemyIdx, damage, heroId, isCrit, opts) => {
+      const e = s.enemies[enemyIdx];
+      if (!e) return { killed: false, bossDefeated: false };
+      const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
+      if (isBoss && e.y < 36) return { killed: false, bossDefeated: false };
+
+      e.hp -= damage;
+      e.hitFlash = 1;
+      s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + damage;
+      soundFX.playHit();
+
+      if (isCrit) {
+        this._addFloatingText(s, e.x, e.y - 14, `${Math.round(damage)}!`, '#fde047', 1.15);
+      }
+      if (opts && opts.knockback && !isBoss) {
+        e.y = Math.max(24, e.y - opts.knockback);
+      }
+      if (opts && opts.slowSec) {
+        e.slowUntil = Math.max(e.slowUntil || 0, now + opts.slowSec * 1000);
+        e.slowMult = Math.min(e.slowMult || 1, opts.slowMult || 0.62);
+      }
+      if (opts && opts.burnDps && opts.burnSec) {
+        e.burnUntil = Math.max(e.burnUntil || 0, now + opts.burnSec * 1000);
+        e.burnDps = Math.max(e.burnDps || 0, opts.burnDps);
+        e.burnHeroId = heroId;
+      }
+
+      if (e.hp <= 0) {
+        s.kills += 1;
+        s.heroKills[heroId] = (s.heroKills[heroId] || 0) + 1;
+        s.coins += e.coinValue;
+        soundFX.playPop();
+        this._spawnParticles(
+          s,
+          e.x,
+          e.y,
+          isBoss ? '#f59e0b' : '#4ade80',
+          isBoss ? 30 : 8
+        );
+        s.enemies.splice(enemyIdx, 1);
+        if (isBoss) {
+          this._startBossDeathAnimation(s, e);
+          return { killed: true, bossDefeated: true };
+        }
+        return { killed: true, bossDefeated: false };
+      }
+      return { killed: false, bossDefeated: false };
+    };
+
+    const weaponCtx = {
+      s,
+      save: this.save,
+      now,
+      applyEnemyHit,
+      applyCrateHit,
+      addFloatingText: (sim, x, y, text, color, scale) => this._addFloatingText(sim, x, y, text, color, scale),
+      spawnParticles: (sim, x, y, color, count) => this._spawnParticles(sim, x, y, color, count),
+    };
+
+    for (let slotIdx = 0; slotIdx < s.squad.length; slotIdx++) {
+      const heroId = s.squad[slotIdx];
+      const cfg = HEROES[heroId];
+      if (!cfg) continue;
+      if (heroId === 'wukong' && s.cudgels.length > 0) continue;
+      const interval = cfg.fireIntervalMs / (s.modifiers.fireRateMult * overdriveBonus);
+      const lastFire = s.heroLastFire[heroId];
+      if (lastFire === undefined || now - lastFire >= interval) {
+        s.heroLastFire[heroId] = now;
+        s.muzzleFlash = 1;
+        if (slotIdx === 0) soundFX.playShoot();
+        if (fireHeroWeapon(weaponCtx, heroId, slotIdx)) return;
+      }
+    }
+
+    // Live squad DPS adaptation
+    let estimatedDps = 0;
+    s.squad.forEach((heroId, slotIdx) => {
+      const cfg = HEROES[heroId];
+      if (!cfg) return;
+      const lv = (this.save.heroLevels && this.save.heroLevels[heroId]) || 1;
+      const intervalSec = cfg.fireIntervalMs / 1000 / Math.max(0.5, s.modifiers.fireRateMult);
+      const baseDmg = cfg.baseDamage * (1 + (lv - 1) * 0.2) * s.modifiers.damageMult;
+      const critFactor = 1 + s.modifiers.critChance * (s.modifiers.critDamageMult - 1);
+      const streams = slotIdx === 0 ? Math.min(3, 1 + s.modifiers.extraStreams) : 1;
+      const spreadFactor = slotIdx === 0 && s.modifiers.spreadShot ? 1.35 : 1;
+      const pierceFactor = 1 + Math.min(0.45, s.modifiers.pierceCount * 0.12);
+      estimatedDps +=
+        (baseDmg * streams * spreadFactor * critFactor * pierceFactor) /
+        Math.max(0.08, intervalSec);
+    });
+    const baselineDps = Math.max(85, 130 * this.stage.mobHpMult);
+    const dpsRatio = estimatedDps / baselineDps;
+    const dpsCountScale = Math.min(2.35, Math.max(0.75, 0.55 + Math.sqrt(dpsRatio) * 0.5));
+    const dpsHpScale = Math.min(1.75, Math.max(0.85, 0.72 + Math.sqrt(dpsRatio) * 0.32));
+
+    // Spawn waves & Boss
+    const progress = s.elapsed / s.totalDuration;
+    if (!s.bossSpawned && progress >= 1) {
+      s.bossSpawned = true;
+      s.bossSummonTimer = 3.8;
+      const bossHp = Math.round(this.stage.bossHp * (this.mode === 'dungeon' ? 1.35 : 1));
+      const initLane = Math.random() < 0.5 ? 0 : 1;
+      const startLaneX =
+        this.mapCfg.bossType === 'bee'
+          ? WORLD_W / 2
+          : initLane === 0
+            ? LEFT_LANE_CENTER
+            : RIGHT_LANE_CENTER;
+      s.enemies.push({
+        id: s.nextId++,
+        kind: this.stage.isMajorBoss ? 'boss' : 'miniboss',
+        lane: initLane,
+        x: startLaneX,
+        y: -(s.topOverflow || 0) - 70,
+        radius: this.stage.isMajorBoss ? 48 : 36,
+        hp: bossHp,
+        maxHp: bossHp,
+        speed: (this.stage.isMajorBoss ? 14 : 18) * Math.min(1.25, this.stage.mobSpeedMult),
+        hitFlash: 0,
+        wobbleOffset: 0,
+        coinValue: this.stage.isMajorBoss ? 140 : 60,
+        age: 0,
+        nextActionAt: 3.6,
+        vx: 0,
+        targetX: startLaneX,
+        targetY: 162,
+        stepDustTimer: 0.35,
+        bossState: 'patrol',
+      });
+      this.bannerNotice = this.stage.isMajorBoss
+        ? `大Boss降临！${this.stage.bossName}`
+        : `小Boss出现！${this.stage.bossName}`;
+      this.bannerTimer = 2.4;
+    } else if (s.bossSpawned) {
+      const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
+      const bossCanSummon = Boolean(activeBoss && (activeBoss.bossState || 'patrol') !== 'sieging');
+      if (bossCanSummon) {
+        s.bossSummonTimer -= dt;
+      }
+      const activeMinionCount = s.enemies.filter(
+        (e) => e.kind !== 'boss' && e.kind !== 'miniboss'
+      ).length;
+
+      if (bossCanSummon && s.bossSummonTimer <= 0 && activeBoss && activeBoss.y >= 45) {
+        s.bossSummonTimer = this.stage.isMajorBoss ? 6.4 : 8.0;
+        if (activeMinionCount < 14) {
+          const summonCount = Math.min(6, Math.max(3, Math.round(3 * dpsCountScale)));
+          const summonBaseHp = Math.round(92 * this.stage.mobHpMult * dpsHpScale);
+          this._spawnParticles(s, activeBoss.x, activeBoss.y + 18, '#fbbf24', 16);
+          this._addFloatingText(s, activeBoss.x, activeBoss.y - 36, '首领召唤增援！', '#fde047', 1.15);
+
+          for (let idx = 0; idx < summonCount; idx++) {
+            const isArmored = idx % 3 === 1;
+            const species = isArmored ? 'armored' : 'agile';
+            const lane = idx % 2 === 0 ? 0 : 1;
+            const laneCenter = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+            const colShift = (Math.floor(idx / 2) - 0.5) * 42;
+            const landX = Math.max(
+              lane === 0 ? ROAD_LEFT + 22 : WORLD_W / 2 + DIVIDER_HALF + 18,
+              Math.min(
+                lane === 0 ? WORLD_W / 2 - DIVIDER_HALF - 18 : ROAD_RIGHT - 22,
+                laneCenter + colShift
+              )
+            );
+            const landY = Math.min(BARRICADE_Y - 56, activeBoss.y + 34 + (idx % 2) * 28);
+            const originX = activeBoss.x + (Math.random() - 0.5) * 16;
+            const originY = activeBoss.y + 10;
+            const spawnDur = 0.44 + (idx % 3) * 0.06;
+            const hpVal = Math.round(summonBaseHp * (isArmored ? 1.85 : 0.92));
+
+            this._spawnParticles(s, originX, originY, '#fde047', 4);
+
+            s.enemies.push({
+              id: s.nextId++,
+              kind: isArmored ? 'crab' : 'puffer',
+              species,
+              lane,
+              x: originX,
+              y: originY,
+              radius: isArmored ? 21 : 17,
+              hp: hpVal,
+              maxHp: hpVal,
+              speed: (isArmored ? 33 : 48) * this.stage.mobSpeedMult,
+              hitFlash: 0,
+              wobbleOffset: idx * 0.75,
+              coinValue: isArmored ? 9 : 5,
+              age: 0,
+              nextActionAt: 0,
+              vx: 0,
+              stepDustTimer: 0.3 + idx * 0.12,
+              spawnAnimTimer: spawnDur,
+              spawnAnimDuration: spawnDur,
+              spawnOriginX: originX,
+              spawnOriginY: originY,
+              spawnLandX: landX,
+              spawnLandY: landY,
+            });
+          }
+        }
+      }
+    } else {
+      s.waveTimer -= dt;
+      const activeMobs = s.enemies.length;
+      if (s.waveTimer <= 0 && activeMobs < 28) {
+        s.waveTimer =
+          Math.max(1.75, 3.05 - progress * 0.95) / (this.mode === 'dungeon' ? 1.15 : 1);
+
+        const baseCount = progress > 0.45 ? 7 : 5;
+        const spawnCount = Math.min(14, Math.max(4, Math.round(baseCount * dpsCountScale)));
+        const mobHp = Math.round(
+          (70 + progress * 85) *
+            this.stage.mobHpMult *
+            dpsHpScale *
+            (this.mode === 'dungeon' ? 1.25 : 1)
+        );
+
+        const splitLanes = spawnCount >= 9;
+        const primaryLane = Math.random() < 0.5 ? 0 : 1;
+
+        for (let idx = 0; idx < spawnCount; idx++) {
+          const lane = splitLanes ? (idx % 2 === 0 ? 0 : 1) : primaryLane;
+          const center = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+          const localIdx = splitLanes ? Math.floor(idx / 2) : idx;
+          const col = localIdx % 3;
+          const row = Math.floor(localIdx / 3);
+
+          const isArmored =
+            (this.stage.globalStage >= 2 || progress > 0.35) && row === 0 && col === 1;
+          const isAgile = !isArmored && (row > 0 || col !== 1) && (idx + row) % 3 === 0;
+          const species = isArmored ? 'armored' : isAgile ? 'agile' : 'primary';
+          const hpVal = isArmored
+            ? Math.round(mobHp * 1.95)
+            : isAgile
+              ? Math.round(mobHp * 0.85)
+              : mobHp;
+
+          s.enemies.push({
+            id: s.nextId++,
+            kind: isArmored ? 'crab' : 'puffer',
+            species,
+            lane,
+            x: center + (col - 1) * 42,
+            y: -(s.topOverflow || 0) - 32 - row * 40,
+            radius: isArmored ? 21 : 17,
+            hp: hpVal,
+            maxHp: hpVal,
+            speed: (isArmored ? 33 : isAgile ? 49 : 42) * this.stage.mobSpeedMult,
+            hitFlash: 0,
+            wobbleOffset: Math.random() * 4,
+            coinValue: isArmored ? 9 : 4,
+            age: 0,
+            nextActionAt: 0,
+            vx: 0,
+            stepDustTimer: 0.25 + Math.random() * 0.35,
+          });
+        }
+      }
+    }
+
+    // Crates spawning
+    const isLaneTopBusy = (checkLane) =>
+      s.crates.some((c) => c.lane === checkLane && c.y < 105);
+
+    s.crateTimer -= dt;
+    if (s.crateTimer <= 0) {
+      let lane = Math.random() < 0.5 ? 0 : 1;
+      if (isLaneTopBusy(lane)) {
+        const alt = lane === 0 ? 1 : 0;
+        if (!isLaneTopBusy(alt)) {
+          lane = alt;
+        } else {
+          s.crateTimer = 1.4;
+        }
+      }
+      if (s.crateTimer <= 0) {
+        s.crateTimer = s.bossSpawned
+          ? 8.5
+          : this.mode === 'dungeon'
+            ? 4.4
+            : 5.4;
+        const center = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+        const unequipped = this.save.equippedSlots.filter((id) => !s.squad.includes(id));
+        const shouldDropHero =
+          s.squad.length < 4 && unequipped.length > 0 && Math.random() < 0.48;
+        const hp = Math.round(
+          (shouldDropHero ? 360 + progress * 340 : 210 + progress * 240) *
+            this.stage.crateHpMult
+        );
+        const rewardHero =
+          unequipped[0] ||
+          ['wukong', 'needle', 'flashlight', 'bullet'][Math.floor(Math.random() * 4)];
+
+        const crateBuffPool = [
+          { type: 'stream', label: '弹道+1' },
+          { type: 'firerate', label: '攻速+12%' },
+          { type: 'damage', label: '火力+12%' },
+          { type: 'pierce', label: '穿透+1' },
+          { type: 'crit', label: '暴击+10%' },
+          { type: 'spread', label: '散射阵型' },
+        ];
+        const chosen =
+          s.barricadeHp < s.maxBarricadeHp * 0.75 && Math.random() < 0.25
+            ? { type: 'heal', label: '防线修复' }
+            : crateBuffPool[Math.floor(Math.random() * crateBuffPool.length)];
+
+        s.crates.push({
+          id: s.nextId++,
+          lane,
+          x: center,
+          y: -(s.topOverflow || 0) - 45,
+          w: shouldDropHero ? 72 : 68,
+          h: shouldDropHero ? 48 : 46,
+          hp,
+          maxHp: hp,
+          speed: 25,
+          hitFlash: 0,
+          isGolden: shouldDropHero,
+          rewardHero: shouldDropHero ? rewardHero : undefined,
+          rewardType: shouldDropHero ? 'hero' : chosen.type,
+          badgeLabel: shouldDropHero ? ((HEROES[rewardHero] && HEROES[rewardHero].name) || rewardHero) : chosen.label,
+        });
+      }
+    }
+
+    if (updateBulletsAndEffects(weaponCtx, dt)) return;
+
+    // Move enemies & Boss patterns
+    for (let i = s.enemies.length - 1; i >= 0; i--) {
+      const e = s.enemies[i];
+      e.age += dt;
+      const isBossUnit = e.kind === 'boss' || e.kind === 'miniboss';
+
+      if (e.burnUntil && e.burnUntil > now && e.burnDps && e.burnHeroId) {
+        const burnDmg = e.burnDps * dt;
+        e.hp -= burnDmg;
+        s.heroDamage[e.burnHeroId] = (s.heroDamage[e.burnHeroId] || 0) + burnDmg;
+        if (e.hp <= 0) {
+          s.kills += 1;
+          s.heroKills[e.burnHeroId] = (s.heroKills[e.burnHeroId] || 0) + 1;
+          s.coins += e.coinValue;
+          soundFX.playPop();
+          this._spawnParticles(s, e.x, e.y, '#ef4444', isBossUnit ? 30 : 8);
+          s.enemies.splice(i, 1);
+          if (isBossUnit) {
+            this._startBossDeathAnimation(s, e);
+            return;
+          }
+          continue;
+        }
+      }
+
+      const slowFactor = e.slowUntil && e.slowUntil > now ? e.slowMult || 0.62 : 1;
+
+      if (isBossUnit) {
+        const prevX = e.x;
+        const bossState = e.bossState || 'patrol';
+        const trailColor =
+          this.mapCfg.bossType === 'bee'
+            ? '#fde047'
+            : this.mapCfg.bossType === 'puffer'
+              ? '#67e8f9'
+              : '#fef08a';
+
+        if (bossState === 'sieging') {
+          e.siegeElapsed = (e.siegeElapsed || 0) + dt;
+          const se = e.siegeElapsed;
+          const anchorY = e.siegeAnchorY !== undefined ? e.siegeAnchorY : (BARRICADE_Y - e.radius - 4);
+          const strikesDone = e.siegeStrikesDone || 0;
+
+          if (strikesDone === 0 && se >= 3.2) {
+            e.siegeStrikesDone = 1;
+            const strikeDmg = e.kind === 'boss' ? 170 : 115;
+            s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
+            s.screenShake = 9.5;
+            soundFX.playDamage();
+            this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 16);
+            this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 8);
+            this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.2);
+            if (s.barricadeHp <= 0) {
+              this._startPlayerDeathAnimation(s);
+              return;
+            }
+          } else if (strikesDone === 1 && se >= 7.6) {
+            e.siegeStrikesDone = 2;
+            const strikeDmg = e.kind === 'boss' ? 170 : 115;
+            s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
+            s.screenShake = 9.5;
+            soundFX.playDamage();
+            this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 16);
+            this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 8);
+            this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.2);
+            if (s.barricadeHp <= 0) {
+              this._startPlayerDeathAnimation(s);
+              return;
+            }
+          }
+
+          let slamOffsetY = 0;
+          if (se >= 2.45 && se < 3.2) {
+            slamOffsetY = -14 * Math.sin(((se - 2.45) / 0.75) * Math.PI * 0.5);
+          } else if (se >= 3.2 && se < 3.62) {
+            slamOffsetY = 15 * (1 - (se - 3.2) / 0.42);
+          } else if (se >= 6.85 && se < 7.6) {
+            slamOffsetY = -14 * Math.sin(((se - 6.85) / 0.75) * Math.PI * 0.5);
+          } else if (se >= 7.6 && se < 8.02) {
+            slamOffsetY = 15 * (1 - (se - 7.6) / 0.42);
+          }
+
+          e.y = anchorY + slamOffsetY;
+          e.x += Math.sin(se * 3.4) * 14 * dt;
+          e.x = Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, e.x));
+
+          if (se >= 10.0) {
+            e.bossState = 'returning';
+            e.returnElapsed = 0;
+            e.returnStartX = e.x;
+            e.returnStartY = e.y;
+            e.lane = e.lane === 0 ? 1 : 0;
+            e.returnEndX =
+              this.mapCfg.bossType === 'bee'
+                ? WORLD_W / 2
+                : e.lane === 0
+                  ? LEFT_LANE_CENTER
+                  : RIGHT_LANE_CENTER;
+            e.returnEndY = 152;
+            s.bossSummonTimer = Math.min(s.bossSummonTimer, 0.8);
+            const returnCallout =
+              this.mapCfg.bossType === 'bee'
+                ? '蜂王振翅升空！'
+                : this.mapCfg.bossType === 'puffer'
+                  ? '喷流跃回上路！'
+                  : '沙暴腾空归位！';
+            this._addFloatingText(s, e.x, e.y - 44, returnCallout, '#7dd3fc', 1.15);
+            this._spawnParticles(s, e.x, e.y + 18, trailColor, 18);
+          }
+        } else if (bossState === 'returning') {
+          const returnDur = 1.65;
+          e.returnElapsed = (e.returnElapsed || 0) + dt;
+          const rawT = Math.min(1, e.returnElapsed / returnDur);
+          const ease =
+            rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+          const startX = e.returnStartX !== undefined ? e.returnStartX : e.x;
+          const startY = e.returnStartY !== undefined ? e.returnStartY : e.y;
+          const endX = e.returnEndX !== undefined ? e.returnEndX : WORLD_W / 2;
+          const endY = e.returnEndY !== undefined ? e.returnEndY : 152;
+          const arcDir = startX < WORLD_W / 2 ? 1 : -1;
+          const curveOffset = Math.sin(rawT * Math.PI) * arcDir * 36;
+
+          e.x = Math.max(
+            ROAD_LEFT + 34,
+            Math.min(ROAD_RIGHT - 34, startX + (endX - startX) * ease + curveOffset)
+          );
+          e.y = startY + (endY - startY) * ease;
+
+          e.stepDustTimer = (e.stepDustTimer || 0) - dt;
+          if (e.stepDustTimer <= 0) {
+            e.stepDustTimer = 0.045;
+            s.particles.push({
+              x: e.x + (Math.random() - 0.5) * 32,
+              y: e.y + 22 + Math.random() * 14,
+              vx: (Math.random() - 0.5) * 34,
+              vy: 38 + Math.random() * 34,
+              life: 0.45,
+              maxLife: 0.45,
+              color: trailColor,
+              size: 4.4,
+            });
+          }
+
+          if (rawT >= 1) {
+            e.bossState = 'patrol';
+            e.age = 12;
+            e.nextActionAt = e.age + 3.2;
+            e.targetX = endX;
+            this._spawnParticles(s, e.x, e.y + 18, trailColor, 18);
+          }
+        } else {
+          if (e.y < 116 && e.age < 3.2) {
+            e.y += 120 * dt;
+            e.vx = 0;
+          } else {
+            const t = Math.max(0, e.age - 1.2);
+            if (this.mapCfg.bossType === 'bee') {
+              const desiredX =
+                WORLD_W / 2 + Math.sin(t * 1.28) * (RIGHT_LANE_CENTER - WORLD_W / 2 + 8);
+              e.x += (desiredX - e.x) * Math.min(1, dt * 4.2 * slowFactor);
+              if (e.age < 26) {
+                const desiredY = 160 + Math.sin(t * 2.4) * 44;
+                e.y += (desiredY - e.y) * Math.min(1, dt * 3.4 * slowFactor);
+              } else {
+                e.y += (12 * dt + Math.sin(t * 2.2) * 14 * dt) * slowFactor;
+              }
+            } else if (this.mapCfg.bossType === 'puffer') {
+              if (e.age >= e.nextActionAt) {
+                e.nextActionAt = e.age + 4.2;
+                e.lane = e.lane === 0 ? 1 : 0;
+                this._spawnParticles(s, e.x, e.y + 22, '#67e8f9', 12);
+              }
+              const activeLaneCenter = (e.lane || 0) === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+              const desiredX = activeLaneCenter + Math.sin(t * 2.0) * 14;
+              e.x += (desiredX - e.x) * Math.min(1, dt * 3.4 * slowFactor);
+              if (e.age < 26) {
+                const desiredY = 166 + Math.sin(t * 1.05) * 42;
+                e.y += (desiredY - e.y) * Math.min(1, dt * 2.8 * slowFactor);
+              } else {
+                e.y += (13 * dt + Math.cos(t * 1.8) * 10 * dt) * slowFactor;
+              }
+            } else {
+              if (e.age >= e.nextActionAt) {
+                e.nextActionAt = e.age + 4.0;
+                this._spawnParticles(s, e.x, e.y + 18, '#fcd34d', 16);
+                e.lane = e.lane === 0 ? 1 : 0;
+                e.targetX = e.lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+                this._addFloatingText(s, e.x, e.y - 42, '沙暴横移！', '#fde047', 1.15);
+              }
+              const laneCenter = (e.lane || 0) === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+              const desiredX = (e.targetX !== undefined ? e.targetX : laneCenter) + Math.sin(t * 2.6) * 12;
+              e.x += (desiredX - e.x) * Math.min(1, dt * 7.5 * slowFactor);
+              if (e.age < 26) {
+                const desiredY = 162 + Math.sin(t * 1.45) * 36;
+                e.y += (desiredY - e.y) * Math.min(1, dt * 2.8 * slowFactor);
+              } else {
+                e.y += 13.5 * dt * slowFactor;
+              }
+            }
+            e.x = Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, e.x));
+          }
+
+          if (e.y + e.radius >= BARRICADE_Y - 2) {
+            e.bossState = 'sieging';
+            e.siegeElapsed = 0;
+            e.siegeStrikesDone = 0;
+            e.siegeAnchorY = BARRICADE_Y - e.radius - 4;
+            e.y = e.siegeAnchorY;
+            this._addFloatingText(s, e.x, e.y - 44, '强攻防线！', '#fb923c', 1.15);
+            this._spawnParticles(s, e.x, BARRICADE_Y - 6, '#fb923c', 14);
+          }
+        }
+        e.vx = (e.x - prevX) / Math.max(0.001, dt);
+
+        if ((e.bossState || 'patrol') === 'patrol') {
+          e.stepDustTimer = (e.stepDustTimer !== undefined ? e.stepDustTimer : 0.35) - dt;
+          if (e.stepDustTimer <= 0 && e.y > 40) {
+            e.stepDustTimer = this.mapCfg.bossType === 'bee' ? 0.24 : 0.36;
+            s.particles.push({
+              x: e.x + (Math.random() - 0.5) * 26,
+              y: e.y + (this.mapCfg.bossType === 'bee' ? 38 : 28),
+              vx: -e.vx * 0.12 + (Math.random() - 0.5) * 14,
+              vy: -10 - Math.random() * 14,
+              life: 0.42,
+              maxLife: 0.42,
+              color: trailColor,
+              size: this.mapCfg.bossType === 'bee' ? 3.2 : 4.2,
+            });
+          }
+        }
+      } else {
+        const prevX = e.x;
+        const mobLane = e.lane !== undefined ? e.lane : (e.x < WORLD_W / 2 ? 0 : 1);
+        const laneMin = mobLane === 0 ? ROAD_LEFT + 22 : WORLD_W / 2 + DIVIDER_HALF + 18;
+        const laneMax = mobLane === 0 ? WORLD_W / 2 - DIVIDER_HALF - 18 : ROAD_RIGHT - 22;
+
+        if ((e.spawnAnimTimer || 0) > 0 && e.spawnAnimDuration) {
+          e.spawnAnimTimer = Math.max(0, (e.spawnAnimTimer || 0) - dt);
+          const p = 1 - e.spawnAnimTimer / e.spawnAnimDuration;
+          const easeOut = 1 - Math.pow(1 - p, 2);
+          const sx = e.spawnOriginX !== undefined ? e.spawnOriginX : e.x;
+          const sy = e.spawnOriginY !== undefined ? e.spawnOriginY : e.y;
+          const lx = e.spawnLandX !== undefined ? e.spawnLandX : e.x;
+          const ly = e.spawnLandY !== undefined ? e.spawnLandY : e.y;
+          e.x = sx + (lx - sx) * easeOut;
+          e.y = sy + (ly - sy) * easeOut;
+          if (e.spawnAnimTimer <= 0) {
+            this._spawnParticles(s, e.x, e.y + 12, '#fde047', 6);
+          }
+        } else {
+          e.y += e.speed * slowFactor * dt;
+          if (e.kind === 'crab') {
+            e.x += Math.sin(e.age * 3.4 + e.wobbleOffset) * 24 * slowFactor * dt;
+          } else if (e.species === 'agile') {
+            e.x += Math.sin(e.age * 4.4 + e.wobbleOffset) * 14 * slowFactor * dt;
+          }
+
+          for (let ci = 0; ci < s.crates.length; ci++) {
+            const c = s.crates[ci];
+            const halfW = c.w * 0.48;
+            const halfH = c.h * 0.46;
+            const cTop = c.y - halfH;
+            const cBot = c.y + halfH;
+
+            if (
+              e.y < cBot &&
+              cTop - e.y < e.radius + 52 &&
+              Math.abs(e.x - c.x) < halfW + e.radius + 8
+            ) {
+              const leftRoom = c.x - halfW - e.radius - 2 >= laneMin;
+              const rightRoom = c.x + halfW + e.radius + 2 <= laneMax;
+              let dir = e.x < c.x ? -1 : 1;
+              if (dir === -1 && !leftRoom && rightRoom) dir = 1;
+              if (dir === 1 && !rightRoom && leftRoom) dir = -1;
+              e.x += dir * 95 * slowFactor * dt;
+            }
+
+            const closestX = Math.max(c.x - halfW, Math.min(c.x + halfW, e.x));
+            const closestY = Math.max(cTop, Math.min(cBot, e.y));
+            const dx = e.x - closestX;
+            const dy = e.y - closestY;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < e.radius * e.radius) {
+              const dist = Math.sqrt(distSq);
+              if (dist < 0.001) {
+                e.y = cTop - e.radius;
+              } else {
+                const overlap = e.radius - dist;
+                e.x += (dx / dist) * overlap;
+                e.y += (dy / dist) * overlap;
+              }
+            }
+          }
+        }
+
+        e.x = Math.max(laneMin, Math.min(laneMax, e.x));
+        e.vx = (e.x - prevX) / Math.max(0.001, dt);
+
+        e.stepDustTimer = (e.stepDustTimer !== undefined ? e.stepDustTimer : 0.5) - dt;
+        if (e.stepDustTimer <= 0 && e.y > 24 && e.y < BARRICADE_Y - 12 && (e.spawnAnimTimer || 0) <= 0) {
+          e.stepDustTimer = e.species === 'agile' ? 0.55 : 0.72;
+          const dustColor =
+            this.mapCfg.bossType === 'puffer'
+              ? 'rgba(186, 230, 253, 0.75)'
+              : this.mapCfg.bossType === 'pharaoh'
+                ? 'rgba(253, 230, 138, 0.72)'
+                : 'rgba(217, 198, 152, 0.7)';
+          s.particles.push({
+            x: e.x + (Math.random() - 0.5) * 10,
+            y: e.y + 18,
+            vx: (Math.random() - 0.5) * 10,
+            vy: -12,
+            life: 0.32,
+            maxLife: 0.32,
+            color: dustColor,
+            size: 2.6,
+          });
+        }
+      }
+
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 8);
+
+      if (!isBossUnit && e.y + e.radius >= BARRICADE_Y) {
+        const dmg =
+          e.kind === 'crab'
+            ? Math.round(120 * this.stage.mobHpMult)
+            : Math.round(60 * this.stage.mobHpMult);
+        s.barricadeHp = Math.max(0, s.barricadeHp - dmg);
+        s.screenShake = 8;
+        soundFX.playDamage();
+        this._spawnParticles(s, e.x, BARRICADE_Y, '#ef4444', 12);
+        this._addFloatingText(s, e.x, BARRICADE_Y - 22, `防线 -${dmg}`, '#fca5a5', 1.15);
+        s.enemies.splice(i, 1);
+
+        if (s.barricadeHp <= 0) {
+          this._startPlayerDeathAnimation(s);
+          return;
+        }
+      }
+    }
+
+    // Soft mob-to-mob separation
+    for (let i = 0; i < s.enemies.length; i++) {
+      const a = s.enemies[i];
+      if (a.kind === 'boss' || a.kind === 'miniboss' || (a.spawnAnimTimer || 0) > 0) continue;
+      for (let j = i + 1; j < s.enemies.length; j++) {
+        const b = s.enemies[j];
+        if (b.kind === 'boss' || b.kind === 'miniboss' || (b.spawnAnimTimer || 0) > 0) continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const minDist = (a.radius + b.radius) * 0.92;
+        const distSq = dx * dx + dy * dy;
+        if (distSq > 0.001 && distSq < minDist * minDist) {
+          const dist = Math.sqrt(distSq);
+          const push = (minDist - dist) * 0.42;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          a.x -= nx * push;
+          a.y -= ny * push;
+          b.x += nx * push;
+          b.y += ny * push;
+
+          const laneA = a.lane !== undefined ? a.lane : (a.x < WORLD_W / 2 ? 0 : 1);
+          const minA = laneA === 0 ? ROAD_LEFT + 22 : WORLD_W / 2 + DIVIDER_HALF + 18;
+          const maxA = laneA === 0 ? WORLD_W / 2 - DIVIDER_HALF - 18 : ROAD_RIGHT - 22;
+          a.x = Math.max(minA, Math.min(maxA, a.x));
+
+          const laneB = b.lane !== undefined ? b.lane : (b.x < WORLD_W / 2 ? 0 : 1);
+          const minB = laneB === 0 ? ROAD_LEFT + 22 : WORLD_W / 2 + DIVIDER_HALF + 18;
+          const maxB = laneB === 0 ? WORLD_W / 2 - DIVIDER_HALF - 18 : ROAD_RIGHT - 22;
+          b.x = Math.max(minB, Math.min(maxB, b.x));
+        }
+      }
+    }
+
+    // Move crates
+    for (let i = s.crates.length - 1; i >= 0; i--) {
+      const c = s.crates[i];
+      c.y += c.speed * dt;
+      if (c.hitFlash > 0) c.hitFlash = Math.max(0, c.hitFlash - dt * 8);
+      if (c.y - c.h / 2 > BARRICADE_Y + 20) {
+        s.crates.splice(i, 1);
+      }
+    }
+
+    s.particles = s.particles.filter((p) => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      return p.life > 0;
+    });
+    s.floaters = s.floaters.filter((f) => {
+      f.y -= 38 * dt;
+      f.life -= dt;
+      return f.life > 0;
+    });
+  }
+
+  update(dt) {
+    if (this.bannerNotice) {
+      this.bannerTimer -= dt;
+      if (this.bannerTimer <= 0) {
+        this.bannerNotice = null;
+      }
+    }
+
+    const s = this.sim;
+    if (!s) return;
+
+    s.paused = this.paused || (this.endResult !== null && !s.endingAnim);
+
+    if (!s.paused && !s.ended && this.bgReady) {
+      this.simNowMs += dt * 1000;
+      if (s.endingAnim) {
+        this._updateEndingAnimation(s, dt);
+      } else {
+        this._updateSimulation(s, dt);
+      }
+    }
+
+    this.hudTick += dt;
+    if (this.hudTick > 0.12) {
+      this.hudTick = 0;
+      const pct = s.bossDefeated
+        ? 100
+        : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
+      this.progressPct = pct;
+      this.barricadeHp = Math.max(0, Math.round(s.barricadeHp));
+      const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
+      this.bossHud = activeBoss
+        ? { hp: Math.max(0, Math.ceil(activeBoss.hp)), maxHp: activeBoss.maxHp, name: this.stage.bossName }
+        : null;
+      this.coinsEarned = s.coins;
+      this.overdriveSec = Math.max(0, Math.ceil((s.overdriveUntil - this.simNowMs) / 1000));
+
+      let deltaTotal = 0;
+      const deltaByHero = {};
+      Object.keys(s.heroDamage).forEach((heroId) => {
+        const cur = s.heroDamage[heroId] || 0;
+        const prev = s.lastSampledHeroDamage[heroId] || 0;
+        const diff = Math.max(0, cur - prev);
+        if (diff > 0) {
+          deltaByHero[heroId] = diff;
+          deltaTotal += diff;
+        }
+        s.lastSampledHeroDamage[heroId] = cur;
+      });
+      s.dpsSamples.push({
+        t: s.battleActiveSec,
+        total: deltaTotal,
+        perHero: deltaByHero,
+      });
+      const cutoff = s.battleActiveSec - 2.5;
+      while (s.dpsSamples.length > 0 && s.dpsSamples[0].t < cutoff) {
+        s.dpsSamples.shift();
+      }
+      const windowSpan = Math.min(2.5, Math.max(0.5, s.battleActiveSec));
+      let windowTotal = 0;
+      const windowPerHero = {};
+      for (let i = 0; i < s.dpsSamples.length; i++) {
+        const sample = s.dpsSamples[i];
+        windowTotal += sample.total;
+        Object.keys(sample.perHero).forEach((heroId) => {
+          windowPerHero[heroId] = (windowPerHero[heroId] || 0) + (sample.perHero[heroId] || 0);
+        });
+      }
+      this.liveDps = Math.round(windowTotal / windowSpan);
+      this.damageStats = s.squad.map((id) => ({
+        heroId: id,
+        damage: Math.round(s.heroDamage[id] || 0),
+        kills: s.heroKills[id] || 0,
+        dps: Math.round((windowPerHero[id] || 0) / windowSpan),
+      }));
+    }
+  }
+
+  render(ctx, W, H, hits, safeTop = 0, safeBottom = 0) {
+    this.viewportW = W;
+    this.viewportH = H;
+    if (this.sim) {
+      const tr = getBattleTransform(W, H);
+      this.sim.topOverflow = tr.topOverflow;
+      this.sim.bottomOverflow = tr.bottomOverflow;
+      renderBattleWorld(ctx, this.sim, this.mapCfg, this.simNowMs, W, H);
+    }
+    renderBattleHud(this, ctx, W, H, safeTop, safeBottom, hits);
+  }
+}
+
+module.exports = { BattleArena };

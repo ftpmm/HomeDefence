@@ -596,7 +596,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (simRef.current) {
       simRef.current.paused = paused || (endResult !== null && !simRef.current.endingAnim);
     }
+    soundFX.setBgmDucked(paused || endResult !== null);
   }, [paused, endResult]);
+
+  useEffect(() => {
+    return () => {
+      soundFX.setBgmDucked(false);
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
