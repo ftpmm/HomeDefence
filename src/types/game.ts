@@ -1,0 +1,189 @@
+export type ScreenState = 'SPLASH' | 'LOADING' | 'LOBBY' | 'BATTLE';
+
+export type LobbyTab = 'SHOP' | 'UPGRADE' | 'BATTLE' | 'DUNGEON';
+
+export type HeroId =
+  | 'bullet'
+  | 'wukong'
+  | 'needle'
+  | 'flashlight'
+  | 'poop'
+  | 'fireman'
+  | 'pea'
+  | 'sausage'
+  | 'laserbeam'
+  | 'fan'
+  | 'icicle'
+  | 'tornado'
+  | 'icetea'
+  | 'paperplane'
+  | 'battery'
+  | 'banana'
+  | 'tianlong'
+  | 'basketball'
+  | 'monstereye'
+  | 'trieye'
+  | 'caishen'
+  | 'sword'
+  | 'icepalm'
+  | 'wheel'
+  | 'boomerang'
+  | 'cleaver'
+  | 'droplet'
+  | 'fist'
+  | 'capsule'
+  | 'plug'
+  | 'wanbing'
+  | 'relic'
+  | 'vine'
+  | 'dragon'
+  | 'luckycat';
+
+export type WeaponRarity = 'common' | 'uncommon' | 'epic' | 'rare' | 'mythic';
+
+export interface HeroConfig {
+  id: HeroId;
+  name: string;
+  rarity: WeaponRarity;
+  role: string;
+  description: string;
+  attackSummary: string;
+  upgradeSummary: string;
+  unlockNote: string;
+  unlockStage?: number;
+  canStarter: boolean;
+  weaponName: string;
+  baseDamage: number;
+  fireIntervalMs: number;
+  projectileSpeed: number;
+  accentColor: string;
+  unlockGems: number;
+  upgradeBaseCoins: number;
+}
+
+export interface MapConfig {
+  id: number;
+  name: string;
+  subtitle: string;
+  lobbyBg: string;
+  battleBg: string;
+  bgFilterClass: string;
+  themeAccent: string;
+  miniBossName: string;
+  majorBossName: string;
+  bossType: 'bee' | 'puffer' | 'pharaoh';
+  description: string;
+}
+
+export interface StageConfig {
+  globalStage: number; // 1..30
+  mapId: number; // 1..6
+  stageInMap: number; // 1..5
+  isMajorBoss: boolean; // true on stage 5 of each map
+  bossName: string;
+  durationSec: number;
+  mobHpMult: number;
+  mobSpeedMult: number;
+  crateHpMult: number;
+  bossHp: number;
+  rewardCoins: number;
+  rewardGems: number;
+}
+
+export interface ReinforcementLevels {
+  // Tier 1: 战车改造 (Unlocked from Stage 1)
+  chariotDamage: number;
+  chariotFireRate: number;
+  barricadeShield: number;
+  // Tier 2: 英雄潜能 (Unlocked after clearing Stage 5)
+  critChanceLv: number;
+  critDamageLv: number;
+  crateMasteryLv: number;
+  // Tier 3: 核心科技 (Unlocked after clearing Stage 10)
+  initialStreamLv: number;
+  overdriveExtendLv: number;
+  lootBonusLv: number;
+}
+
+export type ShopCurrency = 'coins' | 'gems' | 'ad';
+
+export interface DailyShopItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  currency: ShopCurrency;
+  price: number;
+  dailyLimit: number;
+  rewardType:
+    | 'coins'
+    | 'gems'
+    | 'stamina'
+    | 'tickets'
+    | 'hero_upgrade'
+    | 'icetea_hero'
+    | 'caishen_hero';
+  rewardAmount: number;
+}
+
+export interface DiamondPack {
+  id: string;
+  amount: number;
+  amountLabel: string;
+  bonusAmount: number;
+  bonusLabel: string;
+  priceYuan: number;
+}
+
+export interface CoinPack {
+  id: string;
+  amount: number;
+  amountLabel: string;
+  currency: 'ad' | 'gems';
+  price: number;
+  dailyLimit?: number;
+}
+
+export interface PlayerSaveData {
+  stamina: number;
+  maxStamina: number;
+  coins: number;
+  gems: number;
+  tickets: number;
+  selectedStage: number; // 1..30
+  maxUnlockedStage: number; // 1..30
+  clearedStages: number[];
+  claimedMapMilestones: Record<number, number[]>;
+  heroLevels: Partial<Record<HeroId, number>>;
+  weaponShards: Partial<Record<HeroId, number>>;
+  unlockedHeroes: HeroId[];
+  equippedSlots: HeroId[];
+  reinforcements: ReinforcementLevels;
+  dailyDate: string;
+  dailyShopBought: Record<string, number>;
+  dailyAdGemsCount: number;
+  checkInCount: number;
+  lastCheckInDate: string;
+  soundEnabled: boolean;
+  totalKills: number;
+  shopLevel: number;
+  shopExp: number;
+  firstRechargeClaimed: Record<string, boolean>;
+}
+
+export interface HeroDamageStat {
+  heroId: HeroId;
+  damage: number;
+  kills: number;
+  dps?: number;
+}
+
+export interface BattleModifiers {
+  damageMult: number;
+  fireRateMult: number;
+  extraStreams: number;
+  pierceCount: number;
+  critChance: number;
+  critDamageMult: number;
+  crateDamageMult: number;
+  spreadShot: boolean;
+}
