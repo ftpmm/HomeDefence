@@ -18,15 +18,24 @@ const BGM_FILES = {
   battle: 'assets/audio/bgm_battle.mp3',
 };
 
+// Gentle BGM ceiling so boosted SFX stay crisp and prominent
 const BGM_BASE_VOLUME = {
-  lobby: 0.42,
-  battle: 0.38,
+  lobby: 0.30,
+  battle: 0.26,
 };
+
+function clamp01(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(1, n));
+}
 
 class SoundEngine {
   constructor() {
     this.enabled = true;
     this.musicEnabled = true;
+    this.soundVolume = 0.85;
+    this.musicVolume = 0.45;
     this.lastPlayed = {};
     this.pools = {};
     this.poolIdx = {};
@@ -55,8 +64,10 @@ class SoundEngine {
   }
 
   _getBgmVolume(track) {
-    const base = BGM_BASE_VOLUME[track] || 0.38;
-    return this.bgmDucked ? base * 0.36 : base;
+    if (!this.musicEnabled || this.musicVolume <= 0.001) return 0;
+    const base = BGM_BASE_VOLUME[track] || 0.28;
+    const vol = base * clamp01(this.musicVolume);
+    return this.bgmDucked ? vol * 0.36 : vol;
   }
 
   _ensureBgmContext(track) {
@@ -148,6 +159,7 @@ class SoundEngine {
   }
 
   _startTrack(track) {
+    if (!this.musicEnabled || this.musicVolume <= 0.001 || this.appHidden) return;
     const ctx = this._ensureBgmContext(track);
     if (!ctx) return;
     try {
@@ -181,7 +193,7 @@ class SoundEngine {
       }
     });
 
-    if (!this.musicEnabled || this.appHidden) {
+    if (!this.musicEnabled || this.musicVolume <= 0.001 || this.appHidden) {
       this._pauseTrack(track, false);
       return;
     }
@@ -213,17 +225,42 @@ class SoundEngine {
 
   setMusicEnabled(enabled) {
     const next = Boolean(enabled);
-    if (this.musicEnabled === next && (!next || (this.currentBgm && this.bgmPlaying[this.currentBgm]))) {
+    if (
+      this.musicEnabled === next &&
+      (!next || this.musicVolume <= 0.001 || (this.currentBgm && this.bgmPlaying[this.currentBgm]))
+    ) {
       return;
     }
     this.musicEnabled = next;
-    if (!next) {
+    if (!next || this.musicVolume <= 0.001) {
       Object.keys(this.bgmContexts).forEach((k) => {
         this._pauseTrack(k, false);
       });
     } else if (this.currentBgm && !this.appHidden) {
       this._startTrack(this.currentBgm);
     }
+  }
+
+  setMusicVolume(volume) {
+    this.musicVolume = clamp01(volume);
+    if (!this.musicEnabled || this.musicVolume <= 0.001) {
+      Object.keys(this.bgmContexts).forEach((k) => {
+        this._pauseTrack(k, false);
+      });
+      return;
+    }
+    this._applyBgmVolumes();
+    if (this.currentBgm && !this.appHidden && !this.bgmPlaying[this.currentBgm]) {
+      this._startTrack(this.currentBgm);
+    }
+  }
+
+  setSoundEnabled(enabled) {
+    this.enabled = Boolean(enabled);
+  }
+
+  setSoundVolume(volume) {
+    this.soundVolume = clamp01(volume);
   }
 
   setBgmDucked(ducked) {
@@ -234,7 +271,13 @@ class SoundEngine {
   }
 
   unlock() {
-    if (this.musicEnabled && this.currentBgm && !this.appHidden && !this.bgmPlaying[this.currentBgm]) {
+    if (
+      this.musicEnabled &&
+      this.musicVolume > 0.001 &&
+      this.currentBgm &&
+      !this.appHidden &&
+      !this.bgmPlaying[this.currentBgm]
+    ) {
       this._startTrack(this.currentBgm);
     }
   }
@@ -248,13 +291,14 @@ class SoundEngine {
 
   handleAppShow() {
     this.appHidden = false;
-    if (this.musicEnabled && this.currentBgm) {
+    if (this.musicEnabled && this.musicVolume > 0.001 && this.currentBgm) {
       this._startTrack(this.currentBgm);
     }
   }
 
-  _play(key, volume = 0.7, cooldownMs = 35) {
-    if (!this.enabled) return;
+  _play(key, volume = 0.85, cooldownMs = 35) {
+    const finalVol = Math.max(0, Math.min(1, volume * clamp01(this.soundVolume)));
+    if (!this.enabled || finalVol <= 0.001) return;
     const now = Date.now();
     if (this.lastPlayed[key] && now - this.lastPlayed[key] < cooldownMs) return;
     this.lastPlayed[key] = now;
@@ -272,7 +316,7 @@ class SoundEngine {
           for (let i = 0; i < poolSize; i++) {
             const ctx = wx.createInnerAudioContext();
             ctx.src = src;
-            ctx.volume = volume;
+            ctx.volume = finalVol;
             this.pools[key].push(ctx);
           }
         }
@@ -280,7 +324,7 @@ class SoundEngine {
         const idx = (this.poolIdx[key] || 0) % pool.length;
         this.poolIdx[key] = idx + 1;
         const ctx = pool[idx];
-        ctx.volume = volume;
+        ctx.volume = finalVol;
         try {
           ctx.stop();
           ctx.seek(0);
@@ -295,40 +339,40 @@ class SoundEngine {
   }
 
   playClick() {
-    this._play('click', 0.65, 40);
+    this._play('click', 0.85, 40);
   }
   playShoot() {
-    this._play('shoot', 0.35, 70);
+    this._play('shoot', 0.55, 70);
   }
   playHit() {
-    this._play('hit', 0.35, 55);
+    this._play('hit', 0.58, 55);
   }
   playPop() {
-    this._play('pop', 0.55, 45);
+    this._play('pop', 0.82, 45);
   }
   playCrateBreak() {
-    this._play('crate_break', 0.7, 60);
+    this._play('crate_break', 0.90, 60);
   }
   playChestUnlock() {
-    this._play('chest_unlock', 0.85, 100);
+    this._play('chest_unlock', 0.95, 100);
   }
   playGateBuff() {
-    this._play('buff', 0.75, 80);
+    this._play('buff', 0.90, 80);
   }
   playDamage() {
-    this._play('damage', 0.85, 80);
+    this._play('damage', 0.95, 80);
   }
   playVictory() {
-    this._play('victory', 0.9, 200);
+    this._play('victory', 1.0, 200);
   }
   playDefeat() {
-    this._play('defeat', 0.85, 200);
+    this._play('defeat', 0.95, 200);
   }
   playExplosion() {
-    this._play('explosion', 0.85, 90);
+    this._play('explosion', 1.0, 90);
   }
   playBossShatter() {
-    this._play('boss_shatter', 0.95, 200);
+    this._play('boss_shatter', 1.0, 200);
   }
 }
 

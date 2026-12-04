@@ -2421,73 +2421,151 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </div>
 
             <div className="mt-3 overflow-y-auto game-scroll space-y-3">
-              {modal === 'SETTINGS' && (
-                <>
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80">
-                    <div className="flex items-center gap-2.5">
-                      {save.soundEnabled ? (
-                        <Volume2 className="w-5 h-5 text-cyan-400" />
-                      ) : (
-                        <VolumeX className="w-5 h-5 text-slate-400" />
-                      )}
-                      <span className="text-sm font-bold">战斗音效</span>
+              {modal === 'SETTINGS' && (() => {
+                const soundVol = typeof save.soundVolume === 'number' ? save.soundVolume : 0.85;
+                const musicVol = typeof save.musicVolume === 'number' ? save.musicVolume : 0.45;
+                const soundActive = save.soundEnabled && soundVol > 0.001;
+                const musicActive = save.musicEnabled !== false && musicVol > 0.001;
+                const soundPct = Math.round((save.soundEnabled ? soundVol : 0) * 100);
+                const musicPct = Math.round((save.musicEnabled !== false ? musicVol : 0) * 100);
+                return (
+                  <>
+                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          {soundActive ? (
+                            <Volume2 className="w-5 h-5 text-cyan-400" />
+                          ) : (
+                            <VolumeX className="w-5 h-5 text-slate-400" />
+                          )}
+                          <span className="text-sm font-bold">战斗音效</span>
+                          <span className="text-xs font-extrabold text-cyan-300 tabular-nums">
+                            {soundPct}%
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !save.soundEnabled;
+                            const nextVol = next && soundVol <= 0.01 ? 0.85 : soundVol;
+                            soundFX.setSoundVolume(nextVol);
+                            soundFX.setSoundEnabled(next);
+                            if (next) soundFX.playClick();
+                            onUpdateSave((prev) => ({
+                              ...prev,
+                              soundEnabled: next,
+                              soundVolume: nextVol,
+                            }));
+                          }}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
+                            soundActive
+                              ? 'bg-emerald-500 text-slate-950 shadow-[0_2px_0_#065f46]'
+                              : 'bg-slate-700 text-slate-300'
+                          }`}
+                        >
+                          {soundActive ? '开启' : '关闭'}
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          aria-label="战斗音效音量"
+                          value={soundPct}
+                          onChange={(e) => {
+                            const pct = Number(e.target.value);
+                            const vol = Math.max(0, Math.min(1, pct / 100));
+                            const enabled = pct > 0;
+                            soundFX.setSoundVolume(vol);
+                            soundFX.setSoundEnabled(enabled);
+                            onUpdateSave((prev) => ({
+                              ...prev,
+                              soundVolume: vol,
+                              soundEnabled: enabled,
+                            }));
+                          }}
+                          className="w-full h-2 rounded-lg bg-slate-700 appearance-none cursor-pointer accent-cyan-400"
+                        />
+                      </div>
                     </div>
+
+                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <Music
+                            className={`w-5 h-5 ${
+                              musicActive ? 'text-emerald-400' : 'text-slate-400'
+                            }`}
+                          />
+                          <span className="text-sm font-bold">背景音乐</span>
+                          <span className="text-xs font-extrabold text-emerald-300 tabular-nums">
+                            {musicPct}%
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !(save.musicEnabled !== false);
+                            const nextVol = next && musicVol <= 0.01 ? 0.45 : musicVol;
+                            soundFX.setMusicVolume(nextVol);
+                            soundFX.setMusicEnabled(next);
+                            soundFX.playClick();
+                            onUpdateSave((prev) => ({
+                              ...prev,
+                              musicEnabled: next,
+                              musicVolume: nextVol,
+                            }));
+                          }}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
+                            musicActive
+                              ? 'bg-emerald-500 text-slate-950 shadow-[0_2px_0_#065f46]'
+                              : 'bg-slate-700 text-slate-300'
+                          }`}
+                        >
+                          {musicActive ? '开启' : '关闭'}
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          aria-label="背景音乐音量"
+                          value={musicPct}
+                          onChange={(e) => {
+                            const pct = Number(e.target.value);
+                            const vol = Math.max(0, Math.min(1, pct / 100));
+                            const enabled = pct > 0;
+                            soundFX.setMusicVolume(vol);
+                            soundFX.setMusicEnabled(enabled);
+                            onUpdateSave((prev) => ({
+                              ...prev,
+                              musicVolume: vol,
+                              musicEnabled: enabled,
+                            }));
+                          }}
+                          className="w-full h-2 rounded-lg bg-slate-700 appearance-none cursor-pointer accent-emerald-400"
+                        />
+                      </div>
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => {
-                        const next = !save.soundEnabled;
-                        soundFX.enabled = next;
-                        if (next) soundFX.playClick();
-                        onUpdateSave((prev) => ({ ...prev, soundEnabled: next }));
+                        localStorage.removeItem('home_defense_save_v2');
+                        window.location.reload();
                       }}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
-                        save.soundEnabled
-                          ? 'bg-emerald-500 text-slate-950 shadow-[0_2px_0_#065f46]'
-                          : 'bg-slate-700 text-slate-300'
-                      }`}
+                      className="w-full py-2.5 rounded-2xl bg-rose-900/60 hover:bg-rose-800 border border-rose-500/50 text-rose-200 text-xs font-bold flex items-center justify-center gap-2 transition"
                     >
-                      {save.soundEnabled ? '开启' : '关闭'}
+                      <RotateCcw className="w-4 h-4" />
+                      <span>重置本地存档进度</span>
                     </button>
-                  </div>
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80">
-                    <div className="flex items-center gap-2.5">
-                      <Music
-                        className={`w-5 h-5 ${
-                          save.musicEnabled !== false ? 'text-emerald-400' : 'text-slate-400'
-                        }`}
-                      />
-                      <span className="text-sm font-bold">背景音乐</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !(save.musicEnabled !== false);
-                        soundFX.setMusicEnabled(next);
-                        soundFX.playClick();
-                        onUpdateSave((prev) => ({ ...prev, musicEnabled: next }));
-                      }}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
-                        save.musicEnabled !== false
-                          ? 'bg-emerald-500 text-slate-950 shadow-[0_2px_0_#065f46]'
-                          : 'bg-slate-700 text-slate-300'
-                      }`}
-                    >
-                      {save.musicEnabled !== false ? '开启' : '关闭'}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      localStorage.removeItem('home_defense_save_v2');
-                      window.location.reload();
-                    }}
-                    className="w-full py-2.5 rounded-2xl bg-rose-900/60 hover:bg-rose-800 border border-rose-500/50 text-rose-200 text-xs font-bold flex items-center justify-center gap-2 transition"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>重置本地存档进度</span>
-                  </button>
-                </>
-              )}
+                  </>
+                );
+              })()}
 
               {modal === 'CHECKIN' && (
                 <>

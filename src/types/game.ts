@@ -165,6 +165,8 @@ export interface PlayerSaveData {
   lastCheckInDate: string;
   soundEnabled: boolean;
   musicEnabled: boolean;
+  soundVolume: number;
+  musicVolume: number;
   totalKills: number;
   shopLevel: number;
   shopExp: number;

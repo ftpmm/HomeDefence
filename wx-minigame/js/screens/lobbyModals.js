@@ -386,7 +386,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
   const mw = Math.min(368, W - 26);
   const maxMh = Math.round(H * 0.82);
   let mh = 320;
-  if (modal === 'SETTINGS') mh = 276;
+  if (modal === 'SETTINGS') mh = 340;
   else if (modal === 'CHECKIN') mh = 445;
   else if (modal === 'CHAPTER_INFO') mh = 290;
   else if (modal === 'CODEX') mh = maxMh;
@@ -492,75 +492,171 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
   let by = my + 72;
 
   if (modal === 'SETTINGS') {
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
-    ctx.beginPath();
-    ctx.roundRect(bx, by, bw, 52, 16);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `700 14px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'left';
-    ctx.fillText('战斗音效', bx + 16, by + 26);
+    const soundVol = typeof save.soundVolume === 'number' ? save.soundVolume : 0.85;
+    const musicVol = typeof save.musicVolume === 'number' ? save.musicVolume : 0.45;
+    const soundActive = Boolean(save.soundEnabled) && soundVol > 0.001;
+    const musicActive = save.musicEnabled !== false && musicVol > 0.001;
+    const soundPct = Math.round((save.soundEnabled ? soundVol : 0) * 100);
+    const musicPct = Math.round((save.musicEnabled !== false ? musicVol : 0) * 100);
 
-    const tX = bx + bw - 74;
-    const tY = by + 11;
-    draw3DButton(ctx, tX, tY, 60, 30, {
-      radius: 10,
-      topColor: save.soundEnabled ? '#10b981' : '#334155',
-      bottomColor: save.soundEnabled ? '#059669' : '#334155',
-      borderWidth: 0,
-      lipColor: save.soundEnabled ? '#065f46' : null,
-      lipDepth: save.soundEnabled ? 2 : 0,
-    });
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = save.soundEnabled ? '#020617' : '#cbd5e1';
-    ctx.textAlign = 'center';
-    ctx.fillText(save.soundEnabled ? '开启' : '关闭', tX + 30, tY + 15);
-    hits.add(tX, tY, 60, 30, () => {
-      const next = !save.soundEnabled;
-      soundFX.enabled = next;
-      soundFX.playClick();
-      lobby.onUpdateSave((prev) => ({ ...prev, soundEnabled: next }));
+    const drawAudioSliderCard = (opts) => {
+      const {
+        cardY,
+        iconName,
+        label,
+        active,
+        pct,
+        accentColor,
+        onToggle,
+        onSlidePct,
+      } = opts;
+
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx, cardY, bw, 84, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      drawVectorIcon(
+        ctx,
+        iconName,
+        bx + 22,
+        cardY + 25,
+        17,
+        active ? accentColor : '#64748b',
+        2
+      );
+      ctx.font = `700 14px ${FONT_STACK}`;
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, bx + 40, cardY + 25);
+
+      ctx.font = `800 12px ${FONT_NUM}`;
+      ctx.fillStyle = active ? accentColor : '#64748b';
+      ctx.fillText(`${pct}%`, bx + 106, cardY + 25);
+
+      const tX = bx + bw - 74;
+      const tY = cardY + 10;
+      draw3DButton(ctx, tX, tY, 60, 28, {
+        radius: 10,
+        topColor: active ? '#10b981' : '#334155',
+        bottomColor: active ? '#059669' : '#334155',
+        borderWidth: 0,
+        lipColor: active ? '#065f46' : null,
+        lipDepth: active ? 2 : 0,
+      });
+      ctx.font = `800 12px ${FONT_STACK}`;
+      ctx.fillStyle = active ? '#020617' : '#cbd5e1';
+      ctx.textAlign = 'center';
+      ctx.fillText(active ? '开启' : '关闭', tX + 30, tY + 14);
+      hits.add(tX, tY, 60, 28, onToggle);
+
+      // Slider track + active fill + thumb
+      const trackX = bx + 16;
+      const trackW = bw - 32;
+      const trackY = cardY + 58;
+      const trackH = 8;
+      const ratio = Math.max(0, Math.min(1, pct / 100));
+      const fillW = Math.max(0, Math.round(trackW * ratio));
+      const knobX = trackX + trackW * ratio;
+
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(trackX, trackY - trackH / 2, trackW, trackH, 4);
+      ctx.fill();
+
+      if (fillW > 0) {
+        ctx.fillStyle = accentColor;
+        ctx.beginPath();
+        ctx.roundRect(trackX, trackY - trackH / 2, fillW, trackH, 4);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = active ? accentColor : '#64748b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(knobX, trackY, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      hits.addSlider(trackX - 10, trackY - 14, trackW + 20, 28, (px) => {
+        const r = Math.max(0, Math.min(1, (px - trackX) / trackW));
+        const nextPct = Math.round(r * 100);
+        if (nextPct !== pct) {
+          onSlidePct(nextPct);
+        }
+      });
+    };
+
+    drawAudioSliderCard({
+      cardY: by,
+      iconName: 'volume',
+      label: '战斗音效',
+      active: soundActive,
+      pct: soundPct,
+      accentColor: '#22d3ee',
+      onToggle: () => {
+        const next = !save.soundEnabled;
+        const nextVol = next && soundVol <= 0.01 ? 0.85 : soundVol;
+        soundFX.setSoundVolume(nextVol);
+        soundFX.setSoundEnabled(next);
+        if (next) soundFX.playClick();
+        lobby.onUpdateSave((prev) => ({
+          ...prev,
+          soundEnabled: next,
+          soundVolume: nextVol,
+        }));
+      },
+      onSlidePct: (nextPct) => {
+        const vol = nextPct / 100;
+        const enabled = nextPct > 0;
+        soundFX.setSoundVolume(vol);
+        soundFX.setSoundEnabled(enabled);
+        lobby.onUpdateSave((prev) => ({
+          ...prev,
+          soundVolume: vol,
+          soundEnabled: enabled,
+        }));
+      },
     });
 
-    by += 64;
-    const musicOn = save.musicEnabled !== false;
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, bw, 52, 16);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, 'music', bx + 22, by + 26, 17, musicOn ? '#34d399' : '#64748b', 2);
-    ctx.font = `700 14px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'left';
-    ctx.fillText('背景音乐', bx + 40, by + 26);
-
-    const mX = bx + bw - 74;
-    const mY = by + 11;
-    draw3DButton(ctx, mX, mY, 60, 30, {
-      radius: 10,
-      topColor: musicOn ? '#10b981' : '#334155',
-      bottomColor: musicOn ? '#059669' : '#334155',
-      borderWidth: 0,
-      lipColor: musicOn ? '#065f46' : null,
-      lipDepth: musicOn ? 2 : 0,
-    });
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = musicOn ? '#020617' : '#cbd5e1';
-    ctx.textAlign = 'center';
-    ctx.fillText(musicOn ? '开启' : '关闭', mX + 30, mY + 15);
-    hits.add(mX, mY, 60, 30, () => {
-      const next = !musicOn;
-      soundFX.setMusicEnabled(next);
-      soundFX.playClick();
-      lobby.onUpdateSave((prev) => ({ ...prev, musicEnabled: next }));
+    by += 96;
+    drawAudioSliderCard({
+      cardY: by,
+      iconName: 'music',
+      label: '背景音乐',
+      active: musicActive,
+      pct: musicPct,
+      accentColor: '#34d399',
+      onToggle: () => {
+        const next = !(save.musicEnabled !== false);
+        const nextVol = next && musicVol <= 0.01 ? 0.45 : musicVol;
+        soundFX.setMusicVolume(nextVol);
+        soundFX.setMusicEnabled(next);
+        soundFX.playClick();
+        lobby.onUpdateSave((prev) => ({
+          ...prev,
+          musicEnabled: next,
+          musicVolume: nextVol,
+        }));
+      },
+      onSlidePct: (nextPct) => {
+        const vol = nextPct / 100;
+        const enabled = nextPct > 0;
+        soundFX.setMusicVolume(vol);
+        soundFX.setMusicEnabled(enabled);
+        lobby.onUpdateSave((prev) => ({
+          ...prev,
+          musicVolume: vol,
+          musicEnabled: enabled,
+        }));
+      },
     });
 
-    by += 68;
+    by += 102;
     ctx.fillStyle = 'rgba(136, 19, 55, 0.55)';
     ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
     ctx.lineWidth = 1.2;

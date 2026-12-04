@@ -183,8 +183,10 @@ applyCanvasSize();
 
 // Persistent state & screen router
 let save = loadSaveData();
-soundFX.enabled = save.soundEnabled !== false;
+soundFX.setSoundEnabled(save.soundEnabled !== false);
+soundFX.setSoundVolume(typeof save.soundVolume === 'number' ? save.soundVolume : 0.85);
 soundFX.setMusicEnabled(save.musicEnabled !== false);
+soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.45);
 preloadCoreAssets();
 
 let screenState = 'SPLASH';
@@ -195,8 +197,10 @@ const hits = makeHitRegistry();
 
 function persistSave(nextSave) {
   save = applyShardUnlocks(nextSave);
-  soundFX.enabled = save.soundEnabled !== false;
+  soundFX.setSoundEnabled(save.soundEnabled !== false);
+  soundFX.setSoundVolume(typeof save.soundVolume === 'number' ? save.soundVolume : 0.85);
   soundFX.setMusicEnabled(save.musicEnabled !== false);
+  soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.45);
   try {
     setStorage(SAVE_KEY, JSON.stringify(save));
   } catch (e) {
@@ -340,6 +344,7 @@ const touchState = {
   lastX: 0,
   lastY: 0,
   moved: false,
+  sliderTarget: null,
   scrollTarget: null,
   scrollStartOffset: 0,
   draggingBattle: false,
@@ -361,6 +366,17 @@ function onPointerDown(clientX, clientY) {
   touchState.lastX = pt.x;
   touchState.lastY = pt.y;
   touchState.moved = false;
+
+  const slider = hits.findSlider(pt.x, pt.y);
+  if (slider) {
+    touchState.sliderTarget = slider;
+    touchState.scrollTarget = null;
+    touchState.draggingBattle = false;
+    if (slider.onDrag) slider.onDrag(pt.x);
+    return;
+  }
+
+  touchState.sliderTarget = null;
   touchState.scrollTarget = hits.findScroll(pt.x, pt.y);
   touchState.scrollStartOffset = touchState.scrollTarget
     ? touchState.scrollTarget.state.offset
@@ -392,6 +408,13 @@ function onPointerMove(clientX, clientY) {
   const dist = Math.hypot(pt.x - touchState.startX, pt.y - touchState.startY);
   if (dist > 6) touchState.moved = true;
 
+  if (touchState.sliderTarget) {
+    if (touchState.sliderTarget.onDrag) {
+      touchState.sliderTarget.onDrag(pt.x);
+    }
+    return;
+  }
+
   if (touchState.draggingBattle && screenState === 'BATTLE' && activeScreen) {
     activeScreen.handlePointerX(pt.x, viewport.logicalW, viewport.logicalH);
     return;
@@ -410,9 +433,11 @@ function onPointerMove(clientX, clientY) {
 function onPointerUp(clientX, clientY) {
   if (!touchState.active) return;
   const pt = toLogical(clientX, clientY);
-  const wasTap = !touchState.moved && Math.hypot(pt.x - touchState.startX, pt.y - touchState.startY) <= 10;
+  const wasSlider = Boolean(touchState.sliderTarget);
+  const wasTap = !wasSlider && !touchState.moved && Math.hypot(pt.x - touchState.startX, pt.y - touchState.startY) <= 10;
 
   touchState.active = false;
+  touchState.sliderTarget = null;
   touchState.draggingBattle = false;
   touchState.scrollTarget = null;
 
@@ -439,6 +464,7 @@ if (typeof wx !== 'undefined' && wx.onTouchStart) {
   });
   wx.onTouchCancel(() => {
     touchState.active = false;
+    touchState.sliderTarget = null;
     touchState.draggingBattle = false;
     touchState.scrollTarget = null;
   });

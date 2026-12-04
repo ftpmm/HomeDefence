@@ -7,12 +7,17 @@ function makeHitRegistry() {
   return {
     items: [],
     scrolls: [],
+    sliders: [],
     clear() {
       this.items.length = 0;
       this.scrolls.length = 0;
+      this.sliders.length = 0;
     },
     add(x, y, w, h, onTap, z = 0) {
       this.items.push({ x, y, w, h, onTap, z });
+    },
+    addSlider(x, y, w, h, onDrag) {
+      this.sliders.push({ x, y, w, h, onDrag });
     },
     addScroll(x, y, w, h, state, maxScroll) {
       state.maxScroll = Math.max(0, maxScroll);
@@ -25,6 +30,15 @@ function makeHitRegistry() {
         const it = this.items[i];
         if (px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h) {
           return it;
+        }
+      }
+      return null;
+    },
+    findSlider(px, py) {
+      for (let i = this.sliders.length - 1; i >= 0; i--) {
+        const sl = this.sliders[i];
+        if (px >= sl.x && px <= sl.x + sl.w && py >= sl.y && py <= sl.y + sl.h) {
+          return sl;
         }
       }
       return null;
@@ -562,6 +576,23 @@ function drawVectorIcon(ctx, name, cx, cy, size = 18, color = '#ffffff', lineWid
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(17.5, 15.5, 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    case 'volume':
+      ctx.beginPath();
+      ctx.moveTo(4, 9.5);
+      ctx.lineTo(8, 9.5);
+      ctx.lineTo(13, 5.5);
+      ctx.lineTo(13, 18.5);
+      ctx.lineTo(8, 14.5);
+      ctx.lineTo(4, 14.5);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(15, 12, 3.2, -0.7, 0.7);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(15.5, 12, 6.2, -0.7, 0.7);
       ctx.stroke();
       break;
     default:

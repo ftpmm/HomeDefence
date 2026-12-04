@@ -158,8 +158,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    soundFX.enabled = save.soundEnabled;
+    soundFX.setSoundEnabled(save.soundEnabled);
+    soundFX.setSoundVolume(typeof save.soundVolume === 'number' ? save.soundVolume : 0.85);
     soundFX.setMusicEnabled(save.musicEnabled !== false);
+    soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.45);
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(save));
     } catch {

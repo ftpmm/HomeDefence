@@ -1176,6 +1176,8 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   lastCheckInDate: '',
   soundEnabled: true,
   musicEnabled: true,
+  soundVolume: 0.85,
+  musicVolume: 0.45,
   totalKills: 0,
   shopLevel: 1,
   shopExp: 0,
