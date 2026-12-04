@@ -75,7 +75,6 @@ interface BulletEntity {
   pierceLeft: number;
   isCrit: boolean;
   hitIds: Set<number>;
-  fromX2Gate?: boolean;
   behavior: ProjectileBehavior;
   radius: number;
   spin: number;
@@ -240,19 +239,6 @@ interface CrateEntity {
   rewardHero?: HeroId;
   rewardType: CrateBuffType;
   badgeLabel: string;
-}
-
-interface GateEntity {
-  id: number;
-  lane: 0 | 1;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  speed: number;
-  kind: 'multiply' | 'value';
-  value: number;
-  flash: number;
 }
 
 interface Particle {
@@ -428,14 +414,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     judgements: JudgementBeam[];
     enemies: EnemyEntity[];
     crates: CrateEntity[];
-    gates: GateEntity[];
     particles: Particle[];
     floaters: FloatingText[];
     nextId: number;
     waveTimer: number;
     bossSummonTimer: number;
     crateTimer: number;
-    gateTimer: number;
     paused: boolean;
     ended: boolean;
     endingAnim: EndingAnimState | null;
@@ -493,14 +477,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       judgements: [],
       enemies: [],
       crates: [],
-      gates: [],
       particles: [],
       floaters: [],
       nextId: 1,
       waveTimer: 0.5,
       bossSummonTimer: 4.5,
       crateTimer: 1.0,
-      gateTimer: 2.8,
       paused: false,
       ended: false,
       endingAnim: null,
@@ -2525,8 +2507,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       // Spawn Power-up Crates (all combat buffs come from breaking crates!)
       const isLaneTopBusy = (checkLane: 0 | 1) =>
-        s.crates.some((c) => c.lane === checkLane && c.y < 105) ||
-        s.gates.some((g) => g.lane === checkLane && g.y < 95);
+        s.crates.some((c) => c.lane === checkLane && c.y < 105);
 
       s.crateTimer -= dt;
       if (s.crateTimer <= 0) {
@@ -2588,52 +2569,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             rewardType: shouldDropHero ? 'hero' : chosen.type,
             badgeLabel: shouldDropHero ? HEROES[rewardHero].name : chosen.label,
           });
-        }
-      }
-
-      // Spawn Modifier Gates
-      s.gateTimer -= dt;
-      if (s.gateTimer <= 0) {
-        let lane: 0 | 1 = Math.random() < 0.5 ? 0 : 1;
-        if (isLaneTopBusy(lane)) {
-          const alt: 0 | 1 = lane === 0 ? 1 : 0;
-          if (!isLaneTopBusy(alt)) {
-            lane = alt;
-          } else {
-            s.gateTimer = 1.4;
-          }
-        }
-        if (s.gateTimer <= 0) {
-          s.gateTimer = s.bossSpawned ? 7.2 : 6.4;
-          const center = lane === 0 ? leftLaneX : rightLaneX;
-          const roll = Math.random();
-          if (roll < 0.56) {
-            s.gates.push({
-              id: s.nextId++,
-              lane,
-              x: center,
-              y: -30,
-              w: 136,
-              h: 40,
-              speed: 26,
-              kind: 'multiply',
-              value: 2,
-              flash: 0,
-            });
-          } else {
-            s.gates.push({
-              id: s.nextId++,
-              lane,
-              x: center,
-              y: -30,
-              w: 136,
-              h: 40,
-              speed: 26,
-              kind: 'value',
-              value: -Math.round(14 + stage.globalStage * 0.8),
-              flash: 0,
-            });
-          }
         }
       }
 
@@ -2718,45 +2653,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
 
         let consumed = false;
-
-        for (let gi = s.gates.length - 1; gi >= 0; gi--) {
-          const g = s.gates[gi];
-          if (
-            b.x > g.x - g.w / 2 &&
-            b.x < g.x + g.w / 2 &&
-            b.y > g.y - g.h / 2 &&
-            b.y < g.y + g.h / 2 &&
-            !b.hitIds.has(g.id)
-          ) {
-            b.hitIds.add(g.id);
-            g.flash = 1;
-            if (g.kind === 'multiply' && !b.fromX2Gate) {
-              b.fromX2Gate = true;
-              survivingBullets.push({
-                ...b,
-                id: s.nextId++,
-                x: b.x + 9,
-                vx: b.vx + 22,
-                fromX2Gate: true,
-                hitIds: new Set([g.id]),
-              });
-              b.x -= 9;
-              b.vx -= 22;
-            } else if (g.kind === 'value') {
-              g.value += 3;
-              consumed = true;
-              if (g.value >= 12) {
-                soundFX.playGateBuff();
-                s.modifiers.damageMult = Number((s.modifiers.damageMult + 0.16).toFixed(2));
-                addFloatingText(s, g.x, g.y, '火力 +16%！', '#22c55e', 1.2);
-                spawnParticles(s, g.x, g.y, '#22c55e', 12);
-                s.gates.splice(gi, 1);
-              }
-            }
-            break;
-          }
-        }
-        if (consumed) continue;
 
         for (let ei = s.enemies.length - 1; ei >= 0; ei--) {
           const e = s.enemies[ei];
@@ -3510,30 +3406,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
-      // Move Gates
-      for (let i = s.gates.length - 1; i >= 0; i--) {
-        const g = s.gates[i];
-        g.y += g.speed * dt;
-        if (g.flash > 0) g.flash = Math.max(0, g.flash - dt * 6);
-
-        if (Math.abs(g.y - VEHICLE_Y) < 28 && Math.abs(g.x - s.vehicleX) < g.w / 2 + 24) {
-          if (g.kind === 'value' && g.value < 0) {
-            soundFX.playDamage();
-            addFloatingText(s, g.x, g.y - 20, '火力受阻！', '#f87171', 1.15);
-          } else {
-            soundFX.playGateBuff();
-            s.modifiers.fireRateMult = Number((s.modifiers.fireRateMult + 0.1).toFixed(2));
-            addFloatingText(s, g.x, g.y - 20, '战车充能 +10%', '#38bdf8', 1.15);
-          }
-          s.gates.splice(i, 1);
-          continue;
-        }
-
-        if (g.y > LOGICAL_H + 40) {
-          s.gates.splice(i, 1);
-        }
-      }
-
       s.particles = s.particles.filter((p) => {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
@@ -3562,46 +3434,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           (Math.random() - 0.5) * s.screenShake,
           (Math.random() - 0.5) * s.screenShake
         );
-      }
-
-      // Gates
-      for (const g of s.gates) {
-        const isPositive = g.kind !== 'value' || g.value >= 0;
-        const fill = isPositive
-          ? g.flash > 0
-            ? 'rgba(56, 189, 248, 0.72)'
-            : 'rgba(14, 116, 144, 0.62)'
-          : g.flash > 0
-            ? 'rgba(248, 113, 113, 0.72)'
-            : 'rgba(220, 38, 38, 0.62)';
-        const border = isPositive ? '#38bdf8' : '#f87171';
-
-        ctx.save();
-        ctx.fillStyle = fill;
-        ctx.strokeStyle = border;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.roundRect(g.x - g.w / 2, g.y - g.h / 2, g.w, g.h, 8);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(g.x - g.w / 2 - 4, g.y - g.h / 2 - 4, 8, g.h + 8);
-        ctx.fillRect(g.x + g.w / 2 - 4, g.y - g.h / 2 - 4, 8, g.h + 8);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 4;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 20px Fredoka, sans-serif';
-        const label =
-          g.kind === 'multiply'
-            ? 'X2'
-            : `${g.value > 0 ? '+' : ''}${g.value}`;
-        ctx.strokeText(label, g.x, g.y + 1);
-        ctx.fillText(label, g.x, g.y + 1);
-        ctx.restore();
       }
 
       // Enemies & Crates helpers

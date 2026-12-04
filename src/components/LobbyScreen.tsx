@@ -8,7 +8,6 @@ import {
   ChevronRight,
   ChevronUp,
   Crown,
-  Download,
   Gift,
   HelpCircle,
   Info,
@@ -2448,15 +2447,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       {save.soundEnabled ? '开启' : '关闭'}
                     </button>
                   </div>
-                  <a
-                    href="/home-defense-backup.zip"
-                    download="home-defense-backup.zip"
-                    onClick={() => soundFX.playClick()}
-                    className="w-full py-2.5 rounded-2xl bg-sky-600/80 hover:bg-sky-500 border border-sky-400/50 text-white text-xs font-bold flex items-center justify-center gap-2 transition"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>下载项目完整备份 (.zip)</span>
-                  </a>
                   <button
                     type="button"
                     onClick={() => {

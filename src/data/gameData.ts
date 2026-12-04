@@ -2,21 +2,18 @@ import battleDesertBg from '../assets/images/map_desert_q_1796290088829.jpg';
 import battleForestBg from '../assets/images/map_forest_q_1796290086878.jpg';
 import battleUnderwaterBg from '../assets/images/map_ocean_q_1796290088754.jpg';
 import bossDesertPharaoh from '../assets/images/boss_desert_q_1796290084640.jpg';
-import bossForestBee from '../assets/images/boss_forest_q_1796290085259.jpg';
-import bossOceanLeviathan from '../assets/images/boss_ocean_q_1796290084315.jpg';
-import chariotBattleVehicle from '../assets/images/chariot_battle_vehicle_1796288892052.jpg';
-import chestSupplyGold from '../assets/images/chest_supply_gold_1796288893819.jpg';
-import chestSupplyWood from '../assets/images/chest_supply_wood_1796288893567.jpg';
-import loadingForestBee from '../assets/images/loading_forest_bee_q_1796291526374.jpg';
-import lobbyUnderwaterBg from '../assets/images/lobby_underwater_bg_1796183812571.jpg';
+import bossForestBee from '../assets/images/boss_forest_q_1796358134827.jpg';
+import bossOceanLeviathan from '../assets/images/boss_ocean_q_1796358135144.jpg';
+import loadingForestBee from '../assets/images/loading_forest_bee_q_1796358135341.jpg';
+import lobbyUnderwaterBg from '../assets/images/battle_underwater_bg_1796183812966.jpg';
 import monsterDesertScarab from '../assets/images/monster_desert_scarab_1796203780429.jpg';
 import monsterDesertScorpion from '../assets/images/mob_desert_agile_round_1796289420849.jpg';
 import monsterDesertSprite from '../assets/images/mob_desert_round_1796289420229.jpg';
 import monsterForestBeetle from '../assets/images/mob_forest_beetle_round_1796289419979.jpg';
 import monsterForestSprite from '../assets/images/mob_forest_round_1796289419635.jpg';
-import monsterForestWasp from '../assets/images/monster_forest_wasp_1796203777779.jpg';
+import monsterForestWasp from '../assets/images/monster_forest_wasp_1796357424966.jpg';
 import monsterOceanCrab from '../assets/images/mob_ocean_crab_round_1796289421145.jpg';
-import monsterOceanJelly from '../assets/images/monster_ocean_jelly_1796203779128.jpg';
+import monsterOceanJelly from '../assets/images/monster_ocean_jelly_1796357424185.jpg';
 import monsterOceanSprite from '../assets/images/mob_ocean_round_1796289421194.jpg';
 import splashKeyArt from '../assets/images/splash_key_art_q_1796291169479.jpg';
 import {
@@ -30,6 +27,10 @@ import {
   ReinforcementLevels,
   StageConfig,
 } from '../types/game';
+
+const chariotBattleVehicle = '';
+const chestSupplyGold = '';
+const chestSupplyWood = '';
 
 export const GAME_IMAGES = {
   splashKeyArt,
@@ -790,7 +791,7 @@ export const MAPS: MapConfig[] = [
     miniBossName: '沙暴圣甲卫',
     majorBossName: '翡翠法老木乃伊',
     bossType: 'pharaoh',
-    description: '第 11~15 关：烈日古道迎战亡灵守卫，合理利用 X2 倍增门与强化科技冲破第 15 关大 Boss！',
+    description: '第 11~15 关：烈日古道迎战亡灵守卫，合理击破强化宝箱并搭配强化科技冲破第 15 关大 Boss！',
   },
   {
     id: 4,
