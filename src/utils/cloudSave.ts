@@ -1,5 +1,6 @@
 import { DEFAULT_SAVE, HEROES, MAX_DAILY_QUICK_IDLE, MAX_IDLE_SLOTS, NPC_MAX_LEVEL, NPCS } from '../data/gameData';
 import { HeroId, NpcId, PlayerSaveData } from '../types/game';
+import { applyTimedStaminaRegen } from './staminaSystem';
 
 export interface CloudSavePayload {
   version: number;
@@ -134,7 +135,7 @@ export function normalizeCloudSaveData(
     )
   ).slice(0, MAX_IDLE_SLOTS);
 
-  return {
+  return applyTimedStaminaRegen({
     ...DEFAULT_SAVE,
     ...parsed,
     heroLevels,
@@ -145,6 +146,10 @@ export function normalizeCloudSaveData(
     npcLevels,
     npcShards,
     idleAssignedNpcs,
+    staminaLastRegenAt:
+      typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
+        ? parsed.staminaLastRegenAt
+        : 0,
     idleLastClaimAt:
       typeof parsed.idleLastClaimAt === 'number' && parsed.idleLastClaimAt > 0
         ? parsed.idleLastClaimAt
@@ -167,7 +172,7 @@ export function normalizeCloudSaveData(
     },
     dailyShopBought: parsed.dailyShopBought || {},
     firstRechargeClaimed: parsed.firstRechargeClaimed || {},
-  };
+  });
 }
 
 function getEndpoint(): string {

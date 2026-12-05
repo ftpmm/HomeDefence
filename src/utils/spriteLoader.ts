@@ -6,8 +6,8 @@ import {
   QStyleGoldChestSvg,
   QStyleWoodChestSvg,
 } from '../components/QStyleSprites';
-import { GAME_IMAGES, HERO_ORDER } from '../data/gameData';
-import { HeroId } from '../types/game';
+import { GAME_IMAGES, HERO_ORDER, NPC_AVATAR_SHEETS, NPC_ORDER } from '../data/gameData';
+import { HeroId, NpcId } from '../types/game';
 
 export type SpriteKey =
   | 'monster_forest'
@@ -24,7 +24,8 @@ export type SpriteKey =
   | 'boss_desert'
   | 'chariot_vehicle'
   | 'chest_wood'
-  | 'chest_gold';
+  | 'chest_gold'
+  | 'rescue_cage';
 
 const SPRITE_URLS: Record<SpriteKey, string> = {
   monster_forest: GAME_IMAGES.monsterForestSprite,
@@ -42,6 +43,7 @@ const SPRITE_URLS: Record<SpriteKey, string> = {
   chariot_vehicle: GAME_IMAGES.chariotBattleVehicle,
   chest_wood: GAME_IMAGES.chestSupplyWood,
   chest_gold: GAME_IMAGES.chestSupplyGold,
+  rescue_cage: GAME_IMAGES.rescueCageSprite,
 };
 
 const spriteCache: Partial<Record<SpriteKey, HTMLCanvasElement>> = {};
@@ -50,20 +52,22 @@ const loadingPromises: Partial<Record<SpriteKey, Promise<HTMLCanvasElement | nul
 const heroIconCache: Partial<Record<HeroId, HTMLImageElement>> = {};
 const heroIconPromises: Partial<Record<HeroId, Promise<HTMLImageElement | null>>> = {};
 
-function removeOuterWhiteBackground(img: HTMLImageElement, targetSize = 256): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = targetSize;
-  canvas.height = targetSize;
+const npcIconCache: Partial<Record<NpcId, HTMLImageElement>> = {};
+const npcIconPromises: Partial<Record<NpcId, Promise<HTMLImageElement | null>>> = {};
+const npcTransparentUrlCache: Partial<Record<NpcId, string>> = {};
+const npcSheetImagePromises = new Map<string, Promise<HTMLImageElement | null>>();
+
+let bossWarningBannerUrlCache: string | null = null;
+let bossWarningBannerPromise: Promise<string | null> | null = null;
+
+function removeOuterWhiteBackgroundFromCanvas(canvas: HTMLCanvasElement): HTMLCanvasElement {
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, 0, 0, targetSize, targetSize);
-  const imgData = ctx.getImageData(0, 0, targetSize, targetSize);
+  const w = canvas.width;
+  const h = canvas.height;
+  const imgData = ctx.getImageData(0, 0, w, h);
   const data = imgData.data;
-  const w = targetSize;
-  const h = targetSize;
   const visited = new Uint8Array(w * h);
 
   const isNearWhite = (idx: number) => {
@@ -71,13 +75,11 @@ function removeOuterWhiteBackground(img: HTMLImageElement, targetSize = 256): HT
     const r = data[p];
     const g = data[p + 1];
     const b = data[p + 2];
-    // High brightness & low saturation = white background
     const maxC = Math.max(r, g, b);
     const minC = Math.min(r, g, b);
     return minC > 224 && maxC - minC < 26;
   };
 
-  // BFS flood fill from all 4 borders so inner whites (eyes/teeth/bandages) stay intact
   const queue = new Int32Array(w * h);
   let head = 0;
   let tail = 0;
@@ -113,7 +115,6 @@ function removeOuterWhiteBackground(img: HTMLImageElement, targetSize = 256): HT
     if (cy < h - 1) tryEnqueue(cx, cy + 1);
   }
 
-  // Smoothly feather outer anti-aliased edge pixels to keep rounded contours soft
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       const idx = y * w + x;
@@ -139,6 +140,113 @@ function removeOuterWhiteBackground(img: HTMLImageElement, targetSize = 256): HT
 
   ctx.putImageData(imgData, 0, 0);
   return canvas;
+}
+
+function removeOuterWhiteBackground(
+  img: HTMLImageElement,
+  targetWidth = 256,
+  targetHeight = targetWidth
+): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+  return removeOuterWhiteBackgroundFromCanvas(canvas);
+}
+
+function cropAndCenterCell(
+  sheetImg: HTMLImageElement,
+  cols: number,
+  rows: number,
+  col: number,
+  row: number,
+  outSize = 256
+): HTMLCanvasElement {
+  const srcW = sheetImg.naturalWidth || sheetImg.width;
+  const srcH = sheetImg.naturalHeight || sheetImg.height;
+  const cellW = srcW / cols;
+  const cellH = srcH / rows;
+  const sx = Math.floor(col * cellW);
+  const sy = Math.floor(row * cellH);
+  const sw = Math.ceil(cellW);
+  const sh = Math.ceil(cellH);
+
+  const workW = 360;
+  const workH = Math.max(1, Math.round((sh / Math.max(1, sw)) * workW));
+  const workCanvas = document.createElement('canvas');
+  workCanvas.width = workW;
+  workCanvas.height = workH;
+  const wctx = workCanvas.getContext('2d');
+  if (!wctx) return workCanvas;
+
+  wctx.imageSmoothingEnabled = true;
+  wctx.imageSmoothingQuality = 'high';
+  wctx.drawImage(sheetImg, sx, sy, sw, sh, 0, 0, workW, workH);
+  removeOuterWhiteBackgroundFromCanvas(workCanvas);
+
+  // Compute tight opaque bounding box so every NPC scales and centers identically
+  const imgData = wctx.getImageData(0, 0, workW, workH).data;
+  let minX = workW;
+  let minY = workH;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < workH; y++) {
+    for (let x = 0; x < workW; x++) {
+      if (imgData[(y * workW + x) * 4 + 3] > 20) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = outSize;
+  outCanvas.height = outSize;
+  const octx = outCanvas.getContext('2d');
+  if (!octx) return outCanvas;
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = 'high';
+
+  if (maxX <= minX || maxY <= minY) {
+    octx.drawImage(workCanvas, 0, 0, outSize, outSize);
+    return outCanvas;
+  }
+
+  const bw = maxX - minX + 1;
+  const bh = maxY - minY + 1;
+  const pad = 12;
+  const maxDraw = outSize - pad * 2;
+  const scale = Math.min(maxDraw / bw, maxDraw / bh);
+  const dw = bw * scale;
+  const dh = bh * scale;
+  const dx = (outSize - dw) / 2;
+  const dy = (outSize - dh) / 2;
+
+  octx.drawImage(workCanvas, minX, minY, bw, bh, dx, dy, dw, dh);
+  return outCanvas;
+}
+
+function loadNpcSheetImage(url: string): Promise<HTMLImageElement | null> {
+  const existing = npcSheetImagePromises.get(url);
+  if (existing) return existing;
+
+  const p = new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+  npcSheetImagePromises.set(url, p);
+  return p;
 }
 
 export function loadSprite(key: SpriteKey): Promise<HTMLCanvasElement | null> {
@@ -237,6 +345,101 @@ export function preloadHeroIcons(): Promise<void> {
   return Promise.all(HERO_ORDER.map((id) => loadHeroIcon(id))).then(() => undefined);
 }
 
+export function loadNpcIcon(npcId: NpcId): Promise<HTMLImageElement | null> {
+  if (npcIconCache[npcId]) return Promise.resolve(npcIconCache[npcId]!);
+  if (npcIconPromises[npcId]) return npcIconPromises[npcId]!;
+
+  const spec = NPC_AVATAR_SHEETS[npcId];
+  const promise = (async () => {
+    if (!spec) return null;
+    const sheetImg = await loadNpcSheetImage(spec.url);
+    if (!sheetImg) return null;
+
+    try {
+      const processed = cropAndCenterCell(
+        sheetImg,
+        spec.cols,
+        spec.rows,
+        spec.col,
+        spec.row,
+        256
+      );
+      const pngDataUrl = processed.toDataURL('image/png');
+      npcTransparentUrlCache[npcId] = pngDataUrl;
+
+      return await new Promise<HTMLImageElement | null>((resolve) => {
+        const cutImg = new Image();
+        cutImg.onload = () => {
+          npcIconCache[npcId] = cutImg;
+          resolve(cutImg);
+        };
+        cutImg.onerror = () => resolve(null);
+        cutImg.src = pngDataUrl;
+      });
+    } catch {
+      return null;
+    }
+  })();
+
+  npcIconPromises[npcId] = promise;
+  return promise;
+}
+
+export function getCachedNpcIcon(npcId: NpcId): HTMLImageElement | null {
+  const cached = npcIconCache[npcId];
+  if (cached) return cached;
+  void loadNpcIcon(npcId);
+  return null;
+}
+
+export function getCachedNpcTransparentUrl(npcId: NpcId): string | null {
+  const cached = npcTransparentUrlCache[npcId];
+  if (cached) return cached;
+  void loadNpcIcon(npcId);
+  return null;
+}
+
+export async function loadNpcTransparentUrl(npcId: NpcId): Promise<string | null> {
+  if (npcTransparentUrlCache[npcId]) return npcTransparentUrlCache[npcId]!;
+  await loadNpcIcon(npcId);
+  return npcTransparentUrlCache[npcId] || null;
+}
+
+export function preloadNpcIcons(): Promise<void> {
+  return Promise.all(NPC_ORDER.map((id) => loadNpcIcon(id))).then(() => undefined);
+}
+
+export function loadBossWarningBanner(): Promise<string | null> {
+  if (bossWarningBannerUrlCache) return Promise.resolve(bossWarningBannerUrlCache);
+  if (bossWarningBannerPromise) return bossWarningBannerPromise;
+
+  bossWarningBannerPromise = new Promise<string | null>((resolve) => {
+    const rawImg = new Image();
+    rawImg.crossOrigin = 'anonymous';
+    rawImg.referrerPolicy = 'no-referrer';
+    rawImg.onload = () => {
+      try {
+        const processed = removeOuterWhiteBackground(rawImg, 640, 360);
+        const pngDataUrl = processed.toDataURL('image/png');
+        bossWarningBannerUrlCache = pngDataUrl;
+        resolve(pngDataUrl);
+      } catch {
+        resolve(GAME_IMAGES.bossWarningArt);
+      }
+    };
+    rawImg.onerror = () => resolve(null);
+    rawImg.src = GAME_IMAGES.bossWarningArt;
+  });
+
+  return bossWarningBannerPromise;
+}
+
+export function getCachedBossWarningBanner(): string | null {
+  if (bossWarningBannerUrlCache) return bossWarningBannerUrlCache;
+  void loadBossWarningBanner();
+  return null;
+}
+
 const decodedImageCache = new Map<string, HTMLImageElement>();
 const imagePreloadPromises = new Map<string, Promise<void>>();
 
@@ -289,13 +492,14 @@ export function isImageDecoded(url: string): boolean {
 export function preloadBiomeSprites(bossType: 'bee' | 'puffer' | 'pharaoh'): Promise<void> {
   const keys: SpriteKey[] =
     bossType === 'bee'
-      ? ['monster_forest', 'monster_forest_wasp', 'monster_forest_beetle', 'boss_forest', 'chariot_vehicle', 'chest_wood', 'chest_gold']
+      ? ['monster_forest', 'monster_forest_wasp', 'monster_forest_beetle', 'boss_forest', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage']
       : bossType === 'pharaoh'
-        ? ['monster_desert', 'monster_desert_scarab', 'monster_desert_scorpion', 'boss_desert', 'chariot_vehicle', 'chest_wood', 'chest_gold']
-        : ['monster_ocean', 'monster_ocean_crab', 'monster_ocean_jelly', 'boss_ocean', 'chariot_vehicle', 'chest_wood', 'chest_gold'];
+        ? ['monster_desert', 'monster_desert_scarab', 'monster_desert_scorpion', 'boss_desert', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage']
+        : ['monster_ocean', 'monster_ocean_crab', 'monster_ocean_jelly', 'boss_ocean', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage'];
   return Promise.all([
     ...keys.map((k) => loadSprite(k)),
     preloadHeroIcons(),
+    loadBossWarningBanner(),
   ]).then(() => undefined);
 }
 
@@ -303,6 +507,8 @@ export function preloadAllSprites(): Promise<void> {
   return Promise.all([
     ...(Object.keys(SPRITE_URLS) as SpriteKey[]).map((k) => loadSprite(k)),
     preloadHeroIcons(),
+    preloadNpcIcons(),
+    loadBossWarningBanner(),
   ]).then(() => undefined);
 }
 

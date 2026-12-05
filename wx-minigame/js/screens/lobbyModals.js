@@ -3,9 +3,11 @@ const {
   CHECK_IN_REWARDS,
   HEROES,
   HERO_ORDER,
+  STAMINA_REGEN_MINUTES,
   getWeaponShardsRequired,
   getWeaponUpgradeCoins,
 } = require('../data/gameData');
+const { getStaminaRegenStatus } = require('../utils/staminaSystem');
 const { soundFX } = require('../utils/sound');
 const { getShopGraphic } = require('../utils/spriteLoader');
 const {
@@ -22,7 +24,7 @@ const {
   wrapLines,
 } = require('../utils/canvasUi');
 const { formatCloudTime } = require('../utils/cloudSave');
-const { renderIdleModal } = require('./idleModal');
+const { renderHomelandModals } = require('./idleModal');
 
 function renderLobbyModals(ctx, W, H, hits, lobby) {
   const { save, todayKey } = lobby;
@@ -32,11 +34,14 @@ function renderLobbyModals(ctx, W, H, hits, lobby) {
     renderHeroInspectModal(ctx, W, H, hits, lobby);
   }
 
-  // 2. Idle Dispatch or Utility Modal (SETTINGS / CHECKIN / CHAPTER_INFO / CODEX / PROFILE / SHOP_HELP / WEAPON_HELP)
-  if (lobby.modal === 'IDLE') {
-    renderIdleModal(ctx, W, H, hits, lobby);
-  } else if (lobby.modal && lobby.modal !== 'NONE') {
+  // 2. Utility Modal (SETTINGS / CHECKIN / CHAPTER_INFO / CODEX / PROFILE / SHOP_HELP / WEAPON_HELP)
+  if (lobby.modal && lobby.modal !== 'NONE') {
     renderUtilityModal(ctx, W, H, hits, lobby);
+  }
+
+  // 2b. Homeland Modals (Roster / Inspect NPC / Landmark / Rules)
+  if (lobby.activeTab === 'IDLE') {
+    renderHomelandModals(ctx, W, H, hits, lobby);
   }
 
   // 3. Diamond Pack Confirm Modal
@@ -395,7 +400,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
   else if (modal === 'CHECKIN') mh = 445;
   else if (modal === 'CHAPTER_INFO') mh = 290;
   else if (modal === 'CODEX') mh = maxMh;
-  else if (modal === 'PROFILE') mh = 285;
+  else if (modal === 'PROFILE') mh = 340;
   else if (modal === 'SHOP_HELP') mh = 320;
   else if (modal === 'WEAPON_HELP') mh = 300;
 
@@ -1059,6 +1064,29 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     });
 
     by += 74;
+    const staminaRegenStatus = getStaminaRegenStatus(save, Date.now());
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, 42, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = `600 12px ${FONT_STACK}`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'left';
+    ctx.fillText('体力定时回复', bx + 14, by + 21);
+    ctx.font = `700 12px ${FONT_NUM}`;
+    ctx.fillStyle = '#fcd34d';
+    ctx.textAlign = 'right';
+    ctx.fillText(
+      staminaRegenStatus.isFullOrOver
+        ? `已满 ${save.stamina}/${save.maxStamina}（暂停）`
+        : `每 ${STAMINA_REGEN_MINUTES} 分钟 +1（${staminaRegenStatus.nextLabel}）`,
+      bx + bw - 14,
+      by + 21,
+      bw - 110
+    );
+
+    by += 54;
     ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, 42, 14);

@@ -5,6 +5,7 @@ import { LobbyScreen } from './components/LobbyScreen';
 import { SplashScreen } from './components/SplashScreen';
 import {
   ADS_ENABLED,
+  BATTLE_STAMINA_COST,
   DEFAULT_SAVE,
   getWeaponShardsRequired,
   HERO_ORDER,
@@ -19,6 +20,7 @@ import {
 import { HeroId, NpcId, PlayerSaveData, ScreenState } from './types/game';
 import { soundFX } from './utils/sound';
 import { preloadAllSprites } from './utils/spriteLoader';
+import { applyTimedStaminaRegen, spendBattleStamina } from './utils/staminaSystem';
 
 const SAVE_KEY = 'home_defense_save_v2';
 
@@ -184,26 +186,32 @@ function loadSaveData(): PlayerSaveData {
         ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday))
         : 0;
 
-    return applyShardUnlocks({
-      ...DEFAULT_SAVE,
-      ...parsed,
-      heroLevels,
-      weaponShards,
-      unlockedHeroes,
-      equippedSlots,
-      unlockedNpcs,
-      npcLevels,
-      npcShards,
-      idleAssignedNpcs,
-      idleLastClaimAt,
-      idleQuickUsedToday,
-      claimedMapMilestones: {
-        ...DEFAULT_SAVE.claimedMapMilestones,
-        ...(parsed.claimedMapMilestones || {}),
-      },
-      dailyShopBought: parsed.dailyShopBought || {},
-      firstRechargeClaimed: parsed.firstRechargeClaimed || {},
-    });
+    return applyTimedStaminaRegen(
+      applyShardUnlocks({
+        ...DEFAULT_SAVE,
+        ...parsed,
+        heroLevels,
+        weaponShards,
+        unlockedHeroes,
+        equippedSlots,
+        unlockedNpcs,
+        npcLevels,
+        npcShards,
+        idleAssignedNpcs,
+        staminaLastRegenAt:
+          typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
+            ? parsed.staminaLastRegenAt
+            : 0,
+        idleLastClaimAt,
+        idleQuickUsedToday,
+        claimedMapMilestones: {
+          ...DEFAULT_SAVE.claimedMapMilestones,
+          ...(parsed.claimedMapMilestones || {}),
+        },
+        dailyShopBought: parsed.dailyShopBought || {},
+        firstRechargeClaimed: parsed.firstRechargeClaimed || {},
+      })
+    );
   } catch {
     return {
       ...DEFAULT_SAVE,
@@ -227,7 +235,7 @@ export default function App() {
     soundFX.setSoundEnabled(save.soundEnabled);
     soundFX.setSoundVolume(typeof save.soundVolume === 'number' ? save.soundVolume : 0.85);
     soundFX.setMusicEnabled(save.musicEnabled !== false);
-    soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.45);
+    soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.78);
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(save));
     } catch {
@@ -247,13 +255,21 @@ export default function App() {
   useEffect(() => {
     const onUnlock = () => soundFX.unlock();
     const onVisibility = () => {
-      if (document.hidden) soundFX.handleAppHide();
-      else soundFX.handleAppShow();
+      if (document.hidden) {
+        soundFX.handleAppHide();
+      } else {
+        soundFX.handleAppShow();
+        setSave((prev) => applyTimedStaminaRegen(prev, Date.now()));
+      }
     };
+    const regenTimer = window.setInterval(() => {
+      setSave((prev) => applyTimedStaminaRegen(prev, Date.now()));
+    }, 1000);
     window.addEventListener('pointerdown', onUnlock, true);
     window.addEventListener('keydown', onUnlock, true);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      window.clearInterval(regenTimer);
       window.removeEventListener('pointerdown', onUnlock, true);
       window.removeEventListener('keydown', onUnlock, true);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -262,7 +278,9 @@ export default function App() {
 
   const handleUpdateSave = useCallback(
     (updater: (prev: PlayerSaveData) => PlayerSaveData) => {
-      setSave((prev) => applyShardUnlocks(updater(prev)));
+      setSave((prev) =>
+        applyTimedStaminaRegen(applyShardUnlocks(updater(prev)), Date.now())
+      );
     },
     []
   );
@@ -284,12 +302,16 @@ export default function App() {
 
   const handleNextStage = useCallback((nextStageNum: number) => {
     const clampedStage = Math.min(30, Math.max(1, nextStageNum));
-    setSave((prev) => ({
-      ...prev,
-      selectedStage: clampedStage,
-      maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage),
-      stamina: Math.max(0, prev.stamina - 3),
-    }));
+    setSave((prev) =>
+      spendBattleStamina(
+        {
+          ...prev,
+          selectedStage: clampedStage,
+          maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage),
+        },
+        BATTLE_STAMINA_COST
+      )
+    );
     setBattleMode('normal');
     setLoadingTarget('BATTLE');
     setScreen('LOADING');
@@ -353,21 +375,23 @@ export default function App() {
           });
         }
 
-        return applyShardUnlocks({
-          ...prev,
-          coins: prev.coins + result.coinsEarned,
-          gems: prev.gems + result.gemsEarned,
-          totalKills: prev.totalKills + result.kills,
-          clearedStages: cleared,
-          maxUnlockedStage: nextUnlock,
-          selectedStage: nextSelected,
-          weaponShards: nextShards,
-          unlockedNpcs: nextUnlockedNpcs,
-          npcLevels: nextNpcLevels,
-          npcShards: nextNpcShards,
-          idleAssignedNpcs: nextAssignedNpcs.slice(0, MAX_IDLE_SLOTS),
-          idleLastClaimAt: prev.idleLastClaimAt > 0 ? prev.idleLastClaimAt : Date.now(),
-        });
+        return applyTimedStaminaRegen(
+          applyShardUnlocks({
+            ...prev,
+            coins: prev.coins + result.coinsEarned,
+            gems: prev.gems + result.gemsEarned,
+            totalKills: prev.totalKills + result.kills,
+            clearedStages: cleared,
+            maxUnlockedStage: nextUnlock,
+            selectedStage: nextSelected,
+            weaponShards: nextShards,
+            unlockedNpcs: nextUnlockedNpcs,
+            npcLevels: nextNpcLevels,
+            npcShards: nextNpcShards,
+            idleAssignedNpcs: nextAssignedNpcs.slice(0, MAX_IDLE_SLOTS),
+            idleLastClaimAt: prev.idleLastClaimAt > 0 ? prev.idleLastClaimAt : Date.now(),
+          })
+        );
       });
     },
     [battleMode]

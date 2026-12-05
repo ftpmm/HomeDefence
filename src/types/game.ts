@@ -1,6 +1,39 @@
 export type ScreenState = 'SPLASH' | 'LOADING' | 'LOBBY' | 'BATTLE';
 
-export type LobbyTab = 'SHOP' | 'UPGRADE' | 'BATTLE' | 'DUNGEON';
+export type LobbyTab = 'SHOP' | 'UPGRADE' | 'BATTLE' | 'IDLE';
+
+export type CampStationId =
+  | 'forge'
+  | 'watchtower'
+  | 'medical'
+  | 'kitchen'
+  | 'alchemy'
+  | 'market';
+
+export interface CampStationConfig {
+  id: CampStationId;
+  name: string;
+  roleGroup: string;
+  xPct: number;
+  yPct: number;
+  labelXPct: number;
+  labelYPct: number;
+  accentColor: string;
+}
+
+export type ExplorationLandmarkId = 'mine' | 'mist_forest' | 'ruins' | 'creek_pier';
+
+export interface CampLandmarkConfig {
+  id: ExplorationLandmarkId;
+  name: string;
+  subtitle: string;
+  futureGameplay: string;
+  previewRewards: string;
+  description: string;
+  xPct: number;
+  yPct: number;
+  accentColor: string;
+}
 
 export type HeroId =
   | 'bullet'
@@ -154,12 +187,24 @@ export interface NpcConfig {
   unlockStage: number;
   specialty: string;
   specialtyResource: 'coins' | 'gems' | 'weaponShards' | 'stamina' | 'tickets' | 'all';
+  stationId: CampStationId;
+  roleCategory: string;
+  workVerb: string;
+  idleChatter: string[];
   accentColor: string;
   hairColor: string;
   outfitColor: string;
   skinColor: string;
   accessory: 'hood' | 'leaf' | 'chef' | 'goggles' | 'cross' | 'visor' | 'snorkel' | 'pearl' | 'turban' | 'helmet' | 'witch' | 'anvil' | 'crown' | 'pharaoh';
   description: string;
+}
+
+export interface NpcAvatarSpec {
+  url: string;
+  cols: number;
+  rows: number;
+  col: number;
+  row: number;
 }
 
 export interface IdleRewardBundle {
@@ -173,6 +218,7 @@ export interface IdleRewardBundle {
 export interface PlayerSaveData {
   stamina: number;
   maxStamina: number;
+  staminaLastRegenAt: number;
   coins: number;
   gems: number;
   tickets: number;

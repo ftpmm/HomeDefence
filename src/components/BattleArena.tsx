@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BarChart3, Flame, Heart, Home, Pause, Play, RotateCcw } from 'lucide-react';
-import { HEROES, MAPS, NPCS, STAGES } from '../data/gameData';
+import { GAME_IMAGES, HEROES, MAPS, NPCS, STAGES } from '../data/gameData';
 import {
   BattleModifiers,
   HeroDamageStat,
@@ -12,9 +12,11 @@ import { pickStageRescueNpc } from '../utils/idleSystem';
 import { drawNpcCanvasIcon } from '../utils/npcCanvasIcon';
 import { soundFX } from '../utils/sound';
 import {
+  getCachedBossWarningBanner,
   getCachedHeroIcon,
   getCachedSprite,
   isImageDecoded,
+  loadBossWarningBanner,
   preloadAllSprites,
   SpriteKey,
 } from '../utils/spriteLoader';
@@ -372,6 +374,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [overdriveSec, setOverdriveSec] = useState(0);
   const [liveDps, setLiveDps] = useState(0);
   const [damageStats, setDamageStats] = useState<HeroDamageStat[]>([]);
+  const [bossWarningActive, setBossWarningActive] = useState(false);
+  const [bossWarningUrl, setBossWarningUrl] = useState<string | null>(() =>
+    getCachedBossWarningBanner()
+  );
   const [bannerNotice, setBannerNotice] = useState<string | null>(
     mode === 'dungeon'
       ? `首领悬赏试炼 · ${stage.bossName}`
@@ -400,6 +406,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     elapsed: number;
     battleActiveSec: number;
     totalDuration: number;
+    bossWarningShown: boolean;
+    bossWarningUntil: number;
+    bossSpawnAt: number;
     bossSpawned: boolean;
     bossDefeated: boolean;
     kills: number;
@@ -444,7 +453,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const rawStart = curSave.equippedSlots[0];
     const startHero: HeroId =
       rawStart && HEROES[rawStart]?.canStarter ? rawStart : 'bullet';
-    const duration = mode === 'dungeon' ? 48 : stage.durationSec;
+    const duration = mode === 'dungeon' ? 62 : stage.durationSec;
 
     const initialModifiers: BattleModifiers = {
       damageMult: 1,
@@ -466,6 +475,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       elapsed: 0,
       battleActiveSec: 0,
       totalDuration: duration,
+      bossWarningShown: false,
+      bossWarningUntil: 0,
+      bossSpawnAt: 0,
       bossSpawned: false,
       bossDefeated: false,
       kills: 0,
@@ -580,12 +592,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setActiveSquad([startHero]);
     setOverdriveSec(0);
     setLiveDps(0);
+    setBossWarningActive(false);
     setEndResult(null);
     setPaused(false);
   }, [maxBarricadeHp, mode, stage]);
 
   useEffect(() => {
     preloadAllSprites();
+    loadBossWarningBanner().then((url) => {
+      if (url) setBossWarningUrl(url);
+    });
     if (!didInitRef.current) {
       didInitRef.current = true;
       initSimulation();
@@ -2387,9 +2403,28 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       const dpsCountScale = Math.min(2.35, Math.max(0.75, 0.55 + Math.sqrt(dpsRatio) * 0.5));
       const dpsHpScale = Math.min(1.75, Math.max(0.85, 0.72 + Math.sqrt(dpsRatio) * 0.32));
 
-      // Spawn waves & Boss
+      // Spawn waves & Pre-Boss Warning (only after first half ends AND all small mobs are cleared) -> Boss
       const progress = s.elapsed / s.totalDuration;
-      if (!s.bossSpawned && progress >= 1) {
+      const activeMobsNow = s.enemies.length;
+      if (
+        !s.bossSpawned &&
+        !s.bossWarningShown &&
+        s.elapsed >= s.totalDuration &&
+        activeMobsNow === 0
+      ) {
+        s.bossWarningShown = true;
+        s.bossSpawnAt = s.battleActiveSec + 2.4;
+        s.bossWarningUntil = s.battleActiveSec + 2.8;
+        soundFX.playBossWarning();
+        setBossWarningActive(true);
+        s.screenShake = Math.max(s.screenShake, 5);
+      }
+      if (s.bossWarningUntil > 0 && s.battleActiveSec >= s.bossWarningUntil) {
+        s.bossWarningUntil = 0;
+        setBossWarningActive(false);
+      }
+
+      if (!s.bossSpawned && s.bossWarningShown && s.battleActiveSec >= s.bossSpawnAt) {
         s.bossSpawned = true;
         s.bossSummonTimer = 3.8;
         const bossHp = Math.round(stage.bossHp * (mode === 'dungeon' ? 1.35 : 1));
@@ -2421,11 +2456,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           stepDustTimer: 0.35,
           bossState: 'patrol',
         });
-        setBannerNotice(
-          stage.isMajorBoss
-            ? `大Boss降临！${stage.bossName}`
-            : `小Boss出现！${stage.bossName}`
-        );
       } else if (s.bossSpawned) {
         // After Boss appears, normal monster waves STOP completely.
         // Instead, the Boss periodically summons the OTHER monster species of this map
@@ -2504,8 +2534,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             }
           }
         }
-      } else {
-        // Pre-Boss regular monster waves scaled to player DPS
+      } else if (!s.bossSpawned && !s.bossWarningShown && s.elapsed < s.totalDuration - 2.0) {
+        // Pre-Boss regular monster waves scaled to player DPS (stops 2s before half ends so remaining mobs can be cleared)
         s.waveTimer -= dt;
         const activeMobs = s.enemies.length;
         if (s.waveTimer <= 0 && activeMobs < 28) {
@@ -2568,12 +2598,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
-      // Spawn Power-up Crates (all combat buffs come from breaking crates!)
+      // Spawn Power-up Crates (pause during pre-boss warning banner)
       const isLaneTopBusy = (checkLane: 0 | 1) =>
         s.crates.some((c) => c.lane === checkLane && c.y < 105);
 
-      s.crateTimer -= dt;
-      if (s.crateTimer <= 0) {
+      if (!s.bossWarningShown || s.bossSpawned) {
+        s.crateTimer -= dt;
+      }
+      if ((!s.bossWarningShown || s.bossSpawned) && s.crateTimer <= 0) {
         let lane: 0 | 1 = Math.random() < 0.5 ? 0 : 1;
         if (isLaneTopBusy(lane)) {
           const alt: 0 | 1 = lane === 0 ? 1 : 0;
@@ -2636,7 +2668,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
 
       // Spawn NPC Rescue Cages in normal stages (1st at ~34%, 2nd at ~66% on Stage >= 3 / Major Boss)
-      if (mode === 'normal' && !s.bossSpawned) {
+      if (mode === 'normal' && !s.bossSpawned && !s.bossWarningShown && s.elapsed < s.totalDuration) {
         const maxRescueThisStage = stage.isMajorBoss || stage.globalStage >= 3 ? 2 : 1;
         const triggerPct = s.rescueSpawnedCount === 0 ? 0.34 : 0.66;
         if (s.rescueSpawnedCount < maxRescueThisStage && progress >= triggerPct) {
@@ -3152,32 +3184,38 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           if (bossState === 'sieging') {
             e.siegeElapsed = (e.siegeElapsed ?? 0) + dt;
             const se = e.siegeElapsed;
-            const anchorY = e.siegeAnchorY ?? (BARRICADE_Y - e.radius - 4);
+            const anchorY = e.siegeAnchorY ?? (BARRICADE_Y - e.radius - 16);
             const strikesDone = e.siegeStrikesDone ?? 0;
 
-            // 2 heavy strikes within 10s (at 3.2s and 7.6s)
-            if (strikesDone === 0 && se >= 3.2) {
+            // Smooth automatic close-in surge from approach zone to barricade strike distance
+            const approachT = Math.min(1, se / 0.65);
+            const approachEase = 1 - Math.pow(1 - approachT, 2);
+            const entryY = e.returnStartY ?? anchorY;
+            const baseAnchorY = entryY + (anchorY - entryY) * approachEase;
+
+            // 2 heavy strikes (damage increased by 1/3: 227 for major boss, 153 for mini-boss)
+            if (strikesDone === 0 && se >= 2.0) {
               e.siegeStrikesDone = 1;
-              const strikeDmg = e.kind === 'boss' ? 170 : 115;
+              const strikeDmg = e.kind === 'boss' ? 227 : 153;
               s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
-              s.screenShake = 9.5;
+              s.screenShake = 10.5;
               soundFX.playDamage();
-              spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 16);
-              spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 8);
-              addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.2);
+              spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 18);
+              spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 10);
+              addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.25);
               if (s.barricadeHp <= 0) {
                 startPlayerDeathAnimation(s);
                 return;
               }
-            } else if (strikesDone === 1 && se >= 7.6) {
+            } else if (strikesDone === 1 && se >= 5.6) {
               e.siegeStrikesDone = 2;
-              const strikeDmg = e.kind === 'boss' ? 170 : 115;
+              const strikeDmg = e.kind === 'boss' ? 227 : 153;
               s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
-              s.screenShake = 9.5;
+              s.screenShake = 10.5;
               soundFX.playDamage();
-              spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 16);
-              spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 8);
-              addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.2);
+              spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 18);
+              spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 10);
+              addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.25);
               if (s.barricadeHp <= 0) {
                 startPlayerDeathAnimation(s);
                 return;
@@ -3186,21 +3224,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
             // Wind-up pull back + forward slam + recoil
             let slamOffsetY = 0;
-            if (se >= 2.45 && se < 3.2) {
-              slamOffsetY = -14 * Math.sin(((se - 2.45) / 0.75) * Math.PI * 0.5);
-            } else if (se >= 3.2 && se < 3.62) {
-              slamOffsetY = 15 * (1 - (se - 3.2) / 0.42);
-            } else if (se >= 6.85 && se < 7.6) {
-              slamOffsetY = -14 * Math.sin(((se - 6.85) / 0.75) * Math.PI * 0.5);
-            } else if (se >= 7.6 && se < 8.02) {
-              slamOffsetY = 15 * (1 - (se - 7.6) / 0.42);
+            if (se >= 1.3 && se < 2.0) {
+              slamOffsetY = -14 * Math.sin(((se - 1.3) / 0.7) * Math.PI * 0.5);
+            } else if (se >= 2.0 && se < 2.38) {
+              slamOffsetY = 16 * (1 - (se - 2.0) / 0.38);
+            } else if (se >= 4.9 && se < 5.6) {
+              slamOffsetY = -14 * Math.sin(((se - 4.9) / 0.7) * Math.PI * 0.5);
+            } else if (se >= 5.6 && se < 5.98) {
+              slamOffsetY = 16 * (1 - (se - 5.6) / 0.38);
             }
 
-            e.y = anchorY + slamOffsetY;
+            e.y = baseAnchorY + slamOffsetY;
             e.x += Math.sin(se * 3.4) * 14 * dt;
             e.x = Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, e.x));
 
-            if (se >= 10.0) {
+            if (se >= 7.6) {
               e.bossState = 'returning';
               e.returnElapsed = 0;
               e.returnStartX = e.x;
@@ -3261,7 +3299,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
             if (rawT >= 1) {
               e.bossState = 'patrol';
-              e.age = 12;
+              e.age = 2;
               e.nextActionAt = e.age + 3.2;
               e.targetX = endX;
               spawnParticles(s, e.x, e.y + 18, trailColor, 18);
@@ -3277,11 +3315,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 const desiredX =
                   LOGICAL_W / 2 + Math.sin(t * 1.28) * (RIGHT_LANE_CENTER - LOGICAL_W / 2 + 8);
                 e.x += (desiredX - e.x) * Math.min(1, dt * 4.2 * slowFactor);
-                if (e.age < 26) {
-                  const desiredY = 160 + Math.sin(t * 2.4) * 44;
+                if (e.age < 10) {
+                  const desiredY = 160 + Math.sin(t * 2.4) * 38;
                   e.y += (desiredY - e.y) * Math.min(1, dt * 3.4 * slowFactor);
                 } else {
-                  e.y += (12 * dt + Math.sin(t * 2.2) * 14 * dt) * slowFactor;
+                  e.y += (21 * dt + Math.sin(t * 2.2) * 12 * dt) * slowFactor;
                 }
               } else if (mapCfg.bossType === 'puffer') {
                 // Ocean Kraken-Puffer marches lane-by-lane on the bridge tiles, switching lanes every ~4.2s
@@ -3293,11 +3331,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 const activeLaneCenter = (e.lane ?? 0) === 0 ? leftLaneX : rightLaneX;
                 const desiredX = activeLaneCenter + Math.sin(t * 2.0) * 14;
                 e.x += (desiredX - e.x) * Math.min(1, dt * 3.4 * slowFactor);
-                if (e.age < 26) {
-                  const desiredY = 166 + Math.sin(t * 1.05) * 42;
+                if (e.age < 10) {
+                  const desiredY = 166 + Math.sin(t * 1.05) * 36;
                   e.y += (desiredY - e.y) * Math.min(1, dt * 2.8 * slowFactor);
                 } else {
-                  e.y += (13 * dt + Math.cos(t * 1.8) * 10 * dt) * slowFactor;
+                  e.y += (22 * dt + Math.cos(t * 1.8) * 10 * dt) * slowFactor;
                 }
               } else {
                 // Desert Pharaoh marches steadily down a sandstone lane, performing sandstorm lane dashes
@@ -3312,25 +3350,25 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 const laneCenter = (e.lane ?? 0) === 0 ? leftLaneX : rightLaneX;
                 const desiredX = (e.targetX ?? laneCenter) + Math.sin(t * 2.6) * 12;
                 e.x += (desiredX - e.x) * Math.min(1, dt * 7.5 * slowFactor);
-                if (e.age < 26) {
-                  const desiredY = 162 + Math.sin(t * 1.45) * 36;
+                if (e.age < 10) {
+                  const desiredY = 162 + Math.sin(t * 1.45) * 32;
                   e.y += (desiredY - e.y) * Math.min(1, dt * 2.8 * slowFactor);
                 } else {
-                  e.y += 13.5 * dt * slowFactor;
+                  e.y += 23 * dt * slowFactor;
                 }
               }
               e.x = Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, e.x));
             }
 
-            // Transition smoothly into 10s barricade siege instead of snapping back
-            if (e.y + e.radius >= BARRICADE_Y - 2) {
+            // Automatically rush in and attack when approaching the defense barricade (no need to reach the very bottom!)
+            if (e.y + e.radius >= BARRICADE_Y - 125) {
               e.bossState = 'sieging';
               e.siegeElapsed = 0;
               e.siegeStrikesDone = 0;
-              e.siegeAnchorY = BARRICADE_Y - e.radius - 4;
-              e.y = e.siegeAnchorY;
-              addFloatingText(s, e.x, e.y - 44, '强攻防线！', '#fb923c', 1.15);
-              spawnParticles(s, e.x, BARRICADE_Y - 6, '#fb923c', 14);
+              e.returnStartY = e.y;
+              e.siegeAnchorY = BARRICADE_Y - e.radius - 16;
+              addFloatingText(s, e.x, e.y - 44, '迫近强攻！', '#fb923c', 1.15);
+              spawnParticles(s, e.x, e.y + e.radius * 0.5, '#fb923c', 14);
             }
           }
           e.vx = (e.x - prevX) / Math.max(0.001, dt);
@@ -3661,8 +3699,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
           if (bossState === 'sieging') {
             const se = e.siegeElapsed ?? 0;
-            if ((se >= 2.45 && se < 3.2) || (se >= 6.85 && se < 7.6)) {
-              const pulse = 0.5 + 0.5 * Math.sin(s.elapsed * 22);
+            if ((se >= 1.3 && se < 2.0) || (se >= 4.9 && se < 5.6)) {
+              const pulse = 0.5 + 0.5 * Math.sin(s.battleActiveSec * 22);
               ctx.strokeStyle = `rgba(249, 115, 22, ${(0.55 + pulse * 0.4).toFixed(2)})`;
               ctx.fillStyle = `rgba(239, 68, 68, ${(0.12 + pulse * 0.14).toFixed(2)})`;
               ctx.lineWidth = 3;
@@ -3774,65 +3812,92 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           const chestY = c.y + 4;
           ctx.save();
           if (c.isRescueCage && c.rescueNpcId) {
-            // Render Steel Rescue Cage + Cute Q-Chibi NPC Inside
+            // Render AI-Generated Q-Style Wooden Rescue Cage + Cute Q-Chibi NPC Inside
+            const cageSprite = getCachedSprite('rescue_cage');
+            const cageSize = 88;
             ctx.save();
             ctx.translate(c.x, chestY);
             if (c.hitFlash > 0) {
               ctx.scale(1 + c.hitFlash * 0.06, 1 - c.hitFlash * 0.05);
             }
-            ctx.fillStyle = c.hitFlash > 0 ? '#1e293b' : '#0f172a';
-            ctx.strokeStyle = c.hitFlash > 0 ? '#bbf7d0' : '#4ade80';
-            ctx.lineWidth = 3;
+
+            // Soft ground shadow beneath cage
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
             ctx.beginPath();
-            ctx.roundRect(-34, -27, 68, 54, 12);
+            ctx.ellipse(0, 32, 34, 10, 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.stroke();
 
-            const bob = Math.sin(now * 0.009 + c.id) * 2.2;
-            drawNpcCanvasIcon(ctx, c.rescueNpcId, 0, 1 + bob, 44);
-
-            // Prison bars over portrait
-            ctx.strokeStyle = 'rgba(203, 213, 225, 0.85)';
-            ctx.lineWidth = 2.6;
-            [-18, 0, 18].forEach((bx) => {
+            if (cageSprite) {
+              if (c.hitFlash > 0) {
+                ctx.filter = 'brightness(1.42) saturate(1.15)';
+              }
+              ctx.drawImage(cageSprite, -cageSize / 2, -cageSize / 2 - 2, cageSize, cageSize);
+              ctx.filter = 'none';
+            } else {
+              ctx.fillStyle = c.hitFlash > 0 ? '#92400e' : '#78350f';
+              ctx.strokeStyle = '#3b1e0a';
+              ctx.lineWidth = 3;
               ctx.beginPath();
-              ctx.moveTo(bx, -25);
-              ctx.lineTo(bx, 25);
+              ctx.roundRect(-34, -27, 68, 54, 18);
+              ctx.fill();
+              ctx.stroke();
+            }
+
+            // Cute NPC peeking cheerfully inside the arched doorway
+            const bob = Math.sin(now * 0.0085 + c.id) * 1.9;
+            drawNpcCanvasIcon(ctx, c.rescueNpcId, 0, 12 + bob, 40);
+
+            // Two subtle brass/wood cage bars framing the sides so NPC face stays clear
+            [-13, 13].forEach((bx) => {
+              ctx.strokeStyle = 'rgba(59, 30, 10, 0.85)';
+              ctx.lineWidth = 4.2;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(bx, -2);
+              ctx.lineTo(bx, 28);
+              ctx.stroke();
+
+              ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+              ctx.lineWidth = 2.0;
+              ctx.beginPath();
+              ctx.moveTo(bx, -2);
+              ctx.lineTo(bx, 28);
               ctx.stroke();
             });
             ctx.restore();
 
-            // Top Rescue Tag
-            const tagW = 80;
-            const tagY = chestY - 38;
-            ctx.fillStyle = '#052e16';
+            // Top Rescue Tag above the padlock arch
+            const tagW = 82;
+            const tagY = chestY - 47;
+            ctx.fillStyle = '#064e3b';
             ctx.strokeStyle = '#4ade80';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.roundRect(c.x - tagW / 2, tagY - 10, tagW, 20, 7);
+            ctx.roundRect(c.x - tagW / 2, tagY - 10, tagW, 20, 8);
             ctx.fill();
             ctx.stroke();
-            ctx.fillStyle = '#86efac';
+            ctx.fillStyle = '#bbf7d0';
             ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(c.badgeLabel, c.x, tagY + 0.5);
 
+            // HP label & bar cleanly below cage base so NPC portrait is unobstructed
             const hpStr = `${Math.max(0, Math.ceil(c.hp))}`;
-            ctx.font = '800 18px Fredoka, sans-serif';
+            ctx.font = '800 16px Fredoka, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.lineWidth = 5;
-            ctx.strokeStyle = '#0f172a';
-            ctx.fillStyle = '#ffffff';
-            ctx.strokeText(hpStr, c.x, chestY + 15);
-            ctx.fillText(hpStr, c.x, chestY + 15);
+            ctx.lineWidth = 4.5;
+            ctx.strokeStyle = '#1c1917';
+            ctx.fillStyle = '#fef3c7';
+            ctx.strokeText(hpStr, c.x, chestY + 33);
+            ctx.fillText(hpStr, c.x, chestY + 33);
 
             const barW = 54;
             const barX = c.x - barW / 2;
-            const barY = chestY + 28;
+            const barY = chestY + 44;
             const hpRatio = Math.max(0, Math.min(1, c.hp / Math.max(1, c.maxHp)));
-            ctx.fillStyle = '#0f172a';
+            ctx.fillStyle = '#1c1917';
             ctx.beginPath();
             ctx.roundRect(barX, barY, barW, 6, 3);
             ctx.fill();
@@ -3954,10 +4019,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           let siegeStretchY = 1;
           if (bossState === 'sieging') {
             const se = e.siegeElapsed ?? 0;
-            if ((se >= 2.45 && se < 3.2) || (se >= 6.85 && se < 7.6)) {
+            if ((se >= 1.3 && se < 2.0) || (se >= 4.9 && se < 5.6)) {
               siegeStretchX = 0.94;
               siegeStretchY = 1.07;
-            } else if ((se >= 3.2 && se < 3.55) || (se >= 7.6 && se < 7.95)) {
+            } else if ((se >= 2.0 && se < 2.38) || (se >= 5.6 && se < 5.98)) {
               siegeStretchX = 1.09;
               siegeStretchY = 0.91;
             }
@@ -5467,12 +5532,34 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       </div>
 
       {/* Wave Notice */}
-      {bannerNotice && (
+      {bannerNotice && !bossWarningActive && (
         <div className="absolute top-28 inset-x-0 z-20 flex justify-center pointer-events-none px-4">
           <div className="px-5 py-2 rounded-xl bg-slate-950/85 border-2 border-amber-400 text-amber-300 font-extrabold text-sm shadow-xl">
             {bannerNotice}
           </div>
         </div>
+      )}
+
+      {/* AI-Generated Artistic Boss Warning Banner */}
+      {bossWarningActive && !endResult && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 animate-danger-vignette"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 45%, transparent 52%, rgba(220, 38, 38, 0.42) 100%)',
+            }}
+          />
+          <div className="pointer-events-none absolute top-[21%] inset-x-0 z-30 flex items-center justify-center px-4">
+            <img
+              src={bossWarningUrl || GAME_IMAGES.bossWarningArt}
+              alt="BOSS来袭警示"
+              referrerPolicy="no-referrer"
+              className="w-[84%] max-w-[330px] h-auto object-contain animate-boss-warning drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)]"
+            />
+          </div>
+        </>
       )}
 
       {/* Live Damage Stats */}

@@ -1,5 +1,6 @@
 const {
   ADS_ENABLED,
+  BATTLE_STAMINA_COST,
   CHECK_IN_REWARDS,
   COIN_PACKS,
   DAILY_SHOP_ITEMS,
@@ -11,6 +12,7 @@ const {
   NPCS,
   NPC_MAX_LEVEL,
   STAGES,
+  STAMINA_REGEN_MINUTES,
   getNpcShardsRequired,
   getWeaponShardsRequired,
 } = require('../data/gameData');
@@ -19,11 +21,13 @@ const { soundFX } = require('../utils/sound');
 const cloudSave = require('../utils/cloudSave');
 const {
   calculateAccumulatedIdleRewards,
-  calculateQuickIdleRewards,
-  getRemainingQuickIdle,
   pickBestIdleLineup,
   rollWeaponShardDistribution,
 } = require('../utils/idleSystem');
+const {
+  getStaminaRegenStatus,
+  spendBattleStamina,
+} = require('../utils/staminaSystem');
 const { getImage, getShopGraphic } = require('../utils/spriteLoader');
 const {
   FONT_NUM,
@@ -42,6 +46,7 @@ const {
   makeLinearGradient,
 } = require('../utils/canvasUi');
 const { renderLobbyModals } = require('./lobbyModals');
+const { renderHomelandTab, updateHomelandState } = require('./idleModal');
 
 class LobbyScreen {
   constructor(save, onUpdateSave, onStartBattle, onResetSave, onReplaceSave) {
@@ -59,6 +64,7 @@ class LobbyScreen {
     this.pendingAdAction = null;
     this.pendingDiamondPack = null;
     this.rewardShowcase = null;
+    this.showStaminaCountdown = false;
     this.toastMsg = null;
     this.toastTimer = 0;
     this.animTime = 0;
@@ -74,6 +80,31 @@ class LobbyScreen {
     this.shopScroll = { offset: 0, maxScroll: 0 };
     this.codexScroll = { offset: 0, maxScroll: 0 };
     this.idleScroll = { offset: 0, maxScroll: 0 };
+
+    this.homelandState = {
+      pan: { x: 0, y: 0, initialized: false, minX: 0, maxX: 0, minY: 0, maxY: 0 },
+      roamPositions: {},
+      filterMode: 'all',
+      inspectNpc: null,
+      inspectLandmark: null,
+      showRosterModal: false,
+      showRulesModal: false,
+      rosterScroll: { offset: 0, maxScroll: 0 },
+    };
+  }
+
+  hasBlockingModal() {
+    const hs = this.homelandState;
+    return Boolean(
+      this.selectedHeroInspect ||
+        (this.modal && this.modal !== 'NONE') ||
+        this.pendingDiamondPack ||
+        this.pendingAdAction ||
+        this.rewardShowcase ||
+        (this.activeTab === 'IDLE' &&
+          hs &&
+          (hs.showRosterModal || hs.inspectNpc || hs.inspectLandmark || hs.showRulesModal))
+    );
   }
 
   setSave(nextSave) {
@@ -199,6 +230,9 @@ class LobbyScreen {
     }
     if (this.pendingAdAction && this.pendingAdAction.secondsLeft > 0) {
       this.pendingAdAction.secondsLeft = Math.max(0, this.pendingAdAction.secondsLeft - dt);
+    }
+    if (this.activeTab === 'IDLE') {
+      updateHomelandState(this, dt);
     }
   }
 
@@ -348,58 +382,35 @@ class LobbyScreen {
     const now = Date.now();
     const summary = calculateAccumulatedIdleRewards(this.save, now);
     const { rewards, rates } = summary;
+    const { assignedCount, halfDutyCount } = rates.teamStats;
     const totalRes =
       rewards.coins + rewards.gems + rewards.weaponShards + rewards.stamina + rewards.tickets;
-    if (rates.teamStats.assignedCount === 0) {
+    if (assignedCount === 0 && halfDutyCount === 0) {
       soundFX.playDamage();
-      this.showToast('请先在下方上阵至少 1 名 NPC');
+      this.showToast('营地暂无获救伙伴，请先前往关卡营救！');
       return;
     }
     if (totalRes <= 0) {
       soundFX.playClick();
-      this.showToast('挂机积累时间较短，暂未产出整份资源');
+      this.showToast('家园积累时间较短，暂未产出整份资源');
       return;
     }
+    const sub =
+      halfDutyCount > 0
+        ? `在岗 ${assignedCount}/${MAX_IDLE_SLOTS} · ${halfDutyCount} 名空闲减半产出`
+        : `已有 ${assignedCount}/${MAX_IDLE_SLOTS} 名伙伴在岗产出`;
     this._applyIdleRewardBundle(
       rewards,
-      '挂机收益已到账',
-      `已派出 ${rates.teamStats.assignedCount}/${MAX_IDLE_SLOTS} 名 NPC 巡逻`,
+      '家园收益已到账',
+      sub,
       () => ({ idleLastClaimAt: now })
-    );
-  }
-
-  handleQuickIdle() {
-    const today = this.todayKey;
-    const left = getRemainingQuickIdle(this.save, today);
-    if (left <= 0) {
-      soundFX.playDamage();
-      this.showToast('今日快速挂机次数已用完');
-      return;
-    }
-    const { rewards, rates } = calculateQuickIdleRewards(this.save);
-    if (rates.teamStats.assignedCount === 0 || rates.teamStats.efficiency <= 0) {
-      soundFX.playDamage();
-      this.showToast('请先在下方上阵至少 1 名 NPC');
-      return;
-    }
-    this._applyIdleRewardBundle(
-      rewards,
-      '快速挂机 (2小时)',
-      `今日剩余快速挂机 ${Math.max(0, left - 1)}/2 次`,
-      (prev) => {
-        const usedToday = prev.dailyDate === today ? prev.idleQuickUsedToday || 0 : 0;
-        return {
-          dailyDate: today,
-          idleQuickUsedToday: usedToday + 1,
-        };
-      }
     );
   }
 
   handleToggleAssignNpc(npcId) {
     if (!(this.save.unlockedNpcs || []).includes(npcId)) {
       soundFX.playDamage();
-      this.showToast(`请先在第 ${NPCS[npcId].unlockStage} 关起击碎囚笼营救该 NPC`);
+      this.showToast(`请先在第 ${NPCS[npcId].unlockStage} 关起击碎囚笼营救该伙伴`);
       return;
     }
     const cur = this.save.idleAssignedNpcs || [];
@@ -409,11 +420,11 @@ class LobbyScreen {
         ...prev,
         idleAssignedNpcs: (prev.idleAssignedNpcs || []).filter((id) => id !== npcId),
       }));
-      this.showToast(`已将「${NPCS[npcId].name}」撤出巡逻槽`);
+      this.showToast(`已让「${NPCS[npcId].name}」回广场自由活动`);
     } else {
       if (cur.length >= MAX_IDLE_SLOTS) {
         soundFX.playDamage();
-        this.showToast(`巡逻编制已满 (${MAX_IDLE_SLOTS}/${MAX_IDLE_SLOTS})，请先点击槽位下阵`);
+        this.showToast(`岗位编制已满 (${MAX_IDLE_SLOTS}/${MAX_IDLE_SLOTS})，请先撤回一名伙伴`);
         return;
       }
       soundFX.playPop();
@@ -421,7 +432,7 @@ class LobbyScreen {
         ...prev,
         idleAssignedNpcs: [...(prev.idleAssignedNpcs || []), npcId].slice(0, MAX_IDLE_SLOTS),
       }));
-      this.showToast(`已派遣「${NPCS[npcId].name}」加入巡逻`);
+      this.showToast(`已安排「${NPCS[npcId].name}」到岗工作`);
     }
   }
 
@@ -429,7 +440,7 @@ class LobbyScreen {
     const best = pickBestIdleLineup(this.save);
     if (best.length === 0) {
       soundFX.playDamage();
-      this.showToast('暂未营救任何 NPC，请在战斗关卡击碎绿色囚笼营救！');
+      this.showToast('暂未营救任何伙伴，请在战斗关卡击碎绿色囚笼营救！');
       return;
     }
     soundFX.playGateBuff();
@@ -437,7 +448,7 @@ class LobbyScreen {
       ...prev,
       idleAssignedNpcs: pickBestIdleLineup(prev),
     }));
-    this.showToast(`已自动配置最优 ${best.length} 名巡逻 NPC！`);
+    this.showToast(`已自动配置最优 ${best.length} 名在岗伙伴！`);
   }
 
   handleUpgradeNpc(npcId) {
@@ -942,25 +953,31 @@ class LobbyScreen {
   }
 
   handleLaunchGame(mode) {
+    this.showStaminaCountdown = false;
     if (mode === 'normal') {
       if (this.save.selectedStage > this.save.maxUnlockedStage) {
         soundFX.playDamage();
         this.showToast(`请先通关前置关卡解锁第 ${this.save.selectedStage} 关`);
         return;
       }
-      if (this.save.stamina < 3) {
+      if (this.save.stamina < BATTLE_STAMINA_COST) {
         soundFX.playClick();
         if (ADS_ENABLED) {
           this.openAdShopItem(DAILY_SHOP_ITEMS[1]);
           this.showToast('体力不足！观看广告或前往商店补充体力');
         } else {
+          const regen = getStaminaRegenStatus(this.save, Date.now());
           this.activeTab = 'SHOP';
-          this.showToast('体力不足！请前往商店补充体力');
+          this.showToast(
+            regen.isFullOrOver
+              ? '体力不足！请前往商店补充体力'
+              : `体力不足！距下次回复还需 ${regen.nextLabel}（每${STAMINA_REGEN_MINUTES}分钟+1）`
+          );
         }
         return;
       }
       soundFX.playClick();
-      this.onUpdateSave((prev) => ({ ...prev, stamina: Math.max(0, prev.stamina - 3) }));
+      this.onUpdateSave((prev) => spendBattleStamina(prev, BATTLE_STAMINA_COST));
       this.onStartBattle('normal');
     } else {
       if (this.save.tickets < 1) {
@@ -977,28 +994,37 @@ class LobbyScreen {
   render(ctx, W, H, hits, safeTop = 0, safeBottom = 0) {
     hits.clear();
 
+    // Tapping empty space dismisses stamina countdown popover without blocking other buttons
+    if (this.showStaminaCountdown) {
+      hits.add(0, 0, W, H, () => {
+        this.showStaminaCountdown = false;
+      });
+    }
+
     const mapCfg = this.mapCfg;
     const navH = 66 + safeBottom;
     const topBarY = 10 + safeTop;
     const topHeaderH = this.activeTab === 'SHOP' ? topBarY + 34 : topBarY + 56;
 
-    // 1. Background image + biome scale & scrim
-    ctx.fillStyle = '#0f172a';
+    // 1. Background image + biome scale & scrim (Battle & Upgrade only)
+    ctx.fillStyle = this.activeTab === 'IDLE' ? '#1e311c' : '#0f172a';
     ctx.fillRect(0, 0, W, H);
-    const bgImg = getImage(mapCfg.lobbyBg);
-    if (bgImg) {
-      const zoom = mapCfg.bossType === 'bee' ? 1.25 : mapCfg.bossType === 'pharaoh' ? 1.16 : 1.1;
-      drawCoverImage(ctx, bgImg, 0, 0, W, H, zoom);
+    if (this.activeTab !== 'IDLE' && this.activeTab !== 'SHOP') {
+      const bgImg = getImage(mapCfg.lobbyBg);
+      if (bgImg) {
+        const zoom = mapCfg.bossType === 'bee' ? 1.25 : mapCfg.bossType === 'pharaoh' ? 1.16 : 1.1;
+        drawCoverImage(ctx, bgImg, 0, 0, W, H, zoom);
+      }
+      ctx.fillStyle = makeLinearGradient(ctx, 0, 0, 0, H, [
+        [0, 'rgba(12, 74, 110, 0.20)'],
+        [0.5, 'rgba(0, 0, 0, 0)'],
+        [1, 'rgba(2, 6, 23, 0.40)'],
+      ]);
+      ctx.fillRect(0, 0, W, H);
     }
-    ctx.fillStyle = makeLinearGradient(ctx, 0, 0, 0, H, [
-      [0, 'rgba(12, 74, 110, 0.20)'],
-      [0.5, 'rgba(0, 0, 0, 0)'],
-      [1, 'rgba(2, 6, 23, 0.40)'],
-    ]);
-    ctx.fillRect(0, 0, W, H);
 
-    // 2. Main Tab Content (SHOP renders its sunset banner underneath transparent resource pills)
-    const contentTop = this.activeTab === 'SHOP' ? 0 : topHeaderH;
+    // 2. Main Tab Content (SHOP & IDLE render underneath transparent top resource pills)
+    const contentTop = this.activeTab === 'SHOP' || this.activeTab === 'IDLE' ? 0 : topHeaderH;
     const contentH = H - navH - contentTop;
 
     if (this.activeTab === 'BATTLE') {
@@ -1007,8 +1033,8 @@ class LobbyScreen {
       this._renderUpgradeTab(ctx, W, contentTop, contentH, hits);
     } else if (this.activeTab === 'SHOP') {
       this._renderShopTab(ctx, W, H - navH, safeTop, hits);
-    } else if (this.activeTab === 'DUNGEON') {
-      this._renderDungeonTab(ctx, W, contentTop, contentH, hits);
+    } else if (this.activeTab === 'IDLE') {
+      renderHomelandTab(ctx, W, H - navH, safeTop, hits, this);
     }
 
     // 3. Top Header Resource & Avatar Bar
@@ -1036,6 +1062,7 @@ class LobbyScreen {
       drawHeroIcon(ctx, this.save.equippedSlots[0] || 'bullet', 36, topBarY + 24, 36);
       hits.add(12, topBarY, 48, 48, () => {
         soundFX.playClick();
+        this.showStaminaCountdown = false;
         this.modal = 'PROFILE';
       });
       pillsX = 68;
@@ -1046,20 +1073,27 @@ class LobbyScreen {
     const pillW = (pillsW - gap * 3) / 4;
     const pillY = isShop ? topBarY : topBarY + 10;
     const pillH = 28;
+    const staminaRegenStatus = getStaminaRegenStatus(this.save, Date.now());
 
     const defs = [
       {
         type: 'meat',
         text: `${this.save.stamina}/${this.save.maxStamina}`,
         plus: true,
-        onTap: () => {
+        isStamina: true,
+        onTapIcon: () => {
           soundFX.playClick();
+          this.showStaminaCountdown = false;
           if (this.activeTab === 'SHOP') {
             if (ADS_ENABLED) this.openAdShopItem(DAILY_SHOP_ITEMS[1]);
-            else this.showToast('体力不足时可通过签到或补给恢复');
+            else this.showToast('体力不足时可通过定时回复、签到或补给恢复');
           } else {
             this.activeTab = 'SHOP';
           }
+        },
+        onTapText: () => {
+          soundFX.playClick();
+          this.showStaminaCountdown = !this.showStaminaCountdown;
         },
       },
       {
@@ -1068,6 +1102,7 @@ class LobbyScreen {
         plus: true,
         onTap: () => {
           soundFX.playClick();
+          this.showStaminaCountdown = false;
           this.activeTab = 'SHOP';
         },
       },
@@ -1077,6 +1112,7 @@ class LobbyScreen {
         plus: true,
         onTap: () => {
           soundFX.playClick();
+          this.showStaminaCountdown = false;
           if (ADS_ENABLED) this.openAdShopItem(DAILY_SHOP_ITEMS[0]);
           else this.activeTab = 'SHOP';
         },
@@ -1087,7 +1123,9 @@ class LobbyScreen {
         plus: false,
         onTap: () => {
           soundFX.playClick();
-          this.activeTab = 'DUNGEON';
+          this.showStaminaCountdown = false;
+          this.activeTab = 'IDLE';
+          this.showToast('探索券已存入背包，可用于后续家园探险玩法');
         },
       },
     ];
@@ -1114,8 +1152,64 @@ class LobbyScreen {
         maxWidth: pillW - 34,
       });
 
-      hits.add(px, pillY, pillW, pillH, p.onTap);
+      if (p.isStamina) {
+        // Left icon hitbox: original stamina add / Shop logic
+        hits.add(px, pillY, 27, pillH, p.onTapIcon);
+        // Right text hitbox: toggles countdown popover directly under stamina pill
+        hits.add(px + 27, pillY, Math.max(18, pillW - 27), pillH, p.onTapText);
+      } else {
+        hits.add(px, pillY, pillW, pillH, p.onTap);
+      }
     });
+
+    // Countdown Popover directly underneath stamina pill when right text tapped
+    if (this.showStaminaCountdown && !this.hasBlockingModal()) {
+      const popText = staminaRegenStatus.isFullOrOver
+        ? '体力已满 · 暂停回复'
+        : `+1 ${staminaRegenStatus.nextLabel}`;
+      ctx.font = `800 11px ${FONT_NUM}`;
+      const popW = Math.max(76, Math.round(ctx.measureText(popText).width + 20));
+      const popH = 24;
+      const staminaCenterX = pillsX + pillW / 2;
+      const popX = Math.max(8, Math.min(W - popW - 8, Math.round(staminaCenterX - popW / 2)));
+      const popY = pillY + pillH + 6;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(58, 37, 29, 0.96)';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(popX, popY, popW, popH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      if (staminaRegenStatus.isFullOrOver) {
+        ctx.font = `800 10.5px ${FONT_STACK}`;
+        ctx.fillStyle = '#6ee7b7';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(popText, popX + popW / 2, popY + popH / 2);
+      } else {
+        drawOutlinedText(ctx, '+1', popX + popW / 2 - 18, popY + popH / 2 + 0.5, {
+          font: `800 11px ${FONT_NUM}`,
+          fill: '#6ee7b7',
+          stroke: '#020617',
+          lineWidth: 2,
+          align: 'center',
+        });
+        drawOutlinedText(ctx, staminaRegenStatus.nextLabel, popX + popW / 2 + 12, popY + popH / 2 + 0.5, {
+          font: `800 11px ${FONT_NUM}`,
+          fill: '#fde047',
+          stroke: '#020617',
+          lineWidth: 2,
+          align: 'center',
+        });
+      }
+      ctx.restore();
+      hits.add(popX, popY, popW, popH, () => {
+        this.showStaminaCountdown = false;
+      });
+    }
   }
 
   _renderBattleTab(ctx, W, topY, H, hits) {
@@ -1170,8 +1264,8 @@ class LobbyScreen {
       this.leftRailOpen = !this.leftRailOpen;
     });
 
-    // Right Floating Dock (Check-in + Idle Dispatch + optional Watch Ad for Gems)
-    const rightItemsH = this.rightRailOpen ? (ADS_ENABLED ? 156 : 106) : 0;
+    // Right Floating Dock (Check-in + optional Watch Ad for Gems; Idle is now Homeland bottom tab)
+    const rightItemsH = this.rightRailOpen ? (ADS_ENABLED ? 106 : 56) : 0;
     const rightDockH = 30 + rightItemsH;
     const rDockX = W - 64;
     ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
@@ -1201,36 +1295,11 @@ class LobbyScreen {
         this.modal = 'CHECKIN';
       });
 
-      const idlePreview = calculateAccumulatedIdleRewards(this.save);
-      const idleQuickLeft = getRemainingQuickIdle(this.save, this.todayKey);
-      const hasIdleBadge =
-        idlePreview.rewards.coins >= 5 ||
-        idleQuickLeft > 0 ||
-        ((this.save.unlockedNpcs || []).length > (this.save.idleAssignedNpcs || []).length &&
-          (this.save.idleAssignedNpcs || []).length < MAX_IDLE_SLOTS);
-
-      drawVectorIcon(ctx, 'clock', rDockX + 27, dockY + 70, 22, '#6ee7b7', 2);
-      if (hasIdleBadge) {
-        ctx.fillStyle = '#10b981';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(rDockX + 41, dockY + 60, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('挂机', rDockX + 27, dockY + 90);
-      hits.add(rDockX, dockY + 52, 54, 46, () => {
-        soundFX.playClick();
-        this.modal = 'IDLE';
-      });
-
       if (ADS_ENABLED) {
-        drawVectorIcon(ctx, 'playCircle', rDockX + 27, dockY + 118, 22, '#6ee7b7', 2);
+        drawVectorIcon(ctx, 'playCircle', rDockX + 27, dockY + 70, 22, '#6ee7b7', 2);
         ctx.fillStyle = '#ffffff';
-        ctx.fillText('领钻石', rDockX + 27, dockY + 138);
-        hits.add(rDockX, dockY + 100, 54, 46, () => {
+        ctx.fillText('领钻石', rDockX + 27, dockY + 90);
+        hits.add(rDockX, dockY + 52, 54, 46, () => {
           soundFX.playClick();
           this.openAdShopItem(DAILY_SHOP_ITEMS[0]);
         });
@@ -2521,7 +2590,7 @@ class LobbyScreen {
       { id: 'SHOP', label: '商店', icon: 'shop', color: '#fb7185' },
       { id: 'UPGRADE', label: '上阵', icon: 'shield', color: '#fbbf24' },
       { id: 'BATTLE', label: '战斗', icon: 'swords', color: '#67e8f9' },
-      { id: 'DUNGEON', label: '副本', icon: 'zap', color: '#c084fc' },
+      { id: 'IDLE', label: '家园', icon: 'home', color: '#34d399' },
     ];
     const padX = 6;
     const tabW = (W - padX * 2) / 4;
@@ -2580,6 +2649,7 @@ class LobbyScreen {
 
       hits.add(colX, navY - 8, tabW, navH + 8, () => {
         soundFX.playClick();
+        this.showStaminaCountdown = false;
         this.activeTab = t.id;
       });
     });

@@ -374,6 +374,12 @@ class SoundEngine {
   playBossShatter() {
     this._play('boss_shatter', 1.0, 200);
   }
+  playBossWarning() {
+    this._play('damage', 0.9, 350);
+    setTimeout(() => {
+      this._play('explosion', 0.58, 200);
+    }, 150);
+  }
 }
 
 const soundFX = new SoundEngine();

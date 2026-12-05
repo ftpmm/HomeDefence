@@ -48,6 +48,7 @@ class BattleArena {
     this.liveDps = 0;
     this.damageStats = [];
     this.endResult = null;
+    this.bossWarningActive = false;
     this.bannerNotice =
       this.mode === 'dungeon'
         ? `首领悬赏试炼 · ${this.stage.bossName}`
@@ -120,6 +121,9 @@ class BattleArena {
       elapsed: 0,
       battleActiveSec: 0,
       totalDuration: duration,
+      bossWarningShown: false,
+      bossWarningUntil: 0,
+      bossSpawnAt: 0,
       bossSpawned: false,
       bossDefeated: false,
       kills: 0,
@@ -235,6 +239,7 @@ class BattleArena {
     this.liveDps = 0;
     this.damageStats = [];
     this.endResult = null;
+    this.bossWarningActive = false;
     this.paused = false;
     this.showStats = false;
   }
@@ -1026,9 +1031,28 @@ class BattleArena {
     const dpsCountScale = Math.min(2.35, Math.max(0.75, 0.55 + Math.sqrt(dpsRatio) * 0.5));
     const dpsHpScale = Math.min(1.75, Math.max(0.85, 0.72 + Math.sqrt(dpsRatio) * 0.32));
 
-    // Spawn waves & Boss
+    // Spawn waves & Pre-Boss Warning (only after first half ends AND all small mobs are cleared) -> Boss
     const progress = s.elapsed / s.totalDuration;
-    if (!s.bossSpawned && progress >= 1) {
+    const activeMobsNow = s.enemies.length;
+    if (
+      !s.bossSpawned &&
+      !s.bossWarningShown &&
+      s.elapsed >= s.totalDuration &&
+      activeMobsNow === 0
+    ) {
+      s.bossWarningShown = true;
+      s.bossSpawnAt = s.battleActiveSec + 2.4;
+      s.bossWarningUntil = s.battleActiveSec + 2.8;
+      soundFX.playBossWarning();
+      this.bossWarningActive = true;
+      s.screenShake = Math.max(s.screenShake, 5);
+    }
+    if (s.bossWarningUntil > 0 && s.battleActiveSec >= s.bossWarningUntil) {
+      s.bossWarningUntil = 0;
+      this.bossWarningActive = false;
+    }
+
+    if (!s.bossSpawned && s.bossWarningShown && s.battleActiveSec >= s.bossSpawnAt) {
       s.bossSpawned = true;
       s.bossSummonTimer = 3.8;
       const bossHp = Math.round(this.stage.bossHp * (this.mode === 'dungeon' ? 1.35 : 1));
@@ -1060,10 +1084,6 @@ class BattleArena {
         stepDustTimer: 0.35,
         bossState: 'patrol',
       });
-      this.bannerNotice = this.stage.isMajorBoss
-        ? `大Boss降临！${this.stage.bossName}`
-        : `小Boss出现！${this.stage.bossName}`;
-      this.bannerTimer = 2.4;
     } else if (s.bossSpawned) {
       const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
       const bossCanSummon = Boolean(activeBoss && (activeBoss.bossState || 'patrol') !== 'sieging');
@@ -1131,7 +1151,7 @@ class BattleArena {
           }
         }
       }
-    } else {
+    } else if (!s.bossSpawned && !s.bossWarningShown && s.elapsed < s.totalDuration - 2.0) {
       s.waveTimer -= dt;
       const activeMobs = s.enemies.length;
       if (s.waveTimer <= 0 && activeMobs < 28) {
@@ -1190,12 +1210,14 @@ class BattleArena {
       }
     }
 
-    // Crates spawning
+    // Crates spawning (pause during pre-boss warning banner)
     const isLaneTopBusy = (checkLane) =>
       s.crates.some((c) => c.lane === checkLane && c.y < 105);
 
-    s.crateTimer -= dt;
-    if (s.crateTimer <= 0) {
+    if (!s.bossWarningShown || s.bossSpawned) {
+      s.crateTimer -= dt;
+    }
+    if ((!s.bossWarningShown || s.bossSpawned) && s.crateTimer <= 0) {
       let lane = Math.random() < 0.5 ? 0 : 1;
       if (isLaneTopBusy(lane)) {
         const alt = lane === 0 ? 1 : 0;
@@ -1256,7 +1278,7 @@ class BattleArena {
     }
 
     // Spawn NPC Rescue Cages in normal stages
-    if (this.mode === 'normal' && !s.bossSpawned) {
+    if (this.mode === 'normal' && !s.bossSpawned && !s.bossWarningShown && s.elapsed < s.totalDuration) {
       const maxRescueThisStage = this.stage.isMajorBoss || this.stage.globalStage >= 3 ? 2 : 1;
       const triggerPct = s.rescueSpawnedCount === 0 ? 0.34 : 0.66;
       if (s.rescueSpawnedCount < maxRescueThisStage && progress >= triggerPct) {
@@ -1338,31 +1360,38 @@ class BattleArena {
         if (bossState === 'sieging') {
           e.siegeElapsed = (e.siegeElapsed || 0) + dt;
           const se = e.siegeElapsed;
-          const anchorY = e.siegeAnchorY !== undefined ? e.siegeAnchorY : (BARRICADE_Y - e.radius - 4);
+          const anchorY = e.siegeAnchorY !== undefined ? e.siegeAnchorY : (BARRICADE_Y - e.radius - 16);
           const strikesDone = e.siegeStrikesDone || 0;
 
-          if (strikesDone === 0 && se >= 3.2) {
+          // Smooth automatic close-in surge from approach zone to barricade strike distance
+          const approachT = Math.min(1, se / 0.65);
+          const approachEase = 1 - Math.pow(1 - approachT, 2);
+          const entryY = e.returnStartY !== undefined ? e.returnStartY : anchorY;
+          const baseAnchorY = entryY + (anchorY - entryY) * approachEase;
+
+          // 2 heavy strikes (+1/3 damage: 227 for major boss, 153 for mini-boss)
+          if (strikesDone === 0 && se >= 2.0) {
             e.siegeStrikesDone = 1;
-            const strikeDmg = e.kind === 'boss' ? 170 : 115;
+            const strikeDmg = e.kind === 'boss' ? 227 : 153;
             s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
-            s.screenShake = 9.5;
+            s.screenShake = 10.5;
             soundFX.playDamage();
-            this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 16);
-            this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 8);
-            this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.2);
+            this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 18);
+            this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 10);
+            this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.25);
             if (s.barricadeHp <= 0) {
               this._startPlayerDeathAnimation(s);
               return;
             }
-          } else if (strikesDone === 1 && se >= 7.6) {
+          } else if (strikesDone === 1 && se >= 5.6) {
             e.siegeStrikesDone = 2;
-            const strikeDmg = e.kind === 'boss' ? 170 : 115;
+            const strikeDmg = e.kind === 'boss' ? 227 : 153;
             s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
-            s.screenShake = 9.5;
+            s.screenShake = 10.5;
             soundFX.playDamage();
-            this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 16);
-            this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 8);
-            this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.2);
+            this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 18);
+            this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 10);
+            this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.25);
             if (s.barricadeHp <= 0) {
               this._startPlayerDeathAnimation(s);
               return;
@@ -1370,21 +1399,21 @@ class BattleArena {
           }
 
           let slamOffsetY = 0;
-          if (se >= 2.45 && se < 3.2) {
-            slamOffsetY = -14 * Math.sin(((se - 2.45) / 0.75) * Math.PI * 0.5);
-          } else if (se >= 3.2 && se < 3.62) {
-            slamOffsetY = 15 * (1 - (se - 3.2) / 0.42);
-          } else if (se >= 6.85 && se < 7.6) {
-            slamOffsetY = -14 * Math.sin(((se - 6.85) / 0.75) * Math.PI * 0.5);
-          } else if (se >= 7.6 && se < 8.02) {
-            slamOffsetY = 15 * (1 - (se - 7.6) / 0.42);
+          if (se >= 1.3 && se < 2.0) {
+            slamOffsetY = -14 * Math.sin(((se - 1.3) / 0.7) * Math.PI * 0.5);
+          } else if (se >= 2.0 && se < 2.38) {
+            slamOffsetY = 16 * (1 - (se - 2.0) / 0.38);
+          } else if (se >= 4.9 && se < 5.6) {
+            slamOffsetY = -14 * Math.sin(((se - 4.9) / 0.7) * Math.PI * 0.5);
+          } else if (se >= 5.6 && se < 5.98) {
+            slamOffsetY = 16 * (1 - (se - 5.6) / 0.38);
           }
 
-          e.y = anchorY + slamOffsetY;
+          e.y = baseAnchorY + slamOffsetY;
           e.x += Math.sin(se * 3.4) * 14 * dt;
           e.x = Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, e.x));
 
-          if (se >= 10.0) {
+          if (se >= 7.6) {
             e.bossState = 'returning';
             e.returnElapsed = 0;
             e.returnStartX = e.x;
@@ -1443,13 +1472,13 @@ class BattleArena {
 
           if (rawT >= 1) {
             e.bossState = 'patrol';
-            e.age = 12;
+            e.age = 2;
             e.nextActionAt = e.age + 3.2;
             e.targetX = endX;
             this._spawnParticles(s, e.x, e.y + 18, trailColor, 18);
           }
         } else {
-          if (e.y < 116 && e.age < 3.2) {
+          if (e.y < 116 && e.age < 1.6) {
             e.y += 120 * dt;
             e.vx = 0;
           } else {
@@ -1458,11 +1487,11 @@ class BattleArena {
               const desiredX =
                 WORLD_W / 2 + Math.sin(t * 1.28) * (RIGHT_LANE_CENTER - WORLD_W / 2 + 8);
               e.x += (desiredX - e.x) * Math.min(1, dt * 4.2 * slowFactor);
-              if (e.age < 26) {
-                const desiredY = 160 + Math.sin(t * 2.4) * 44;
+              if (e.age < 10) {
+                const desiredY = 160 + Math.sin(t * 2.4) * 38;
                 e.y += (desiredY - e.y) * Math.min(1, dt * 3.4 * slowFactor);
               } else {
-                e.y += (12 * dt + Math.sin(t * 2.2) * 14 * dt) * slowFactor;
+                e.y += (21 * dt + Math.sin(t * 2.2) * 12 * dt) * slowFactor;
               }
             } else if (this.mapCfg.bossType === 'puffer') {
               if (e.age >= e.nextActionAt) {
@@ -1473,11 +1502,11 @@ class BattleArena {
               const activeLaneCenter = (e.lane || 0) === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
               const desiredX = activeLaneCenter + Math.sin(t * 2.0) * 14;
               e.x += (desiredX - e.x) * Math.min(1, dt * 3.4 * slowFactor);
-              if (e.age < 26) {
-                const desiredY = 166 + Math.sin(t * 1.05) * 42;
+              if (e.age < 10) {
+                const desiredY = 166 + Math.sin(t * 1.05) * 36;
                 e.y += (desiredY - e.y) * Math.min(1, dt * 2.8 * slowFactor);
               } else {
-                e.y += (13 * dt + Math.cos(t * 1.8) * 10 * dt) * slowFactor;
+                e.y += (22 * dt + Math.cos(t * 1.8) * 10 * dt) * slowFactor;
               }
             } else {
               if (e.age >= e.nextActionAt) {
@@ -1490,24 +1519,24 @@ class BattleArena {
               const laneCenter = (e.lane || 0) === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
               const desiredX = (e.targetX !== undefined ? e.targetX : laneCenter) + Math.sin(t * 2.6) * 12;
               e.x += (desiredX - e.x) * Math.min(1, dt * 7.5 * slowFactor);
-              if (e.age < 26) {
-                const desiredY = 162 + Math.sin(t * 1.45) * 36;
+              if (e.age < 10) {
+                const desiredY = 162 + Math.sin(t * 1.45) * 32;
                 e.y += (desiredY - e.y) * Math.min(1, dt * 2.8 * slowFactor);
               } else {
-                e.y += 13.5 * dt * slowFactor;
+                e.y += 23 * dt * slowFactor;
               }
             }
             e.x = Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, e.x));
           }
 
-          if (e.y + e.radius >= BARRICADE_Y - 2) {
+          if (e.y + e.radius >= BARRICADE_Y - 125) {
             e.bossState = 'sieging';
             e.siegeElapsed = 0;
             e.siegeStrikesDone = 0;
-            e.siegeAnchorY = BARRICADE_Y - e.radius - 4;
-            e.y = e.siegeAnchorY;
-            this._addFloatingText(s, e.x, e.y - 44, '强攻防线！', '#fb923c', 1.15);
-            this._spawnParticles(s, e.x, BARRICADE_Y - 6, '#fb923c', 14);
+            e.returnStartY = e.y;
+            e.siegeAnchorY = BARRICADE_Y - e.radius - 16;
+            this._addFloatingText(s, e.x, e.y - 44, '迫近强攻！', '#fb923c', 1.15);
+            this._spawnParticles(s, e.x, e.y + e.radius * 0.5, '#fb923c', 14);
           }
         }
         e.vx = (e.x - prevX) / Math.max(0.001, dt);

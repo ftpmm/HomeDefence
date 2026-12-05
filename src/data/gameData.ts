@@ -15,14 +15,24 @@ import monsterForestWasp from '../assets/images/monster_forest_wasp_179635742496
 import monsterOceanCrab from '../assets/images/mob_ocean_crab_round_1796289421145.jpg';
 import monsterOceanJelly from '../assets/images/monster_ocean_jelly_1796357424185.jpg';
 import monsterOceanSprite from '../assets/images/mob_ocean_round_1796289421194.jpg';
+import campWorldMap from '../assets/images/homeland_village_map_v3_1796399866267.jpg';
+import npcSheetWitch1 from '../assets/images/npc_sheet_witch_1_1796397887713.jpg';
+import npcSheetWitch2 from '../assets/images/npc_sheet_witch_2_1796397888484.jpg';
+import npcSheetWitch3 from '../assets/images/npc_sheet_witch_3_1796397890554.jpg';
+import npcSheetWitch4 from '../assets/images/npc_sheet_witch_4_1796397891249.jpg';
+import bossWarningArt from '../assets/images/boss_warning_art_1796396621870.jpg';
+import rescueCageSprite from '../assets/images/rescue_cage_q_1796396622195.jpg';
 import splashKeyArt from '../assets/images/splash_key_art_clean_1796377396483.jpg';
 import {
+  CampLandmarkConfig,
+  CampStationConfig,
   CoinPack,
   DailyShopItem,
   DiamondPack,
   HeroConfig,
   HeroId,
   MapConfig,
+  NpcAvatarSpec,
   NpcConfig,
   NpcId,
   NpcRarity,
@@ -59,6 +69,26 @@ export const GAME_IMAGES = {
   chariotBattleVehicle,
   chestSupplyWood,
   chestSupplyGold,
+  rescueCageSprite,
+  bossWarningArt,
+  campWorldMap,
+};
+
+export const NPC_AVATAR_SHEETS: Record<NpcId, NpcAvatarSpec> = {
+  npc_scout: { url: npcSheetWitch1, cols: 2, rows: 2, col: 0, row: 0 },
+  npc_forager: { url: npcSheetWitch1, cols: 2, rows: 2, col: 1, row: 0 },
+  npc_cook: { url: npcSheetWitch1, cols: 2, rows: 2, col: 0, row: 1 },
+  npc_tinker: { url: npcSheetWitch1, cols: 2, rows: 2, col: 1, row: 1 },
+  npc_medic: { url: npcSheetWitch2, cols: 2, rows: 2, col: 0, row: 0 },
+  npc_sentry: { url: npcSheetWitch2, cols: 2, rows: 2, col: 1, row: 0 },
+  npc_diver: { url: npcSheetWitch2, cols: 2, rows: 2, col: 0, row: 1 },
+  npc_pearl: { url: npcSheetWitch2, cols: 2, rows: 2, col: 1, row: 1 },
+  npc_archaeologist: { url: npcSheetWitch3, cols: 2, rows: 2, col: 0, row: 0 },
+  npc_guardian: { url: npcSheetWitch3, cols: 2, rows: 2, col: 1, row: 0 },
+  npc_alchemist: { url: npcSheetWitch3, cols: 2, rows: 2, col: 0, row: 1 },
+  npc_artisan: { url: npcSheetWitch3, cols: 2, rows: 2, col: 1, row: 1 },
+  npc_oracle: { url: npcSheetWitch4, cols: 2, rows: 1, col: 0, row: 0 },
+  npc_pharaoh: { url: npcSheetWitch4, cols: 2, rows: 1, col: 1, row: 0 },
 };
 
 export const HEROES: Record<HeroId, HeroConfig> = {
@@ -857,7 +887,7 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
     const mobSpeedMult = Number((Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03)).toFixed(2));
     const crateHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.35 : 1.15)).toFixed(2));
     const bossHp = Math.round(
-      11500 * mapBase * (0.95 + stageInMap * 0.18) * earlyEase * bossSpike * bossTierScale
+      11500 * mapBase * (0.95 + stageInMap * 0.18) * earlyEase * bossSpike * bossTierScale * (2 / 3)
     );
 
     return {
@@ -866,7 +896,7 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
       stageInMap,
       isMajorBoss,
       bossName: isMajorBoss ? map.majorBossName : `${map.miniBossName} (${map.id}-${stageInMap})`,
-      durationSec: isMajorBoss ? 46 : 30 + stageInMap * 3,
+      durationSec: isMajorBoss ? 68 : 48 + stageInMap * 4,
       mobHpMult,
       mobSpeedMult,
       crateHpMult,
@@ -998,9 +1028,16 @@ export const COIN_PACKS: CoinPack[] = [
   { id: 'coin_pack_8000', amount: 8000, amountLabel: '8000', currency: 'gems', price: 180 },
 ];
 
+// 每次战斗消耗 3 点体力；结合单局 ~150~400 金币+碎片收益与每日 32 点免费体力基线，
+// 设定 8 分钟回复 1 点体力（24 分钟 1 局，4 小时满 30 点上限），既保障推进节奏又保留商店/家园补给价值
+export const BATTLE_STAMINA_COST = 3;
+export const STAMINA_REGEN_MINUTES = 8;
+export const STAMINA_REGEN_MS = STAMINA_REGEN_MINUTES * 60 * 1000;
+
 export const DEFAULT_SAVE: PlayerSaveData = {
   stamina: 30,
   maxStamina: 30,
+  staminaLastRegenAt: 0,
   coins: 150,
   gems: 20,
   tickets: 2,
@@ -1036,7 +1073,7 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   soundEnabled: true,
   musicEnabled: true,
   soundVolume: 0.85,
-  musicVolume: 0.45,
+  musicVolume: 0.78,
   totalKills: 0,
   shopLevel: 1,
   shopExp: 0,
@@ -1080,6 +1117,120 @@ export function getNpcShardsRequired(level: number): number {
   return table[Math.min(table.length - 1, Math.max(0, level - 1))] || 30;
 }
 
+export const CAMP_STATIONS: CampStationConfig[] = [
+  {
+    id: 'forge',
+    name: '铁匠工坊',
+    roleGroup: '工匠锻造',
+    xPct: 27,
+    yPct: 37,
+    labelXPct: 18,
+    labelYPct: 26,
+    accentColor: '#f97316',
+  },
+  {
+    id: 'watchtower',
+    name: '瞭望哨塔',
+    roleGroup: '侦察防卫',
+    xPct: 58.5,
+    yPct: 26,
+    labelXPct: 54,
+    labelYPct: 14.5,
+    accentColor: '#3b82f6',
+  },
+  {
+    id: 'medical',
+    name: '战地医务所',
+    roleGroup: '医护救援',
+    xPct: 79,
+    yPct: 37,
+    labelXPct: 84,
+    labelYPct: 26,
+    accentColor: '#22d3ee',
+  },
+  {
+    id: 'kitchen',
+    name: '篝火炊事台',
+    roleGroup: '后勤补给',
+    xPct: 16,
+    yPct: 67.5,
+    labelXPct: 11,
+    labelYPct: 52,
+    accentColor: '#fb923c',
+  },
+  {
+    id: 'alchemy',
+    name: '草药炼金台',
+    roleGroup: '学徒研习',
+    xPct: 84,
+    yPct: 62,
+    labelXPct: 88,
+    labelYPct: 51,
+    accentColor: '#a855f7',
+  },
+  {
+    id: 'market',
+    name: '珍宝商铺',
+    roleGroup: '商贩整备',
+    xPct: 50,
+    yPct: 80,
+    labelXPct: 51,
+    labelYPct: 67,
+    accentColor: '#facc15',
+  },
+];
+
+export const EXPLORATION_LANDMARKS: CampLandmarkConfig[] = [
+  {
+    id: 'mine',
+    name: '废弃矿洞',
+    subtitle: '地下晶石矿脉',
+    futureGameplay: '矿车挖掘 · 宝石与强化矿石远征',
+    previewRewards: '大量金币、武器强化碎片',
+    description:
+      '村庄西北角山崖下的古老矿道，铁轨上还停着装满晶石的矿车。未来可派遣工匠伙伴深入矿脉限时采掘！',
+    xPct: 18,
+    yPct: 12,
+    accentColor: '#f59e0b',
+  },
+  {
+    id: 'mist_forest',
+    name: '迷雾深林',
+    subtitle: '荧光菌菇秘境',
+    futureGameplay: '迷雾探险 · 稀有草药与神秘宝箱事件',
+    previewRewards: '钻石、体力烤肉、伙伴好感信物',
+    description:
+      '村北东方散发着蓝色灵光的神秘森林石拱门，林间潜藏未知奇遇。后续将开放伙伴组队林间探险玩法！',
+    xPct: 84,
+    yPct: 12,
+    accentColor: '#38bdf8',
+  },
+  {
+    id: 'ruins',
+    name: '古老祭坛',
+    subtitle: '石刻符文遗迹',
+    futureGameplay: '遗迹解谜 · 古代圣物铭文激活',
+    previewRewards: '稀有/神话武器碎片、家园效率祝福',
+    description:
+      '村西南林地间长满青苔的古代符文石碑，刻着守护战车的失落秘术，敬请期待后续遗迹挑战玩法。',
+    xPct: 14,
+    yPct: 88,
+    accentColor: '#a855f7',
+  },
+  {
+    id: 'creek_pier',
+    name: '隐秘码头',
+    subtitle: '清澈溪流渡口',
+    futureGameplay: '休闲垂钓 · 远航商船漂流寻宝',
+    previewRewards: '钻石、体力补给、限定收藏徽章',
+    description:
+      '村东南碧波闪烁的小溪木码头，小木船正静静泊在岸边。后续版本可在此休闲垂钓与接待神秘商船！',
+    xPct: 83,
+    yPct: 87,
+    accentColor: '#22d3ee',
+  },
+];
+
 export const NPCS: Record<NpcId, NpcConfig> = {
   npc_scout: {
     id: 'npc_scout',
@@ -1089,6 +1240,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 1,
     specialty: '金币侦察',
     specialtyResource: 'coins',
+    stationId: 'watchtower',
+    roleCategory: '哨兵',
+    workVerb: '瞭望侦察',
+    idleChatter: ['风向不错！', '我去广场散步~', '发现金币踪迹!'],
     accentColor: '#4ade80',
     hairColor: '#78350f',
     outfitColor: '#15803d',
@@ -1104,6 +1259,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 1,
     specialty: '营地补给',
     specialtyResource: 'stamina',
+    stationId: 'alchemy',
+    roleCategory: '学徒',
+    workVerb: '照料草药',
+    idleChatter: ['新草药长高啦!', '阳光好舒服呀', '随时准备上岗~'],
     accentColor: '#84cc16',
     hairColor: '#92400e',
     outfitColor: '#3f6212',
@@ -1119,12 +1278,16 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 2,
     specialty: '后勤整备',
     specialtyResource: 'coins',
+    stationId: 'kitchen',
+    roleCategory: '炊事',
+    workVerb: '熬制浓汤',
+    idleChatter: ['秘制烤肉真香!', '先休息会再掌勺', '大家都吃饱了吗'],
     accentColor: '#fb923c',
     hairColor: '#451a03',
     outfitColor: '#ea580c',
     skinColor: '#fed7aa',
     accessory: 'chef',
-    description: '热衷研究烤肉秘方的营地大厨，让全队在挂机时保持高昂士气。',
+    description: '热衷研究烤肉秘方的营地大厨，让全队在家园中保持高昂士气。',
   },
   npc_tinker: {
     id: 'npc_tinker',
@@ -1134,6 +1297,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 3,
     specialty: '碎片锻造',
     specialtyResource: 'weaponShards',
+    stationId: 'forge',
+    roleCategory: '工匠',
+    workVerb: '锻打齿轮',
+    idleChatter: ['叮叮当当~', '需要修战车吗?', '去井边透透气'],
     accentColor: '#38bdf8',
     hairColor: '#334155',
     outfitColor: '#0284c7',
@@ -1149,6 +1316,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 4,
     specialty: '体力恢复',
     specialtyResource: 'stamina',
+    stationId: 'medical',
+    roleCategory: '医护',
+    workVerb: '调配药剂',
+    idleChatter: ['记得多喝温水~', '伤员都痊愈啦', '医疗包准备完毕'],
     accentColor: '#22d3ee',
     hairColor: '#f8fafc',
     outfitColor: '#0369a1',
@@ -1164,6 +1335,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 5,
     specialty: '悬赏整备',
     specialtyResource: 'tickets',
+    stationId: 'watchtower',
+    roleCategory: '哨兵',
+    workVerb: '高塔警戒',
+    idleChatter: ['视野一切正常', '擦拭瞄准镜中', '随时听候调遣'],
     accentColor: '#0ea5e9',
     hairColor: '#0f172a',
     outfitColor: '#1e3a8a',
@@ -1179,6 +1354,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 6,
     specialty: '沉船寻宝',
     specialtyResource: 'coins',
+    stationId: 'kitchen',
+    roleCategory: '潜手',
+    workVerb: '清点渔获',
+    idleChatter: ['水井挺凉快的!', '海风的味道~', '刚捞到好东西'],
     accentColor: '#06b6d4',
     hairColor: '#1d4ed8',
     outfitColor: '#0e7490',
@@ -1194,6 +1373,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 8,
     specialty: '宝石提纯',
     specialtyResource: 'gems',
+    stationId: 'market',
+    roleCategory: '商贩',
+    workVerb: '鉴宝交易',
+    idleChatter: ['亮晶晶的珍珠!', '欢迎光临小摊~', '今天行情真好'],
     accentColor: '#c084fc',
     hairColor: '#f472b6',
     outfitColor: '#7e22ce',
@@ -1209,6 +1392,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 11,
     specialty: '图纸破译',
     specialtyResource: 'weaponShards',
+    stationId: 'alchemy',
+    roleCategory: '学者',
+    workVerb: '破译图纸',
+    idleChatter: ['古卷轴有新线索!', '研究一下石板', '营地真宁静啊'],
     accentColor: '#a855f7',
     hairColor: '#713f12',
     outfitColor: '#6b21a8',
@@ -1224,6 +1411,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 14,
     specialty: '试炼统率',
     specialtyResource: 'tickets',
+    stationId: 'watchtower',
+    roleCategory: '卫士',
+    workVerb: '防卫巡逻',
+    idleChatter: ['防线固若金汤!', '盾牌擦得锃亮', '准备迎战强敌'],
     accentColor: '#d946ef',
     hairColor: '#1e293b',
     outfitColor: '#86198f',
@@ -1239,6 +1430,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 16,
     specialty: '秘药点金',
     specialtyResource: 'gems',
+    stationId: 'alchemy',
+    roleCategory: '炼金师',
+    workVerb: '炼制秘药',
+    idleChatter: ['紫色药水完成!', '点石成金术~', '草药香气真好闻'],
     accentColor: '#facc15',
     hairColor: '#c026d3',
     outfitColor: '#b45309',
@@ -1254,6 +1449,10 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 19,
     specialty: '神兵铸片',
     specialtyResource: 'weaponShards',
+    stationId: 'forge',
+    roleCategory: '神匠',
+    workVerb: '熔炉铸兵',
+    idleChatter: ['炉火正旺!', '神兵碎片出炉!', '好铁要千锤百炼'],
     accentColor: '#eab308',
     hairColor: '#9a3412',
     outfitColor: '#92400e',
@@ -1269,12 +1468,16 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 21,
     specialty: '星海增幅',
     specialtyResource: 'all',
+    stationId: 'alchemy',
+    roleCategory: '先知',
+    workVerb: '星海祈福',
+    idleChatter: ['星辰指引丰收~', '潮汐带来好运', '大家辛苦了'],
     accentColor: '#fb7185',
     hairColor: '#38bdf8',
     outfitColor: '#be123c',
     skinColor: '#ffedd5',
     accessory: 'crown',
-    description: '掌控深渊海沟潮汐预言的神话祭司，全面统筹所有资源挂机收益。',
+    description: '掌控深渊海沟潮汐预言的神话祭司，全面统筹所有资源家园收益。',
   },
   npc_pharaoh: {
     id: 'npc_pharaoh',
@@ -1284,12 +1487,16 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     unlockStage: 26,
     specialty: '终极圣库',
     specialtyResource: 'all',
+    stationId: 'market',
+    roleCategory: '守秘人',
+    workVerb: '开启圣库',
+    idleChatter: ['黄金圣库已开!', '丰厚宝藏来袭', '荣耀守护家园'],
     accentColor: '#f43f5e',
     hairColor: '#facc15',
     outfitColor: '#9f1239',
     skinColor: '#fde68a',
     accessory: 'pharaoh',
-    description: '法老王陵的终极守护者，携黄金圣库之力使挂机产出达到当前关卡上限。',
+    description: '法老王陵的终极守护者，携黄金圣库之力使家园产出达到当前关卡上限。',
   },
 };
 

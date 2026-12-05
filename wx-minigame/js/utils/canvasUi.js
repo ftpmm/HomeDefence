@@ -1,4 +1,4 @@
-const { getHeroIcon, getUiIcon } = require('./spriteLoader');
+const { getHeroIcon, getNpcIcon, getUiIcon } = require('./spriteLoader');
 
 const FONT_STACK = '"PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif';
 const FONT_NUM = '"Arial Rounded MT Bold", "Helvetica Neue", sans-serif';
@@ -8,10 +8,12 @@ function makeHitRegistry() {
     items: [],
     scrolls: [],
     sliders: [],
+    pans: [],
     clear() {
       this.items.length = 0;
       this.scrolls.length = 0;
       this.sliders.length = 0;
+      this.pans.length = 0;
     },
     add(x, y, w, h, onTap, z = 0) {
       this.items.push({ x, y, w, h, onTap, z });
@@ -24,6 +26,15 @@ function makeHitRegistry() {
       if (state.offset > state.maxScroll) state.offset = state.maxScroll;
       if (state.offset < 0) state.offset = 0;
       this.scrolls.push({ x, y, w, h, state });
+    },
+    addPan(x, y, w, h, state, minX, maxX, minY, maxY) {
+      state.minX = minX;
+      state.maxX = maxX;
+      state.minY = minY;
+      state.maxY = maxY;
+      state.x = Math.max(minX, Math.min(maxX, state.x || 0));
+      state.y = Math.max(minY, Math.min(maxY, state.y || 0));
+      this.pans.push({ x, y, w, h, state });
     },
     hitTest(px, py) {
       for (let i = this.items.length - 1; i >= 0; i--) {
@@ -48,6 +59,15 @@ function makeHitRegistry() {
         const sc = this.scrolls[i];
         if (px >= sc.x && px <= sc.x + sc.w && py >= sc.y && py <= sc.y + sc.h) {
           return sc;
+        }
+      }
+      return null;
+    },
+    findPan(px, py) {
+      for (let i = this.pans.length - 1; i >= 0; i--) {
+        const p = this.pans[i];
+        if (px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h) {
+          return p;
         }
       }
       return null;
@@ -675,6 +695,130 @@ function drawVectorIcon(ctx, name, cx, cy, size = 18, color = '#ffffff', lineWid
       ctx.quadraticCurveTo(20, 14.5, 20, 19);
       ctx.stroke();
       break;
+    case 'wand':
+      ctx.beginPath();
+      ctx.moveTo(4.5, 19.5);
+      ctx.lineTo(15.5, 8.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(15.5, 4);
+      ctx.lineTo(15.5, 7);
+      ctx.moveTo(14, 5.5);
+      ctx.lineTo(17, 5.5);
+      ctx.moveTo(19, 9);
+      ctx.lineTo(19, 11.5);
+      ctx.moveTo(17.7, 10.2);
+      ctx.lineTo(20.3, 10.2);
+      ctx.stroke();
+      break;
+    case 'compass':
+      ctx.beginPath();
+      ctx.arc(12, 12, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(15.5, 8.5);
+      ctx.lineTo(13.5, 13.5);
+      ctx.lineTo(8.5, 15.5);
+      ctx.lineTo(10.5, 10.5);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case 'mapPin':
+      ctx.beginPath();
+      ctx.arc(12, 10, 6.5, Math.PI, Math.PI * 2);
+      ctx.quadraticCurveTo(18.5, 14, 12, 21);
+      ctx.quadraticCurveTo(5.5, 14, 5.5, 10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(12, 10, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'briefcase':
+      ctx.beginPath();
+      ctx.roundRect(3.5, 7.5, 17, 12, 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(8.5, 4.5, 7, 3, 1);
+      ctx.stroke();
+      break;
+    case 'sparkles':
+      ctx.beginPath();
+      ctx.moveTo(12, 3);
+      ctx.lineTo(13.8, 9.2);
+      ctx.lineTo(20, 11);
+      ctx.lineTo(13.8, 12.8);
+      ctx.lineTo(12, 19);
+      ctx.lineTo(10.2, 12.8);
+      ctx.lineTo(4, 11);
+      ctx.lineTo(10.2, 9.2);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case 'hammer':
+      ctx.beginPath();
+      ctx.moveTo(14.5, 5.5);
+      ctx.lineTo(19, 10);
+      ctx.lineTo(16.5, 12.5);
+      ctx.lineTo(12, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(14, 10);
+      ctx.lineTo(5.5, 18.5);
+      ctx.stroke();
+      break;
+    case 'eye':
+      ctx.beginPath();
+      ctx.moveTo(3, 12);
+      ctx.quadraticCurveTo(12, 5, 21, 12);
+      ctx.quadraticCurveTo(12, 19, 3, 12);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(12, 12, 3, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'heartPulse':
+      ctx.beginPath();
+      ctx.moveTo(12, 20);
+      ctx.bezierCurveTo(4, 14.5, 3, 9, 6.2, 6.2);
+      ctx.bezierCurveTo(8.5, 4.2, 11.2, 5.5, 12, 7.6);
+      ctx.bezierCurveTo(12.8, 5.5, 15.5, 4.2, 17.8, 6.2);
+      ctx.bezierCurveTo(21, 9, 20, 14.5, 12, 20);
+      ctx.stroke();
+      break;
+    case 'flask':
+      ctx.beginPath();
+      ctx.moveTo(9, 4);
+      ctx.lineTo(15, 4);
+      ctx.moveTo(10, 4);
+      ctx.lineTo(10, 9.5);
+      ctx.lineTo(5.5, 17.5);
+      ctx.quadraticCurveTo(5, 19.5, 7, 19.5);
+      ctx.lineTo(17, 19.5);
+      ctx.quadraticCurveTo(19, 19.5, 18.5, 17.5);
+      ctx.lineTo(14, 9.5);
+      ctx.lineTo(14, 4);
+      ctx.stroke();
+      break;
+    case 'coins':
+      ctx.beginPath();
+      ctx.arc(9.5, 9.5, 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(15, 15, 5, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    case 'helpCircle':
+      ctx.beginPath();
+      ctx.arc(12, 12, 9.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(12, 9.2, 2.6, Math.PI, Math.PI * 2.35);
+      ctx.lineTo(12, 14);
+      ctx.moveTo(12, 17);
+      ctx.lineTo(12, 17.2);
+      ctx.stroke();
+      break;
     default:
       break;
   }
@@ -699,6 +843,11 @@ const NPC_PALETTE_MAP = {
 };
 
 function drawNpcIcon(ctx, npcId, cx, cy, size = 48) {
+  const sprite = getNpcIcon(npcId);
+  if (sprite) {
+    ctx.drawImage(sprite, cx - size / 2, cy - size / 2, size, size);
+    return;
+  }
   const pal = NPC_PALETTE_MAP[npcId] || NPC_PALETTE_MAP.npc_scout;
   const s = size / 64;
   const stroke = '#3b1e0a';

@@ -14,6 +14,7 @@ import {
   Crown,
   Gift,
   HelpCircle,
+  Home,
   Info,
   Loader2,
   Lock,
@@ -36,10 +37,12 @@ import {
 } from 'lucide-react';
 import {
   ADS_ENABLED,
+  BATTLE_STAMINA_COST,
   CHECK_IN_REWARDS,
   COIN_PACKS,
   DAILY_SHOP_ITEMS,
   DIAMOND_PACKS,
+  GAME_IMAGES,
   HEROES,
   HERO_ORDER,
   MAPS,
@@ -47,6 +50,7 @@ import {
   NPCS,
   NPC_MAX_LEVEL,
   STAGES,
+  STAMINA_REGEN_MINUTES,
   getNpcShardsRequired,
   getWeaponShardsRequired,
   getWeaponUpgradeCoins,
@@ -72,15 +76,14 @@ import {
 } from '../utils/cloudSave';
 import {
   calculateAccumulatedIdleRewards,
-  calculateQuickIdleRewards,
-  getRemainingQuickIdle,
   pickBestIdleLineup,
   rollWeaponShardDistribution,
 } from '../utils/idleSystem';
-import { preloadAndDecodeImage } from '../utils/spriteLoader';
+import { preloadAndDecodeImage, preloadNpcIcons } from '../utils/spriteLoader';
+import { getStaminaRegenStatus, spendBattleStamina } from '../utils/staminaSystem';
 import { AdModal } from './AdModal';
 import { ChestIcon, HeroAvatar, LockBadgeIcon, ResourceIcon, ShardIcon } from './HeroAvatar';
-import { IdleModal } from './IdleModal';
+import { IdleCampView } from './IdleCampView';
 import {
   ShopChestGraphic,
   ShopPackCoinGraphic,
@@ -121,7 +124,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     | 'SETTINGS'
     | 'CODEX'
     | 'CHECKIN'
-    | 'IDLE'
     | 'CHAPTER_INFO'
     | 'PROFILE'
     | 'SHOP_HELP'
@@ -139,6 +141,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [cloudBusy, setCloudBusy] = useState<'upload' | 'download' | null>(null);
   const [cloudMeta, setCloudMeta] = useState<CloudSaveMeta | null>(null);
   const [cloudNotice, setCloudNotice] = useState<string | null>(null);
+  const [staminaNowMs, setStaminaNowMs] = useState<number>(() => Date.now());
+  const [showStaminaPopover, setShowStaminaPopover] = useState(false);
+  const staminaPillRef = React.useRef<HTMLDivElement | null>(null);
 
   const currentStage =
     STAGES.find((s) => s.globalStage === save.selectedStage) || STAGES[0];
@@ -147,11 +152,33 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const mapCfg = MAPS.find((m) => m.id === viewingMapId) || MAPS[0];
 
   useEffect(() => {
+    preloadAndDecodeImage(GAME_IMAGES.campWorldMap);
+    void preloadNpcIcons();
     MAPS.forEach((m) => {
       preloadAndDecodeImage(m.lobbyBg);
       preloadAndDecodeImage(m.battleBg);
     });
   }, []);
+
+  useEffect(() => {
+    if (save.stamina >= save.maxStamina) return;
+    setStaminaNowMs(Date.now());
+    const id = window.setInterval(() => setStaminaNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [save.stamina, save.maxStamina]);
+
+  useEffect(() => {
+    if (!showStaminaPopover) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (staminaPillRef.current && !staminaPillRef.current.contains(e.target as Node)) {
+        setShowStaminaPopover(false);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    return () => window.removeEventListener('pointerdown', handleOutside);
+  }, [showStaminaPopover]);
+
+  const staminaRegenStatus = getStaminaRegenStatus(save, staminaNowMs);
 
   useEffect(() => {
     if (modal !== 'SETTINGS') return;
@@ -305,11 +332,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     });
   };
 
-  const idleQuickLeft = getRemainingQuickIdle(save, todayKey);
   const idlePreview = calculateAccumulatedIdleRewards(save);
   const hasIdleBadge =
     idlePreview.rewards.coins >= 5 ||
-    idleQuickLeft > 0 ||
     ((save.unlockedNpcs || []).length > (save.idleAssignedNpcs || []).length &&
       (save.idleAssignedNpcs || []).length < MAX_IDLE_SLOTS);
 
@@ -365,56 +390,35 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     const now = Date.now();
     const summary = calculateAccumulatedIdleRewards(save, now);
     const { rewards } = summary;
+    const { assignedCount, halfDutyCount } = summary.rates.teamStats;
     const totalRes =
       rewards.coins + rewards.gems + rewards.weaponShards + rewards.stamina + rewards.tickets;
-    if (summary.rates.teamStats.assignedCount === 0) {
+    if (assignedCount === 0 && halfDutyCount === 0) {
       soundFX.playDamage();
-      showToast('请先在下方上阵至少 1 名 NPC');
+      showToast('营地暂无获救伙伴，请先前往关卡营救！');
       return;
     }
     if (totalRes <= 0) {
       soundFX.playClick();
-      showToast('挂机积累时间较短，暂未产出整份资源');
+      showToast('家园积累时间较短，暂未产出整份资源');
       return;
     }
+    const sub =
+      halfDutyCount > 0
+        ? `在岗 ${assignedCount}/${MAX_IDLE_SLOTS} · ${halfDutyCount} 名空闲减半产出`
+        : `已有 ${assignedCount}/${MAX_IDLE_SLOTS} 名伙伴在岗产出`;
     applyIdleRewardBundle(
       rewards,
-      '挂机收益已到账',
-      `已派出 ${summary.rates.teamStats.assignedCount}/${MAX_IDLE_SLOTS} 名 NPC 巡逻`,
+      '家园收益已到账',
+      sub,
       () => ({ idleLastClaimAt: now })
-    );
-  };
-
-  const handleQuickIdle = () => {
-    if (idleQuickLeft <= 0) {
-      soundFX.playDamage();
-      showToast('今日快速挂机次数已用完');
-      return;
-    }
-    const { rewards, rates } = calculateQuickIdleRewards(save);
-    if (rates.teamStats.assignedCount === 0 || rates.teamStats.efficiency <= 0) {
-      soundFX.playDamage();
-      showToast('请先在下方上阵至少 1 名 NPC');
-      return;
-    }
-    applyIdleRewardBundle(
-      rewards,
-      '快速挂机 (2小时)',
-      `今日剩余快速挂机 ${Math.max(0, idleQuickLeft - 1)}/2 次`,
-      (prev) => {
-        const usedToday = prev.dailyDate === todayKey ? prev.idleQuickUsedToday || 0 : 0;
-        return {
-          dailyDate: todayKey,
-          idleQuickUsedToday: usedToday + 1,
-        };
-      }
     );
   };
 
   const handleToggleAssignNpc = (npcId: NpcId) => {
     if (!(save.unlockedNpcs || []).includes(npcId)) {
       soundFX.playDamage();
-      showToast(`请先在第 ${NPCS[npcId].unlockStage} 关起击碎囚笼营救该 NPC`);
+      showToast(`请先在第 ${NPCS[npcId].unlockStage} 关起击碎囚笼营救该伙伴`);
       return;
     }
     const cur = save.idleAssignedNpcs || [];
@@ -424,11 +428,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         ...prev,
         idleAssignedNpcs: (prev.idleAssignedNpcs || []).filter((id) => id !== npcId),
       }));
-      showToast(`已将「${NPCS[npcId].name}」撤出巡逻槽`);
+      showToast(`已让「${NPCS[npcId].name}」回广场自由活动`);
     } else {
       if (cur.length >= MAX_IDLE_SLOTS) {
         soundFX.playDamage();
-        showToast(`巡逻编制已满 (${MAX_IDLE_SLOTS}/${MAX_IDLE_SLOTS})，请先点击槽位下阵`);
+        showToast(`岗位编制已满 (${MAX_IDLE_SLOTS}/${MAX_IDLE_SLOTS})，请先撤回一名伙伴`);
         return;
       }
       soundFX.playPop();
@@ -436,7 +440,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         ...prev,
         idleAssignedNpcs: [...(prev.idleAssignedNpcs || []), npcId].slice(0, MAX_IDLE_SLOTS),
       }));
-      showToast(`已派遣「${NPCS[npcId].name}」加入巡逻`);
+      showToast(`已安排「${NPCS[npcId].name}」到岗工作`);
     }
   };
 
@@ -444,7 +448,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     const best = pickBestIdleLineup(save);
     if (best.length === 0) {
       soundFX.playDamage();
-      showToast('暂未营救任何 NPC，请在战斗关卡击碎绿色囚笼营救！');
+      showToast('暂未营救任何伙伴，请在战斗关卡击碎绿色囚笼营救！');
       return;
     }
     soundFX.playGateBuff();
@@ -452,7 +456,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       ...prev,
       idleAssignedNpcs: pickBestIdleLineup(prev),
     }));
-    showToast(`已自动配置最优 ${best.length} 名巡逻 NPC！`);
+    showToast(`已自动配置最优 ${best.length} 名在岗伙伴！`);
   };
 
   const handleUpgradeNpc = (npcId: NpcId) => {
@@ -487,7 +491,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         npcShards: { ...(prev.npcShards || {}), [npcId]: prevShards - need },
       };
     });
-    showToast(`「${cfg.name}」升至 Lv.${lv + 1}，挂机效率提升！`);
+    showToast(`「${cfg.name}」升至 Lv.${lv + 1}，家园产出效率提升！`);
   };
 
   const handleUpgradeHero = (heroId: HeroId) => {
@@ -1013,19 +1017,19 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         showToast(`请先通关前置关卡解锁第 ${save.selectedStage} 关`);
         return;
       }
-      if (save.stamina < 3) {
+      if (save.stamina < BATTLE_STAMINA_COST) {
         soundFX.playClick();
         if (ADS_ENABLED) {
           openAdShopItem(DAILY_SHOP_ITEMS[1]); // Offer quick Ad stamina refill
           showToast('体力不足！观看广告或前往商店补充体力');
         } else {
           setActiveTab('SHOP');
-          showToast('体力不足！请前往商店补充体力');
+          showToast('体力不足！请前往商店补充或等待定时回复');
         }
         return;
       }
       soundFX.playClick();
-      onUpdateSave((prev) => ({ ...prev, stamina: Math.max(0, prev.stamina - 3) }));
+      onUpdateSave((prev) => spendBattleStamina(prev, BATTLE_STAMINA_COST));
       onStartBattle('normal');
     } else {
       if (save.tickets < 1) {
@@ -1040,27 +1044,39 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   };
 
   return (
-    <div className="relative w-full h-full flex flex-col overflow-hidden bg-cyan-200 select-none">
-      {/* Map Backdrop */}
-      <img
-        src={mapCfg.lobbyBg}
-        alt={mapCfg.name}
-        referrerPolicy="no-referrer"
-        className={`absolute inset-0 w-full h-full object-cover object-center ${
-          mapCfg.bossType === 'bee'
-            ? 'scale-x-[1.68]'
-            : mapCfg.bossType === 'pharaoh'
-              ? 'scale-x-[1.36]'
-              : 'scale-x-[1.24]'
-        } ${mapCfg.bgFilterClass}`}
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-sky-900/20 via-transparent to-slate-950/40 pointer-events-none" />
+    <div
+      className={`relative w-full h-full flex flex-col overflow-hidden select-none ${
+        activeTab === 'IDLE'
+          ? 'bg-[#1e311c]'
+          : activeTab === 'SHOP'
+            ? 'bg-[#222531]'
+            : 'bg-cyan-200'
+      }`}
+    >
+      {/* Map Backdrop (only on Battle & Upgrade tabs so Homeland & Shop are 100% full-bleed) */}
+      {(activeTab === 'BATTLE' || activeTab === 'UPGRADE') && (
+        <>
+          <img
+            src={mapCfg.lobbyBg}
+            alt={mapCfg.name}
+            referrerPolicy="no-referrer"
+            className={`absolute inset-0 w-full h-full object-cover object-center ${
+              mapCfg.bossType === 'bee'
+                ? 'scale-x-[1.68]'
+                : mapCfg.bossType === 'pharaoh'
+                  ? 'scale-x-[1.36]'
+                  : 'scale-x-[1.24]'
+            } ${mapCfg.bgFilterClass}`}
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-sky-900/20 via-transparent to-slate-950/40 pointer-events-none" />
+        </>
+      )}
 
       {/* Top Resource & Avatar Bar */}
       <header
         className={`${
-          activeTab === 'SHOP'
-            ? 'absolute top-0 inset-x-0 z-30 flex items-center gap-1.5 px-3 pt-2.5 pb-1'
+          activeTab === 'SHOP' || activeTab === 'IDLE'
+            ? 'absolute top-0 inset-x-0 z-30 flex items-center justify-between gap-2 px-3 pt-2.5 pb-1'
             : 'relative z-20 flex items-center justify-between gap-2 px-3 pt-3 pb-2'
         }`}
       >
@@ -1079,32 +1095,72 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         )}
 
         <div className="flex-1 grid grid-cols-4 gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              soundFX.playClick();
-              if (activeTab === 'SHOP') {
-                if (ADS_ENABLED) {
-                  openAdShopItem(DAILY_SHOP_ITEMS[1]);
-                } else {
-                  showToast('体力不足时可通过签到或等级补给恢复');
-                }
-              } else {
-                setActiveTab('SHOP');
-              }
-            }}
+          <div
+            ref={staminaPillRef}
             className="relative flex items-center bg-[#3a251d]/80 border border-amber-950/80 rounded-full px-2 py-1 text-white shadow-sm"
           >
-            <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setShowStaminaPopover(false);
+                if (activeTab === 'SHOP') {
+                  if (ADS_ENABLED) {
+                    openAdShopItem(DAILY_SHOP_ITEMS[1]);
+                  } else if (staminaRegenStatus.isFullOrOver) {
+                    showToast(`体力已满（${save.stamina}/${save.maxStamina}），定时回复已暂停`);
+                  } else {
+                    showToast(
+                      `每 ${STAMINA_REGEN_MINUTES} 分钟回复 1 点体力（${staminaRegenStatus.nextLabel} 后 +1）`
+                    );
+                  }
+                } else {
+                  setActiveTab('SHOP');
+                }
+              }}
+              title="补充体力"
+              className="relative shrink-0 flex items-center justify-center active:scale-95 transition"
+            >
               <ResourceIcon type="meat" size={18} />
               <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border border-slate-950 flex items-center justify-center">
                 <Plus className="w-2 h-2 text-white stroke-[3.5]" />
               </span>
-            </div>
-            <span className="font-num text-[11px] font-extrabold ml-1.5 truncate text-stroke-sm">
-              {save.stamina}/{save.maxStamina}
-            </span>
-          </button>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setStaminaNowMs(Date.now());
+                setShowStaminaPopover((v) => !v);
+              }}
+              title="查看体力回复倒计时"
+              className="ml-1.5 flex-1 min-w-0 text-left leading-none active:opacity-80"
+            >
+              <span className="font-num text-[11px] font-extrabold truncate text-stroke-sm block">
+                {save.stamina}/{save.maxStamina}
+              </span>
+            </button>
+
+            {showStaminaPopover && (
+              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-50 px-2.5 py-1 rounded-xl bg-[#1f130d]/95 border border-amber-400/75 shadow-lg whitespace-nowrap flex items-center gap-1.5 pointer-events-auto">
+                {staminaRegenStatus.isFullOrOver ? (
+                  <span className="text-[10px] font-extrabold text-emerald-300">
+                    体力已满 · 暂停回复
+                  </span>
+                ) : (
+                  <>
+                    <span className="font-num text-[10px] font-extrabold text-amber-300">
+                      +1
+                    </span>
+                    <span className="font-num text-[11px] font-extrabold text-white tabular-nums">
+                      {staminaRegenStatus.nextLabel}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -1154,9 +1210,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             type="button"
             onClick={() => {
               soundFX.playClick();
-              setActiveTab('DUNGEON');
+              setActiveTab('IDLE');
+              showToast('探索券已存入背包，可用于后续家园探险玩法');
             }}
             className="flex items-center bg-[#3a251d]/80 border border-amber-950/80 rounded-full px-2 py-1 text-white shadow-sm"
+            title="探索券"
           >
             <ResourceIcon type="ticket" size={18} />
             <span className="font-num text-[11px] font-extrabold ml-1.5 truncate text-stroke-sm">
@@ -1281,20 +1339,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     <span className="text-[10px] font-bold">签到</span>
                     {canCheckIn && (
                       <span className="absolute top-0.5 right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setModal('IDLE');
-                    }}
-                    className="relative flex flex-col items-center gap-0.5 w-11 py-1 rounded-lg hover:bg-white/10 text-white transition"
-                  >
-                    <Clock className="w-6 h-6 text-emerald-300" />
-                    <span className="text-[10px] font-bold">挂机</span>
-                    {hasIdleBadge && (
-                      <span className="absolute top-0.5 right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white" />
                     )}
                   </button>
                   {ADS_ENABLED && (
@@ -2085,66 +2129,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
         )}
 
-        {/* DUNGEON TAB */}
-        {activeTab === 'DUNGEON' && (
-          <div className="flex-1 mx-3 my-2 rounded-2xl bg-slate-900/90 border-2 border-rose-400/50 backdrop-blur-md p-4 flex flex-col justify-between text-white">
-            <div>
-              <div className="flex items-center justify-between pb-2.5 border-b border-slate-700/80">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-rose-500/20 border border-rose-400/40 flex items-center justify-center">
-                    <Swords className="w-4 h-4 text-rose-300" />
-                  </div>
-                  <h2 className="text-base font-extrabold text-rose-300">首领悬赏试炼</h2>
-                </div>
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700">
-                  <ResourceIcon type="ticket" size={15} />
-                  <span className="font-num text-xs font-extrabold text-amber-300">
-                    {save.tickets}
-                  </span>
-                </div>
-              </div>
-              <div className="mt-4 p-4 rounded-2xl bg-gradient-to-b from-slate-800/95 to-slate-850/90 border border-slate-700/90 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-extrabold text-amber-300">
-                    第 {currentStage.globalStage} 关试炼 · {currentStage.bossName}
-                  </p>
-                  <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-[10px] font-bold text-rose-300">
-                    高收益模式
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  挑战模式将以更快节奏刷新黄金宝箱与增益门，击破关底首领可获得丰厚额外赏金。
-                </p>
-                <div className="grid grid-cols-3 gap-2 pt-1">
-                  <div className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-900/80 border border-amber-500/25">
-                    <ResourceIcon type="coin" size={16} />
-                    <span className="font-num text-xs font-extrabold text-amber-300">1.6x</span>
-                  </div>
-                  <div className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-900/80 border border-emerald-500/25">
-                    <ResourceIcon type="gem" size={16} />
-                    <span className="font-num text-xs font-extrabold text-emerald-300">1.4x</span>
-                  </div>
-                  <div className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-900/80 border border-cyan-500/25">
-                    <ChestIcon tier="gold" size={18} />
-                    <span className="text-[11px] font-extrabold text-cyan-300">高频宝箱</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleLaunchGame('dungeon')}
-              className="w-full py-3 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-700 border-[3px] border-rose-950 shadow-[0_4px_0_#4c0519] font-display text-lg font-extrabold text-white flex items-center justify-center gap-2 active:translate-y-0.5 transition"
-            >
-              <Zap className="w-5 h-5" />
-              <span>开启试炼</span>
-              <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/25 text-xs font-num text-amber-200">
-                <ResourceIcon type="ticket" size={14} />
-                ×1
-              </span>
-            </button>
-          </div>
+        {/* HOMELAND CAMP TAB */}
+        {activeTab === 'IDLE' && (
+          <IdleCampView
+            save={save}
+            onClaimIdle={handleClaimIdle}
+            onToggleAssignNpc={handleToggleAssignNpc}
+            onAutoAssignNpcs={handleAutoAssignNpcs}
+            onUpgradeNpc={handleUpgradeNpc}
+            onGoToBattle={() => setActiveTab('BATTLE')}
+          />
         )}
       </main>
 
@@ -2155,7 +2149,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             { id: 'SHOP' as const, label: '商店', icon: ShoppingBag, color: 'text-rose-400' },
             { id: 'UPGRADE' as const, label: '上阵', icon: Shield, color: 'text-amber-400' },
             { id: 'BATTLE' as const, label: '战斗', icon: Swords, color: 'text-cyan-300' },
-            { id: 'DUNGEON' as const, label: '副本', icon: Zap, color: 'text-purple-400' },
+            { id: 'IDLE' as const, label: '家园', icon: Home, color: 'text-emerald-300' },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -2176,6 +2170,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             >
               <Icon className={`w-6 h-6 ${active ? 'text-cyan-300' : tab.color}`} />
               <span className="text-xs font-extrabold text-white mt-0.5">{tab.label}</span>
+              {tab.id === 'IDLE' && hasIdleBadge && !active && (
+                <span className="absolute top-1 right-4 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-900" />
+              )}
             </button>
           );
         })}
@@ -2462,22 +2459,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         );
       })()}
 
-      {/* Idle Dispatch Modal */}
-      {modal === 'IDLE' && (
-        <IdleModal
-          save={save}
-          todayKey={todayKey}
-          onClose={() => setModal('NONE')}
-          onClaimIdle={handleClaimIdle}
-          onQuickIdle={handleQuickIdle}
-          onToggleAssignNpc={handleToggleAssignNpc}
-          onAutoAssignNpcs={handleAutoAssignNpcs}
-          onUpgradeNpc={handleUpgradeNpc}
-        />
-      )}
-
       {/* Utility Modals */}
-      {modal !== 'NONE' && modal !== 'IDLE' && (
+      {modal !== 'NONE' && (
         <div className="absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-slate-600/80 p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)] max-h-[85vh] flex flex-col relative overflow-hidden">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-yellow-300 to-cyan-400" />
@@ -2526,7 +2509,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <div className="mt-3 overflow-y-auto game-scroll space-y-3">
               {modal === 'SETTINGS' && (() => {
                 const soundVol = typeof save.soundVolume === 'number' ? save.soundVolume : 0.85;
-                const musicVol = typeof save.musicVolume === 'number' ? save.musicVolume : 0.45;
+                const musicVol = typeof save.musicVolume === 'number' ? save.musicVolume : 0.78;
                 const soundActive = save.soundEnabled && soundVol > 0.001;
                 const musicActive = save.musicEnabled !== false && musicVol > 0.001;
                 const soundPct = Math.round((save.soundEnabled ? soundVol : 0) * 100);
@@ -2611,7 +2594,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           type="button"
                           onClick={() => {
                             const next = !(save.musicEnabled !== false);
-                            const nextVol = next && musicVol <= 0.01 ? 0.45 : musicVol;
+                            const nextVol = next && musicVol <= 0.01 ? 0.78 : musicVol;
                             soundFX.setMusicVolume(nextVol);
                             soundFX.setMusicEnabled(next);
                             soundFX.playClick();
@@ -3081,6 +3064,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       <ResourceIcon type="ticket" size={20} />
                       <span className="font-num font-bold text-yellow-200">{save.tickets}</span>
                     </div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 flex justify-between items-center">
+                    <span className="text-slate-400">体力定时回复</span>
+                    <span className="font-num font-bold text-amber-300">
+                      {staminaRegenStatus.isFullOrOver
+                        ? `已满 ${save.stamina}/${save.maxStamina}（暂停）`
+                        : `每 ${STAMINA_REGEN_MINUTES} 分钟 +1（${staminaRegenStatus.nextLabel}）`}
+                    </span>
                   </div>
                   <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 flex justify-between items-center">
                     <span className="text-slate-400">操作方式</span>

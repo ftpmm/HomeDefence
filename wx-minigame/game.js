@@ -1,4 +1,5 @@
 const {
+  BATTLE_STAMINA_COST,
   DEFAULT_SAVE,
   HEROES,
   HERO_ORDER,
@@ -20,6 +21,10 @@ const {
 const { soundFX } = require('./js/utils/sound');
 const { preloadCoreAssets } = require('./js/utils/spriteLoader');
 const { makeHitRegistry } = require('./js/utils/canvasUi');
+const {
+  applyTimedStaminaRegen,
+  spendBattleStamina,
+} = require('./js/utils/staminaSystem');
 const { SplashScreen } = require('./js/screens/splashScreen');
 const { LoadingScreen } = require('./js/screens/loadingScreen');
 const { LobbyScreen } = require('./js/screens/lobbyScreen');
@@ -111,7 +116,7 @@ function sanitizeSaveObject(parsed) {
   if (!parsed || typeof parsed !== 'object') {
     const def = cloneObj(DEFAULT_SAVE);
     def.idleLastClaimAt = Date.now();
-    return applyShardUnlocks(def);
+    return applyTimedStaminaRegen(applyShardUnlocks(def));
   }
   const heroLevels = { ...DEFAULT_SAVE.heroLevels };
   Object.entries(parsed.heroLevels || {}).forEach(([k, v]) => {
@@ -177,7 +182,7 @@ function sanitizeSaveObject(parsed) {
     )
   ).slice(0, MAX_IDLE_SLOTS);
 
-  return applyShardUnlocks({
+  return applyTimedStaminaRegen(applyShardUnlocks({
     ...cloneObj(DEFAULT_SAVE),
     ...parsed,
     heroLevels,
@@ -192,6 +197,10 @@ function sanitizeSaveObject(parsed) {
       typeof parsed.idleLastClaimAt === 'number' && parsed.idleLastClaimAt > 0
         ? parsed.idleLastClaimAt
         : Date.now(),
+    staminaLastRegenAt:
+      typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
+        ? parsed.staminaLastRegenAt
+        : 0,
     idleQuickUsedToday:
       typeof parsed.idleQuickUsedToday === 'number' && parsed.idleQuickUsedToday >= 0
         ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday))
@@ -210,7 +219,7 @@ function sanitizeSaveObject(parsed) {
     },
     dailyShopBought: parsed.dailyShopBought || {},
     firstRechargeClaimed: parsed.firstRechargeClaimed || {},
-  });
+  }));
 }
 
 function loadSaveData() {
@@ -219,13 +228,13 @@ function loadSaveData() {
     if (!raw) {
       const def = cloneObj(DEFAULT_SAVE);
       def.idleLastClaimAt = Date.now();
-      return applyShardUnlocks(def);
+      return applyTimedStaminaRegen(applyShardUnlocks(def));
     }
     return sanitizeSaveObject(JSON.parse(raw));
   } catch (e) {
     const def = cloneObj(DEFAULT_SAVE);
     def.idleLastClaimAt = Date.now();
-    return applyShardUnlocks(def);
+    return applyTimedStaminaRegen(applyShardUnlocks(def));
   }
 }
 
@@ -267,7 +276,7 @@ let activeScreen = null;
 const hits = makeHitRegistry();
 
 function persistSave(nextSave) {
-  save = applyShardUnlocks(nextSave);
+  save = applyTimedStaminaRegen(applyShardUnlocks(nextSave));
   soundFX.setSoundEnabled(save.soundEnabled !== false);
   soundFX.setSoundVolume(typeof save.soundVolume === 'number' ? save.soundVolume : 0.85);
   soundFX.setMusicEnabled(save.musicEnabled !== false);
@@ -422,10 +431,9 @@ function enterScreen(nextState) {
       (nextStageNum) => {
         const clampedStage = Math.min(30, Math.max(1, nextStageNum));
         updateSave((prev) => ({
-          ...prev,
+          ...spendBattleStamina(prev, BATTLE_STAMINA_COST),
           selectedStage: clampedStage,
           maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage),
-          stamina: Math.max(0, prev.stamina - 3),
         }));
         battleMode = 'normal';
         loadingTarget = 'BATTLE';
@@ -454,6 +462,9 @@ const touchState = {
   sliderTarget: null,
   scrollTarget: null,
   scrollStartOffset: 0,
+  panTarget: null,
+  panStartX: 0,
+  panStartY: 0,
   draggingBattle: false,
 };
 
@@ -478,6 +489,7 @@ function onPointerDown(clientX, clientY) {
   if (slider) {
     touchState.sliderTarget = slider;
     touchState.scrollTarget = null;
+    touchState.panTarget = null;
     touchState.draggingBattle = false;
     if (slider.onDrag) slider.onDrag(pt.x);
     return;
@@ -488,6 +500,9 @@ function onPointerDown(clientX, clientY) {
   touchState.scrollStartOffset = touchState.scrollTarget
     ? touchState.scrollTarget.state.offset
     : 0;
+  touchState.panTarget = touchState.scrollTarget ? null : hits.findPan(pt.x, pt.y);
+  touchState.panStartX = touchState.panTarget ? touchState.panTarget.state.x : 0;
+  touchState.panStartY = touchState.panTarget ? touchState.panTarget.state.y : 0;
 
   if (
     screenState === 'BATTLE' &&
@@ -534,6 +549,15 @@ function onPointerMove(clientX, clientY) {
       0,
       Math.min(sc.state.maxScroll || 0, touchState.scrollStartOffset - dy)
     );
+    return;
+  }
+
+  if (touchState.panTarget && dist > 4) {
+    const pn = touchState.panTarget;
+    const dx = pt.x - touchState.startX;
+    const dy = pt.y - touchState.startY;
+    pn.state.x = Math.max(pn.minX, Math.min(pn.maxX, touchState.panStartX + dx));
+    pn.state.y = Math.max(pn.minY, Math.min(pn.maxY, touchState.panStartY + dy));
   }
 }
 
@@ -547,12 +571,20 @@ function onPointerUp(clientX, clientY) {
   touchState.sliderTarget = null;
   touchState.draggingBattle = false;
   touchState.scrollTarget = null;
+  touchState.panTarget = null;
 
   if (wasTap) {
     const hit = hits.hitTest(pt.x, pt.y);
     if (hit && hit.onTap) {
       hit.onTap();
     }
+  }
+}
+
+function refreshStaminaOnResume() {
+  if (save.stamina < save.maxStamina) {
+    const refreshed = applyTimedStaminaRegen(save, Date.now());
+    if (refreshed !== save) persistSave(refreshed);
   }
 }
 
@@ -574,6 +606,7 @@ if (typeof wx !== 'undefined' && wx.onTouchStart) {
     touchState.sliderTarget = null;
     touchState.draggingBattle = false;
     touchState.scrollTarget = null;
+    touchState.panTarget = null;
   });
 
   if (wx.onHide) {
@@ -587,6 +620,7 @@ if (typeof wx !== 'undefined' && wx.onTouchStart) {
   if (wx.onShow) {
     wx.onShow(() => {
       soundFX.handleAppShow();
+      refreshStaminaOnResume();
     });
   }
   if (wx.onAudioInterruptionBegin) {
@@ -612,17 +646,32 @@ if (typeof wx !== 'undefined' && wx.onTouchStart) {
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) soundFX.handleAppHide();
-      else soundFX.handleAppShow();
+      else {
+        soundFX.handleAppShow();
+        refreshStaminaOnResume();
+      }
     });
   }
 }
 
 // Main Frame Loop
 let lastTime = Date.now();
+let staminaCheckAccum = 0;
 function tick() {
   const now = Date.now();
   const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
+
+  staminaCheckAccum += dt;
+  if (staminaCheckAccum >= 1) {
+    staminaCheckAccum = 0;
+    if (save.stamina < save.maxStamina) {
+      const refreshed = applyTimedStaminaRegen(save, now);
+      if (refreshed !== save) {
+        persistSave(refreshed);
+      }
+    }
+  }
 
   if (activeScreen && activeScreen.update) {
     activeScreen.update(dt);

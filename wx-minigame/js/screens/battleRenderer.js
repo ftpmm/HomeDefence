@@ -1,4 +1,4 @@
-const { HEROES, NPCS } = require('../data/gameData');
+const { GAME_IMAGES, HEROES, NPCS } = require('../data/gameData');
 const { soundFX } = require('../utils/sound');
 const {
   getDarkSprite,
@@ -197,7 +197,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
 
       if (bossState === 'sieging') {
         const se = e.siegeElapsed || 0;
-        if ((se >= 2.45 && se < 3.2) || (se >= 6.85 && se < 7.6)) {
+        if ((se >= 1.3 && se < 2.0) || (se >= 4.9 && se < 5.6)) {
           const pulse = 0.5 + 0.5 * Math.sin(s.elapsed * 22);
           ctx.strokeStyle = `rgba(249, 115, 22, ${(0.55 + pulse * 0.4).toFixed(2)})`;
           ctx.fillStyle = `rgba(239, 68, 68, ${(0.12 + pulse * 0.14).toFixed(2)})`;
@@ -310,60 +310,80 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.save();
       const chestY = c.y + 4;
       if (c.isRescueCage && c.rescueNpcId) {
+        const cageSize = 76;
         ctx.save();
         ctx.translate(c.x, chestY);
         if (c.hitFlash > 0) {
           ctx.scale(1 + c.hitFlash * 0.06, 1 - c.hitFlash * 0.05);
         }
-        ctx.fillStyle = c.hitFlash > 0 ? '#1e293b' : '#0f172a';
-        ctx.strokeStyle = c.hitFlash > 0 ? '#bbf7d0' : '#4ade80';
-        ctx.lineWidth = 3;
+
+        // Soft ground shadow beneath cage
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
         ctx.beginPath();
-        ctx.roundRect(-34, -27, 68, 54, 12);
+        ctx.ellipse(0, 32, 34, 10, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
 
-        const bob = Math.sin(simNowMs * 0.009 + c.id) * 2.2;
-        drawNpcIcon(ctx, c.rescueNpcId, 0, 1 + bob, 44);
-
-        ctx.strokeStyle = 'rgba(203, 213, 225, 0.85)';
-        ctx.lineWidth = 2.6;
-        [-18, 0, 18].forEach((bx) => {
+        if (!drawSpriteWithFlash(ctx, 'rescue_cage', -cageSize / 2, -cageSize / 2 - 2, cageSize, cageSize, c.hitFlash > 0 ? 0.55 : 0)) {
+          ctx.fillStyle = c.hitFlash > 0 ? '#92400e' : '#78350f';
+          ctx.strokeStyle = '#3b1e0a';
+          ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.moveTo(bx, -25);
-          ctx.lineTo(bx, 25);
+          ctx.roundRect(-34, -27, 68, 54, 18);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Cute NPC peeking cheerfully inside the arched doorway
+        const bob = Math.sin(simNowMs * 0.0085 + c.id) * 1.9;
+        drawNpcIcon(ctx, c.rescueNpcId, 0, 12 + bob, 40);
+
+        // Two subtle brass/wood cage bars framing the sides so NPC face stays clear
+        [-13, 13].forEach((bx) => {
+          ctx.strokeStyle = 'rgba(59, 30, 10, 0.85)';
+          ctx.lineWidth = 4.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(bx, -2);
+          ctx.lineTo(bx, 28);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(bx, -2);
+          ctx.lineTo(bx, 28);
           ctx.stroke();
         });
         ctx.restore();
 
-        const tagW = 80;
-        const tagY = chestY - 38;
-        ctx.fillStyle = '#052e16';
+        const tagW = 82;
+        const tagY = chestY - 47;
+        ctx.fillStyle = '#064e3b';
         ctx.strokeStyle = '#4ade80';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(c.x - tagW / 2, tagY - 10, tagW, 20, 7);
+        ctx.roundRect(c.x - tagW / 2, tagY - 10, tagW, 20, 8);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#86efac';
+        ctx.fillStyle = '#bbf7d0';
         ctx.font = `800 10px ${FONT_STACK}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(c.badgeLabel, c.x, tagY + 0.5);
 
         const hpStr = `${Math.max(0, Math.ceil(c.hp))}`;
-        drawOutlinedText(ctx, hpStr, c.x, chestY + 15, {
-          font: `800 18px ${FONT_NUM}`,
-          fill: '#ffffff',
-          stroke: '#0f172a',
-          lineWidth: 5,
+        drawOutlinedText(ctx, hpStr, c.x, chestY + 33, {
+          font: `800 16px ${FONT_NUM}`,
+          fill: '#fef3c7',
+          stroke: '#1c1917',
+          lineWidth: 4.5,
         });
 
         const barW = 54;
         const barX = c.x - barW / 2;
-        const barY = chestY + 28;
+        const barY = chestY + 44;
         const hpRatio = Math.max(0, Math.min(1, c.hp / Math.max(1, c.maxHp)));
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = '#1c1917';
         ctx.beginPath();
         ctx.roundRect(barX, barY, barW, 6, 3);
         ctx.fill();
@@ -474,10 +494,10 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       let siegeStretchY = 1;
       if (bossState === 'sieging') {
         const se = e.siegeElapsed || 0;
-        if ((se >= 2.45 && se < 3.2) || (se >= 6.85 && se < 7.6)) {
+        if ((se >= 1.3 && se < 2.0) || (se >= 4.9 && se < 5.6)) {
           siegeStretchX = 0.94;
           siegeStretchY = 1.07;
-        } else if ((se >= 3.2 && se < 3.55) || (se >= 7.6 && se < 7.95)) {
+        } else if ((se >= 2.0 && se < 2.38) || (se >= 5.6 && se < 5.98)) {
           siegeStretchX = 1.09;
           siegeStretchY = 0.91;
         }
@@ -1989,7 +2009,7 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
   }
 
   // Wave Banner Notice
-  if (arena.bannerNotice) {
+  if (arena.bannerNotice && !arena.bossWarningActive) {
     const bw = Math.min(W - 36, Math.max(200, arena.bannerNotice.length * 14 + 36));
     const bh = 38;
     const bx = (W - bw) / 2;
@@ -2006,6 +2026,37 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(arena.bannerNotice, W / 2, by + bh / 2);
+  }
+
+  // AI-Generated Artistic Boss Warning Banner + Danger Vignette
+  if (arena.bossWarningActive && !arena.endResult) {
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.012);
+    ctx.save();
+    const vignette = ctx.createRadialGradient(
+      W * 0.5,
+      H * 0.45,
+      Math.min(W, H) * 0.28,
+      W * 0.5,
+      H * 0.45,
+      Math.max(W, H) * 0.72
+    );
+    vignette.addColorStop(0, 'rgba(220, 38, 38, 0)');
+    vignette.addColorStop(1, `rgba(220, 38, 38, ${(0.24 + pulse * 0.24).toFixed(2)})`);
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, W, H);
+
+    const warnArt = getSprite('boss_warning_art') || getImage(GAME_IMAGES.bossWarningArt);
+    if (warnArt) {
+      const iw = warnArt.naturalWidth || warnArt.width || 640;
+      const ih = warnArt.naturalHeight || warnArt.height || 360;
+      const targetW = Math.min(330, W * 0.84) * (0.97 + pulse * 0.06);
+      const targetH = targetW * (ih / Math.max(1, iw));
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+      ctx.drawImage(warnArt, (W - targetW) / 2, H * 0.21, targetW, targetH);
+    }
+    ctx.restore();
   }
 
   // Live Damage Stats Drawer

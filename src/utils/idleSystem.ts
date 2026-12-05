@@ -15,6 +15,7 @@ import { HeroId, IdleRewardBundle, NpcId, NpcRarity, PlayerSaveData } from '../t
 
 export interface IdleTeamStats {
   assignedCount: number;
+  halfDutyCount: number;
   maxSlots: number;
   efficiency: number; // 0..1 relative to 40% ceiling
   maxAttainableRarity: NpcRarity;
@@ -183,6 +184,22 @@ export function calculateIdleTeamStats(save: PlayerSaveData): IdleTeamStats {
   const assigned = Array.from(
     new Set((save.idleAssignedNpcs || []).filter((id) => unlockedSet.has(id) && id in NPCS))
   ).slice(0, MAX_IDLE_SLOTS);
+  const assignedSet = new Set(assigned);
+
+  // If there are open slots AND unassigned unlocked NPCs, those idle NPCs fill open slots at 50% yield
+  const openSlotCount = Math.max(0, MAX_IDLE_SLOTS - assigned.length);
+  const idlePool = Array.from(unlockedSet)
+    .filter((id) => id in NPCS && !assignedSet.has(id))
+    .sort((a, b) => {
+      const wa = NPC_RARITY_WEIGHTS[NPCS[a].rarity];
+      const wb = NPC_RARITY_WEIGHTS[NPCS[b].rarity];
+      if (wb !== wa) return wb - wa;
+      const la = save.npcLevels?.[a] || 1;
+      const lb = save.npcLevels?.[b] || 1;
+      if (lb !== la) return lb - la;
+      return NPCS[b].unlockStage - NPCS[a].unlockStage;
+    });
+  const halfDutyNpcs = idlePool.slice(0, openSlotCount);
 
   // Optimal attainable 6-slot quality weight sum at the player's current stage progress
   const attainableWeights = NPC_ORDER.filter((id) => NPCS[id].unlockStage <= maxUnlockedStage)
@@ -200,7 +217,8 @@ export function calculateIdleTeamStats(save: PlayerSaveData): IdleTeamStats {
   let sumWeightedScore = 0;
 
   for (let i = 0; i < MAX_IDLE_SLOTS; i++) {
-    const npcId = assigned[i];
+    const isFullDuty = i < assigned.length;
+    const npcId = isFullDuty ? assigned[i] : halfDutyNpcs[i - assigned.length];
     if (!npcId) {
       slotScores.push(0);
       continue;
@@ -209,12 +227,13 @@ export function calculateIdleTeamStats(save: PlayerSaveData): IdleTeamStats {
     const lv = Math.max(1, Math.min(NPC_MAX_LEVEL, save.npcLevels?.[npcId] || 1));
     const qualityWeight = NPC_RARITY_WEIGHTS[cfg.rarity];
     const levelRatio = Math.min(1, (0.55 + 0.05 * lv) / maxLevelFactor);
+    const dutyFactor = isFullDuty ? 1 : 0.5;
     const slotVisualScore = Math.max(
       0,
-      Math.min(1, (qualityWeight / maxAttainableQualityWeight) * levelRatio)
+      Math.min(1, (qualityWeight / maxAttainableQualityWeight) * levelRatio * dutyFactor)
     );
     slotScores.push(slotVisualScore);
-    sumWeightedScore += qualityWeight * levelRatio;
+    sumWeightedScore += qualityWeight * levelRatio * dutyFactor;
   }
 
   const efficiency = Math.max(0, Math.min(1, sumWeightedScore / safeOptimalQualitySum));
@@ -224,6 +243,7 @@ export function calculateIdleTeamStats(save: PlayerSaveData): IdleTeamStats {
 
   return {
     assignedCount: assigned.length,
+    halfDutyCount: halfDutyNpcs.length,
     maxSlots: MAX_IDLE_SLOTS,
     efficiency,
     maxAttainableRarity,

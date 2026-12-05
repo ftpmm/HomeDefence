@@ -127,6 +127,21 @@ function calculateIdleTeamStats(save) {
       assigned.push(id);
     }
   });
+  const assignedSet = new Set(assigned);
+
+  const openSlotCount = Math.max(0, MAX_IDLE_SLOTS - assigned.length);
+  const idlePool = Array.from(unlockedSet)
+    .filter((id) => NPCS[id] && !assignedSet.has(id))
+    .sort((a, b) => {
+      const wa = NPC_RARITY_WEIGHTS[NPCS[a].rarity] || 1;
+      const wb = NPC_RARITY_WEIGHTS[NPCS[b].rarity] || 1;
+      if (wb !== wa) return wb - wa;
+      const la = (save.npcLevels && save.npcLevels[a]) || 1;
+      const lb = (save.npcLevels && save.npcLevels[b]) || 1;
+      if (lb !== la) return lb - la;
+      return NPCS[b].unlockStage - NPCS[a].unlockStage;
+    });
+  const halfDutyNpcs = idlePool.slice(0, openSlotCount);
 
   const attainableWeights = NPC_ORDER.filter((id) => NPCS[id] && NPCS[id].unlockStage <= maxUnlockedStage)
     .map((id) => NPC_RARITY_WEIGHTS[NPCS[id].rarity] || 1)
@@ -143,7 +158,8 @@ function calculateIdleTeamStats(save) {
   let sumWeightedScore = 0;
 
   for (let i = 0; i < MAX_IDLE_SLOTS; i++) {
-    const npcId = assigned[i];
+    const isFullDuty = i < assigned.length;
+    const npcId = isFullDuty ? assigned[i] : halfDutyNpcs[i - assigned.length];
     if (!npcId) {
       slotScores.push(0);
       continue;
@@ -152,12 +168,13 @@ function calculateIdleTeamStats(save) {
     const lv = Math.max(1, Math.min(NPC_MAX_LEVEL, (save.npcLevels && save.npcLevels[npcId]) || 1));
     const qualityWeight = NPC_RARITY_WEIGHTS[cfg.rarity] || 1;
     const levelRatio = Math.min(1, (0.55 + 0.05 * lv) / maxLevelFactor);
+    const dutyFactor = isFullDuty ? 1 : 0.5;
     const slotVisualScore = Math.max(
       0,
-      Math.min(1, (qualityWeight / maxAttainableQualityWeight) * levelRatio)
+      Math.min(1, (qualityWeight / maxAttainableQualityWeight) * levelRatio * dutyFactor)
     );
     slotScores.push(slotVisualScore);
-    sumWeightedScore += qualityWeight * levelRatio;
+    sumWeightedScore += qualityWeight * levelRatio * dutyFactor;
   }
 
   const efficiency = Math.max(0, Math.min(1, sumWeightedScore / safeOptimalQualitySum));
@@ -167,6 +184,7 @@ function calculateIdleTeamStats(save) {
 
   return {
     assignedCount: assigned.length,
+    halfDutyCount: halfDutyNpcs.length,
     maxSlots: MAX_IDLE_SLOTS,
     efficiency,
     maxAttainableRarity,
