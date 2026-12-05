@@ -440,6 +440,40 @@ export function getCachedBossWarningBanner(): string | null {
   return null;
 }
 
+let comicCtaButtonUrlCache: string | null = null;
+let comicCtaButtonPromise: Promise<string | null> | null = null;
+
+export function loadComicCtaButtonUrl(): Promise<string | null> {
+  if (comicCtaButtonUrlCache) return Promise.resolve(comicCtaButtonUrlCache);
+  if (comicCtaButtonPromise) return comicCtaButtonPromise;
+
+  comicCtaButtonPromise = new Promise<string | null>((resolve) => {
+    const rawImg = new Image();
+    rawImg.crossOrigin = 'anonymous';
+    rawImg.referrerPolicy = 'no-referrer';
+    rawImg.onload = () => {
+      try {
+        const processed = removeOuterWhiteBackground(rawImg, 768, 432);
+        const pngDataUrl = processed.toDataURL('image/png');
+        comicCtaButtonUrlCache = pngDataUrl;
+        resolve(pngDataUrl);
+      } catch {
+        resolve(GAME_IMAGES.comicCtaButton);
+      }
+    };
+    rawImg.onerror = () => resolve(null);
+    rawImg.src = GAME_IMAGES.comicCtaButton;
+  });
+
+  return comicCtaButtonPromise;
+}
+
+export function getCachedComicCtaButtonUrl(): string | null {
+  if (comicCtaButtonUrlCache) return comicCtaButtonUrlCache;
+  void loadComicCtaButtonUrl();
+  return null;
+}
+
 const decodedImageCache = new Map<string, HTMLImageElement>();
 const imagePreloadPromises = new Map<string, Promise<void>>();
 

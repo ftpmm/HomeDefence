@@ -572,12 +572,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   ) => {
     if (phase === 'HOMELAND_1') {
       onUpdateSave((prev) => {
-        const unlocked = prev.unlockedHeroes.includes('needle')
+        const unlocked: HeroId[] = prev.unlockedHeroes.includes('needle')
           ? prev.unlockedHeroes
           : [...prev.unlockedHeroes, 'needle'];
-        const equipped = prev.equippedSlots.includes('needle')
+        const equipped: HeroId[] = prev.equippedSlots.includes('needle')
           ? prev.equippedSlots
-          : [...prev.equippedSlots, 'needle'].slice(0, 4);
+          : [...prev.equippedSlots, 'needle' as HeroId].slice(0, 4);
         return {
           ...prev,
           tutorialStep: 'STAGE_2',
@@ -598,12 +598,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
     if (phase === 'HOMELAND_2') {
       onUpdateSave((prev) => {
-        const unlocked = prev.unlockedHeroes.includes('pea')
+        const unlocked: HeroId[] = prev.unlockedHeroes.includes('pea')
           ? prev.unlockedHeroes
           : [...prev.unlockedHeroes, 'pea'];
-        const equipped = prev.equippedSlots.includes('pea')
+        const equipped: HeroId[] = prev.equippedSlots.includes('pea')
           ? prev.equippedSlots
-          : [...prev.equippedSlots, 'pea'].slice(0, 4);
+          : [...prev.equippedSlots, 'pea' as HeroId].slice(0, 4);
         return {
           ...prev,
           tutorialStep: 'STAGE_3_LOSS',

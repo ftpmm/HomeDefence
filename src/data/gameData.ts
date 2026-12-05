@@ -23,12 +23,10 @@ import npcSheetWitch4 from '../assets/images/npc_sheet_witch_4_1796397891249.jpg
 import bossWarningArt from '../assets/images/boss_warning_art_1796396621870.jpg';
 import rescueCageSprite from '../assets/images/rescue_cage_q_1796396622195.jpg';
 import splashKeyArt from '../assets/images/splash_key_art_clean_1796377396483.jpg';
-import comicIntroP1 from '../assets/images/comic_intro_p1_1796477597505.jpg';
-import comicIntroP2 from '../assets/images/comic_intro_p2_1796477597577.jpg';
-import comicIntroP3 from '../assets/images/comic_intro_p3_1796477599277.jpg';
-import comicRescueP1 from '../assets/images/comic_rescue_p1_1796477599714.jpg';
-import comicRescueP2 from '../assets/images/comic_rescue_p2_1796477599589.jpg';
-import comicRescueP3 from '../assets/images/comic_rescue_p3_1796477601442.jpg';
+import comicIntroPage from '../assets/images/comic_intro_full_1_1796487478137.jpg';
+import comicIntroPage2 from '../assets/images/comic_intro_full_2_1796487479761.jpg';
+import comicRescuePage from '../assets/images/comic_rescue_full_1_1796487480957.jpg';
+import comicCtaButton from '../assets/images/comic_cta_button_1796487479527.jpg';
 import {
   CampLandmarkConfig,
   CampStationConfig,
@@ -80,86 +78,212 @@ export const GAME_IMAGES = {
   rescueCageSprite,
   bossWarningArt,
   campWorldMap,
-  comicIntroP1,
-  comicIntroP2,
-  comicIntroP3,
-  comicRescueP1,
-  comicRescueP2,
-  comicRescueP3,
+  comicIntroPage,
+  comicIntroPage2,
+  comicRescuePage,
+  comicCtaButton,
 };
+
+export interface ComicBubbleConfig {
+  speaker: string;
+  role: 'hero' | 'villager' | 'boss';
+  text: string;
+  topPct?: number;
+  bottomPct?: number;
+  leftPct?: number;
+  rightPct?: number;
+  maxWidthPct: number;
+  tailDir: 'up' | 'down' | 'left' | 'right';
+}
 
 export interface ComicPanelItem {
   id: string;
-  image: string;
-  speaker?: string;
-  bubble?: string;
+  clipPath: string;
+  bubble: ComicBubbleConfig;
   caption: string;
+}
+
+export interface ComicPageConfig {
+  id: string;
+  title: string;
+  subtitle: string;
+  pageImage: string;
+  nextLabel: string;
+  panels: ComicPanelItem[];
 }
 
 export interface ComicStoryConfig {
   id: 'intro' | 'rescue';
   title: string;
-  subtitle: string;
   ctaLabel: string;
-  panels: ComicPanelItem[];
+  pages: ComicPageConfig[];
 }
 
 export const COMIC_STORIES: Record<'intro' | 'rescue', ComicStoryConfig> = {
   intro: {
     id: 'intro',
     title: '序章 · 小镇危机',
-    subtitle: '三格故事漫画（第 1 篇）',
-    ctaLabel: '挺身而出 · 进入第 1 关',
-    panels: [
+    ctaLabel: '立即出击 · 第 1 关',
+    pages: [
       {
-        id: 'intro-1',
-        image: comicIntroP1,
-        speaker: '镇上村民',
-        bubble: '救命啊！森林怪物闯进镇里把乡亲们都抓走了！',
-        caption: '暮色降临时，成群的森林怪物突袭了宁静的小镇，将惊慌失措的村民锁进囚笼拖进深林……',
+        id: 'intro-page-1',
+        title: '序章（上）· 小镇突袭',
+        subtitle: '第 1 篇 / 共 2 篇',
+        pageImage: comicIntroPage,
+        nextLabel: '继续故事 · 下篇',
+        panels: [
+          {
+            id: 'intro-1-p1',
+            clipPath: 'polygon(0% 0%, 100% 0%, 100% 32.2%, 0% 38.6%)',
+            bubble: {
+              speaker: '镇上村民',
+              role: 'villager',
+              text: '救命啊！蜂王带着怪物闯进镇里抓走乡亲了！',
+              topPct: 2.2,
+              rightPct: 2.5,
+              maxWidthPct: 46,
+              tailDir: 'down',
+            },
+            caption: '暮色降临，森林蜂王率领怪潮突袭小镇，将惊慌失措的村民锁进囚笼！',
+          },
+          {
+            id: 'intro-1-p2',
+            clipPath: 'polygon(0% 38.0%, 100% 31.6%, 100% 58.4%, 0% 65.2%)',
+            bubble: {
+              speaker: '焦急的乡亲',
+              role: 'villager',
+              text: '勇士快停步！大家全被掠去迷雾森林了，求求你救救他们！',
+              topPct: 35.8,
+              leftPct: 3,
+              maxWidthPct: 48,
+              tailDir: 'down',
+            },
+            caption: '镇口石门外，侥幸逃出的乡亲急切求助，主角立刻启动装甲战车装填铜弹！',
+          },
+          {
+            id: 'intro-1-p3',
+            clipPath: 'polygon(0% 64.6%, 100% 57.8%, 100% 100%, 0% 100%)',
+            bubble: {
+              speaker: '战车主角',
+              role: 'hero',
+              text: '别害怕！守住小镇、救回乡亲就交给我和这台战车吧！',
+              topPct: 64.5,
+              leftPct: 3,
+              maxWidthPct: 48,
+              tailDir: 'down',
+            },
+            caption: '主角驾车冲上森林石桥，迎着林间夜风向蜂王怪潮打响第一轮反击！',
+          },
+        ],
       },
       {
-        id: 'intro-2',
-        image: comicIntroP2,
-        speaker: '焦急的乡亲',
-        bubble: '勇士请停步！大家全被掠去密林了，求求你救救他们！',
-        caption: '恰巧路过镇口石门的主角听完村民泣诉，看着摇摇欲坠的镇门，握紧了手中炮台。',
-      },
-      {
-        id: 'intro-3',
-        image: comicIntroP3,
-        speaker: '主角',
-        bubble: '别担心，守住小镇、救回大家就交给我吧！',
-        caption: '晨光微露，主角驾驶战车装填好连发铜弹，迎着林间风声毅然踏上营救第 1 关！',
+        id: 'intro-page-2',
+        title: '序章（下）· 桥头追击',
+        subtitle: '第 2 篇 / 共 2 篇',
+        pageImage: comicIntroPage2,
+        nextLabel: '立即出击 · 第 1 关',
+        panels: [
+          {
+            id: 'intro-2-p1',
+            clipPath: 'polygon(0% 0%, 100% 0%, 100% 31.6%, 0% 38.2%)',
+            bubble: {
+              speaker: '森林蜂王',
+              role: 'boss',
+              text: '可恶的铁皮战车！快把俘虏带进深林桥头布阵拦住他！',
+              topPct: 2.2,
+              leftPct: 3,
+              maxWidthPct: 49,
+              tailDir: 'right',
+            },
+            caption: '连发铜弹炸飞前排小怪，蜂王恼羞成怒，拎着木笼退往桥头深处！',
+          },
+          {
+            id: 'intro-2-p2',
+            clipPath: 'polygon(0% 37.6%, 100% 31.0%, 100% 53.2%, 0% 60.6%)',
+            bubble: {
+              speaker: '阿木（被困村民）',
+              role: 'villager',
+              text: '恩人就在后面！快冲破前面怪阵把笼子砸开！',
+              topPct: 33.2,
+              leftPct: 33,
+              maxWidthPct: 38,
+              tailDir: 'right',
+            },
+            caption: '战车炮塔蓄能锁定蜂王冠冕，被困囚笼的斥候阿木奋力挥手呼救！',
+          },
+          {
+            id: 'intro-2-p3',
+            clipPath: 'polygon(0% 60.0%, 100% 52.6%, 100% 100%, 0% 100%)',
+            bubble: {
+              speaker: '战车主角',
+              role: 'hero',
+              text: '火力全开！击碎宝箱强化炮台，把怪物全部轰飞！',
+              topPct: 59.8,
+              leftPct: 3,
+              maxWidthPct: 42,
+              tailDir: 'down',
+            },
+            caption: '双线石桥怪潮逼近，宝箱已就位——第 1 关营救之战一触即发！',
+          },
+        ],
       },
     ],
   },
   rescue: {
     id: 'rescue',
     title: '归乡 · 重建之始',
-    subtitle: '三格故事漫画（第 2 篇）',
-    ctaLabel: '护送回村 · 前往家园小镇',
-    panels: [
+    ctaLabel: '护送回村 · 回小镇',
+    pages: [
       {
-        id: 'rescue-1',
-        image: comicRescueP1,
-        speaker: '阿木',
-        bubble: '哇！魔法锁链碎掉了！谢谢你打败大蜜蜂救了我！',
-        caption: '随着蜂王晕头转向地坠落林间，笼罩木笼的紫色封印轰然碎裂，林间斥候「阿木」重获自由！',
-      },
-      {
-        id: 'rescue-2',
-        image: comicRescueP2,
-        speaker: '阿木',
-        bubble: '铁匠炉的火光还亮着！真是太好了，我们终于回到小镇啦！',
-        caption: '一路有说有笑穿过石门，温暖热闹的家园广场重新映入眼帘，飘散的花瓣像是在欢迎英雄凯旋。',
-      },
-      {
-        id: 'rescue-3',
-        image: comicRescueP3,
-        speaker: '阿木',
-        bubble: '以后小镇的后勤侦察包在我身上！来，这份镇里留下的宝贝请收好！',
-        caption: '回到小镇广场后，阿木兴冲冲地取出路线图和一束闪亮的银针，准备和主角一起重建家园……',
+        id: 'rescue-page-1',
+        title: '归乡 · 重建之始',
+        subtitle: '营救凯旋篇',
+        pageImage: comicRescuePage,
+        nextLabel: '护送回村 · 回小镇',
+        panels: [
+          {
+            id: 'rescue-1-p1',
+            clipPath: 'polygon(0% 0%, 100% 0%, 100% 30.2%, 0% 37.2%)',
+            bubble: {
+              speaker: '阿木',
+              role: 'villager',
+              text: '哇！魔法锁链碎掉了！谢谢你打败大蜂王救了我！',
+              topPct: 2.2,
+              leftPct: 30,
+              maxWidthPct: 46,
+              tailDir: 'down',
+            },
+            caption: '蜂王眩晕败退，紫色封印应声碎裂，斥候阿木欢呼着跃出木笼！',
+          },
+          {
+            id: 'rescue-1-p2',
+            clipPath: 'polygon(0% 36.6%, 100% 29.6%, 100% 57.8%, 0% 64.8%)',
+            bubble: {
+              speaker: '阿木',
+              role: 'villager',
+              text: '铁匠炉的火光还亮着！太好了，我们终于回到家园小镇啦！',
+              topPct: 32.5,
+              leftPct: 33,
+              maxWidthPct: 44,
+              tailDir: 'down',
+            },
+            caption: '花瓣随风飘落，战车护送阿木沿着石道凯旋回到温暖的家园广场！',
+          },
+          {
+            id: 'rescue-1-p3',
+            clipPath: 'polygon(0% 64.2%, 100% 57.2%, 100% 100%, 0% 100%)',
+            bubble: {
+              speaker: '阿木',
+              role: 'villager',
+              text: '以后小镇后勤侦察包在我身上！这束银针和地图请收好！',
+              topPct: 62.5,
+              leftPct: 22,
+              maxWidthPct: 54,
+              tailDir: 'down',
+            },
+            caption: '回到镇口广场，阿木兴冲冲献出路线图与红线银针，携手重建家园！',
+          },
+        ],
       },
     ],
   },

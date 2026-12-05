@@ -8,6 +8,7 @@ import {
   ADS_ENABLED,
   BATTLE_STAMINA_COST,
   DEFAULT_SAVE,
+  GAME_IMAGES,
   getWeaponShardsRequired,
   HERO_ORDER,
   HEROES,
@@ -20,10 +21,15 @@ import {
 } from './data/gameData';
 import { HeroId, NpcId, PlayerSaveData, ScreenState } from './types/game';
 import { soundFX } from './utils/sound';
-import { preloadAllSprites } from './utils/spriteLoader';
+import {
+  loadComicCtaButtonUrl,
+  preloadAllSprites,
+  preloadAndDecodeImage,
+} from './utils/spriteLoader';
 import { applyTimedStaminaRegen, spendBattleStamina } from './utils/staminaSystem';
 
 const SAVE_KEY = 'home_defense_save_v2';
+const SAVE_RESET_TOKEN = 'home_defense_reset_20261205_comic_v4';
 
 function sanitizeHeroId(id: string): HeroId | null {
   return id in HEROES ? (id as HeroId) : null;
@@ -106,6 +112,14 @@ function sanitizeNpcId(id: string): NpcId | null {
 
 function loadSaveData(): PlayerSaveData {
   try {
+    if (!localStorage.getItem(SAVE_RESET_TOKEN)) {
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.setItem(SAVE_RESET_TOKEN, '1');
+      return {
+        ...DEFAULT_SAVE,
+        idleLastClaimAt: Date.now(),
+      };
+    }
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) {
       return {
@@ -250,6 +264,10 @@ export default function App() {
 
   useEffect(() => {
     preloadAllSprites();
+    void preloadAndDecodeImage(GAME_IMAGES.comicIntroPage);
+    void preloadAndDecodeImage(GAME_IMAGES.comicIntroPage2);
+    void preloadAndDecodeImage(GAME_IMAGES.comicRescuePage);
+    void loadComicCtaButtonUrl();
     setSave((prev) => applyShardUnlocks(prev));
   }, []);
 
@@ -592,6 +610,18 @@ export default function App() {
               核心战斗
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.removeItem(SAVE_KEY);
+              setSave({ ...DEFAULT_SAVE, idleLastClaimAt: Date.now() });
+              setLobbyForcedTab(undefined);
+              setScreen('SPLASH');
+            }}
+            className="w-full px-3 py-2 rounded-xl font-bold bg-rose-900/60 hover:bg-rose-800 border border-rose-500/40 text-rose-200 transition"
+          >
+            重置存档 · 从开场重测
+          </button>
         </div>
       </aside>
 

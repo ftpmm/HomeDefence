@@ -1,167 +1,308 @@
-import React, { useState } from 'react';
-import { ChevronRight, Sparkles } from 'lucide-react';
-import { COMIC_STORIES, ComicStoryConfig } from '../data/gameData';
+import React, { useEffect, useState } from 'react';
+import {
+  COMIC_STORIES,
+  ComicBubbleConfig,
+  ComicStoryConfig,
+} from '../data/gameData';
 import { soundFX } from '../utils/sound';
+import {
+  getCachedComicCtaButtonUrl,
+  loadComicCtaButtonUrl,
+} from '../utils/spriteLoader';
 
 interface ComicStoryModalProps {
   storyId: 'intro' | 'rescue';
   onComplete: () => void;
 }
 
-export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({ storyId, onComplete }) => {
-  const story: ComicStoryConfig = COMIC_STORIES[storyId];
-  const [revealedCount, setRevealedCount] = useState(1);
-  const [failedPanels, setFailedPanels] = useState<Record<string, boolean>>({});
+const ComicSpeechBubble: React.FC<{
+  bubble: ComicBubbleConfig;
+  isCurrent: boolean;
+}> = ({ bubble, isCurrent }) => {
+  const roleBadgeStyle =
+    bubble.role === 'hero'
+      ? 'bg-gradient-to-b from-[#fde047] to-[#f59e0b] text-[#241105]'
+      : bubble.role === 'boss'
+        ? 'bg-gradient-to-b from-[#fb7185] to-[#e11d48] text-white'
+        : 'bg-gradient-to-b from-[#86efac] to-[#22c55e] text-[#052e16]';
 
-  const allRevealed = revealedCount >= story.panels.length;
-
-  const handleAdvance = () => {
-    soundFX.playClick();
-    if (!allRevealed) {
-      setRevealedCount((c) => Math.min(story.panels.length, c + 1));
-    } else {
-      onComplete();
-    }
+  const posStyle: React.CSSProperties = {
+    maxWidth: `${bubble.maxWidthPct}%`,
+    ...(typeof bubble.topPct === 'number' ? { top: `${bubble.topPct}%` } : {}),
+    ...(typeof bubble.bottomPct === 'number' ? { bottom: `${bubble.bottomPct}%` } : {}),
+    ...(typeof bubble.leftPct === 'number' ? { left: `${bubble.leftPct}%` } : {}),
+    ...(typeof bubble.rightPct === 'number' ? { right: `${bubble.rightPct}%` } : {}),
   };
 
   return (
-    <div className="relative w-full h-full bg-[#1d1108] text-amber-50 flex flex-col select-none overflow-hidden">
-      {/* Warm parchment comic paper backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-20"
-        style={{
-          backgroundImage:
-            'radial-gradient(circle at 20% 20%, rgba(251, 191, 36, 0.35), transparent 55%), radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.28), transparent 55%)',
-        }}
-      />
-
-      {/* Top Comic Header */}
-      <div className="relative z-10 px-4 pt-3.5 pb-2.5 bg-gradient-to-b from-[#331c0b] to-[#241307] border-b-[3px] border-[#3b1e0a] flex items-center justify-between shrink-0 shadow-md">
-        <div>
-          <div className="text-[10px] font-extrabold tracking-widest text-amber-300/90 uppercase">
-            {story.subtitle}
-          </div>
-          <h2 className="font-display text-lg font-extrabold text-amber-100 leading-tight flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
-            <span>{story.title}</span>
-          </h2>
+    <div
+      style={posStyle}
+      className={`absolute z-30 pointer-events-none animate-comic-bubble ${
+        isCurrent ? 'drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]' : 'opacity-95'
+      }`}
+    >
+      <div className="relative rounded-[14px] bg-[#fffdf2] border-[2.5px] border-[#241105] shadow-[3px_3px_0_#241105] px-2.5 pt-2.5 pb-1.5">
+        {/* Speaker Name Comic Tag */}
+        <div
+          className={`inline-block -mt-4 mb-0.5 px-2 py-0.5 rounded-md border-[2px] border-[#241105] shadow-[1.5px_1.5px_0_#241105] text-[9.5px] font-extrabold leading-none tracking-wide ${roleBadgeStyle}`}
+        >
+          {bubble.speaker}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            soundFX.playClick();
-            onComplete();
-          }}
-          className="px-2.5 py-1 rounded-lg bg-[#4a2b14] hover:bg-[#5d371a] border border-amber-400/40 text-[11px] font-bold text-amber-200 transition"
-        >
-          跳过
-        </button>
+        {/* Comic Dialogue Text */}
+        <p className="text-[10.5px] sm:text-[11px] font-extrabold leading-[1.32] text-[#241105]">
+          {bubble.text}
+        </p>
+
+        {/* Comic Tail */}
+        {bubble.tailDir === 'down' && (
+          <svg
+            width="16"
+            height="12"
+            viewBox="0 0 16 12"
+            className="absolute -bottom-[11px] left-5 overflow-visible"
+          >
+            <path
+              d="M2,0 L6,10 L13,0 Z"
+              fill="#fffdf2"
+              stroke="#241105"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+            <rect x="2" y="-2" width="11" height="4" fill="#fffdf2" />
+          </svg>
+        )}
+        {bubble.tailDir === 'up' && (
+          <svg
+            width="16"
+            height="12"
+            viewBox="0 0 16 12"
+            className="absolute -top-[11px] right-6 overflow-visible"
+          >
+            <path
+              d="M3,12 L9,2 L14,12 Z"
+              fill="#fffdf2"
+              stroke="#241105"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+            <rect x="3" y="9.5" width="11" height="4" fill="#fffdf2" />
+          </svg>
+        )}
+        {bubble.tailDir === 'right' && (
+          <svg
+            width="12"
+            height="16"
+            viewBox="0 0 12 16"
+            className="absolute -right-[11px] top-1/2 -translate-y-1/2 overflow-visible"
+          >
+            <path
+              d="M0,2 L10,8 L0,14 Z"
+              fill="#fffdf2"
+              stroke="#241105"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+            <rect x="-2" y="2" width="4" height="12" fill="#fffdf2" />
+          </svg>
+        )}
+        {bubble.tailDir === 'left' && (
+          <svg
+            width="12"
+            height="16"
+            viewBox="0 0 12 16"
+            className="absolute -left-[11px] top-1/2 -translate-y-1/2 overflow-visible"
+          >
+            <path
+              d="M12,2 L2,8 L12,14 Z"
+              fill="#fffdf2"
+              stroke="#241105"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+            <rect x="9.5" y="2" width="4" height="12" fill="#fffdf2" />
+          </svg>
+        )}
       </div>
+    </div>
+  );
+};
 
-      {/* 3-Panel Comic Strip Vertical Layout */}
-      <div
-        onClick={() => {
-          if (!allRevealed) handleAdvance();
-        }}
-        className="relative z-10 flex-1 overflow-y-auto game-scroll px-3 py-3 space-y-2.5"
-      >
-        {story.panels.map((panel, idx) => {
-          const visible = idx < revealedCount;
-          const isCurrent = idx === revealedCount - 1;
-          const imgFailed = Boolean(failedPanels[panel.id]);
+export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
+  storyId,
+  onComplete,
+}) => {
+  const story: ComicStoryConfig = COMIC_STORIES[storyId];
+  const [pageIdx, setPageIdx] = useState(0);
+  const [revealedPanels, setRevealedPanels] = useState(1);
+  const [revealedBubbles, setRevealedBubbles] = useState(0);
+  const [loadedPages, setLoadedPages] = useState<Record<string, boolean>>({});
+  const [failedPages, setFailedPages] = useState<Record<string, boolean>>({});
+  const [ctaBtnUrl, setCtaBtnUrl] = useState<string | null>(() =>
+    getCachedComicCtaButtonUrl()
+  );
 
-          if (!visible) {
-            return (
-              <div
-                key={panel.id}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleAdvance();
-                }}
-                className="w-full h-14 rounded-2xl border-[2.5px] border-dashed border-amber-500/35 bg-[#2a170a]/75 flex items-center justify-center gap-2 text-xs font-bold text-amber-300/80 cursor-pointer hover:border-amber-400/70 transition"
-              >
-                <span>第 {idx + 1} 格 · 点击展开下一幕</span>
-                <ChevronRight className="w-4 h-4 animate-pulse" />
-              </div>
-            );
-          }
+  const currentPage = story.pages[pageIdx] || story.pages[0];
+  const totalPanels = currentPage.panels.length;
+  const isLastPage = pageIdx >= story.pages.length - 1;
+  const isPageComplete =
+    revealedPanels >= totalPanels && revealedBubbles >= totalPanels;
+  const isImageLoaded = Boolean(loadedPages[currentPage.id]);
+  const isImageFailed = Boolean(failedPages[currentPage.id]);
+
+  // Reset state if storyId switches
+  useEffect(() => {
+    setPageIdx(0);
+    setRevealedPanels(1);
+    setRevealedBubbles(0);
+  }, [storyId]);
+
+  // Ensure transparent irregular comic CTA button artwork is loaded
+  useEffect(() => {
+    if (ctaBtnUrl) return;
+    let active = true;
+    void loadComicCtaButtonUrl().then((url) => {
+      if (active && url) {
+        setCtaBtnUrl(url);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [ctaBtnUrl]);
+
+  // Auto-pop speech bubble 1.4s after a panel enters if user hasn't clicked yet
+  useEffect(() => {
+    if (revealedBubbles >= revealedPanels) return;
+    const timer = window.setTimeout(() => {
+      soundFX.playPop();
+      setRevealedBubbles(revealedPanels);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [revealedPanels, revealedBubbles, pageIdx]);
+
+  const handleStageTap = () => {
+    // Step 1: If current panel's speech bubble isn't out yet, reveal it right away
+    if (revealedBubbles < revealedPanels) {
+      soundFX.playPop();
+      setRevealedBubbles(revealedPanels);
+      return;
+    }
+
+    // Step 2: Reveal next panel on this page
+    if (revealedPanels < totalPanels) {
+      soundFX.playClick();
+      setRevealedPanels((prev) => Math.min(totalPanels, prev + 1));
+    }
+  };
+
+  const handleActionButton = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!isPageComplete) {
+      handleStageTap();
+      return;
+    }
+    if (!isLastPage) {
+      soundFX.playClick();
+      setPageIdx((prev) => prev + 1);
+      setRevealedPanels(1);
+      setRevealedBubbles(0);
+      return;
+    }
+    soundFX.playChestUnlock();
+    onComplete();
+  };
+
+  return (
+    <div
+      onClick={handleStageTap}
+      className="relative w-full h-full bg-[#160b04] select-none overflow-hidden cursor-pointer"
+    >
+      {/* Loading placeholder only while comic page decodes */}
+      {!isImageLoaded && !isImageFailed && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#160b04]">
+          <div className="w-9 h-9 rounded-full border-[3px] border-amber-400/25 border-t-amber-300 animate-spin" />
+        </div>
+      )}
+
+      {/* Hidden preloader img for reliable onLoad / onError tracking */}
+      <img
+        key={currentPage.id}
+        src={currentPage.pageImage}
+        alt={currentPage.title}
+        referrerPolicy="no-referrer"
+        onLoad={() =>
+          setLoadedPages((prev) => ({ ...prev, [currentPage.id]: true }))
+        }
+        onError={() =>
+          setFailedPages((prev) => ({ ...prev, [currentPage.id]: true }))
+        }
+        className="sr-only"
+      />
+
+      {/* Full-bleed edge-to-edge 3-panel comic layers */}
+      {!isImageFailed &&
+        currentPage.panels.map((panel, idx) => {
+          const isVisible = idx < revealedPanels;
+          const isBubbleVisible = idx < revealedBubbles;
+          const isCurrent = idx === revealedPanels - 1;
+
+          if (!isVisible) return null;
 
           return (
-            <div
-              key={panel.id}
-              className={`rounded-2xl bg-[#fdf6e3] border-[3px] border-[#3b1e0a] shadow-[0_6px_0_rgba(20,10,4,0.65)] overflow-hidden transition-all duration-300 ${
-                isCurrent ? 'ring-2 ring-amber-300/80' : ''
-              }`}
-            >
-              <div className="relative aspect-[4/3] w-full bg-[#241307] overflow-hidden">
-                {!imgFailed ? (
-                  <img
-                    src={panel.image}
-                    alt={panel.caption}
-                    referrerPolicy="no-referrer"
-                    onError={() =>
-                      setFailedPanels((prev) => ({ ...prev, [panel.id]: true }))
-                    }
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center p-4 text-center text-xs font-bold text-amber-200 bg-[#2a170a]">
-                    {panel.caption}
-                  </div>
-                )}
-
-                {/* Top-Left Panel Badge */}
-                <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#3b1e0a]/90 border border-amber-300/70 text-[10px] font-extrabold text-amber-200 shadow">
-                  第 {idx + 1} 格
-                </div>
-
-                {/* Speech Bubble */}
-                {panel.bubble && (
-                  <div
-                    className={`absolute bottom-2 ${
-                      idx % 2 === 0 ? 'left-2 right-10' : 'left-10 right-2'
-                    } bg-white/95 text-[#2b1708] border-[2px] border-[#3b1e0a] rounded-xl px-2.5 py-1.5 shadow-md`}
-                  >
-                    {panel.speaker && (
-                      <div className="text-[10px] font-extrabold text-amber-700 leading-none mb-0.5">
-                        {panel.speaker}：
-                      </div>
-                    )}
-                    <div className="text-[11.5px] font-extrabold leading-snug">
-                      “{panel.bubble}”
-                    </div>
-                  </div>
-                )}
+            <React.Fragment key={panel.id}>
+              {/* Slanted comic panel artwork slice */}
+              <div
+                style={{ clipPath: panel.clipPath }}
+                className="absolute inset-0 animate-comic-panel pointer-events-none"
+              >
+                <img
+                  src={currentPage.pageImage}
+                  alt={`${currentPage.title} 第${idx + 1}格`}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-center select-none"
+                />
               </div>
 
-              {/* Narration Strip */}
-              <div className="px-3 py-2 bg-[#f5e7c4] border-t-[2px] border-[#3b1e0a] text-[#3b1e0a] text-[11.5px] font-bold leading-relaxed">
-                {panel.caption}
-              </div>
-            </div>
+              {/* Comic Speech Bubble for this panel */}
+              {isBubbleVisible && (
+                <ComicSpeechBubble
+                  bubble={panel.bubble}
+                  isCurrent={isCurrent}
+                />
+              )}
+            </React.Fragment>
           );
         })}
-      </div>
 
-      {/* Bottom Action Button */}
-      <div className="relative z-10 px-4 py-3 bg-gradient-to-t from-[#140a04] via-[#241307] to-[#2d1809] border-t-[2px] border-[#3b1e0a] shrink-0">
-        <button
-          type="button"
-          onClick={handleAdvance}
-          className={`w-full py-3 rounded-2xl border-[2.5px] border-[#3b1e0a] font-display text-base font-extrabold shadow-[0_4px_0_#3b1e0a] active:translate-y-0.5 transition flex items-center justify-center gap-2 ${
-            allRevealed
-              ? 'bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 text-[#2b1506]'
-              : 'bg-gradient-to-b from-emerald-300 via-emerald-400 to-emerald-600 text-[#052e16]'
-          }`}
-        >
-          <span>
-            {allRevealed ? story.ctaLabel : `继续看第 ${revealedCount + 1} 格 (${revealedCount}/${story.panels.length})`}
-          </span>
-          <ChevronRight className="w-5 h-5" />
-        </button>
-      </div>
+      {/* Irregular Model-Generated Comic-Style Action Button (appears only after 3 panels complete) */}
+      {isPageComplete && (
+        <div className="absolute inset-x-0 bottom-5 z-40 flex justify-center px-6 pointer-events-none">
+          <button
+            type="button"
+            onClick={handleActionButton}
+            className="pointer-events-auto relative w-[278px] max-w-[84%] bg-transparent border-0 p-0 focus:outline-none active:scale-95 transition-transform animate-comic-cta group"
+          >
+            {ctaBtnUrl ? (
+              <img
+                src={ctaBtnUrl}
+                alt={isLastPage ? story.ctaLabel : currentPage.nextLabel}
+                referrerPolicy="no-referrer"
+                className="w-full h-auto block select-none drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)] group-hover:brightness-105"
+              />
+            ) : (
+              <div className="w-full h-16 rounded-2xl bg-gradient-to-b from-amber-300 to-orange-500 border-[3px] border-[#241105] shadow-[0_6px_0_#241105]" />
+            )}
+
+            {/* Centered Comic Typography Matching the Slanted Plaque */}
+            <span className="absolute inset-0 flex items-center justify-center -rotate-[3deg] pt-0.5 px-8 pointer-events-none">
+              <span className="font-display text-[17px] sm:text-[18px] font-extrabold tracking-wide text-[#fffef5] text-stroke-dark drop-shadow-[0_2px_0_#241105] whitespace-nowrap">
+                {isLastPage ? story.ctaLabel : currentPage.nextLabel}
+              </span>
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

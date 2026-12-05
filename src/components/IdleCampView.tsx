@@ -337,6 +337,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   onAutoAssignNpcs,
   onUpgradeNpc,
   onGoToBattle,
+  onTutorialHomelandAction,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [filterMode, setFilterMode] = useState<'all' | 'unlocked' | 'assigned' | 'locked'>('all');
