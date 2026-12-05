@@ -1,8 +1,15 @@
 const { GAME_IMAGES } = require('../data/gameData');
-const { getImage, preloadAsset } = require('../utils/spriteLoader');
+const { isCdnEnabled } = require('../utils/cdnAssetManager');
+const {
+  getImage,
+  preloadAsset,
+  preloadGameResourcesWithProgress,
+} = require('../utils/spriteLoader');
 const { soundFX } = require('../utils/sound');
 const {
+  FONT_NUM,
   FONT_STACK,
+  draw3DButton,
   drawCoverImage,
   drawOutlinedText,
   makeLinearGradient,
@@ -18,13 +25,62 @@ const ART_CHARS = [
 ];
 
 class SplashScreen {
-  constructor(onContinue) {
+  constructor(onContinue, options = {}) {
     this.onContinue = onContinue;
+    this.selectedStage = Number(options.selectedStage) || 1;
     this.elapsed = 0;
     this.done = false;
     this.dotTimer = 0;
     this.dotCount = 1;
+
+    this.loadState = 'LOADING'; // 'LOADING' | 'READY' | 'ERROR'
+    this.completedCount = 0;
+    this.totalCount = 0;
+    this.failedPaths = [];
+    this.errorTip = '';
+    this.visualPct = 0.08;
+    this.readyHoldTimer = 0;
+    this._loadSessionId = 0;
+
     preloadAsset(GAME_IMAGES.splashKeyArt);
+    this._startResourceLoad();
+  }
+
+  _startResourceLoad(onlyPaths = null) {
+    const sessionId = ++this._loadSessionId;
+    this.loadState = 'LOADING';
+    this.errorTip = '';
+    this.failedPaths = [];
+    this.completedCount = 0;
+    this.totalCount = onlyPaths ? onlyPaths.length : 0;
+    if (!onlyPaths) {
+      this.visualPct = 0.08;
+    }
+
+    preloadGameResourcesWithProgress({
+      selectedStage: this.selectedStage,
+      audioPaths: soundFX.getAudioAssetPaths(),
+      onlyPaths,
+      onProgress: (info) => {
+        if (sessionId !== this._loadSessionId || this.done) return;
+        this.completedCount = info.completed;
+        this.totalCount = info.total;
+      },
+    }).then((res) => {
+      if (sessionId !== this._loadSessionId || this.done) return;
+      this.completedCount = res.completed;
+      this.totalCount = res.total;
+      if (res.failed && res.failed.length > 0) {
+        this.failedPaths = res.failed;
+        this.loadState = 'ERROR';
+        this.errorTip = isCdnEnabled()
+          ? `部分资源载入失败 (${res.failed.length}/${res.total})，请检查网络或 CDN`
+          : '未配置 CDN 地址，请在 cdnConfig.js 填写 cdnBaseUrl';
+      } else {
+        this.loadState = 'READY';
+        this.readyHoldTimer = 0;
+      }
+    });
   }
 
   _triggerContinue() {
@@ -35,15 +91,32 @@ class SplashScreen {
   }
 
   update(dt) {
+    if (this.done) return;
     this.elapsed += dt;
     this.dotTimer += dt;
     if (this.dotTimer >= 0.38) {
       this.dotTimer -= 0.38;
       this.dotCount = (this.dotCount % 3) + 1;
     }
-    if (this.elapsed >= 3.0 && !this.done) {
-      this.done = true;
-      this.onContinue();
+
+    let targetPct = 0.12;
+    if (this.loadState === 'READY') {
+      targetPct = 1;
+    } else if (this.totalCount > 0) {
+      targetPct = Math.max(0.08, Math.min(0.96, (this.completedCount / this.totalCount) * 0.96));
+    }
+    const lerpSpeed = this.loadState === 'READY' ? 6.5 : 4.5;
+    this.visualPct += (targetPct - this.visualPct) * Math.min(1, dt * lerpSpeed);
+
+    if (this.loadState === 'READY') {
+      if (this.visualPct >= 0.985) {
+        this.visualPct = 1;
+        this.readyHoldTimer += dt;
+        if (this.elapsed >= 1.1 && this.readyHoldTimer >= 0.15) {
+          this.done = true;
+          this.onContinue();
+        }
+      }
     }
   }
 
@@ -94,11 +167,11 @@ class SplashScreen {
     ctx.fillRect(0, 0, W, topScrimH);
 
     // Bottom scrim
-    const botScrimH = 128 + safeBottom;
+    const botScrimH = (this.loadState === 'ERROR' ? 168 : 128) + safeBottom;
     ctx.fillStyle = makeLinearGradient(ctx, 0, H - botScrimH, 0, H, [
       [0, 'rgba(2, 6, 23, 0)'],
-      [0.5, 'rgba(2, 6, 23, 0.45)'],
-      [1, 'rgba(2, 6, 23, 0.88)'],
+      [0.45, 'rgba(2, 6, 23, 0.55)'],
+      [1, 'rgba(2, 6, 23, 0.92)'],
     ]);
     ctx.fillRect(0, H - botScrimH, W, botScrimH);
 
@@ -220,41 +293,88 @@ class SplashScreen {
     ctx.fill();
     ctx.restore();
 
-    // Bottom Resource Loading Indicator Only
+    // Bottom Resource Loading Indicator
     const botOffset = Math.round(safeBottom * 0.65);
-    const barW = 176;
-    const barH = 6;
-    const barX = (W - barW) / 2;
-    const barY = H - 46 - botOffset;
 
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.68)';
+    if (this.loadState === 'ERROR') {
+      drawOutlinedText(ctx, this.errorTip || '部分资源载入失败', W / 2, H - 72 - botOffset, {
+        font: `700 11px ${FONT_STACK}`,
+        fill: '#fecaca',
+        stroke: 'rgba(2, 6, 23, 0.95)',
+        lineWidth: 2.5,
+      });
+
+      const btnW = 104;
+      const btnH = 34;
+      const gap = 14;
+      const startX = (W - (btnW * 2 + gap)) / 2;
+      const btnY = H - 52 - botOffset;
+
+      draw3DButton(ctx, startX, btnY, btnW, btnH, '重试加载', {
+        top: '#fbbf24',
+        bot: '#d97706',
+        border: '#451a03',
+        textColor: '#451a03',
+        fontSize: 12,
+        radius: 10,
+      });
+      hits.add(startX, btnY, btnW, btnH, () => {
+        soundFX.playClick();
+        this._startResourceLoad(this.failedPaths);
+      });
+
+      draw3DButton(ctx, startX + btnW + gap, btnY, btnW, btnH, '直接进入', {
+        top: '#475569',
+        bot: '#1e293b',
+        border: '#020617',
+        textColor: '#f8fafc',
+        fontSize: 12,
+        radius: 10,
+      });
+      hits.add(startX + btnW + gap, btnY, btnW, btnH, () => this._triggerContinue());
+      return;
+    }
+
+    const barW = 200;
+    const barH = 7;
+    const barX = (W - barW) / 2;
+    const barY = H - 48 - botOffset;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
     ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(barX, barY, barW, barH, 3);
+    ctx.roundRect(barX, barY, barW, barH, 3.5);
     ctx.fill();
     ctx.stroke();
 
-    const pct = Math.min(1, Math.max(0.15, this.elapsed / 3.0));
-    const fillW = Math.round((barW - 2) * pct);
+    const pct = Math.min(1, Math.max(0.06, this.visualPct));
+    const fillW = Math.max(4, Math.round((barW - 2) * pct));
     ctx.fillStyle = makeLinearGradient(ctx, barX, barY, barX + barW, barY, [
       [0, '#fcd34d'],
       [0.6, '#fde047'],
       [1, '#22d3ee'],
     ]);
     ctx.beginPath();
-    ctx.roundRect(barX + 1, barY + 1, fillW, barH - 2, 2);
+    ctx.roundRect(barX + 1, barY + 1, fillW, barH - 2, 2.5);
     ctx.fill();
 
-    drawOutlinedText(ctx, `正在载入资源${'.'.repeat(this.dotCount)}`, W / 2, H - 24 - botOffset, {
-      font: `700 12px ${FONT_STACK}`,
+    const pctNum = Math.min(100, Math.max(0, Math.round(pct * 100)));
+    const statusText =
+      this.loadState === 'READY'
+        ? '资源载入完成'
+        : `正在载入资源${'.'.repeat(this.dotCount)} ${pctNum}%`;
+
+    drawOutlinedText(ctx, statusText, W / 2, H - 25 - botOffset, {
+      font: `700 12px ${FONT_NUM}`,
       fill: 'rgba(241, 245, 249, 0.96)',
       stroke: 'rgba(2, 6, 23, 0.9)',
       lineWidth: 2.5,
     });
 
-    // Keep whole screen tappable to skip wait smoothly
-    hits.add(0, 0, W, H, () => this._triggerContinue());
+    if (this.loadState === 'READY') {
+      hits.add(0, 0, W, H, () => this._triggerContinue());
+    }
   }
 }
 

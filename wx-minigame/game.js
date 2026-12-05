@@ -19,7 +19,6 @@ const {
   setStorage,
 } = require('./js/utils/adapter');
 const { soundFX } = require('./js/utils/sound');
-const { preloadCoreAssets } = require('./js/utils/spriteLoader');
 const { makeHitRegistry } = require('./js/utils/canvasUi');
 const {
   applyTimedStaminaRegen,
@@ -266,8 +265,7 @@ let save = loadSaveData();
 soundFX.setSoundEnabled(save.soundEnabled !== false);
 soundFX.setSoundVolume(typeof save.soundVolume === 'number' ? save.soundVolume : 0.85);
 soundFX.setMusicEnabled(save.musicEnabled !== false);
-soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.45);
-preloadCoreAssets();
+soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.78);
 
 let screenState = 'SPLASH';
 let loadingTarget = 'LOBBY';
@@ -280,7 +278,7 @@ function persistSave(nextSave) {
   soundFX.setSoundEnabled(save.soundEnabled !== false);
   soundFX.setSoundVolume(typeof save.soundVolume === 'number' ? save.soundVolume : 0.85);
   soundFX.setMusicEnabled(save.musicEnabled !== false);
-  soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.45);
+  soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.78);
   try {
     setStorage(SAVE_KEY, JSON.stringify(save));
   } catch (e) {
@@ -314,10 +312,13 @@ function enterScreen(nextState) {
   if (nextState === 'SPLASH') {
     soundFX.setBgmDucked(false);
     soundFX.playBgm('lobby');
-    activeScreen = new SplashScreen(() => {
-      loadingTarget = 'LOBBY';
-      enterScreen('LOADING');
-    });
+    activeScreen = new SplashScreen(
+      () => {
+        loadingTarget = 'LOBBY';
+        enterScreen('LOADING');
+      },
+      { selectedStage: save.selectedStage }
+    );
     return;
   }
 
@@ -454,6 +455,7 @@ enterScreen('SPLASH');
 // Touch / Pointer handling
 const touchState = {
   active: false,
+  touchId: null,
   startX: 0,
   startY: 0,
   lastX: 0,
@@ -501,8 +503,14 @@ function onPointerDown(clientX, clientY) {
     ? touchState.scrollTarget.state.offset
     : 0;
   touchState.panTarget = touchState.scrollTarget ? null : hits.findPan(pt.x, pt.y);
-  touchState.panStartX = touchState.panTarget ? touchState.panTarget.state.x : 0;
-  touchState.panStartY = touchState.panTarget ? touchState.panTarget.state.y : 0;
+  touchState.panStartX =
+    touchState.panTarget && Number.isFinite(touchState.panTarget.state.x)
+      ? touchState.panTarget.state.x
+      : 0;
+  touchState.panStartY =
+    touchState.panTarget && Number.isFinite(touchState.panTarget.state.y)
+      ? touchState.panTarget.state.y
+      : 0;
 
   if (
     screenState === 'BATTLE' &&
@@ -553,11 +561,32 @@ function onPointerMove(clientX, clientY) {
   }
 
   if (touchState.panTarget && dist > 4) {
+    touchState.moved = true;
     const pn = touchState.panTarget;
+    const minX = Number.isFinite(pn.minX)
+      ? pn.minX
+      : Number.isFinite(pn.state && pn.state.minX)
+        ? pn.state.minX
+        : 0;
+    const maxX = Number.isFinite(pn.maxX)
+      ? pn.maxX
+      : Number.isFinite(pn.state && pn.state.maxX)
+        ? pn.state.maxX
+        : 0;
+    const minY = Number.isFinite(pn.minY)
+      ? pn.minY
+      : Number.isFinite(pn.state && pn.state.minY)
+        ? pn.state.minY
+        : 0;
+    const maxY = Number.isFinite(pn.maxY)
+      ? pn.maxY
+      : Number.isFinite(pn.state && pn.state.maxY)
+        ? pn.state.maxY
+        : 0;
     const dx = pt.x - touchState.startX;
     const dy = pt.y - touchState.startY;
-    pn.state.x = Math.max(pn.minX, Math.min(pn.maxX, touchState.panStartX + dx));
-    pn.state.y = Math.max(pn.minY, Math.min(pn.maxY, touchState.panStartY + dy));
+    pn.state.x = Math.max(minX, Math.min(maxX, touchState.panStartX + dx));
+    pn.state.y = Math.max(minY, Math.min(maxY, touchState.panStartY + dy));
   }
 }
 
@@ -568,6 +597,7 @@ function onPointerUp(clientX, clientY) {
   const wasTap = !wasSlider && !touchState.moved && Math.hypot(pt.x - touchState.startX, pt.y - touchState.startY) <= 10;
 
   touchState.active = false;
+  touchState.touchId = null;
   touchState.sliderTarget = null;
   touchState.draggingBattle = false;
   touchState.scrollTarget = null;
@@ -581,6 +611,33 @@ function onPointerUp(clientX, clientY) {
   }
 }
 
+function extractTouchCoords(t) {
+  if (!t) return null;
+  const x =
+    typeof t.clientX === 'number'
+      ? t.clientX
+      : typeof t.x === 'number'
+        ? t.x
+        : t.pageX;
+  const y =
+    typeof t.clientY === 'number'
+      ? t.clientY
+      : typeof t.y === 'number'
+        ? t.y
+        : t.pageY;
+  if (typeof x !== 'number' || typeof y !== 'number') return null;
+  return { x, y };
+}
+
+function findTouchById(list, touchId) {
+  if (!list || !list.length) return null;
+  if (touchId === null || touchId === undefined) return list[0];
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] && list[i].identifier === touchId) return list[i];
+  }
+  return null;
+}
+
 function refreshStaminaOnResume() {
   if (save.stamina < save.maxStamina) {
     const refreshed = applyTimedStaminaRegen(save, Date.now());
@@ -590,19 +647,41 @@ function refreshStaminaOnResume() {
 
 if (typeof wx !== 'undefined' && wx.onTouchStart) {
   wx.onTouchStart((e) => {
-    const t = e.touches && e.touches[0];
-    if (t) onPointerDown(t.clientX, t.clientY);
+    const t =
+      (e && e.changedTouches && e.changedTouches[0]) ||
+      (e && e.touches && e.touches[0]);
+    const coords = extractTouchCoords(t);
+    if (coords) {
+      touchState.touchId = t && typeof t.identifier === 'number' ? t.identifier : null;
+      onPointerDown(coords.x, coords.y);
+    }
   });
   wx.onTouchMove((e) => {
-    const t = e.touches && e.touches[0];
-    if (t) onPointerMove(t.clientX, t.clientY);
+    const t =
+      findTouchById(e && e.touches, touchState.touchId) ||
+      findTouchById(e && e.changedTouches, touchState.touchId) ||
+      (touchState.touchId === null && e && e.touches && e.touches[0]);
+    const coords = extractTouchCoords(t);
+    if (coords) onPointerMove(coords.x, coords.y);
   });
   wx.onTouchEnd((e) => {
-    const t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
-    if (t) onPointerUp(t.clientX, t.clientY);
+    const t =
+      findTouchById(e && e.changedTouches, touchState.touchId) ||
+      findTouchById(e && e.touches, touchState.touchId) ||
+      (touchState.touchId === null &&
+        ((e && e.changedTouches && e.changedTouches[0]) || (e && e.touches && e.touches[0])));
+    if (!t) {
+      if (e && e.touches && e.touches.length === 0) {
+        onPointerUp(touchState.lastX * viewport.scale + viewport.offsetX, touchState.lastY * viewport.scale + viewport.offsetY);
+      }
+      return;
+    }
+    const coords = extractTouchCoords(t);
+    if (coords) onPointerUp(coords.x, coords.y);
   });
   wx.onTouchCancel(() => {
     touchState.active = false;
+    touchState.touchId = null;
     touchState.sliderTarget = null;
     touchState.draggingBattle = false;
     touchState.scrollTarget = null;

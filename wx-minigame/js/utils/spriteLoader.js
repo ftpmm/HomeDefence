@@ -1,5 +1,11 @@
-const { HERO_ORDER, NPC_AVATAR_SHEETS, NPC_ORDER } = require('../data/gameData');
+const { HERO_ORDER, MAPS, NPC_AVATAR_SHEETS, NPC_ORDER, STAGES } = require('../data/gameData');
 const { createCanvasElement, createImageElement } = require('./adapter');
+const {
+  cdnConfig,
+  ensureAsset,
+  isCdnEnabled,
+  normalizeRelPath,
+} = require('./cdnAssetManager');
 
 const SPRITE_FILES = {
   boss_forest: 'assets/sprites/boss_forest.png',
@@ -53,10 +59,20 @@ const TEXTURE_FILES = [
   'assets/textures/map_desert_tomb.jpg',
 ];
 
+const COMIC_FILES = [
+  'assets/comics/comic_intro_p1.jpg',
+  'assets/comics/comic_intro_p2.jpg',
+  'assets/comics/comic_intro_p3.jpg',
+  'assets/comics/comic_rescue_p1.jpg',
+  'assets/comics/comic_rescue_p2.jpg',
+  'assets/comics/comic_rescue_p3.jpg',
+];
+
 const WHITE_KEY_SPRITES = new Set(['rescue_cage', 'boss_warning_art']);
 
 const imageCache = new Map();
 const imageReady = new Set();
+const imageLoadPromises = new Map();
 const processedSpriteCache = new Map();
 const flashCache = new Map();
 const darkCache = new Map();
@@ -264,9 +280,10 @@ function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256) {
 }
 
 function buildNpcIconsFromSheet(sheetUrl, sheetImg) {
+  const normalizedUrl = normalizeRelPath(sheetUrl);
   NPC_ORDER.forEach((npcId) => {
     const spec = NPC_AVATAR_SHEETS[npcId];
-    if (!spec || spec.url !== sheetUrl || npcIconCache.has(npcId)) return;
+    if (!spec || normalizeRelPath(spec.url) !== normalizedUrl || npcIconCache.has(npcId)) return;
     const cut = cropAndCenterNpcCell(sheetImg, spec.cols, spec.rows, spec.col, spec.row, 256);
     if (cut) {
       npcIconCache.set(npcId, cut);
@@ -275,39 +292,68 @@ function buildNpcIconsFromSheet(sheetUrl, sheetImg) {
 }
 
 function loadImage(src, onLoadExtras) {
-  if (!src) return Promise.resolve(null);
-  const existing = imageCache.get(src);
-  if (existing && imageReady.has(src)) {
+  const key = normalizeRelPath(src);
+  if (!key) return Promise.resolve(null);
+
+  const existing = imageCache.get(key);
+  if (existing && imageReady.has(key)) {
     if (onLoadExtras) onLoadExtras(existing);
     return Promise.resolve(existing);
   }
 
-  return new Promise((resolve) => {
-    const img = existing || createImageElement();
-    if (!img) {
-      resolve(null);
-      return;
-    }
-    imageCache.set(src, img);
+  if (imageLoadPromises.has(key)) {
+    return imageLoadPromises.get(key).then((img) => {
+      if (img && onLoadExtras) onLoadExtras(img);
+      return img;
+    });
+  }
 
-    img.onload = () => {
-      imageReady.add(src);
-      if (onLoadExtras) onLoadExtras(img);
-      resolve(img);
-    };
-    img.onerror = () => {
-      resolve(null);
-    };
-    img.src = src;
+  const p = (async () => {
+    const resolved = await ensureAsset(key);
+    if (!resolved || !resolved.src) return null;
+    if (!resolved.ok && isCdnEnabled()) return null;
+
+    return await new Promise((resolve) => {
+      const img = createImageElement();
+      if (!img) {
+        resolve(null);
+        return;
+      }
+
+      if (typeof wx === 'undefined' && /^https?:\/\//i.test(resolved.src)) {
+        img.crossOrigin = 'anonymous';
+      }
+
+      img.onload = () => {
+        imageCache.set(key, img);
+        imageReady.add(key);
+        if (onLoadExtras) onLoadExtras(img);
+        resolve(img);
+      };
+      img.onerror = () => {
+        imageCache.delete(key);
+        resolve(null);
+      };
+      img.src = resolved.src;
+    });
+  })().finally(() => {
+    imageLoadPromises.delete(key);
   });
+
+  imageLoadPromises.set(key, p);
+  return p;
 }
 
 function loadNpcSheet(sheetUrl) {
-  if (!sheetUrl) return Promise.resolve(null);
-  const existing = npcSheetPromises.get(sheetUrl);
+  const key = normalizeRelPath(sheetUrl);
+  if (!key) return Promise.resolve(null);
+  const existing = npcSheetPromises.get(key);
   if (existing) return existing;
-  const p = loadImage(sheetUrl, (img) => buildNpcIconsFromSheet(sheetUrl, img));
-  npcSheetPromises.set(sheetUrl, p);
+  const p = loadImage(key, (img) => buildNpcIconsFromSheet(key, img)).then((img) => {
+    if (!img) npcSheetPromises.delete(key);
+    return img;
+  });
+  npcSheetPromises.set(key, p);
   return p;
 }
 
@@ -327,8 +373,9 @@ function processSpriteKey(key, img) {
 }
 
 function getImage(src) {
-  if (!src || !imageReady.has(src)) return null;
-  return imageCache.get(src) || null;
+  const key = normalizeRelPath(src);
+  if (!key || !imageReady.has(key)) return null;
+  return imageCache.get(key) || null;
 }
 
 function getSprite(key) {
@@ -373,25 +420,7 @@ function preloadAsset(src) {
   return loadImage(src);
 }
 
-function preloadCoreAssets() {
-  const tasks = [];
-  Object.entries(SPRITE_FILES).forEach(([key, src]) => {
-    tasks.push(loadImage(src, (img) => processSpriteKey(key, img)));
-  });
-  Object.values(ICON_FILES).forEach((src) => tasks.push(loadImage(src)));
-  Object.values(SHOP_FILES).forEach((src) => tasks.push(loadImage(src)));
-  HERO_ORDER.forEach((heroId) => tasks.push(loadImage(`assets/heroes/${heroId}.png`)));
-  TEXTURE_FILES.forEach((src) => tasks.push(loadImage(src)));
-
-  const uniqueSheets = Array.from(
-    new Set(Object.values(NPC_AVATAR_SHEETS).map((s) => s.url))
-  );
-  uniqueSheets.forEach((url) => tasks.push(loadNpcSheet(url)));
-
-  return Promise.all(tasks);
-}
-
-function preloadBiomeSprites(bossType) {
+function getBiomeSpriteKeys(bossType) {
   const keys =
     bossType === 'bee'
       ? ['boss_forest', 'monster_forest', 'monster_forest_wasp', 'monster_forest_beetle']
@@ -399,6 +428,80 @@ function preloadBiomeSprites(bossType) {
         ? ['boss_desert', 'monster_desert', 'monster_desert_scorpion', 'monster_desert_scarab']
         : ['boss_ocean', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];
   keys.push('chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage', 'boss_warning_art');
+  return keys;
+}
+
+function getAllImageTaskEntries(options = {}) {
+  const preloadAll = options.preloadAll !== undefined
+    ? Boolean(options.preloadAll)
+    : cdnConfig.preloadAllOnSplash !== false;
+
+  const taskMap = new Map();
+  const addTask = (path, handler) => {
+    const key = normalizeRelPath(path);
+    if (!key) return;
+    if (!taskMap.has(key)) {
+      taskMap.set(key, handler || (() => loadImage(key)));
+    }
+  };
+
+  // Icons, shop, heroes, and NPC sheets are needed everywhere in Lobby & Battle
+  Object.values(ICON_FILES).forEach((src) => addTask(src));
+  Object.values(SHOP_FILES).forEach((src) => addTask(src));
+  HERO_ORDER.forEach((heroId) => addTask(`assets/heroes/${heroId}.png`));
+  Object.values(NPC_AVATAR_SHEETS).forEach((spec) => {
+    if (spec && spec.url) addTask(spec.url, () => loadNpcSheet(spec.url));
+  });
+  addTask('assets/textures/loading_forest_bee.jpg');
+  addTask('assets/textures/homeland_village_map.jpg');
+  COMIC_FILES.forEach((src) => addTask(src));
+
+  if (preloadAll) {
+    // Priority: current stage map & biome sprites first, then remaining assets
+    const selectedStage = Number(options.selectedStage) || 1;
+    const st = STAGES.find((s) => s.globalStage === selectedStage) || STAGES[0];
+    const mp = MAPS.find((m) => m.id === (st && st.mapId)) || MAPS[0];
+    if (mp) {
+      addTask(mp.lobbyBg);
+      addTask(mp.battleBg);
+      getBiomeSpriteKeys(mp.bossType).forEach((key) => {
+        if (SPRITE_FILES[key]) addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
+      });
+    }
+    Object.entries(SPRITE_FILES).forEach(([key, src]) => {
+      addTask(src, () => loadImage(src, (img) => processSpriteKey(key, img)));
+    });
+    TEXTURE_FILES.forEach((src) => {
+      if (normalizeRelPath(src) !== 'assets/textures/splash_key_art.jpg') {
+        addTask(src);
+      }
+    });
+  } else {
+    // Essential tier only: selected chapter map & biome sprites; other chapters load in LoadingScreen
+    const selectedStage = Number(options.selectedStage) || 1;
+    const st = STAGES.find((s) => s.globalStage === selectedStage) || STAGES[0];
+    const mp = MAPS.find((m) => m.id === (st && st.mapId)) || MAPS[0];
+    if (mp) {
+      addTask(mp.lobbyBg);
+      addTask(mp.battleBg);
+      getBiomeSpriteKeys(mp.bossType).forEach((key) => {
+        if (SPRITE_FILES[key]) {
+          addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
+        }
+      });
+    }
+  }
+
+  return Array.from(taskMap.entries()).map(([path, run]) => ({ path, run }));
+}
+
+function preloadCoreAssets() {
+  const entries = getAllImageTaskEntries({ preloadAll: true });
+  return Promise.all(entries.map((entry) => entry.run()));
+}
+
+function preloadBiomeSprites(bossType) {
+  const keys = getBiomeSpriteKeys(bossType);
   const tasks = keys.map((key) =>
     loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img))
   );
@@ -407,6 +510,86 @@ function preloadBiomeSprites(bossType) {
   );
   uniqueSheets.forEach((url) => tasks.push(loadNpcSheet(url)));
   return Promise.all(tasks);
+}
+
+async function preloadGameResourcesWithProgress(options = {}) {
+  const {
+    selectedStage = 1,
+    audioPaths = [],
+    onlyPaths = null,
+    onProgress = null,
+  } = options;
+
+  const imageEntries = getAllImageTaskEntries({ selectedStage });
+  const taskMap = new Map();
+
+  imageEntries.forEach((entry) => {
+    taskMap.set(entry.path, async () => {
+      const img = await entry.run();
+      return Boolean(img);
+    });
+  });
+
+  (audioPaths || []).forEach((rawAudioPath) => {
+    const audioPath = normalizeRelPath(rawAudioPath);
+    if (!audioPath || taskMap.has(audioPath)) return;
+    taskMap.set(audioPath, async () => {
+      const res = await ensureAsset(audioPath);
+      return Boolean(res && res.ok);
+    });
+  });
+
+  let queue = Array.from(taskMap.entries()).map(([path, run]) => ({ path, run }));
+  if (Array.isArray(onlyPaths) && onlyPaths.length > 0) {
+    const filterSet = new Set(onlyPaths.map(normalizeRelPath));
+    queue = queue.filter((item) => filterSet.has(item.path));
+  }
+
+  const total = queue.length;
+  if (total === 0) {
+    if (onProgress) onProgress({ completed: 0, total: 0, failed: [] });
+    return { total: 0, completed: 0, failed: [] };
+  }
+
+  let completed = 0;
+  const failed = [];
+  const maxConcurrency = Math.max(
+    1,
+    Math.min(8, Number((cdnConfig && cdnConfig.maxConcurrency) || 5))
+  );
+
+  let nextIdx = 0;
+  const runWorker = async () => {
+    while (nextIdx < queue.length) {
+      const idx = nextIdx++;
+      const item = queue[idx];
+      let ok = false;
+      try {
+        ok = await item.run();
+      } catch (e) {
+        ok = false;
+      }
+      if (!ok) failed.push(item.path);
+      completed += 1;
+      if (onProgress) {
+        onProgress({
+          completed,
+          total,
+          failed: failed.slice(),
+          currentPath: item.path,
+        });
+      }
+    }
+  };
+
+  const workers = [];
+  const workerCount = Math.min(maxConcurrency, queue.length);
+  for (let i = 0; i < workerCount; i++) {
+    workers.push(runWorker());
+  }
+  await Promise.all(workers);
+
+  return { total, completed, failed };
 }
 
 module.exports = {
@@ -421,4 +604,5 @@ module.exports = {
   preloadAsset,
   preloadCoreAssets,
   preloadBiomeSprites,
+  preloadGameResourcesWithProgress,
 };

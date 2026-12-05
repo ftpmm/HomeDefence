@@ -22,12 +22,22 @@ const {
   drawVectorIcon,
   makeLinearGradient,
   wrapLines,
+  getLobbyModalBounds,
+  computeModalBox,
+  drawTutorialGuideArrow,
 } = require('../utils/canvasUi');
 const { formatCloudTime } = require('../utils/cloudSave');
 const { renderHomelandModals } = require('./idleModal');
 
 function renderLobbyModals(ctx, W, H, hits, lobby) {
   const { save, todayKey } = lobby;
+  const modalKey = `${lobby.modal || ''}:${lobby.selectedHeroInspect || ''}:${Boolean(lobby.rewardShowcase)}`;
+  if (lobby._lastModalKey !== modalKey) {
+    lobby._lastModalKey = modalKey;
+    if (lobby.heroInspectScroll) lobby.heroInspectScroll.offset = 0;
+    if (lobby.helpModalScroll) lobby.helpModalScroll.offset = 0;
+    if (lobby.rewardScroll) lobby.rewardScroll.offset = 0;
+  }
 
   // 1. Selected Hero Inspect Modal
   if (lobby.selectedHeroInspect) {
@@ -61,11 +71,12 @@ function renderLobbyModals(ctx, W, H, hits, lobby) {
 
   // 6. Floating Toast
   if (lobby.toastMsg && lobby.toastTimer > 0) {
+    const { minTop } = getLobbyModalBounds(W, H, lobby);
     ctx.save();
     ctx.font = `700 12px ${FONT_STACK}`;
     const tw = Math.min(W - 36, Math.max(140, ctx.measureText(lobby.toastMsg).width + 32));
     const tx = (W - tw) / 2;
-    const ty = 78;
+    const ty = minTop + 2;
     ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
     ctx.lineWidth = 1.5;
@@ -99,13 +110,18 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
     lobby.selectedHeroInspect = null;
   });
 
-  const mw = Math.min(340, W - 28);
-  const mx = (W - mw) / 2;
+  const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
+  const preMw = Math.min(340, Math.max(200, W - 28));
   ctx.font = `600 12px ${FONT_STACK}`;
-  const descLines = wrapLines(ctx, hero.description, mw - 44);
+  const descLines = wrapLines(ctx, hero.description, preMw - 44);
   const descH = Math.max(38, descLines.length * 17 + 16);
-  const mh = (unlocked ? 388 : 344) + descH - 38;
-  const my = Math.round((H - mh) / 2);
+  const showTutBattleCta = unlocked && save.tutorialStep === 'FORCE_UPGRADE' && Boolean(save.tutorialUpgradedInForce);
+  const desiredH = (unlocked ? 388 : 344) + descH - 38 + (showTutBattleCta ? 50 : 0);
+  const { mx, my, mw, mh } = computeModalBox(W, H, 340, desiredH, {
+    minMarginX: 14,
+    minTop,
+    maxBot,
+  });
 
   // Stop backdrop click inside card
   hits.add(mx, my, mw, mh, () => {});
@@ -158,9 +174,13 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
             ? '#7dd3fc'
             : '#bef264';
 
+  // Close btn position computed before tagX to avoid overlap
+  const cx = mx + mw - 42;
+  const cy = my + 14;
+
   const nameW = ctx.measureText(hero.name).width;
   ctx.font = `800 10px ${FONT_STACK}`;
-  const tagX = mx + 88 + nameW;
+  const tagX = Math.min(mx + 88 + nameW, cx - 56);
   ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
   ctx.strokeStyle = rarityColor;
   ctx.lineWidth = 1;
@@ -183,8 +203,6 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
   );
 
   // Close btn
-  const cx = mx + mw - 42;
-  const cy = my + 14;
   ctx.fillStyle = '#1e293b';
   ctx.beginPath();
   ctx.roundRect(cx, cy, 28, 28, 8);
@@ -194,8 +212,25 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
     lobby.selectedHeroInspect = null;
   });
 
+  // Scrollable body viewport when modal height is clamped on compact screens
+  const bodyViewY = my + 80;
+  const bodyViewH = Math.max(80, my + mh - bodyViewY - 12);
+  const bodyContentH = desiredH - 92;
+  if (!lobby.heroInspectScroll) lobby.heroInspectScroll = { offset: 0, maxScroll: 0 };
+  const bodyOffset = bodyContentH > bodyViewH ? lobby.heroInspectScroll.offset : 0;
+  const hitIfBodyVisible = (hx, hy, hw, hh, fn) => {
+    const t = Math.max(bodyViewY, hy);
+    const b = Math.min(bodyViewY + bodyViewH, hy + hh);
+    if (b > t) hits.add(hx, t, hw, b - t, fn);
+  };
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(mx + 4, bodyViewY, mw - 8, bodyViewH);
+  ctx.clip();
+
   // Description box
-  let y = my + 84;
+  let y = my + 84 - bodyOffset;
   ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
   ctx.strokeStyle = 'rgba(51, 65, 85, 0.6)';
   ctx.lineWidth = 1;
@@ -300,7 +335,7 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
         sx + slotW / 2,
         y + 14
       );
-      hits.add(sx, y, slotW, 28, () => lobby.handleEquipToSlot(heroId, sIdx));
+      hitIfBodyVisible(sx, y, slotW, 28, () => lobby.handleEquipToSlot(heroId, sIdx));
     }
     y += 40;
 
@@ -332,7 +367,46 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
       ctx.textAlign = 'center';
       ctx.fillText(`升级武器  (碎片 ${reqShards} + 金币 ${coinCost})`, btnX + btnW / 2, py + btnH / 2);
     }
-    hits.add(btnX, y, btnW, btnH, () => lobby.handleUpgradeHero(heroId));
+    hitIfBodyVisible(btnX, y, btnW, btnH, () => lobby.handleUpgradeHero(heroId));
+
+    const showUpgradeArrow =
+      save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce && canUpgrade;
+    if (showUpgradeArrow) {
+      ctx.save();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(btnX - 3, y - 3, btnW + 6, btnH + 6, 14);
+      ctx.stroke();
+      ctx.restore();
+      drawTutorialGuideArrow(ctx, btnX + btnW / 2, y - 4, '点击升级武器！', lobby.animTime, {
+        maxW: W,
+      });
+    }
+
+    if (showTutBattleCta) {
+      y += btnH + 10;
+      const ctaH = 40;
+      const ctaPy = draw3DButton(ctx, btnX, y, btnW, ctaH, {
+        radius: 12,
+        topColor: '#fde047',
+        bottomColor: '#f59e0b',
+        borderColor: '#0b0d14',
+        borderWidth: 2,
+        lipColor: '#78350f',
+        lipDepth: 3,
+        gloss: true,
+      });
+      ctx.font = `900 12px ${FONT_STACK}`;
+      ctx.fillStyle = '#0b0d14';
+      ctx.textAlign = 'center';
+      ctx.fillText('强化成功！点此前往「战斗」再战第 3 关 →', btnX + btnW / 2, ctaPy + ctaH / 2, btnW - 14);
+      hitIfBodyVisible(btnX, y, btnW, ctaH, () => {
+        soundFX.playClick();
+        lobby.selectedHeroInspect = null;
+        lobby.activeTab = 'BATTLE';
+      });
+    }
   } else {
     ctx.font = `700 12px ${FONT_STACK}`;
     ctx.fillStyle = '#fcd34d';
@@ -356,7 +430,7 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
       drawOutlinedText(ctx, `消耗 ${reqShards} 碎片立即解锁`, btnX + btnW / 2, py + btnH / 2, {
         font: `800 14px ${FONT_STACK}`,
       });
-      hits.add(btnX, y, btnW, btnH, () => lobby.handleUnlockByShards(heroId));
+      hitIfBodyVisible(btnX, y, btnW, btnH, () => lobby.handleUnlockByShards(heroId));
     } else {
       const py = draw3DButton(ctx, btnX, y, btnW, btnH, {
         radius: 12,
@@ -374,12 +448,16 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
         py + btnH / 2,
         { font: `800 14px ${FONT_STACK}` }
       );
-      hits.add(btnX, y, btnW, btnH, () => {
+      hitIfBodyVisible(btnX, y, btnW, btnH, () => {
         soundFX.playClick();
         lobby.selectedHeroInspect = null;
         lobby.activeTab = hero.unlockStage ? 'BATTLE' : 'SHOP';
       });
     }
+  }
+  ctx.restore();
+  if (bodyContentH > bodyViewH) {
+    hits.addScroll(mx + 4, bodyViewY, mw - 8, bodyViewH, lobby.heroInspectScroll, bodyContentH - bodyViewH);
   }
 }
 
@@ -393,19 +471,91 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     lobby.modal = 'NONE';
   });
 
-  const mw = Math.min(368, W - 26);
-  const maxMh = Math.round(H * 0.82);
-  let mh = 320;
-  if (modal === 'SETTINGS') mh = 434;
-  else if (modal === 'CHECKIN') mh = 445;
-  else if (modal === 'CHAPTER_INFO') mh = 290;
-  else if (modal === 'CODEX') mh = maxMh;
-  else if (modal === 'PROFILE') mh = 340;
-  else if (modal === 'SHOP_HELP') mh = 320;
-  else if (modal === 'WEAPON_HELP') mh = 300;
+  const { minTop, maxBot, availH } = getLobbyModalBounds(W, H, lobby);
+  const preMw = Math.min(368, Math.max(200, W - 26));
+  const preBw = preMw - 32;
 
-  const mx = (W - mw) / 2;
-  const my = Math.round((H - mh) / 2);
+  let chapterLines = null;
+  let chapterBoxH = 0;
+  let helpBlocksMeasured = null;
+  let desiredH = 320;
+
+  if (modal === 'SETTINGS') desiredH = 434;
+  else if (modal === 'CHECKIN') desiredH = 445;
+  else if (modal === 'CODEX') desiredH = Math.max(260, Math.round(availH * 0.94));
+  else if (modal === 'PROFILE') desiredH = 340;
+  else if (modal === 'CHAPTER_INFO') {
+    ctx.font = `600 12px ${FONT_STACK}`;
+    chapterLines = wrapLines(ctx, mapCfg.description, preBw - 24);
+    chapterBoxH = Math.max(40, chapterLines.length * 18 + 20);
+    desiredH = 72 + chapterBoxH + 12 + 118 + 18;
+  } else if (modal === 'SHOP_HELP' || modal === 'WEAPON_HELP') {
+    const rawBlocks =
+      modal === 'SHOP_HELP'
+        ? [
+            {
+              title: `当前商店等级：Lv.${shopLevel}（${shopExp}/${shopExpMax}）`,
+              text: '每次开启普通宝箱可获得 +100 商店经验，开启史诗宝箱可获得 +300 商店经验。商店等级越高，宝箱内开出的金币数量越多！',
+              bg: 'rgba(30, 41, 59, 0.9)',
+              border: '#475569',
+              tc: '#6ee7b7',
+              padTop: 32,
+            },
+            {
+              title: '普通宝箱 · 必出优秀补给',
+              text: ADS_ENABLED
+                ? '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费看广告开启 3 次）。'
+                : '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器。',
+              bg: 'rgba(8, 47, 73, 0.55)',
+              border: 'rgba(14, 165, 233, 0.45)',
+              tc: '#7dd3fc',
+              padTop: 32,
+            },
+            {
+              title: '史诗宝箱 · 必出精良强化',
+              text: ADS_ENABLED
+                ? '开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器（每日可免费看广告开启 2 次）。'
+                : '开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器。',
+              bg: 'rgba(59, 7, 100, 0.55)',
+              border: 'rgba(168, 85, 247, 0.45)',
+              tc: '#d8b4fe',
+              padTop: 32,
+            },
+          ]
+        : [
+            {
+              title: '上阵槽位与「首发」规则',
+              text: '战车共可配置 4 把上阵武器。开局进入战斗时，系统会优先派出 1 号位（首发）武器作战；只有稳定直射型武器可担任首发，召唤、光束、横扫与控场类武器需配置在 2~4 号位，局内击碎黄金宝箱即可陆续召唤助战！',
+              bg: 'rgba(30, 41, 59, 0.9)',
+              border: '#475569',
+              tc: '#fcd34d',
+              padTop: 34,
+            },
+            {
+              title: '伤害增强加成来源',
+              text: '解锁更多武器图鉴与提升武器等级都会永久提升全队 伤害增强%。点击任意武器卡即可使用武器碎片 + 金币升级，提升穿透数、范围或并发弹幕数量。',
+              bg: 'rgba(59, 7, 100, 0.48)',
+              border: 'rgba(192, 132, 252, 0.45)',
+              tc: '#d8b4fe',
+              padTop: 34,
+            },
+          ];
+    ctx.font = `500 11px ${FONT_STACK}`;
+    let blocksH = 0;
+    helpBlocksMeasured = rawBlocks.map((b) => {
+      const lines = wrapLines(ctx, b.text, preBw - 24);
+      const bh = b.padTop + lines.length * 16;
+      blocksH += bh + 10;
+      return { ...b, lines, bh };
+    });
+    desiredH = 72 + blocksH + 6;
+  }
+
+  const { mx, my, mw, mh } = computeModalBox(W, H, 368, desiredH, {
+    minMarginX: 13,
+    minTop,
+    maxBot,
+  });
   hits.add(mx, my, mw, mh, () => {});
 
   // Modal background & gradient border
@@ -503,11 +653,20 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
 
   if (modal === 'SETTINGS') {
     const soundVol = typeof save.soundVolume === 'number' ? save.soundVolume : 0.85;
-    const musicVol = typeof save.musicVolume === 'number' ? save.musicVolume : 0.45;
+    const musicVol = typeof save.musicVolume === 'number' ? save.musicVolume : 0.78;
     const soundActive = Boolean(save.soundEnabled) && soundVol > 0.001;
     const musicActive = save.musicEnabled !== false && musicVol > 0.001;
     const soundPct = Math.round((save.soundEnabled ? soundVol : 0) * 100);
     const musicPct = Math.round((save.musicEnabled !== false ? musicVol : 0) * 100);
+
+    const bodyAvail = Math.max(240, my + mh - by - 14);
+    const k = Math.min(1, bodyAvail / 348);
+    const audioCardH = Math.round(84 * k);
+    const gap1 = Math.max(4, Math.round(8 * k));
+    const gap2 = Math.max(5, Math.round(10 * k));
+    const cloudH = Math.round(104 * k);
+    const gap3 = Math.max(6, Math.round(12 * k));
+    const resetH = Math.max(30, Math.round(40 * k));
 
     const drawAudioSliderCard = (opts) => {
       const {
@@ -525,15 +684,16 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(bx, cardY, bw, 84, 16);
+      ctx.roundRect(bx, cardY, bw, audioCardH, 16);
       ctx.fill();
       ctx.stroke();
 
+      const headerRowY = cardY + Math.round(25 * k);
       drawVectorIcon(
         ctx,
         iconName,
         bx + 22,
-        cardY + 25,
+        headerRowY,
         17,
         active ? accentColor : '#64748b',
         2
@@ -541,15 +701,16 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       ctx.font = `700 14px ${FONT_STACK}`;
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'left';
-      ctx.fillText(label, bx + 40, cardY + 25);
+      ctx.fillText(label, bx + 40, headerRowY);
 
       ctx.font = `800 12px ${FONT_NUM}`;
       ctx.fillStyle = active ? accentColor : '#64748b';
-      ctx.fillText(`${pct}%`, bx + 106, cardY + 25);
+      ctx.fillText(`${pct}%`, bx + 106, headerRowY);
 
       const tX = bx + bw - 74;
-      const tY = cardY + 10;
-      draw3DButton(ctx, tX, tY, 60, 28, {
+      const tH = Math.max(24, Math.round(28 * k));
+      const tY = cardY + Math.round(10 * k);
+      draw3DButton(ctx, tX, tY, 60, tH, {
         radius: 10,
         topColor: active ? '#10b981' : '#334155',
         bottomColor: active ? '#059669' : '#334155',
@@ -560,13 +721,13 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       ctx.font = `800 12px ${FONT_STACK}`;
       ctx.fillStyle = active ? '#020617' : '#cbd5e1';
       ctx.textAlign = 'center';
-      ctx.fillText(active ? '开启' : '关闭', tX + 30, tY + 14);
-      hits.add(tX, tY, 60, 28, onToggle);
+      ctx.fillText(active ? '开启' : '关闭', tX + 30, tY + tH / 2);
+      hits.add(tX, tY, 60, tH, onToggle);
 
       // Slider track + active fill + thumb
       const trackX = bx + 16;
       const trackW = bw - 32;
-      const trackY = cardY + 58;
+      const trackY = cardY + Math.round(58 * k);
       const trackH = 8;
       const ratio = Math.max(0, Math.min(1, pct / 100));
       const fillW = Math.max(0, Math.round(trackW * ratio));
@@ -633,7 +794,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       },
     });
 
-    by += 92;
+    by += audioCardH + gap1;
     drawAudioSliderCard({
       cardY: by,
       iconName: 'music',
@@ -666,9 +827,8 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       },
     });
 
-    by += 94;
+    by += audioCardH + gap2;
     // Cloud Save Sync Card (微信云开发)
-    const cloudH = 104;
     ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
     ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
     ctx.lineWidth = 1;
@@ -677,11 +837,12 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     ctx.fill();
     ctx.stroke();
 
-    drawVectorIcon(ctx, 'cloud', bx + 22, by + 22, 18, '#38bdf8', 2);
+    const cloudTitleY = by + Math.round(22 * k);
+    drawVectorIcon(ctx, 'cloud', bx + 22, cloudTitleY, 18, '#38bdf8', 2);
     ctx.font = `700 14px ${FONT_STACK}`;
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'left';
-    ctx.fillText('云端存档同步', bx + 40, by + 22);
+    ctx.fillText('云端存档同步', bx + 40, cloudTitleY);
 
     const meta = lobby.cloudMeta;
     const statusLabel =
@@ -691,13 +852,13 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     ctx.font = `600 11px ${FONT_STACK}`;
     ctx.fillStyle = '#94a3b8';
     ctx.textAlign = 'right';
-    ctx.fillText(statusLabel, bx + bw - 14, by + 22, 145);
+    ctx.fillText(statusLabel, bx + bw - 14, cloudTitleY, 145);
 
     const halfW = Math.floor((bw - 34) / 2);
     const upX = bx + 12;
     const dlX = upX + halfW + 10;
-    const cBtnY = by + 39;
-    const cBtnH = 34;
+    const cBtnY = by + Math.round(39 * k);
+    const cBtnH = Math.max(28, Math.round(34 * k));
 
     const upBusy = lobby.cloudBusy === 'upload';
     const dlBusy = lobby.cloudBusy === 'download';
@@ -740,23 +901,23 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     ctx.fillText(
       lobby.cloudNotice || '可随时将进度同步至微信云数据库或从云端恢复',
       bx + 12,
-      by + 90,
+      by + Math.round(90 * k),
       bw - 24
     );
 
-    by += cloudH + 12;
+    by += cloudH + gap3;
     ctx.fillStyle = 'rgba(136, 19, 55, 0.55)';
     ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, 40, 14);
+    ctx.roundRect(bx, by, bw, resetH, 14);
     ctx.fill();
     ctx.stroke();
     ctx.font = `700 12px ${FONT_STACK}`;
     ctx.fillStyle = '#fecdd3';
     ctx.textAlign = 'center';
-    ctx.fillText('重置本地存档进度', bx + bw / 2, by + 20);
-    hits.add(bx, by, bw, 40, () => {
+    ctx.fillText('重置本地存档进度', bx + bw / 2, by + resetH / 2);
+    hits.add(bx, by, bw, resetH, () => {
       lobby.onResetSave();
     });
   } else if (modal === 'CHECKIN') {
@@ -764,12 +925,15 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       save.checkInCount > 0 && save.checkInCount % 7 === 0 && !canCheckIn
         ? 7
         : save.checkInCount % 7;
+    const bodyAvail = Math.max(240, my + mh - by - 14);
+    const k = Math.min(1, bodyAvail / 356);
 
     // 7-day progress bar dots
+    const dotH = Math.max(16, Math.round(20 * k));
     ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
     ctx.strokeStyle = '#1e293b';
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, 20, 10);
+    ctx.roundRect(bx, by, bw, dotH, 10);
     ctx.fill();
     ctx.stroke();
     const segW = (bw - 44) / 7;
@@ -778,14 +942,15 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       const active = i === cycleCount && canCheckIn;
       ctx.fillStyle = done ? '#34d399' : active ? '#fbbf24' : '#1e293b';
       ctx.beginPath();
-      ctx.roundRect(bx + 10 + i * (segW + 4), by + 7, segW, 6, 3);
+      ctx.roundRect(bx + 10 + i * (segW + 4), by + Math.round((dotH - 6) / 2), segW, 6, 3);
       ctx.fill();
     }
-    by += 28;
+    by += dotH + Math.max(5, Math.round(8 * k));
 
     // 3x2 Days 1..6
     const cw = (bw - 16) / 3;
-    const ch = 92;
+    const ch = Math.max(66, Math.round(92 * k));
+    const rowGap = Math.max(5, Math.round(8 * k));
     for (let idx = 0; idx < 6; idx++) {
       const item = CHECK_IN_REWARDS[idx];
       const claimed = idx < cycleCount;
@@ -793,7 +958,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       const col = idx % 3;
       const row = Math.floor(idx / 3);
       const cx = bx + col * (cw + 8);
-      const cy = by + row * (ch + 8);
+      const cy = by + row * (ch + rowGap);
 
       ctx.fillStyle = isToday
         ? 'rgba(245, 158, 11, 0.2)'
@@ -810,19 +975,19 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       // Day Pill
       ctx.fillStyle = isToday ? '#fbbf24' : claimed ? 'rgba(16, 185, 129, 0.22)' : 'rgba(15, 23, 42, 0.85)';
       ctx.beginPath();
-      ctx.roundRect(cx + 8, cy + 7, 40, 16, 5);
+      ctx.roundRect(cx + 8, cy + Math.round(7 * k), 40, 16, 5);
       ctx.fill();
       ctx.font = `800 10px ${FONT_STACK}`;
       ctx.fillStyle = isToday ? '#020617' : claimed ? '#6ee7b7' : '#94a3b8';
       ctx.textAlign = 'center';
-      ctx.fillText(isToday ? '今日' : `第${item.day}天`, cx + 28, cy + 15);
+      ctx.fillText(isToday ? '今日' : `第${item.day}天`, cx + 28, cy + Math.round(7 * k) + 8);
 
       if (claimed) {
         ctx.fillStyle = '#10b981';
         ctx.beginPath();
-        ctx.arc(cx + cw - 15, cy + 15, 7.5, 0, Math.PI * 2);
+        ctx.arc(cx + cw - 15, cy + Math.round(7 * k) + 8, 7.5, 0, Math.PI * 2);
         ctx.fill();
-        drawVectorIcon(ctx, 'check', cx + cw - 15, cy + 15, 11, '#020617', 2.8);
+        drawVectorIcon(ctx, 'check', cx + cw - 15, cy + Math.round(7 * k) + 8, 11, '#020617', 2.8);
       }
 
       const iconType =
@@ -830,25 +995,26 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       const typeName =
         item.type === 'coins' ? '金币' : item.type === 'stamina' ? '体力' : item.type === 'gems' ? '钻石' : '入场券';
 
-      drawResourceIcon(ctx, iconType, cx + cw / 2, cy + 44, 30);
+      drawResourceIcon(ctx, iconType, cx + cw / 2, cy + Math.round(ch * 0.48), Math.round(30 * Math.max(0.82, k)));
 
       ctx.font = `800 13px ${FONT_NUM}`;
       ctx.fillStyle = claimed ? '#cbd5e1' : '#fcd34d';
-      ctx.fillText(`×${item.amount}`, cx + cw / 2, cy + 70);
+      ctx.fillText(`×${item.amount}`, cx + cw / 2, cy + Math.round(ch * 0.76));
       ctx.font = `700 10px ${FONT_STACK}`;
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText(claimed ? '已领取' : typeName, cx + cw / 2, cy + 83);
+      ctx.fillText(claimed ? '已领取' : typeName, cx + cw / 2, cy + ch - 9);
 
       if (isToday) {
         hits.add(cx, cy, cw, ch, () => lobby.handleCheckIn());
       }
     }
 
-    by += 2 * (ch + 8);
+    by += 2 * (ch + rowGap);
     // Day 7 Banner
     const d7 = CHECK_IN_REWARDS[6];
     const d7Claimed = 6 < cycleCount;
     const d7Today = cycleCount === 6 && canCheckIn;
+    const d7H = Math.max(48, Math.round(62 * k));
     ctx.fillStyle = d7Today
       ? 'rgba(245, 158, 11, 0.28)'
       : d7Claimed
@@ -857,32 +1023,33 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     ctx.strokeStyle = d7Today ? '#fcd34d' : 'rgba(245, 158, 11, 0.45)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, 62, 16);
+    ctx.roundRect(bx, by, bw, d7H, 16);
     ctx.fill();
     ctx.stroke();
 
-    drawResourceIcon(ctx, 'coin', bx + 32, by + 31, 34);
+    drawResourceIcon(ctx, 'coin', bx + 32, by + d7H / 2, Math.round(34 * Math.max(0.8, k)));
     ctx.font = `800 13px ${FONT_STACK}`;
     ctx.fillStyle = '#fde68a';
     ctx.textAlign = 'left';
-    ctx.fillText('第 7 天 · 终极大奖', bx + 58, by + 21);
+    ctx.fillText('第 7 天 · 终极大奖', bx + 58, by + Math.round(d7H * 0.34));
     ctx.font = `600 11px ${FONT_STACK}`;
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText('海量金币补给 · 助战冲关', bx + 58, by + 40);
+    ctx.fillText('海量金币补给 · 助战冲关', bx + 58, by + Math.round(d7H * 0.65));
 
     ctx.font = `800 17px ${FONT_NUM}`;
     ctx.fillStyle = '#fcd34d';
     ctx.textAlign = 'right';
-    ctx.fillText(`×${d7.amount}`, bx + bw - 14, by + 24);
+    ctx.fillText(`×${d7.amount}`, bx + bw - 14, by + Math.round(d7H * 0.38));
     ctx.font = `700 10px ${FONT_STACK}`;
     ctx.fillStyle = d7Claimed ? '#6ee7b7' : d7Today ? '#fbbf24' : '#94a3b8';
-    ctx.fillText(d7Claimed ? '已领取' : d7Today ? '今日可领' : '金币', bx + bw - 14, by + 44);
+    ctx.fillText(d7Claimed ? '已领取' : d7Today ? '今日可领' : '金币', bx + bw - 14, by + Math.round(d7H * 0.71));
     if (d7Today) {
-      hits.add(bx, by, bw, 62, () => lobby.handleCheckIn());
+      hits.add(bx, by, bw, d7H, () => lobby.handleCheckIn());
     }
 
-    by += 72;
-    const py = draw3DButton(ctx, bx, by, bw, 44, {
+    by += d7H + Math.max(6, Math.round(10 * k));
+    const btnH = Math.max(34, Math.min(44, my + mh - by - 12));
+    const py = draw3DButton(ctx, bx, by, bw, btnH, {
       radius: 14,
       topColor: canCheckIn ? '#fcd34d' : '#1e293b',
       bottomColor: canCheckIn ? '#f97316' : '#1e293b',
@@ -897,75 +1064,91 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     ctx.fillText(
       canCheckIn ? '立即领取今日签到好礼' : '今日已签到 · 明日可领下一档奖励',
       bx + bw / 2,
-      py + 22
+      py + btnH / 2
     );
-    if (canCheckIn) hits.add(bx, by, bw, 44, () => lobby.handleCheckIn());
+    if (canCheckIn) hits.add(bx, by, bw, btnH, () => lobby.handleCheckIn());
   } else if (modal === 'CHAPTER_INFO') {
+    const lines = chapterLines || wrapLines(ctx, mapCfg.description, bw - 24);
+    const boxH = chapterBoxH || Math.max(40, lines.length * 18 + 20);
+    const bodyAvail = Math.max(120, my + mh - by - 14);
+    const totalNeeded = boxH + 12 + 118;
+    if (!lobby.helpModalScroll) lobby.helpModalScroll = { offset: 0, maxScroll: 0 };
+    const scrollOff = totalNeeded > bodyAvail ? lobby.helpModalScroll.offset : 0;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bx - 2, by - 4, bw + 4, bodyAvail + 4);
+    ctx.clip();
+
+    let cy = by - scrollOff;
     ctx.font = `600 12px ${FONT_STACK}`;
-    const lines = wrapLines(ctx, mapCfg.description, bw - 24);
-    const boxH = lines.length * 18 + 20;
     ctx.fillStyle = 'rgba(30, 41, 59, 0.65)';
     ctx.strokeStyle = 'rgba(51, 65, 85, 0.7)';
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, boxH, 14);
+    ctx.roundRect(bx, cy, bw, boxH, 14);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#cbd5e1';
     ctx.textAlign = 'left';
-    lines.forEach((ln, idx) => ctx.fillText(ln, bx + 12, by + 16 + idx * 18));
-    by += boxH + 12;
+    lines.forEach((ln, idx) => ctx.fillText(ln, bx + 12, cy + 16 + idx * 18));
+    cy += boxH + 12;
 
     ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
     ctx.strokeStyle = '#334155';
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, 118, 14);
+    ctx.roundRect(bx, cy, bw, 118, 14);
     ctx.fill();
     ctx.stroke();
 
     ctx.font = `600 12px ${FONT_STACK}`;
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText('本关首领', bx + 14, by + 22);
+    ctx.fillText('本关首领', bx + 14, cy + 22);
     ctx.textAlign = 'right';
     ctx.font = `800 12px ${FONT_STACK}`;
     ctx.fillStyle = '#fda4af';
-    ctx.fillText(`${currentStage.bossName} (${currentStage.isMajorBoss ? '大Boss' : '小Boss'})`, bx + bw - 14, by + 22);
+    ctx.fillText(`${currentStage.bossName} (${currentStage.isMajorBoss ? '大Boss' : '小Boss'})`, bx + bw - 14, cy + 22);
 
     ctx.textAlign = 'left';
     ctx.font = `600 12px ${FONT_STACK}`;
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText('地图进度', bx + 14, by + 50);
+    ctx.fillText('地图进度', bx + 14, cy + 50);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#fcd34d';
     ctx.font = `700 12px ${FONT_NUM}`;
-    ctx.fillText(`${mapClearedCount}/5 关 (${mapProgressPct}%)`, bx + bw - 14, by + 50);
+    ctx.fillText(`${mapClearedCount}/5 关 (${mapProgressPct}%)`, bx + bw - 14, cy + 50);
 
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.roundRect(bx + 14, by + 64, bw - 28, 8, 4);
+    ctx.roundRect(bx + 14, cy + 64, bw - 28, 8, 4);
     ctx.fill();
     if (mapProgressPct > 0) {
       ctx.fillStyle = '#fbbf24';
       ctx.beginPath();
-      ctx.roundRect(bx + 14, by + 64, ((bw - 28) * mapProgressPct) / 100, 8, 4);
+      ctx.roundRect(bx + 14, cy + 64, ((bw - 28) * mapProgressPct) / 100, 8, 4);
       ctx.fill();
     }
 
     ctx.textAlign = 'left';
     ctx.font = `600 12px ${FONT_STACK}`;
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText('通关奖励', bx + 14, by + 94);
-    drawResourceIcon(ctx, 'coin', bx + bw - 102, by + 94, 16);
+    ctx.fillText('通关奖励', bx + 14, cy + 94);
+    drawResourceIcon(ctx, 'coin', bx + bw - 102, cy + 94, 16);
     ctx.font = `800 12px ${FONT_NUM}`;
     ctx.fillStyle = '#fcd34d';
-    ctx.fillText(`${currentStage.rewardCoins}`, bx + bw - 90, by + 94);
-    drawResourceIcon(ctx, 'gem', bx + bw - 48, by + 94, 16);
+    ctx.fillText(`${currentStage.rewardCoins}`, bx + bw - 90, cy + 94);
+    drawResourceIcon(ctx, 'gem', bx + bw - 48, cy + 94, 16);
     ctx.fillStyle = '#6ee7b7';
-    ctx.fillText(`${currentStage.rewardGems}`, bx + bw - 36, by + 94);
+    ctx.fillText(`${currentStage.rewardGems}`, bx + bw - 36, cy + 94);
+    ctx.restore();
+
+    if (totalNeeded > bodyAvail) {
+      hits.addScroll(bx, by, bw, bodyAvail, lobby.helpModalScroll, totalNeeded - bodyAvail);
+    }
   } else if (modal === 'CODEX') {
     const viewX = bx;
     const viewY = by;
     const viewW = bw;
-    const viewH = my + mh - by - 14;
+    const viewH = Math.max(80, my + mh - by - 14);
     const rowH = 74;
     const totalH = HERO_ORDER.length * rowH;
 
@@ -1100,89 +1283,40 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     ctx.fillStyle = '#e2e8f0';
     ctx.textAlign = 'right';
     ctx.fillText('手指拖拽滑动战车位置', bx + bw - 14, by + 21);
-  } else if (modal === 'SHOP_HELP') {
-    const blocks = [
-      {
-        title: `当前商店等级：Lv.${shopLevel}（${shopExp}/${shopExpMax}）`,
-        text: '每次开启普通宝箱可获得 +100 商店经验，开启史诗宝箱可获得 +300 商店经验。商店等级越高，宝箱内开出的金币数量越多！',
-        bg: 'rgba(30, 41, 59, 0.9)',
-        border: '#475569',
-        tc: '#6ee7b7',
-      },
-      {
-        title: '普通宝箱 · 必出优秀补给',
-        text: ADS_ENABLED
-          ? '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费看广告开启 3 次）。'
-          : '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器。',
-        bg: 'rgba(8, 47, 73, 0.55)',
-        border: 'rgba(14, 165, 233, 0.45)',
-        tc: '#7dd3fc',
-      },
-      {
-        title: '史诗宝箱 · 必出精良强化',
-        text: ADS_ENABLED
-          ? '开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器（每日可免费看广告开启 2 次）。'
-          : '开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器。',
-        bg: 'rgba(59, 7, 100, 0.55)',
-        border: 'rgba(168, 85, 247, 0.45)',
-        tc: '#d8b4fe',
-      },
-    ];
-    blocks.forEach((b) => {
-      ctx.font = `500 11px ${FONT_STACK}`;
-      const lines = wrapLines(ctx, b.text, bw - 24);
-      const bh = 32 + lines.length * 16;
+  } else if ((modal === 'SHOP_HELP' || modal === 'WEAPON_HELP') && helpBlocksMeasured) {
+    const viewY = by - 2;
+    const viewH = Math.max(80, my + mh - by - 12);
+    const totalBlocksH = helpBlocksMeasured.reduce((acc, b) => acc + b.bh + 10, 0);
+    if (!lobby.helpModalScroll) lobby.helpModalScroll = { offset: 0, maxScroll: 0 };
+    const scrollOff = totalBlocksH > viewH ? lobby.helpModalScroll.offset : 0;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bx - 2, viewY, bw + 4, viewH);
+    ctx.clip();
+
+    let cy = by - scrollOff;
+    helpBlocksMeasured.forEach((b) => {
       ctx.fillStyle = b.bg;
       ctx.strokeStyle = b.border;
       ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 14);
+      ctx.roundRect(bx, cy, bw, b.bh, 14);
       ctx.fill();
       ctx.stroke();
       ctx.font = `800 12px ${FONT_STACK}`;
       ctx.fillStyle = b.tc;
       ctx.textAlign = 'left';
-      ctx.fillText(b.title, bx + 12, by + 16);
+      ctx.fillText(b.title, bx + 12, cy + 16);
       ctx.font = `500 11px ${FONT_STACK}`;
       ctx.fillStyle = '#cbd5e1';
-      lines.forEach((ln, li) => ctx.fillText(ln, bx + 12, by + 34 + li * 16));
-      by += bh + 10;
+      b.lines.forEach((ln, li) => ctx.fillText(ln, bx + 12, cy + 34 + li * 16));
+      cy += b.bh + 10;
     });
-  } else if (modal === 'WEAPON_HELP') {
-    const blocks = [
-      {
-        title: '上阵槽位与「首发」规则',
-        text: '战车共可配置 4 把上阵武器。开局进入战斗时，系统会优先派出 1 号位（首发）武器作战；只有稳定直射型武器可担任首发，召唤、光束、横扫与控场类武器需配置在 2~4 号位，局内击碎黄金宝箱即可陆续召唤助战！',
-        bg: 'rgba(30, 41, 59, 0.9)',
-        border: '#475569',
-        tc: '#fcd34d',
-      },
-      {
-        title: '伤害增强加成来源',
-        text: '解锁更多武器图鉴与提升武器等级都会永久提升全队 伤害增强%。点击任意武器卡即可使用武器碎片 + 金币升级，提升穿透数、范围或并发弹幕数量。',
-        bg: 'rgba(59, 7, 100, 0.48)',
-        border: 'rgba(192, 132, 252, 0.45)',
-        tc: '#d8b4fe',
-      },
-    ];
-    blocks.forEach((b) => {
-      ctx.font = `500 11px ${FONT_STACK}`;
-      const lines = wrapLines(ctx, b.text, bw - 24);
-      const bh = 34 + lines.length * 16;
-      ctx.fillStyle = b.bg;
-      ctx.strokeStyle = b.border;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 14);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = `800 12px ${FONT_STACK}`;
-      ctx.fillStyle = b.tc;
-      ctx.textAlign = 'left';
-      ctx.fillText(b.title, bx + 12, by + 16);
-      ctx.font = `500 11px ${FONT_STACK}`;
-      ctx.fillStyle = '#cbd5e1';
-      lines.forEach((ln, li) => ctx.fillText(ln, bx + 12, by + 34 + li * 16));
-      by += bh + 10;
-    });
+    ctx.restore();
+
+    if (totalBlocksH > viewH) {
+      hits.addScroll(bx, viewY, bw, viewH, lobby.helpModalScroll, totalBlocksH - viewH);
+    }
   }
 }
 
@@ -1196,10 +1330,12 @@ function renderDiamondConfirmModal(ctx, W, H, hits, lobby) {
     lobby.pendingDiamondPack = null;
   });
 
-  const mw = 316;
-  const mh = hasBonus ? 286 : 254;
-  const mx = (W - mw) / 2;
-  const my = Math.round((H - mh) / 2);
+  const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
+  const { mx, my, mw, mh } = computeModalBox(W, H, 316, hasBonus ? 286 : 254, {
+    minMarginX: 16,
+    minTop,
+    maxBot,
+  });
   hits.add(mx, my, mw, mh, () => {});
 
   ctx.fillStyle = makeLinearGradient(ctx, mx, my, mx, my + mh, [
@@ -1298,10 +1434,12 @@ function renderAdModal(ctx, W, H, hits, lobby) {
   ctx.fillRect(0, 0, W, H);
   hits.add(0, 0, W, H, () => {});
 
-  const mw = 316;
-  const mh = 296;
-  const mx = (W - mw) / 2;
-  const my = Math.round((H - mh) / 2);
+  const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
+  const { mx, my, mw, mh } = computeModalBox(W, H, 316, 296, {
+    minMarginX: 16,
+    minTop,
+    maxBot,
+  });
 
   ctx.fillStyle = '#0f172a';
   ctx.strokeStyle = '#22d3ee';
@@ -1322,7 +1460,8 @@ function renderAdModal(ctx, W, H, hits, lobby) {
   });
 
   // Video stage
-  ctx.fillStyle = makeLinearGradient(ctx, mx + 16, my + 44, mx + mw - 16, my + 206, [
+  const stageH = Math.max(96, mh - 134);
+  ctx.fillStyle = makeLinearGradient(ctx, mx + 16, my + 44, mx + mw - 16, my + 44 + stageH, [
     [0, '#1e293b'],
     [0.5, '#083344'],
     [1, '#0f172a'],
@@ -1330,7 +1469,7 @@ function renderAdModal(ctx, W, H, hits, lobby) {
   ctx.strokeStyle = '#334155';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.roundRect(mx + 16, my + 44, mw - 32, 162, 12);
+  ctx.roundRect(mx + 16, my + 44, mw - 32, stageH, 12);
   ctx.fill();
   ctx.stroke();
 
@@ -1394,12 +1533,15 @@ function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
     lobby.rewardShowcase = null;
   });
 
-  const mw = 328;
+  const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
   const cols = Math.min(2, Math.max(1, rs.items.length));
   const rows = Math.ceil(rs.items.length / 2);
-  const mh = (rs.chestTier ? 215 : 138) + rows * 108;
-  const mx = (W - mw) / 2;
-  const my = Math.round((H - mh) / 2);
+  const desiredH = (rs.chestTier ? 215 : 138) + rows * 108;
+  const { mx, my, mw, mh } = computeModalBox(W, H, 328, desiredH, {
+    minMarginX: 16,
+    minTop,
+    maxBot,
+  });
   hits.add(mx, my, mw, mh, () => {});
 
   ctx.fillStyle = makeLinearGradient(ctx, mx, my, mx, my + mh, [
@@ -1442,15 +1584,27 @@ function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
     cy += 8;
   }
 
+  const btnY = my + mh - 56;
+  const itemsViewY = cy;
+  const itemsViewH = Math.max(84, btnY - 10 - itemsViewY);
   const cardW = cols === 1 ? 136 : (mw - 48) / 2;
   const cardH = 98;
+  const cardsTotalH = rows * (cardH + 10) - 10;
+  if (!lobby.rewardScroll) lobby.rewardScroll = { offset: 0, maxScroll: 0 };
+  const scrollOff = cardsTotalH > itemsViewH ? lobby.rewardScroll.offset : 0;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(mx + 12, itemsViewY, mw - 24, itemsViewH);
+  ctx.clip();
+
   for (let i = 0; i < rs.items.length; i++) {
     const it = rs.items[i];
     const row = Math.floor(i / 2);
     const col = i % 2;
     const rowCount = row === rows - 1 && rs.items.length % 2 === 1 ? 1 : 2;
     const startX = rowCount === 1 ? (W - cardW) / 2 : mx + 18 + col * (cardW + 12);
-    const iy = cy + row * (cardH + 10);
+    const iy = itemsViewY + row * (cardH + 10) - scrollOff;
 
     const bColor =
       it.type === 'coin'
@@ -1496,8 +1650,11 @@ function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
     ctx.fillStyle = '#cbd5e1';
     ctx.fillText(it.label, startX + cardW / 2, iy + 86, cardW - 10);
   }
+  ctx.restore();
+  if (cardsTotalH > itemsViewH) {
+    hits.addScroll(mx + 12, itemsViewY, mw - 24, itemsViewH, lobby.rewardScroll, cardsTotalH - itemsViewH);
+  }
 
-  const btnY = my + mh - 56;
   const py = draw3DButton(ctx, mx + 20, btnY, mw - 40, 42, {
     radius: 16,
     topColor: '#fcd34d',

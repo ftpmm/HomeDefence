@@ -1,4 +1,4 @@
-const { GAME_IMAGES, HEROES, NPCS } = require('../data/gameData');
+const { GAME_IMAGES, HEROES, NPCS, getTutorialUiFlags } = require('../data/gameData');
 const { soundFX } = require('../utils/sound');
 const {
   getDarkSprite,
@@ -21,6 +21,7 @@ const {
   getRarityColors,
   makeLinearGradient,
   wrapLines,
+  computeModalBox,
 } = require('../utils/canvasUi');
 const {
   BARRICADE_Y,
@@ -1260,6 +1261,131 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     }
   }
 
+  // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence
+  if (s.bossVillager) {
+    const bv = s.bossVillager;
+    const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
+    ctx.save();
+
+    if (bv.phase === 'casting' && activeBoss) {
+      const pulse = 0.6 + Math.sin(simNowMs * 0.025) * 0.4;
+      ctx.strokeStyle = `rgba(192, 132, 252, ${pulse})`;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(activeBoss.x, activeBoss.y);
+      const midX = (activeBoss.x + bv.x) * 0.5 + Math.sin(simNowMs * 0.03) * 14;
+      const midY = (activeBoss.y + bv.y) * 0.5 - 12;
+      ctx.quadraticCurveTo(midX, midY, bv.x, bv.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    if (bv.phase === 'running') {
+      const hop = -Math.abs(Math.sin(bv.age * 14)) * 5;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(bv.x, bv.y + 20, 16, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawNpcIcon(ctx, bv.npcId, bv.x, bv.y + hop, 42);
+
+      const bx = bv.x;
+      const by = bv.y + hop - 38;
+      ctx.fillStyle = '#fffbeb';
+      ctx.strokeStyle = '#3b1e0a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(bx - 36, by - 12, 72, 24, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.font = `800 12px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('救救我！', bx, by + 0.5);
+    } else if (bv.phase === 'casting' || bv.phase === 'trapped') {
+      const trembleX = bv.phase === 'casting' ? Math.sin(simNowMs * 0.06) * 2.5 : 0;
+      const vx = bv.x + trembleX;
+      const vy = bv.y;
+      const cageSprite = getSprite('rescue_cage');
+      const cageSize = 84;
+
+      const auraR = 46 + Math.sin(simNowMs * 0.009) * 3;
+      const auraGrad = ctx.createRadialGradient(vx, vy, 8, vx, vy, auraR);
+      auraGrad.addColorStop(0, 'rgba(168, 85, 247, 0.12)');
+      auraGrad.addColorStop(0.7, 'rgba(168, 85, 247, 0.36)');
+      auraGrad.addColorStop(1, 'rgba(147, 51, 234, 0)');
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.arc(vx, vy, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (cageSprite) {
+        ctx.drawImage(cageSprite, vx - cageSize / 2, vy - cageSize / 2, cageSize, cageSize);
+      }
+      const bob = Math.sin(simNowMs * 0.007) * 1.5;
+      drawNpcIcon(ctx, bv.npcId, vx, vy + 10 + bob, 38);
+
+      ctx.strokeStyle = '#d8b4fe';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([8, 5]);
+      ctx.lineDashOffset = -simNowMs * 0.04;
+      ctx.beginPath();
+      ctx.arc(vx, vy + 2, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#3b0764';
+      ctx.strokeStyle = '#d8b4fe';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(vx - 46, vy - 48, 92, 19, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f3e8ff';
+      ctx.font = `800 9.5px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        bv.phase === 'casting' ? '首领施法困住中!' : '首领护盾 · 无法营救',
+        vx,
+        vy - 38
+      );
+    } else if (bv.phase === 'rescued') {
+      const jumpY = -Math.abs(Math.sin(simNowMs * 0.011)) * 10;
+      if (bv.shatterProgress < 1) {
+        ctx.strokeStyle = `rgba(74, 222, 128, ${1 - bv.shatterProgress})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(bv.x, bv.y, 26 + bv.shatterProgress * 46, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(bv.x, bv.y + 22, 18, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawNpcIcon(ctx, bv.npcId, bv.x, bv.y + jumpY, 44);
+
+      const bx = bv.x;
+      const by = bv.y + jumpY - 38;
+      ctx.fillStyle = '#ecfdf5';
+      ctx.strokeStyle = '#065f46';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(bx - 52, by - 12, 104, 24, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#047857';
+      ctx.font = `800 11px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('太感谢你救了我！', bx, by + 0.5);
+    }
+    ctx.restore();
+  }
+
   // Q-Style Biome Defense Barricade
   {
     ctx.save();
@@ -1891,27 +2017,30 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     ctx.textBaseline = 'middle';
     ctx.fillText(`${arena.progressPct}%`, progCx, progCy + 0.5);
 
+    const tutUi = getTutorialUiFlags(arena.save && arena.save.tutorialStep);
     const stX = rightX - 48;
     const stY = progCy + 34;
     const stW = 48;
     const stH = 42;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(stX, stY, stW, stH, 11);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, 'chart', stX + stW / 2, stY + 14, 16, '#67e8f9', 2);
-    ctx.font = `700 10px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('统计', stX + stW / 2, stY + 32);
-    hits.add(stX, stY, stW, stH, () => {
-      soundFX.playClick();
-      arena.showStats = !arena.showStats;
-    });
+    if (tutUi.showBattleStatsBtn) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(stX, stY, stW, stH, 11);
+      ctx.fill();
+      ctx.stroke();
+      drawVectorIcon(ctx, 'chart', stX + stW / 2, stY + 14, 16, '#67e8f9', 2);
+      ctx.font = `700 10px ${FONT_STACK}`;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('统计', stX + stW / 2, stY + 32);
+      hits.add(stX, stY, stW, stH, () => {
+        soundFX.playClick();
+        arena.showStats = !arena.showStats;
+      });
+    }
 
-    const sqStartY = stY + stH + 10;
+    const sqStartY = tutUi.showBattleStatsBtn ? stY + stH + 10 : progCy + 34;
     arena.activeSquad.forEach((heroId, i) => {
       const sy = sqStartY + i * 50;
       const sx = rightX - 44;
@@ -2132,10 +2261,11 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     ctx.fillRect(0, 0, W, H);
     hits.add(0, 0, W, H, () => {});
 
-    const mw = 312;
-    const mh = 252;
-    const mx = (W - mw) / 2;
-    const my = (H - mh) / 2;
+    const { mx, my, mw, mh } = computeModalBox(W, H, 312, 252, {
+      minMarginX: 16,
+      minTop: topY,
+      maxBot: botBase,
+    });
     ctx.fillStyle = '#0f172a';
     ctx.strokeStyle = '#475569';
     ctx.lineWidth = 2;
@@ -2154,7 +2284,8 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     ctx.fillText(
       `第 ${stage.globalStage} 关 · 进度 ${arena.progressPct}% · 防线耐久 ${arena.barricadeHp}/${arena.maxBarricadeHp}`,
       W / 2,
-      my + 60
+      my + 60,
+      mw - 24
     );
 
     const btns = [
@@ -2187,6 +2318,14 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
   // Victory / Defeat Settlement Modal
   if (arena.endResult) {
     const res = arena.endResult;
+    if (arena._lastEndResult !== res) {
+      arena._lastEndResult = res;
+      arena.settlementScroll = { offset: 0, maxScroll: 0 };
+    }
+    if (!arena.settlementScroll) {
+      arena.settlementScroll = { offset: 0, maxScroll: 0 };
+    }
+
     ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
     ctx.fillRect(0, 0, W, H);
     hits.add(0, 0, W, H, () => {});
@@ -2199,10 +2338,12 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     const npcShardEntries = res.npcShardDrops ? Object.entries(res.npcShardDrops).filter(([, v]) => v > 0) : [];
     const npcBoxCount = rescueList.length + npcShardEntries.length;
     const npcBoxH = npcBoxCount > 0 ? 64 : 0;
-    const mw = 326;
-    const mh = Math.min(H - 34, 274 + stats.length * 22 + (shardBoxH > 0 ? shardBoxH + 10 : 0) + (npcBoxH > 0 ? npcBoxH + 10 : 0));
-    const mx = (W - mw) / 2;
-    const my = (H - mh) / 2;
+    const desiredH = 274 + stats.length * 22 + (shardBoxH > 0 ? shardBoxH + 10 : 0) + (npcBoxH > 0 ? npcBoxH + 10 : 0);
+    const { mx, my, mw, mh } = computeModalBox(W, H, 326, desiredH, {
+      minMarginX: 14,
+      minTop: topY,
+      maxBot: botBase,
+    });
 
     ctx.fillStyle = '#0f172a';
     ctx.strokeStyle = res.victory ? '#fbbf24' : '#f43f5e';
@@ -2248,8 +2389,23 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       ctx.fillText(rw.val, rw.x + rwW / 2 - 4, rwY + 21.5);
     });
 
+    const btnY = my + mh - 56;
+    const scrollY = rwY + 50;
+    const scrollH = Math.max(60, btnY - 10 - scrollY);
+    const totalMiddleH =
+      18 +
+      stats.length * 21 +
+      (shardBoxH > 0 ? 4 + shardBoxH + 10 : 0) +
+      (npcBoxH > 0 ? npcBoxH + 8 : 0);
+    const scrollOff = totalMiddleH > scrollH ? arena.settlementScroll.offset : 0;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(mx + 10, scrollY, mw - 20, scrollH);
+    ctx.clip();
+
     // Weapon Damage Breakdown
-    let curY = rwY + 58;
+    let curY = scrollY + 8 - scrollOff;
     ctx.font = `700 11px ${FONT_STACK}`;
     ctx.fillStyle = '#94a3b8';
     ctx.textAlign = 'left';
@@ -2369,43 +2525,78 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       });
     }
 
-    // Bottom 2 Action Buttons
-    const btnY = my + mh - 56;
-    const btnW = (mw - 48) / 2;
-    const isNext = res.victory && arena.mode === 'normal' && stage.globalStage < 30;
-    draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
-      radius: 12,
-      topColor: '#fbbf24',
-      bottomColor: '#f59e0b',
-      borderColor: '#020617',
-      borderWidth: 1.5,
-      lipDepth: 0,
-    });
-    ctx.font = `800 14px ${FONT_STACK}`;
-    ctx.fillStyle = '#020617';
-    ctx.textAlign = 'center';
-    ctx.fillText(isNext ? '下一关' : '再来一局', mx + 20 + btnW / 2, btnY + 20.5);
-    hits.add(mx + 20, btnY, btnW, 40, () => {
-      soundFX.playClick();
-      if (isNext) arena.onNextStage(stage.globalStage + 1);
-      else arena.initSimulation();
-    });
+    ctx.restore();
+    if (totalMiddleH > scrollH) {
+      hits.addScroll(mx + 10, scrollY, mw - 20, scrollH, arena.settlementScroll, totalMiddleH - scrollH);
+    }
 
-    draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
-      radius: 12,
-      topColor: '#334155',
-      bottomColor: '#475569',
-      borderColor: '#020617',
-      borderWidth: 1.5,
-      lipDepth: 0,
-    });
-    ctx.font = `700 14px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('返回主界面', mx + 20 + btnW + 8 + btnW / 2, btnY + 20.5);
-    hits.add(mx + 20 + btnW + 8, btnY, btnW, 40, () => {
-      soundFX.playClick();
-      arena.onExitToLobby();
-    });
+    // Bottom Action Buttons (single tutorial story CTA or standard Next/Exit buttons)
+    const tutStep = (arena.save && arena.save.tutorialStep) || 'DONE';
+    const isTutPost1 = tutStep === 'POST_1_RESCUE_COMIC' || (tutStep === 'STAGE_1' && res.victory);
+    const isTutPost2 = tutStep === 'HOMELAND_2' || (tutStep === 'STAGE_2' && res.victory);
+    const isTutPost3Loss =
+      tutStep === 'HOMELAND_3_ENCOURAGE' || (tutStep === 'STAGE_3_LOSS' && !res.victory);
+
+    if (isTutPost1 || isTutPost2 || isTutPost3Loss) {
+      const fullW = mw - 40;
+      const singleLabel = isTutPost1
+        ? '继续剧情漫画'
+        : isTutPost2
+          ? '回到家园小镇'
+          : '回镇重整防线';
+      draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
+        radius: 12,
+        topColor: isTutPost2 ? '#4ade80' : '#fbbf24',
+        bottomColor: isTutPost2 ? '#16a34a' : isTutPost3Loss ? '#ea580c' : '#f59e0b',
+        borderColor: '#020617',
+        borderWidth: 1.5,
+        lipDepth: 0,
+      });
+      ctx.font = `800 14px ${FONT_STACK}`;
+      ctx.fillStyle = isTutPost2 ? '#ffffff' : '#020617';
+      ctx.textAlign = 'center';
+      ctx.fillText(singleLabel, mx + 20 + fullW / 2, btnY + 20.5);
+      hits.add(mx + 20, btnY, fullW, 40, () => {
+        soundFX.playClick();
+        arena.onExitToLobby();
+      });
+    } else {
+      const btnW = (mw - 48) / 2;
+      const isNext = res.victory && arena.mode === 'normal' && stage.globalStage < 30;
+      draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
+        radius: 12,
+        topColor: '#fbbf24',
+        bottomColor: '#f59e0b',
+        borderColor: '#020617',
+        borderWidth: 1.5,
+        lipDepth: 0,
+      });
+      ctx.font = `800 14px ${FONT_STACK}`;
+      ctx.fillStyle = '#020617';
+      ctx.textAlign = 'center';
+      ctx.fillText(isNext ? '下一关' : '再来一局', mx + 20 + btnW / 2, btnY + 20.5);
+      hits.add(mx + 20, btnY, btnW, 40, () => {
+        soundFX.playClick();
+        if (isNext) arena.onNextStage(stage.globalStage + 1);
+        else arena.initSimulation();
+      });
+
+      draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
+        radius: 12,
+        topColor: '#334155',
+        bottomColor: '#475569',
+        borderColor: '#020617',
+        borderWidth: 1.5,
+        lipDepth: 0,
+      });
+      ctx.font = `700 14px ${FONT_STACK}`;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('返回主界面', mx + 20 + btnW + 8 + btnW / 2, btnY + 20.5);
+      hits.add(mx + 20 + btnW + 8, btnY, btnW, 40, () => {
+        soundFX.playClick();
+        arena.onExitToLobby();
+      });
+    }
   }
 }
 

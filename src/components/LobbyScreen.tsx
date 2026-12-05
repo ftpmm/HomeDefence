@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowDown,
   BookOpen,
   CalendarCheck,
   Check,
@@ -52,6 +53,7 @@ import {
   STAGES,
   STAMINA_REGEN_MINUTES,
   getNpcShardsRequired,
+  getTutorialUiFlags,
   getWeaponShardsRequired,
   getWeaponUpgradeCoins,
 } from '../data/gameData';
@@ -93,8 +95,10 @@ import {
 
 interface LobbyScreenProps {
   save: PlayerSaveData;
+  forcedTab?: LobbyTab;
   onUpdateSave: (updater: (prev: PlayerSaveData) => PlayerSaveData) => void;
   onStartBattle: (mode: 'normal' | 'dungeon') => void;
+  onLaunchTutorialStage?: (stageNum: number) => void;
 }
 
 interface RewardShowcaseItem {
@@ -113,10 +117,23 @@ interface RewardShowcaseState {
 
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   save,
+  forcedTab,
   onUpdateSave,
   onStartBattle,
+  onLaunchTutorialStage,
 }) => {
-  const [activeTab, setActiveTab] = useState<LobbyTab>('BATTLE');
+  const uiFlags = getTutorialUiFlags(save.tutorialStep);
+  const [activeTab, setActiveTab] = useState<LobbyTab>(() => {
+    if (forcedTab) return forcedTab;
+    if (
+      save.tutorialStep === 'HOMELAND_1' ||
+      save.tutorialStep === 'HOMELAND_2' ||
+      save.tutorialStep === 'HOMELAND_3_ENCOURAGE'
+    ) {
+      return 'IDLE';
+    }
+    return 'BATTLE';
+  });
   const [leftRailOpen, setLeftRailOpen] = useState(true);
   const [rightRailOpen, setRightRailOpen] = useState(true);
   const [modal, setModal] = useState<
@@ -150,6 +167,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [viewingMapId, setViewingMapId] = useState<number>(currentStage.mapId);
 
   const mapCfg = MAPS.find((m) => m.id === viewingMapId) || MAPS[0];
+
+  useEffect(() => {
+    if (forcedTab) {
+      setActiveTab(forcedTab);
+    }
+  }, [forcedTab]);
+
+  useEffect(() => {
+    if (
+      save.tutorialStep === 'HOMELAND_1' ||
+      save.tutorialStep === 'HOMELAND_2' ||
+      save.tutorialStep === 'HOMELAND_3_ENCOURAGE'
+    ) {
+      setActiveTab('IDLE');
+    }
+  }, [save.tutorialStep]);
 
   useEffect(() => {
     preloadAndDecodeImage(GAME_IMAGES.campWorldMap);
@@ -528,8 +561,98 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         ...prev.heroLevels,
         [heroId]: lv + 1,
       },
+      tutorialUpgradedInForce:
+        prev.tutorialStep === 'FORCE_UPGRADE' ? true : prev.tutorialUpgradedInForce,
     }));
     showToast(`${hero.name} 升至 Lv.${lv + 1}！`);
+  };
+
+  const handleTutorialHomelandAction = (
+    phase: 'HOMELAND_1' | 'HOMELAND_2' | 'HOMELAND_3_ENCOURAGE'
+  ) => {
+    if (phase === 'HOMELAND_1') {
+      onUpdateSave((prev) => {
+        const unlocked = prev.unlockedHeroes.includes('needle')
+          ? prev.unlockedHeroes
+          : [...prev.unlockedHeroes, 'needle'];
+        const equipped = prev.equippedSlots.includes('needle')
+          ? prev.equippedSlots
+          : [...prev.equippedSlots, 'needle'].slice(0, 4);
+        return {
+          ...prev,
+          tutorialStep: 'STAGE_2',
+          selectedStage: 2,
+          maxUnlockedStage: Math.max(2, prev.maxUnlockedStage),
+          unlockedHeroes: unlocked,
+          equippedSlots: equipped,
+          heroLevels: { ...prev.heroLevels, needle: prev.heroLevels.needle || 1 },
+        };
+      });
+      if (onLaunchTutorialStage) {
+        onLaunchTutorialStage(2);
+      } else {
+        onStartBattle('normal');
+      }
+      return;
+    }
+
+    if (phase === 'HOMELAND_2') {
+      onUpdateSave((prev) => {
+        const unlocked = prev.unlockedHeroes.includes('pea')
+          ? prev.unlockedHeroes
+          : [...prev.unlockedHeroes, 'pea'];
+        const equipped = prev.equippedSlots.includes('pea')
+          ? prev.equippedSlots
+          : [...prev.equippedSlots, 'pea'].slice(0, 4);
+        return {
+          ...prev,
+          tutorialStep: 'STAGE_3_LOSS',
+          selectedStage: 3,
+          maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
+          unlockedHeroes: unlocked,
+          equippedSlots: equipped,
+          heroLevels: { ...prev.heroLevels, pea: prev.heroLevels.pea || 1 },
+        };
+      });
+      if (onLaunchTutorialStage) {
+        onLaunchTutorialStage(3);
+      } else {
+        onStartBattle('normal');
+      }
+      return;
+    }
+
+    // HOMELAND_3_ENCOURAGE -> unlock UPGRADE, guarantee sufficient shards & coins for all 3 bullets, trigger arrow guide
+    onUpdateSave((prev) => {
+      const trio: HeroId[] = ['bullet', 'needle', 'pea'];
+      const unlocked = [...prev.unlockedHeroes];
+      const levels = { ...prev.heroLevels };
+      const shards = { ...(prev.weaponShards || {}) };
+      const equipped = [...prev.equippedSlots];
+      trio.forEach((hid) => {
+        if (!unlocked.includes(hid)) unlocked.push(hid);
+        const lv = levels[hid] || 1;
+        levels[hid] = lv;
+        const req = getWeaponShardsRequired(lv);
+        shards[hid] = Math.max(shards[hid] || 0, req, 6);
+        if (!equipped.includes(hid) && equipped.length < 4) {
+          equipped.push(hid);
+        }
+      });
+      return {
+        ...prev,
+        unlockedHeroes: unlocked,
+        heroLevels: levels,
+        weaponShards: shards,
+        equippedSlots: equipped.slice(0, 4),
+        coins: Math.max(prev.coins, 260),
+        selectedStage: 3,
+        maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
+        tutorialStep: 'FORCE_UPGRADE',
+        tutorialUpgradedInForce: false,
+      };
+    });
+    showToast('「上阵武器」已开放！请按箭头指引升级子弹');
   };
 
   const handleUnlockByShards = (heroId: HeroId) => {
@@ -1012,26 +1135,38 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
   const handleLaunchGame = (mode: 'normal' | 'dungeon') => {
     if (mode === 'normal') {
+      if (save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce) {
+        soundFX.playDamage();
+        showToast('请先前往「上阵」升级子弹后再出战！');
+        setActiveTab('UPGRADE');
+        return;
+      }
       if (save.selectedStage > save.maxUnlockedStage) {
         soundFX.playDamage();
         showToast(`请先通关前置关卡解锁第 ${save.selectedStage} 关`);
         return;
       }
-      if (save.stamina < BATTLE_STAMINA_COST) {
-        soundFX.playClick();
-        if (ADS_ENABLED) {
-          openAdShopItem(DAILY_SHOP_ITEMS[1]); // Offer quick Ad stamina refill
-          showToast('体力不足！观看广告或前往商店补充体力');
-        } else {
-          setActiveTab('SHOP');
-          showToast('体力不足！请前往商店补充或等待定时回复');
-        }
+      if (save.stamina < BATTLE_STAMINA_COST && save.tutorialStep === 'DONE') {
+        soundFX.playDamage();
+        const regen = getStaminaRegenStatus(save, Date.now());
+        showToast(
+          regen.isFullOrOver
+            ? `体力不足（每次挑战需 ${BATTLE_STAMINA_COST} 点体力）`
+            : `体力不足（需 ${BATTLE_STAMINA_COST} 点）· ${regen.nextLabel} 后回复 +1`
+        );
         return;
       }
       soundFX.playClick();
-      onUpdateSave((prev) => spendBattleStamina(prev, BATTLE_STAMINA_COST));
+      onUpdateSave((prev) => ({
+        ...spendBattleStamina(prev, prev.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0),
+        tutorialStep:
+          prev.tutorialStep === 'FORCE_UPGRADE' && prev.tutorialUpgradedInForce
+            ? 'STAGE_3_REMATCH'
+            : prev.tutorialStep,
+      }));
       onStartBattle('normal');
     } else {
+      if (!uiFlags.allowDungeonTab) return;
       if (save.tickets < 1) {
         soundFX.playDamage();
         showToast('入场券不足，可在每日商店购买');
@@ -1084,6 +1219,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <button
             type="button"
             onClick={() => {
+              if (!uiFlags.showSideRails) return;
               soundFX.playClick();
               setModal('PROFILE');
             }}
@@ -1102,6 +1238,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <button
               type="button"
               onClick={() => {
+                if (!uiFlags.showTopResourceAddBtns) return;
                 soundFX.playClick();
                 setShowStaminaPopover(false);
                 if (activeTab === 'SHOP') {
@@ -1122,9 +1259,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               className="relative shrink-0 flex items-center justify-center active:scale-95 transition"
             >
               <ResourceIcon type="meat" size={18} />
-              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border border-slate-950 flex items-center justify-center">
-                <Plus className="w-2 h-2 text-white stroke-[3.5]" />
-              </span>
+              {uiFlags.showTopResourceAddBtns && (
+                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border border-slate-950 flex items-center justify-center">
+                  <Plus className="w-2 h-2 text-white stroke-[3.5]" />
+                </span>
+              )}
             </button>
 
             <button
@@ -1165,6 +1304,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <button
             type="button"
             onClick={() => {
+              if (!uiFlags.showShopTab) return;
               soundFX.playClick();
               setActiveTab('SHOP');
             }}
@@ -1172,9 +1312,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           >
             <div className="relative shrink-0">
               <ResourceIcon type="coin" size={18} />
-              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border border-slate-950 flex items-center justify-center">
-                <Plus className="w-2 h-2 text-white stroke-[3.5]" />
-              </span>
+              {uiFlags.showTopResourceAddBtns && (
+                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border border-slate-950 flex items-center justify-center">
+                  <Plus className="w-2 h-2 text-white stroke-[3.5]" />
+                </span>
+              )}
             </div>
             <span className="font-num text-[11px] font-extrabold ml-1.5 truncate text-stroke-sm">
               {save.coins}
@@ -1185,6 +1327,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <button
             type="button"
             onClick={() => {
+              if (!uiFlags.showShopTab) return;
               soundFX.playClick();
               if (ADS_ENABLED) {
                 openAdShopItem(DAILY_SHOP_ITEMS[0]);
@@ -1197,9 +1340,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           >
             <div className="relative shrink-0">
               <ResourceIcon type="gem" size={18} />
-              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border border-slate-950 flex items-center justify-center">
-                <Plus className="w-2 h-2 text-white stroke-[3.5]" />
-              </span>
+              {uiFlags.showTopResourceAddBtns && (
+                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border border-slate-950 flex items-center justify-center">
+                  <Plus className="w-2 h-2 text-white stroke-[3.5]" />
+                </span>
+              )}
             </div>
             <span className="font-num text-[11px] font-extrabold ml-1.5 truncate text-stroke-sm">
               {save.gems}
@@ -1209,6 +1354,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <button
             type="button"
             onClick={() => {
+              if (!uiFlags.showIdleTab) return;
               soundFX.playClick();
               setActiveTab('IDLE');
               showToast('探索券已存入背包，可用于后续家园探险玩法');
@@ -1242,47 +1388,51 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    if (!uiFlags.showChapterInfoBtn) return;
                     soundFX.playClick();
                     setModal('CHAPTER_INFO');
                   }}
                   className="-mt-1.5 flex items-center gap-1 px-3 py-0.5 rounded-lg bg-lime-500 hover:bg-lime-400 border-2 border-lime-900 text-slate-950 text-xs font-extrabold shadow-sm active:scale-95 transition"
                 >
                   <span>第 {currentStage.globalStage}/30 关</span>
-                  <Info className="w-3.5 h-3.5" />
+                  {uiFlags.showChapterInfoBtn && <Info className="w-3.5 h-3.5" />}
                 </button>
               </div>
 
               {/* 5 Stage Nodes inside this Map (1-4 Mini Boss, 5 Major Boss) */}
-              <div className="mt-2.5 flex items-center gap-1.5 bg-slate-950/65 border border-slate-700/80 rounded-xl p-1 backdrop-blur-[2px]">
-                {mapStages.map((st) => {
-                  const unlocked = st.globalStage <= save.maxUnlockedStage;
-                  const cleared = save.clearedStages.includes(st.globalStage);
-                  const selected = save.selectedStage === st.globalStage;
-                  return (
-                    <button
-                      key={st.globalStage}
-                      type="button"
-                      onClick={() => handleSelectStage(st.globalStage)}
-                      className={`relative flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold transition ${
-                        selected
-                          ? 'bg-amber-400 text-slate-950 shadow'
-                          : cleared
-                            ? 'bg-emerald-600/85 text-white'
-                            : unlocked
-                              ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-                              : 'bg-slate-900/70 text-slate-500'
-                      }`}
-                    >
-                      {!unlocked && <Lock className="w-3 h-3" />}
-                      {st.isMajorBoss && <Crown className="w-3.5 h-3.5 text-rose-500" />}
-                      <span className="font-num">{st.stageInMap}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {uiFlags.showStageSelector && (
+                <div className="mt-2.5 flex items-center gap-1.5 bg-slate-950/65 border border-slate-700/80 rounded-xl p-1 backdrop-blur-[2px]">
+                  {mapStages.map((st) => {
+                    const unlocked = st.globalStage <= save.maxUnlockedStage;
+                    const cleared = save.clearedStages.includes(st.globalStage);
+                    const selected = save.selectedStage === st.globalStage;
+                    return (
+                      <button
+                        key={st.globalStage}
+                        type="button"
+                        onClick={() => handleSelectStage(st.globalStage)}
+                        className={`relative flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold transition ${
+                          selected
+                            ? 'bg-amber-400 text-slate-950 shadow'
+                            : cleared
+                              ? 'bg-emerald-600/85 text-white'
+                              : unlocked
+                                ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                                : 'bg-slate-900/70 text-slate-500'
+                        }`}
+                      >
+                        {!unlocked && <Lock className="w-3 h-3" />}
+                        {st.isMajorBoss && <Crown className="w-3.5 h-3.5 text-rose-500" />}
+                        <span className="font-num">{st.stageInMap}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Left Floating Dock */}
+            {uiFlags.showSideRails && (
             <div className="absolute left-2.5 top-2 flex flex-col items-center gap-2 bg-slate-900/45 border border-slate-600/60 rounded-xl p-1.5 backdrop-blur-[2px]">
               {leftRailOpen && (
                 <>
@@ -1322,8 +1472,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 {leftRailOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
             </div>
+            )}
 
             {/* Right Floating Dock: Check-in + Idle Dispatch + optional Watch Ad for Gems */}
+            {uiFlags.showSideRails && (
             <div className="absolute right-2.5 top-2 flex flex-col items-center gap-2 bg-slate-900/45 border border-slate-600/60 rounded-xl p-1.5 backdrop-blur-[2px]">
               {rightRailOpen && (
                 <>
@@ -1368,6 +1520,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 {rightRailOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
             </div>
+            )}
 
             {/* Stone Pedestal with 4 Equipped Heroes */}
             <div className="flex-1 flex flex-col items-center justify-center mt-2">
@@ -1398,16 +1551,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
             {/* Map Switcher + Milestone Chests + Start Button */}
             <div className="flex flex-col items-center gap-3 mb-1">
+              {(uiFlags.showMapSwitcher || uiFlags.showMilestoneBar) && (
               <div className="w-full flex items-center justify-between px-1">
-                <button
-                  type="button"
-                  onClick={() => handleSwitchMap(-1)}
-                  className="w-10 h-10 rounded-xl bg-amber-400 hover:bg-amber-300 border-[2.5px] border-amber-950 shadow-[0_3px_0_#451a03] flex items-center justify-center text-amber-950 active:translate-y-0.5 transition"
-                  aria-label="上一张地图"
-                >
-                  <ChevronLeft className="w-6 h-6 stroke-[3]" />
-                </button>
+                {uiFlags.showMapSwitcher ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMap(-1)}
+                    className="w-10 h-10 rounded-xl bg-amber-400 hover:bg-amber-300 border-[2.5px] border-amber-950 shadow-[0_3px_0_#451a03] flex items-center justify-center text-amber-950 active:translate-y-0.5 transition"
+                    aria-label="上一张地图"
+                  >
+                    <ChevronLeft className="w-6 h-6 stroke-[3]" />
+                  </button>
+                ) : (
+                  <div className="w-10 h-10" />
+                )}
 
+                {uiFlags.showMilestoneBar ? (
                 <div className="flex-1 mx-5 relative py-3">
                   <div className="relative h-3.5 rounded-full bg-slate-900/80 border-2 border-slate-800 shadow-inner">
                     <div className="w-full h-full rounded-full overflow-hidden">
@@ -1460,18 +1619,34 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     })}
                   </div>
                 </div>
+                ) : (
+                  <div className="flex-1" />
+                )}
 
-                <button
-                  type="button"
-                  onClick={() => handleSwitchMap(1)}
-                  className="w-10 h-10 rounded-xl bg-amber-400 hover:bg-amber-300 border-[2.5px] border-amber-950 shadow-[0_3px_0_#451a03] flex items-center justify-center text-amber-950 active:translate-y-0.5 transition"
-                  aria-label="下一张地图"
-                >
-                  <ChevronRight className="w-6 h-6 stroke-[3]" />
-                </button>
+                {uiFlags.showMapSwitcher ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMap(1)}
+                    className="w-10 h-10 rounded-xl bg-amber-400 hover:bg-amber-300 border-[2.5px] border-amber-950 shadow-[0_3px_0_#451a03] flex items-center justify-center text-amber-950 active:translate-y-0.5 transition"
+                    aria-label="下一张地图"
+                  >
+                    <ChevronRight className="w-6 h-6 stroke-[3]" />
+                  </button>
+                ) : (
+                  <div className="w-10 h-10" />
+                )}
               </div>
+              )}
 
-              <div className="w-full flex items-center justify-center px-1">
+              <div className="relative w-full flex items-center justify-center px-1">
+                {save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce && (
+                  <div className="pointer-events-none absolute -top-11 z-30 flex flex-col items-center animate-bounce">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                      战力提升！再战第 3 关救回村民
+                    </span>
+                    <ArrowDown className="w-5 h-5 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] stroke-[3]" />
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => handleLaunchGame('normal')}
@@ -1479,6 +1654,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     currentStage.isMajorBoss
                       ? 'bg-gradient-to-b from-orange-400 via-red-600 to-rose-800 hover:brightness-110 border-rose-950 shadow-[0_5px_0_#4c0519,0_0_24px_rgba(239,68,68,0.55)] active:shadow-[0_2px_0_#4c0519]'
                       : 'bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 hover:brightness-105 border-amber-950 shadow-[0_5px_0_#451a03] active:shadow-[0_2px_0_#451a03]'
+                  } ${
+                    save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
+                      ? 'ring-4 ring-amber-300/90 animate-pulse'
+                      : ''
                   }`}
                 >
                   {currentStage.isMajorBoss && (
@@ -1619,7 +1798,18 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     const canUp = shards >= reqShards;
 
                     return (
-                      <div key={`${heroId}-${slotIdx}`} className="flex flex-col items-center">
+                      <div key={`${heroId}-${slotIdx}`} className="relative flex flex-col items-center">
+                        {save.tutorialStep === 'FORCE_UPGRADE' &&
+                          !save.tutorialUpgradedInForce &&
+                          !selectedHeroInspect &&
+                          heroId === 'bullet' && (
+                            <div className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center animate-bounce">
+                              <span className="px-2 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                                点此升级子弹
+                              </span>
+                              <ArrowDown className="w-4 h-4 text-amber-300 stroke-[3] drop-shadow" />
+                            </div>
+                          )}
                         <button
                           type="button"
                           onClick={() => {
@@ -1629,7 +1819,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           className={`relative w-full rounded-xl border-[2.5px] border-[#0b0d14] ${getRarityCardBg(
                             hero.rarity,
                             true
-                          )} pt-1 pb-1.5 px-1 flex flex-col items-center shadow-[0_3px_0_#0b0d14] hover:brightness-105 active:translate-y-0.5 transition`}
+                          )} pt-1 pb-1.5 px-1 flex flex-col items-center shadow-[0_3px_0_#0b0d14] hover:brightness-105 active:translate-y-0.5 transition ${
+                            save.tutorialStep === 'FORCE_UPGRADE' &&
+                            !save.tutorialUpgradedInForce &&
+                            heroId === 'bullet'
+                              ? 'ring-3 ring-amber-300'
+                              : ''
+                          }`}
                         >
                           {/* Slot 1 首发 Badge */}
                           {slotIdx === 0 && (
@@ -2138,45 +2334,81 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             onAutoAssignNpcs={handleAutoAssignNpcs}
             onUpgradeNpc={handleUpgradeNpc}
             onGoToBattle={() => setActiveTab('BATTLE')}
+            onTutorialHomelandAction={handleTutorialHomelandAction}
           />
         )}
       </main>
 
-      {/* Bottom 4-Tab Dock */}
-      <nav className="relative z-20 grid grid-cols-4 bg-slate-900/95 border-t-2 border-slate-700 px-1 pb-1 pt-1">
-        {(
+      {/* Bottom Tab Dock (progressively revealed after Stage 1..3 tutorial milestones) */}
+      {uiFlags.showBottomNav && (() => {
+        const visibleTabs = (
           [
-            { id: 'SHOP' as const, label: '商店', icon: ShoppingBag, color: 'text-rose-400' },
-            { id: 'UPGRADE' as const, label: '上阵', icon: Shield, color: 'text-amber-400' },
-            { id: 'BATTLE' as const, label: '战斗', icon: Swords, color: 'text-cyan-300' },
-            { id: 'IDLE' as const, label: '家园', icon: Home, color: 'text-emerald-300' },
+            { id: 'SHOP' as const, label: '商店', icon: ShoppingBag, color: 'text-rose-400', visible: uiFlags.showShopTab },
+            { id: 'UPGRADE' as const, label: '上阵', icon: Shield, color: 'text-amber-400', visible: uiFlags.showUpgradeTab },
+            { id: 'BATTLE' as const, label: '战斗', icon: Swords, color: 'text-cyan-300', visible: uiFlags.showBattleTab },
+            { id: 'IDLE' as const, label: '家园', icon: Home, color: 'text-emerald-300', visible: uiFlags.showIdleTab },
           ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                setActiveTab(tab.id);
-              }}
-              className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
-                active
-                  ? 'bg-gradient-to-b from-cyan-400/25 to-cyan-500/35 border-2 border-cyan-300 -mt-2 shadow-md'
-                  : 'text-slate-300 hover:bg-white/5'
-              }`}
-            >
-              <Icon className={`w-6 h-6 ${active ? 'text-cyan-300' : tab.color}`} />
-              <span className="text-xs font-extrabold text-white mt-0.5">{tab.label}</span>
-              {tab.id === 'IDLE' && hasIdleBadge && !active && (
-                <span className="absolute top-1 right-4 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-900" />
-              )}
-            </button>
-          );
-        })}
-      </nav>
+        ).filter((t) => t.visible);
+
+        const gridClass =
+          visibleTabs.length === 4
+            ? 'grid-cols-4'
+            : visibleTabs.length === 3
+              ? 'grid-cols-3'
+              : visibleTabs.length === 2
+                ? 'grid-cols-2'
+                : 'grid-cols-1';
+
+        const arrowTargetTab: LobbyTab | null =
+          save.tutorialStep === 'FORCE_UPGRADE'
+            ? !save.tutorialUpgradedInForce && activeTab !== 'UPGRADE'
+              ? 'UPGRADE'
+              : save.tutorialUpgradedInForce && activeTab !== 'BATTLE' && !selectedHeroInspect
+                ? 'BATTLE'
+                : null
+            : null;
+
+        return (
+          <nav className={`relative z-20 grid ${gridClass} bg-slate-900/95 border-t-2 border-slate-700 px-1 pb-1 pt-1`}>
+            {visibleTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              const isArrowTarget = arrowTargetTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setActiveTab(tab.id);
+                  }}
+                  className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
+                    active
+                      ? 'bg-gradient-to-b from-cyan-400/25 to-cyan-500/35 border-2 border-cyan-300 -mt-2 shadow-md'
+                      : isArrowTarget
+                        ? 'text-white ring-2 ring-amber-300 bg-amber-400/20'
+                        : 'text-slate-300 hover:bg-white/5'
+                  }`}
+                >
+                  {isArrowTarget && (
+                    <div className="pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center animate-bounce">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                        {tab.id === 'UPGRADE' ? '点击进入上阵强化' : '强化完成 · 点此去战斗'}
+                      </span>
+                      <ArrowDown className="w-4 h-4 text-amber-300 stroke-[3] drop-shadow" />
+                    </div>
+                  )}
+                  <Icon className={`w-6 h-6 ${active ? 'text-cyan-300' : tab.color}`} />
+                  <span className="text-xs font-extrabold text-white mt-0.5">{tab.label}</span>
+                  {tab.id === 'IDLE' && hasIdleBadge && !active && (
+                    <span className="absolute top-1 right-4 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-900" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        );
+      })()}
 
       {/* Toast */}
       {toastMsg && (
@@ -2205,11 +2437,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       {pendingDiamondPack && (
         <div
           onClick={() => setPendingDiamondPack(null)}
-          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-5"
+          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs rounded-3xl bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-emerald-400/75 p-5 text-white text-center shadow-2xl"
+            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-3xl bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-emerald-400/75 p-5 text-white text-center shadow-2xl"
           >
             <h3 className="font-display text-lg font-extrabold text-emerald-300">
               钻石商店补给确认
@@ -2284,11 +2516,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         return (
           <div
             onClick={() => setSelectedHeroInspect(null)}
-            className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+            className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xs rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-amber-400/80 p-4 text-white shadow-2xl"
+              className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-amber-400/80 p-4 text-white shadow-2xl"
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
@@ -2406,24 +2638,51 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   </div>
 
                   {/* Upgrade Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleUpgradeHero(selectedHeroInspect)}
-                    className={`mt-3 w-full py-2.5 rounded-xl border-2 font-extrabold text-sm flex items-center justify-center gap-2 transition ${
-                      canUpgrade
-                        ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 border-[#0b0d14] shadow-[0_3px_0_#14532d] text-white text-stroke-dark active:translate-y-0.5'
-                        : 'bg-gradient-to-b from-amber-300 to-amber-500 hover:brightness-105 border-amber-950 shadow-[0_3px_0_#78350f] text-slate-950 active:translate-y-0.5'
-                    }`}
-                  >
-                    <span>升级武器</span>
-                    <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/20 font-num text-xs">
-                      <ShardIcon size={13} />
-                      <span>{reqShards}</span>
-                      <span>+</span>
-                      <ResourceIcon type="coin" size={14} />
-                      <span>{coinCost}</span>
-                    </span>
-                  </button>
+                  <div className="relative mt-3">
+                    {save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce && canUpgrade && (
+                      <div className="pointer-events-none -top-10 left-1/2 -translate-x-1/2 absolute z-30 flex flex-col items-center animate-bounce">
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                          点击升级武器！
+                        </span>
+                        <ArrowDown className="w-4 h-4 text-amber-300 stroke-[3] drop-shadow" />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleUpgradeHero(selectedHeroInspect)}
+                      className={`w-full py-2.5 rounded-xl border-2 font-extrabold text-sm flex items-center justify-center gap-2 transition ${
+                        canUpgrade
+                          ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 border-[#0b0d14] shadow-[0_3px_0_#14532d] text-white text-stroke-dark active:translate-y-0.5'
+                          : 'bg-gradient-to-b from-amber-300 to-amber-500 hover:brightness-105 border-amber-950 shadow-[0_3px_0_#78350f] text-slate-950 active:translate-y-0.5'
+                      } ${
+                        save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce && canUpgrade
+                          ? 'ring-3 ring-amber-300'
+                          : ''
+                      }`}
+                    >
+                      <span>升级武器</span>
+                      <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/20 font-num text-xs">
+                        <ShardIcon size={13} />
+                        <span>{reqShards}</span>
+                        <span>+</span>
+                        <ResourceIcon type="coin" size={14} />
+                        <span>{coinCost}</span>
+                      </span>
+                    </button>
+                    {save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFX.playClick();
+                          setSelectedHeroInspect(null);
+                          setActiveTab('BATTLE');
+                        }}
+                        className="mt-2 w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 border-2 border-[#3b1e0a] text-slate-950 font-extrabold text-xs shadow animate-pulse"
+                      >
+                        强化成功！点此前往「战斗」再战第 3 关 →
+                      </button>
+                    )}
+                  </div>
                 </>
               ) : (
                 <div className="mt-3 space-y-2">
@@ -2461,8 +2720,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
       {/* Utility Modals */}
       {modal !== 'NONE' && (
-        <div className="absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-slate-600/80 p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)] max-h-[85vh] flex flex-col relative overflow-hidden">
+        <div className="absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4">
+          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-slate-600/80 p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)] max-h-full flex flex-col relative overflow-hidden">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-yellow-300 to-cyan-400" />
             <div className="flex items-center justify-between pb-3 border-b border-slate-700/80">
               <div className="flex items-center gap-2.5">
@@ -3131,11 +3390,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       {rewardShowcase && (
         <div
           onClick={() => setRewardShowcase(null)}
-          className="absolute inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-5"
+          className="absolute inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-amber-400/80 p-5 text-white text-center shadow-[0_0_50px_rgba(251,191,36,0.28)] relative overflow-hidden"
+            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-amber-400/80 p-5 text-white text-center shadow-[0_0_50px_rgba(251,191,36,0.28)] relative"
           >
             {/* Radial Burst Glow */}
             <div className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.32)_0%,transparent_70%)] animate-pulse" />

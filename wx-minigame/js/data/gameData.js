@@ -10,6 +10,67 @@ const GAME_IMAGES = {
   campWorldMap: 'assets/textures/homeland_village_map.jpg',
 };
 
+const COMIC_STORIES = {
+  intro: {
+    id: 'intro',
+    title: '序章 · 小镇危机',
+    subtitle: '三格故事漫画（第 1 篇）',
+    ctaLabel: '挺身而出 · 进入第 1 关',
+    panels: [
+      {
+        id: 'intro-1',
+        image: 'assets/comics/comic_intro_p1.jpg',
+        speaker: '镇上村民',
+        bubble: '救命啊！森林怪物闯进镇里把乡亲们都抓走了！',
+        caption: '暮色降临时，成群的森林怪物突袭了宁静的小镇，将惊慌失措的村民锁进囚笼拖进深林……',
+      },
+      {
+        id: 'intro-2',
+        image: 'assets/comics/comic_intro_p2.jpg',
+        speaker: '焦急的乡亲',
+        bubble: '勇士请停步！大家全被掠去密林了，求求你救救他们！',
+        caption: '恰巧路过镇口石门的主角听完村民泣诉，看着摇摇欲坠的镇门，握紧了手中炮台。',
+      },
+      {
+        id: 'intro-3',
+        image: 'assets/comics/comic_intro_p3.jpg',
+        speaker: '主角',
+        bubble: '别担心，守住小镇、救回大家就交给我吧！',
+        caption: '晨光微露，主角驾驶战车装填好连发铜弹，迎着林间风声毅然踏上营救第 1 关！',
+      },
+    ],
+  },
+  rescue: {
+    id: 'rescue',
+    title: '归乡 · 重建之始',
+    subtitle: '三格故事漫画（第 2 篇）',
+    ctaLabel: '护送回村 · 前往家园小镇',
+    panels: [
+      {
+        id: 'rescue-1',
+        image: 'assets/comics/comic_rescue_p1.jpg',
+        speaker: '阿木',
+        bubble: '哇！魔法锁链碎掉了！谢谢你打败大蜜蜂救了我！',
+        caption: '随着蜂王晕头转向地坠落林间，笼罩木笼的紫色封印轰然碎裂，林间斥候「阿木」重获自由！',
+      },
+      {
+        id: 'rescue-2',
+        image: 'assets/comics/comic_rescue_p2.jpg',
+        speaker: '阿木',
+        bubble: '铁匠炉的火光还亮着！真是太好了，我们终于回到小镇啦！',
+        caption: '一路有说有笑穿过石门，温暖热闹的家园广场重新映入眼帘，飘散的花瓣像是在欢迎英雄凯旋。',
+      },
+      {
+        id: 'rescue-3',
+        image: 'assets/comics/comic_rescue_p3.jpg',
+        speaker: '阿木',
+        bubble: '以后小镇的后勤侦察包在我身上！来，这份镇里留下的宝贝请收好！',
+        caption: '回到小镇广场后，阿木兴冲冲地取出路线图和一束闪亮的银针，准备和主角一起重建家园……',
+      },
+    ],
+  },
+};
+
 const NPC_AVATAR_SHEETS = {
   npc_scout: { url: 'assets/sprites/npc_sheet_witch_1.jpg', cols: 2, rows: 2, col: 0, row: 0 },
   npc_forager: { url: 'assets/sprites/npc_sheet_witch_1.jpg', cols: 2, rows: 2, col: 1, row: 0 },
@@ -54,7 +115,8 @@ const HEROES = {
     "description": "向前方目标点投掷旋转金箍棒，到达目标位置后悬停旋转，对圆形范围内所有敌人间隔造成持续伤害，随后消失。",
     "attackSummary": "飞出悬停旋转 · 范围持续伤害",
     "upgradeSummary": "升级扩大旋转半径、持续时间与伤害",
-    "unlockNote": "初始解锁",
+    "unlockNote": "通关第3关后开放",
+    "unlockStage": 3,
     "weaponName": "如意金箍棒",
     "baseDamage": 24,
     "fireIntervalMs": 1350,
@@ -72,7 +134,8 @@ const HEROES = {
     "description": "牵引红线发射高速银针，自带多目标直线穿透，等级提升可增加穿透目标数量与飞针数量。",
     "attackSummary": "高速直线穿刺 · 穿透多名敌人",
     "upgradeSummary": "升级增加飞针数量、穿透上限与伤害",
-    "unlockNote": "初始解锁",
+    "unlockNote": "通关第1关后由村民赠予",
+    "unlockStage": 1,
     "weaponName": "红线银针",
     "baseDamage": 22,
     "fireIntervalMs": 280,
@@ -90,7 +153,8 @@ const HEROES = {
     "description": "向前方照亮一片扇形光束区域，对处于扇形照射范围内的所有敌人造成高频率范围光束伤害。",
     "attackSummary": "扇形光束照射 · 范围内群体伤害",
     "upgradeSummary": "升级扩大照射扇形角度、射程与伤害",
-    "unlockNote": "初始解锁",
+    "unlockNote": "通关第3关后开放",
+    "unlockStage": 3,
     "weaponName": "强光射线",
     "baseDamage": 26,
     "fireIntervalMs": 480,
@@ -146,8 +210,8 @@ const HEROES = {
     "description": "连珠发射饱满翠绿豌豆弹，射速轻快稳定，升级后可一次打出多颗连发豌豆压制前排。",
     "attackSummary": "多发连续速射 · 稳定单体输出",
     "upgradeSummary": "升级增加每次连发豌豆数与伤害",
-    "unlockNote": "通关第4关解锁",
-    "unlockStage": 4,
+    "unlockNote": "通关第2关后由村民赠予",
+    "unlockStage": 2,
     "weaponName": "连发豌豆炮",
     "baseDamage": 20,
     "fireIntervalMs": 360,
@@ -816,12 +880,37 @@ MAPS.forEach((map) => {
     const bossSpike = isMajorBoss ? 2.35 : 1.0;
     const bossTierScale = isMajorBoss ? 15 : 10;
 
-    const mobHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.45 : 1.2)).toFixed(2));
-    const mobSpeedMult = Number((Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03)).toFixed(2));
-    const crateHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.35 : 1.15)).toFixed(2));
-    const bossHp = Math.round(
+    let mobHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.45 : 1.2)).toFixed(2));
+    let mobSpeedMult = Number((Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03)).toFixed(2));
+    let crateHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.35 : 1.15)).toFixed(2));
+    let bossHp = Math.round(
       11500 * mapBase * (0.95 + stageInMap * 0.18) * earlyEase * bossSpike * bossTierScale * (2 / 3)
     );
+    let durationSec = isMajorBoss ? 68 : 48 + stageInMap * 4;
+
+    if (globalStage === 1) {
+      mobHpMult = 0.42;
+      mobSpeedMult = 0.85;
+      crateHpMult = 0.42;
+      bossHp = 2400;
+      durationSec = 28;
+    } else if (globalStage === 2) {
+      mobHpMult = 0.62;
+      mobSpeedMult = 0.9;
+      crateHpMult = 0.58;
+      bossHp = 5600;
+      durationSec = 34;
+    } else if (globalStage === 3) {
+      mobHpMult = 0.82;
+      mobSpeedMult = 0.95;
+      crateHpMult = 0.78;
+      bossHp = 9800;
+      durationSec = 40;
+    } else if (globalStage === 4) {
+      mobHpMult = 1.08;
+      crateHpMult = 1.02;
+      bossHp = 28000;
+    }
 
     STAGES.push({
       globalStage,
@@ -829,7 +918,7 @@ MAPS.forEach((map) => {
       stageInMap,
       isMajorBoss,
       bossName: isMajorBoss ? map.majorBossName : `${map.miniBossName} (${map.id}-${stageInMap})`,
-      durationSec: isMajorBoss ? 68 : 48 + stageInMap * 4,
+      durationSec,
       mobHpMult,
       mobSpeedMult,
       crateHpMult,
@@ -1035,28 +1124,14 @@ const DEFAULT_SAVE = {
   "clearedStages": [],
   "claimedMapMilestones": {},
   "heroLevels": {
-    "bullet": 1,
-    "wukong": 1,
-    "needle": 1,
-    "flashlight": 1
+    "bullet": 1
   },
-  "weaponShards": {
-    "bullet": 6,
-    "wukong": 5,
-    "needle": 2,
-    "flashlight": 1
-  },
+  "weaponShards": {},
   "unlockedHeroes": [
-    "bullet",
-    "wukong",
-    "needle",
-    "flashlight"
+    "bullet"
   ],
   "equippedSlots": [
-    "bullet",
-    "wukong",
-    "needle",
-    "flashlight"
+    "bullet"
   ],
   "unlockedNpcs": [],
   "npcLevels": {},
@@ -1072,12 +1147,49 @@ const DEFAULT_SAVE = {
   "soundEnabled": true,
   "musicEnabled": true,
   "soundVolume": 0.85,
-  "musicVolume": 0.45,
+  "musicVolume": 0.78,
   "totalKills": 0,
   "shopLevel": 1,
   "shopExp": 0,
-  "firstRechargeClaimed": {}
+  "firstRechargeClaimed": {},
+  "tutorialStep": "INTRO_COMIC",
+  "tutorialUpgradedInForce": false
 };
+
+function getTutorialUiFlags(step) {
+  const s = step || 'DONE';
+  const isTutorial = s !== 'DONE';
+  const showShopTab = s === 'DONE';
+  const showUpgradeTab =
+    s === 'FORCE_UPGRADE' || s === 'STAGE_3_REMATCH' || s === 'DONE';
+  const showIdleTab =
+    s === 'HOMELAND_1' ||
+    s === 'STAGE_2' ||
+    s === 'HOMELAND_2' ||
+    s === 'STAGE_3_LOSS' ||
+    s === 'HOMELAND_3_ENCOURAGE' ||
+    s === 'FORCE_UPGRADE' ||
+    s === 'STAGE_3_REMATCH' ||
+    s === 'DONE';
+  const showBattleTab = s !== 'INTRO_COMIC' && s !== 'POST_1_RESCUE_COMIC';
+
+  return {
+    isTutorial,
+    showBottomNav: showIdleTab || showUpgradeTab || showShopTab,
+    showShopTab,
+    showUpgradeTab,
+    showBattleTab,
+    showIdleTab,
+    showSideRails: s === 'DONE',
+    showChapterInfoBtn: s === 'DONE',
+    showMapSwitcher: s === 'DONE',
+    showStageSelector: s === 'DONE',
+    showMilestoneBar: s === 'DONE',
+    showTopResourceAddBtns: s === 'DONE',
+    showBattleStatsBtn: s !== 'STAGE_1' && s !== 'INTRO_COMIC',
+    allowDungeonTab: s === 'DONE',
+  };
+}
 
 const CHECK_IN_REWARDS = [
   {
@@ -1554,6 +1666,7 @@ const NPC_ORDER = [
 module.exports = {
   ADS_ENABLED,
   GAME_IMAGES,
+  COMIC_STORIES,
   NPC_AVATAR_SHEETS,
   HEROES,
   HERO_ORDER,
@@ -1568,6 +1681,7 @@ module.exports = {
   STAMINA_REGEN_MINUTES,
   STAMINA_REGEN_MS,
   DEFAULT_SAVE,
+  getTutorialUiFlags,
   CHECK_IN_REWARDS,
   MAX_IDLE_SLOTS,
   MAX_IDLE_HOURS,

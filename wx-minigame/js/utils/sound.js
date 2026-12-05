@@ -1,3 +1,11 @@
+const {
+  ensureAsset,
+  getImmediateAssetSrc,
+  hasCachedLocalAsset,
+  isCdnEnabled,
+  isLocalBundledAsset,
+} = require('./cdnAssetManager');
+
 const AUDIO_FILES = {
   click: 'assets/audio/click.mp3',
   shoot: 'assets/audio/shoot.mp3',
@@ -10,7 +18,9 @@ const AUDIO_FILES = {
   victory: 'assets/audio/victory.mp3',
   defeat: 'assets/audio/defeat.mp3',
   explosion: 'assets/audio/explosion.mp3',
+  explosion_heavy: 'assets/audio/explosion_heavy.mp3',
   boss_shatter: 'assets/audio/boss_shatter.mp3',
+  boss_warning: 'assets/audio/boss_warning.mp3',
 };
 
 const BGM_FILES = {
@@ -18,10 +28,14 @@ const BGM_FILES = {
   battle: 'assets/audio/bgm_battle.mp3',
 };
 
-// Gentle BGM ceiling so boosted SFX stay crisp and prominent
+const AUDIO_ASSET_PATHS = Array.from(
+  new Set([...Object.values(BGM_FILES), ...Object.values(AUDIO_FILES)])
+);
+
+// Synced with Web SoundEngine BGM gain levels
 const BGM_BASE_VOLUME = {
-  lobby: 0.30,
-  battle: 0.26,
+  lobby: 0.56,
+  battle: 0.52,
 };
 
 function clamp01(v) {
@@ -35,7 +49,7 @@ class SoundEngine {
     this.enabled = true;
     this.musicEnabled = true;
     this.soundVolume = 0.85;
-    this.musicVolume = 0.45;
+    this.musicVolume = 0.78;
     this.lastPlayed = {};
     this.pools = {};
     this.poolIdx = {};
@@ -43,9 +57,14 @@ class SoundEngine {
     this.currentBgm = null;
     this.bgmContexts = {};
     this.bgmPlaying = {};
+    this.bgmPendingLoads = {};
     this.bgmDucked = false;
     this.appHidden = false;
     this.audioOptionReady = false;
+  }
+
+  getAudioAssetPaths() {
+    return AUDIO_ASSET_PATHS.slice();
   }
 
   _ensureAudioOption() {
@@ -70,12 +89,11 @@ class SoundEngine {
     return this.bgmDucked ? vol * 0.36 : vol;
   }
 
-  _ensureBgmContext(track) {
-    if (!BGM_FILES[track]) return null;
+  _createBgmContextWithSrc(track, src) {
+    if (!src) return null;
     if (this.bgmContexts[track]) return this.bgmContexts[track];
     this._ensureAudioOption();
 
-    const src = BGM_FILES[track];
     if (typeof wx !== 'undefined' && wx.createInnerAudioContext) {
       try {
         const ctx = wx.createInnerAudioContext();
@@ -128,6 +146,39 @@ class SoundEngine {
     }
 
     return null;
+  }
+
+  _ensureBgmContext(track) {
+    const rawPath = BGM_FILES[track];
+    if (!rawPath) return null;
+    if (this.bgmContexts[track]) return this.bgmContexts[track];
+
+    // If CDN is enabled and audio file isn't cached locally yet, download & cache first before playing
+    if (isCdnEnabled() && !isLocalBundledAsset(rawPath) && !hasCachedLocalAsset(rawPath)) {
+      if (!this.bgmPendingLoads[track]) {
+        this.bgmPendingLoads[track] = ensureAsset(rawPath)
+          .then((res) => {
+            delete this.bgmPendingLoads[track];
+            if (res && res.ok && res.src) {
+              this._createBgmContextWithSrc(track, res.src);
+              if (
+                this.currentBgm === track &&
+                this.musicEnabled &&
+                this.musicVolume > 0.001 &&
+                !this.appHidden
+              ) {
+                this._startTrack(track);
+              }
+            }
+          })
+          .catch(() => {
+            delete this.bgmPendingLoads[track];
+          });
+      }
+      return null;
+    }
+
+    return this._createBgmContextWithSrc(track, getImmediateAssetSrc(rawPath));
   }
 
   _applyBgmVolumes() {
@@ -303,7 +354,15 @@ class SoundEngine {
     if (this.lastPlayed[key] && now - this.lastPlayed[key] < cooldownMs) return;
     this.lastPlayed[key] = now;
 
-    const src = AUDIO_FILES[key];
+    const rawPath = AUDIO_FILES[key];
+    if (!rawPath) return;
+
+    if (isCdnEnabled() && !isLocalBundledAsset(rawPath) && !hasCachedLocalAsset(rawPath)) {
+      ensureAsset(rawPath);
+      return;
+    }
+
+    const src = getImmediateAssetSrc(rawPath);
     if (!src) return;
 
     try {
@@ -368,20 +427,20 @@ class SoundEngine {
   playDefeat() {
     this._play('defeat', 0.95, 200);
   }
-  playExplosion() {
-    this._play('explosion', 1.0, 90);
+  playExplosion(heavy = false) {
+    this._play(heavy ? 'explosion_heavy' : 'explosion', 1.0, 90);
   }
   playBossShatter() {
     this._play('boss_shatter', 1.0, 200);
   }
   playBossWarning() {
-    this._play('damage', 0.9, 350);
-    setTimeout(() => {
-      this._play('explosion', 0.58, 200);
-    }, 150);
+    this._play('boss_warning', 1.0, 350);
   }
 }
 
 const soundFX = new SoundEngine();
 
-module.exports = { soundFX };
+module.exports = {
+  AUDIO_ASSET_PATHS,
+  soundFX,
+};

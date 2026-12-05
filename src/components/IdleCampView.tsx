@@ -24,6 +24,7 @@ import {
   CAMP_STATIONS,
   EXPLORATION_LANDMARKS,
   GAME_IMAGES,
+  HEROES,
   MAX_IDLE_HOURS,
   MAX_IDLE_SLOTS,
   NPCS,
@@ -44,7 +45,7 @@ import {
   getNpcRarityLabel,
 } from '../utils/idleSystem';
 import { soundFX } from '../utils/sound';
-import { ResourceIcon, ShardIcon } from './HeroAvatar';
+import { HeroAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
 import { NpcAvatar } from './NpcAvatar';
 
 interface IdleCampViewProps {
@@ -54,6 +55,9 @@ interface IdleCampViewProps {
   onAutoAssignNpcs: () => void;
   onUpgradeNpc: (npcId: NpcId) => void;
   onGoToBattle: () => void;
+  onTutorialHomelandAction?: (
+    phase: 'HOMELAND_1' | 'HOMELAND_2' | 'HOMELAND_3_ENCOURAGE'
+  ) => void;
 }
 
 type RoadNodeId =
@@ -933,49 +937,56 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 {teamStats.dailyPowerSharePct}%/{maxAllowedSharePct}%
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                setShowRulesModal(true);
-              }}
-              className="w-7 h-7 rounded-xl bg-slate-950/85 hover:bg-slate-800 border border-slate-500/70 flex items-center justify-center text-amber-300 transition shadow"
-              aria-label="家园系统规则说明"
-            >
-              <HelpCircle className="w-4 h-4" />
-            </button>
+            {(!save.tutorialStep || save.tutorialStep === 'DONE') && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playClick();
+                  setShowRulesModal(true);
+                }}
+                className="w-7 h-7 rounded-xl bg-slate-950/85 hover:bg-slate-800 border border-slate-500/70 flex items-center justify-center text-amber-300 transition shadow"
+                aria-label="家园系统规则说明"
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
         {/* Second Row: Icon-only Partner Roster (Left) & Icon-only Auto-Assign (Right) */}
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => {
-              soundFX.playClick();
-              setShowRosterModal(true);
-            }}
-            aria-label="伙伴名录"
-            title="伙伴名录"
-            className="pointer-events-auto w-9 h-9 rounded-xl bg-[#2a170b]/90 hover:bg-[#3a2110] border-2 border-amber-400/75 flex items-center justify-center text-amber-300 shadow-[0_2px_0_#1e0e04] active:translate-y-0.5 transition"
-          >
-            <Users className="w-4.5 h-4.5" />
-          </button>
+        {(!save.tutorialStep || save.tutorialStep === 'DONE') && (
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setShowRosterModal(true);
+              }}
+              aria-label="伙伴名录"
+              title="伙伴名录"
+              className="pointer-events-auto w-9 h-9 rounded-xl bg-[#2a170b]/90 hover:bg-[#3a2110] border-2 border-amber-400/75 flex items-center justify-center text-amber-300 shadow-[0_2px_0_#1e0e04] active:translate-y-0.5 transition"
+            >
+              <Users className="w-4.5 h-4.5" />
+            </button>
 
-          <button
-            type="button"
-            onClick={onAutoAssignNpcs}
-            aria-label="一键上岗"
-            title="一键上岗"
-            className="pointer-events-auto w-9 h-9 rounded-xl bg-[#0e2a38]/90 hover:bg-[#133b4e] border-2 border-cyan-400/75 flex items-center justify-center text-cyan-300 shadow-[0_2px_0_#071720] active:translate-y-0.5 transition"
-          >
-            <Wand2 className="w-4.5 h-4.5" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onAutoAssignNpcs}
+              aria-label="一键上岗"
+              title="一键上岗"
+              className="pointer-events-auto w-9 h-9 rounded-xl bg-[#0e2a38]/90 hover:bg-[#133b4e] border-2 border-cyan-400/75 flex items-center justify-center text-cyan-300 shadow-[0_2px_0_#071720] active:translate-y-0.5 transition"
+            >
+              <Wand2 className="w-4.5 h-4.5" />
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Optional Rescue Callout Banner when 0 NPCs rescued (tucked on bottom-right) */}
-      {save.unlockedNpcs.length === 0 && (
+      {/* Optional Rescue Callout Banner when 0 NPCs rescued (tucked on bottom-right, hidden during tutorial story bubbles) */}
+      {save.unlockedNpcs.length === 0 &&
+        save.tutorialStep !== 'HOMELAND_1' &&
+        save.tutorialStep !== 'HOMELAND_2' &&
+        save.tutorialStep !== 'HOMELAND_3_ENCOURAGE' && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
           className="absolute bottom-2.5 right-2.5 z-30 flex items-center gap-2 rounded-xl bg-[#231409]/90 border-2 border-[#3b1e0a] px-2.5 py-1.5 shadow-lg backdrop-blur-[2px]"
@@ -1036,11 +1047,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setShowRosterModal(false)}
-          className="absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5"
+          className="absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center px-2.5 pt-[70px] pb-2.5"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md max-h-[86%] rounded-3xl bg-[#1e2332] border-2 border-amber-400/70 p-3 flex flex-col gap-2.5 text-white shadow-2xl overflow-hidden"
+            className="w-full max-w-md max-h-full rounded-3xl bg-[#1e2332] border-2 border-amber-400/70 p-3 flex flex-col gap-2.5 text-white shadow-2xl overflow-hidden"
           >
             <div className="flex items-center justify-between border-b border-slate-700/80 pb-2 shrink-0">
               <div className="flex items-center gap-2">
@@ -1271,11 +1282,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setInspectNpc(null)}
-          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-amber-400/75 p-4 text-white shadow-2xl space-y-3"
+            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-amber-400/75 p-4 text-white shadow-2xl space-y-3"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3">
@@ -1387,11 +1398,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setInspectLandmark(null)}
-          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-cyan-400/70 p-4 text-white shadow-2xl space-y-3"
+            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-cyan-400/70 p-4 text-white shadow-2xl space-y-3"
           >
             <div className="flex items-start justify-between gap-2 border-b border-slate-700/80 pb-2.5">
               <div className="flex items-center gap-2.5">
@@ -1449,11 +1460,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setShowRulesModal(false)}
-          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs rounded-3xl bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-slate-600 p-4 text-white space-y-2.5 shadow-2xl"
+            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-3xl bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-slate-600 p-4 text-white space-y-2.5 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-700 pb-2">
               <h3 className="font-display text-sm font-extrabold text-amber-300">
@@ -1481,6 +1492,134 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Story-Driven Rescued Villager Speech Bubble Tutorial Overlay */}
+      {(save.tutorialStep === 'HOMELAND_1' ||
+        save.tutorialStep === 'HOMELAND_2' ||
+        save.tutorialStep === 'HOMELAND_3_ENCOURAGE') &&
+        onTutorialHomelandAction && (() => {
+          const isH1 = save.tutorialStep === 'HOMELAND_1';
+          const isH2 = save.tutorialStep === 'HOMELAND_2';
+          const rescuedPrimaryNpc: NpcId =
+            isH1
+              ? save.unlockedNpcs[0] || 'npc_scout'
+              : isH2
+                ? save.unlockedNpcs[save.unlockedNpcs.length - 1] || 'npc_forager'
+                : save.unlockedNpcs[0] || 'npc_scout';
+          const speakerCfg = NPCS[rescuedPrimaryNpc] || NPCS.npc_scout;
+          const giftHeroId = isH1 ? 'needle' : isH2 ? 'pea' : null;
+          const giftHero = giftHeroId ? HEROES[giftHeroId] : null;
+
+          return (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute inset-x-0 bottom-2.5 z-40 px-3 flex justify-center pointer-events-auto"
+            >
+              <div className="relative w-full max-w-[392px] rounded-[24px] bg-[#fff7e2] border-[3px] border-[#3b1e0a] shadow-[0_10px_28px_rgba(0,0,0,0.55)] p-3.5 text-[#3b1e0a]">
+                {/* Comic Bubble Tail */}
+                <div className="flex items-start gap-3">
+                  <div className="flex flex-col items-center shrink-0">
+                    <div className="w-16 h-16 rounded-2xl bg-[#fef0c7] border-[2.5px] border-[#3b1e0a] flex items-center justify-center shadow-inner">
+                      <NpcAvatar npcId={rescuedPrimaryNpc} size={52} />
+                    </div>
+                    <span className="mt-1 px-2 py-0.5 rounded-full bg-[#3b1e0a] text-[#fde047] text-[10px] font-extrabold leading-none">
+                      {speakerCfg.name}
+                    </span>
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-200/80 border border-amber-700/25 text-[10px] font-extrabold text-amber-900 mb-1">
+                      <Sparkles className="w-3 h-3 text-amber-700" />
+                      <span>
+                        {isH1
+                          ? '劫后重逢 · 小镇守望'
+                          : isH2
+                            ? '老街回暖 · 新的援手'
+                            : '别气馁 · 工坊点火'}
+                      </span>
+                    </div>
+
+                    {isH1 && (
+                      <p className="text-[12px] font-bold leading-relaxed text-[#3b1e0a]">
+                        「恩人，总算活着回到镇口了！以后我就在哨塔和石道边帮您看着镇子——哪怕您出门清剿怪物或歇息时，我们获救的街坊也会默默守望、烧火攒补给，把攒下的金币、宝石、武器碎片与体力打包好等您来取！
+                        可前边镇里还有好几位老邻居被怪物抓着，您能继续去救救大家吗？临行前请收下我藏在塔楼里的第二枚<span className="text-sky-700 font-extrabold">「红线银针」</span>子弹！」
+                      </p>
+                    )}
+
+                    {isH2 && (
+                      <p className="text-[12px] font-bold leading-relaxed text-[#3b1e0a]">
+                        「风车街口又听见大家的笑声啦！多亏您一路杀穿林道，我们刚凑回来的伙伴已经在镇上生火铺摊子、替战车打磨补给了。
+                        听逃出来的猎户说，前面关卡的领主披了厚甲，把另一位村民困在法阵里！这枚压箱底的第三种<span className="text-emerald-700 font-extrabold">「连发豌豆炮」</span>请您带上，快去迎战第 3 关吧！」
+                      </p>
+                    )}
+
+                    {!isH1 && !isH2 && (
+                      <p className="text-[12px] font-bold leading-relaxed text-[#3b1e0a]">
+                        「快扶住！刚才第 3 关那头领主的硬甲太邪门，差点把战车撞散……但千万别放弃！
+                        您护住镇子的恩情我们都记在心里——刚才我和街坊们连夜把镇东的<span className="text-amber-700 font-extrabold">「武器强化与上阵台」</span>修通了，还从废墟里翻出了够升级这三种子弹的全部碎片和金币，快跟我去把子弹强化起来再杀回去救人！」
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Gift Showcase Strip */}
+                {giftHero ? (
+                  <div className="mt-2.5 flex items-center gap-2.5 px-2.5 py-2 rounded-2xl bg-[#fde68a]/55 border-2 border-[#b45309]/40">
+                    <div className="w-11 h-11 rounded-xl bg-slate-900 border-2 border-[#3b1e0a] flex items-center justify-center shrink-0">
+                      <HeroAvatar heroId={giftHero.id} size={34} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[11px] font-extrabold text-[#78350f]">
+                        获赠新子弹：{giftHero.name}（自动上阵）
+                      </div>
+                      <div className="text-[10px] font-bold text-[#92400e] truncate">
+                        {giftHero.attackSummary}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-2xl bg-[#fde68a]/55 border-2 border-[#b45309]/40">
+                    <div className="flex items-center gap-1.5">
+                      {(['bullet', 'needle', 'pea'] as const).map((hid) => (
+                        <div
+                          key={hid}
+                          className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-slate-900 border border-[#3b1e0a]"
+                        >
+                          <HeroAvatar heroId={hid} size={20} />
+                          <span className="text-[10px] font-extrabold text-amber-200">碎片足额</span>
+                        </div>
+                      ))}
+                    </div>
+                    <span className="text-[10px] font-extrabold text-[#78350f] shrink-0">
+                      解锁「上阵强化」
+                    </span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playChestUnlock();
+                    onTutorialHomelandAction(
+                      isH1
+                        ? 'HOMELAND_1'
+                        : isH2
+                          ? 'HOMELAND_2'
+                          : 'HOMELAND_3_ENCOURAGE'
+                    );
+                  }}
+                  className="mt-3 w-full py-2.5 rounded-2xl bg-gradient-to-b from-[#4ade80] via-[#22c55e] to-[#15803d] hover:brightness-105 border-[2.5px] border-[#3b1e0a] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-white font-display font-extrabold text-sm text-stroke-dark transition"
+                >
+                  {isH1
+                    ? '收下「红线银针」· 前往第 2 关'
+                    : isH2
+                      ? '收下「连发豌豆炮」· 迎战第 3 关'
+                      : '打开「上阵强化」升级子弹'}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
     </div>
   );
 };

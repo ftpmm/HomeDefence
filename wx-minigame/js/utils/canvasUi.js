@@ -32,9 +32,11 @@ function makeHitRegistry() {
       state.maxX = maxX;
       state.minY = minY;
       state.maxY = maxY;
-      state.x = Math.max(minX, Math.min(maxX, state.x || 0));
-      state.y = Math.max(minY, Math.min(maxY, state.y || 0));
-      this.pans.push({ x, y, w, h, state });
+      const curX = Number.isFinite(state.x) ? state.x : 0;
+      const curY = Number.isFinite(state.y) ? state.y : 0;
+      state.x = Math.max(minX, Math.min(maxX, curX));
+      state.y = Math.max(minY, Math.min(maxY, curY));
+      this.pans.push({ x, y, w, h, state, minX, maxX, minY, maxY });
     },
     hitTest(px, py) {
       for (let i = this.items.length - 1; i >= 0; i--) {
@@ -1186,6 +1188,73 @@ function wrapLines(ctx, text, maxWidth) {
   return lines;
 }
 
+function getLobbyModalBounds(W, H, lobby) {
+  const b = (lobby && lobby._layoutBounds) || null;
+  const minTop = b ? b.modalMinTop : 74;
+  const maxBot = b ? b.modalMaxBot : H - 78;
+  const availH = Math.max(200, maxBot - minTop);
+  return { minTop, maxBot, availH };
+}
+
+function computeModalBox(W, H, desiredW, desiredH, opts) {
+  const o = opts || {};
+  const minMarginX = typeof o.minMarginX === 'number' ? o.minMarginX : 13;
+  const minTop = typeof o.minTop === 'number' ? o.minTop : 12;
+  const maxBot = typeof o.maxBot === 'number' ? o.maxBot : H - 12;
+  const mw = Math.min(desiredW, Math.max(200, W - minMarginX * 2));
+  const availH = Math.max(180, maxBot - minTop);
+  const mh = Math.min(availH, desiredH);
+  const mx = Math.round((W - mw) / 2);
+  const my = Math.round(minTop + Math.max(0, (availH - mh) / 2));
+  return { mx, my, mw, mh, minTop, maxBot, availH };
+}
+
+function drawTutorialGuideArrow(ctx, cx, tipY, label, animTime, opts = {}) {
+  const maxW = opts.maxW || 420;
+  const bounce = Math.sin((animTime || 0) * 6.5) * 4.5;
+  const ay = tipY + bounce;
+
+  ctx.save();
+  // Downward golden arrow pointer
+  ctx.fillStyle = '#fbbf24';
+  ctx.strokeStyle = '#0b0d14';
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, ay);
+  ctx.lineTo(cx - 10, ay - 11);
+  ctx.lineTo(cx - 4, ay - 11);
+  ctx.lineTo(cx - 4, ay - 20);
+  ctx.lineTo(cx + 4, ay - 20);
+  ctx.lineTo(cx + 4, ay - 11);
+  ctx.lineTo(cx + 10, ay - 11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  if (label) {
+    ctx.font = `900 11px ${FONT_STACK}`;
+    const pillW = Math.min(maxW - 16, Math.max(76, ctx.measureText(label).width + 20));
+    const pillH = 24;
+    const pillX = Math.max(8, Math.min(maxW - pillW - 8, Math.round(cx - pillW / 2)));
+    const pillY = Math.max(4, ay - 20 - pillH - 4);
+
+    ctx.fillStyle = opts.bgColor || '#fde047';
+    ctx.strokeStyle = '#0b0d14';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = opts.textColor || '#0b0d14';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, pillX + pillW / 2, pillY + pillH / 2 + 0.5, pillW - 10);
+  }
+  ctx.restore();
+}
+
 module.exports = {
   FONT_STACK,
   FONT_NUM,
@@ -1204,5 +1273,7 @@ module.exports = {
   drawPlusBadge,
   drawVectorIcon,
   wrapLines,
+  getLobbyModalBounds,
+  computeModalBox,
+  drawTutorialGuideArrow,
 };
-

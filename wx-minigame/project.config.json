@@ -5,6 +5,58 @@
       {
         "type": "file",
         "value": "README.md"
+      },
+      {
+        "type": "folder",
+        "value": "assets/audio"
+      },
+      {
+        "type": "folder",
+        "value": "assets/heroes"
+      },
+      {
+        "type": "folder",
+        "value": "assets/icons"
+      },
+      {
+        "type": "folder",
+        "value": "assets/shop"
+      },
+      {
+        "type": "folder",
+        "value": "assets/sprites"
+      },
+      {
+        "type": "file",
+        "value": "assets/textures/homeland_village_map.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/textures/loading_forest_bee.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/textures/map_forest.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/textures/map_ocean.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/textures/map_desert.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/textures/map_forest_dark.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/textures/map_ocean_abyss.jpg"
+      },
+      {
+        "type": "file",
+        "value": "assets/textures/map_desert_tomb.jpg"
       }
     ]
   },

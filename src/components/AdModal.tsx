@@ -30,8 +30,8 @@ export const AdModal: React.FC<AdModalProps> = ({ title, rewardText, onClaim, on
   };
 
   return (
-    <div className="absolute inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-5">
-      <div className="w-full max-w-xs rounded-2xl bg-slate-900 border-2 border-cyan-400 p-4 text-white shadow-2xl space-y-3">
+    <div className="absolute inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4">
+      <div className="w-full max-w-xs max-h-full overflow-y-auto rounded-2xl bg-slate-900 border-2 border-cyan-400 p-4 text-white shadow-2xl space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-cyan-300">{title}</span>
           <button

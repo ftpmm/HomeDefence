@@ -23,6 +23,12 @@ import npcSheetWitch4 from '../assets/images/npc_sheet_witch_4_1796397891249.jpg
 import bossWarningArt from '../assets/images/boss_warning_art_1796396621870.jpg';
 import rescueCageSprite from '../assets/images/rescue_cage_q_1796396622195.jpg';
 import splashKeyArt from '../assets/images/splash_key_art_clean_1796377396483.jpg';
+import comicIntroP1 from '../assets/images/comic_intro_p1_1796477597505.jpg';
+import comicIntroP2 from '../assets/images/comic_intro_p2_1796477597577.jpg';
+import comicIntroP3 from '../assets/images/comic_intro_p3_1796477599277.jpg';
+import comicRescueP1 from '../assets/images/comic_rescue_p1_1796477599714.jpg';
+import comicRescueP2 from '../assets/images/comic_rescue_p2_1796477599589.jpg';
+import comicRescueP3 from '../assets/images/comic_rescue_p3_1796477601442.jpg';
 import {
   CampLandmarkConfig,
   CampStationConfig,
@@ -38,6 +44,8 @@ import {
   NpcRarity,
   PlayerSaveData,
   StageConfig,
+  TutorialStep,
+  TutorialUiFlags,
 } from '../types/game';
 
 const chariotBattleVehicle = '';
@@ -72,6 +80,89 @@ export const GAME_IMAGES = {
   rescueCageSprite,
   bossWarningArt,
   campWorldMap,
+  comicIntroP1,
+  comicIntroP2,
+  comicIntroP3,
+  comicRescueP1,
+  comicRescueP2,
+  comicRescueP3,
+};
+
+export interface ComicPanelItem {
+  id: string;
+  image: string;
+  speaker?: string;
+  bubble?: string;
+  caption: string;
+}
+
+export interface ComicStoryConfig {
+  id: 'intro' | 'rescue';
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  panels: ComicPanelItem[];
+}
+
+export const COMIC_STORIES: Record<'intro' | 'rescue', ComicStoryConfig> = {
+  intro: {
+    id: 'intro',
+    title: '序章 · 小镇危机',
+    subtitle: '三格故事漫画（第 1 篇）',
+    ctaLabel: '挺身而出 · 进入第 1 关',
+    panels: [
+      {
+        id: 'intro-1',
+        image: comicIntroP1,
+        speaker: '镇上村民',
+        bubble: '救命啊！森林怪物闯进镇里把乡亲们都抓走了！',
+        caption: '暮色降临时，成群的森林怪物突袭了宁静的小镇，将惊慌失措的村民锁进囚笼拖进深林……',
+      },
+      {
+        id: 'intro-2',
+        image: comicIntroP2,
+        speaker: '焦急的乡亲',
+        bubble: '勇士请停步！大家全被掠去密林了，求求你救救他们！',
+        caption: '恰巧路过镇口石门的主角听完村民泣诉，看着摇摇欲坠的镇门，握紧了手中炮台。',
+      },
+      {
+        id: 'intro-3',
+        image: comicIntroP3,
+        speaker: '主角',
+        bubble: '别担心，守住小镇、救回大家就交给我吧！',
+        caption: '晨光微露，主角驾驶战车装填好连发铜弹，迎着林间风声毅然踏上营救第 1 关！',
+      },
+    ],
+  },
+  rescue: {
+    id: 'rescue',
+    title: '归乡 · 重建之始',
+    subtitle: '三格故事漫画（第 2 篇）',
+    ctaLabel: '护送回村 · 前往家园小镇',
+    panels: [
+      {
+        id: 'rescue-1',
+        image: comicRescueP1,
+        speaker: '阿木',
+        bubble: '哇！魔法锁链碎掉了！谢谢你打败大蜜蜂救了我！',
+        caption: '随着蜂王晕头转向地坠落林间，笼罩木笼的紫色封印轰然碎裂，林间斥候「阿木」重获自由！',
+      },
+      {
+        id: 'rescue-2',
+        image: comicRescueP2,
+        speaker: '阿木',
+        bubble: '铁匠炉的火光还亮着！真是太好了，我们终于回到小镇啦！',
+        caption: '一路有说有笑穿过石门，温暖热闹的家园广场重新映入眼帘，飘散的花瓣像是在欢迎英雄凯旋。',
+      },
+      {
+        id: 'rescue-3',
+        image: comicRescueP3,
+        speaker: '阿木',
+        bubble: '以后小镇的后勤侦察包在我身上！来，这份镇里留下的宝贝请收好！',
+        caption: '回到小镇广场后，阿木兴冲冲地取出路线图和一束闪亮的银针，准备和主角一起重建家园……',
+      },
+    ],
+  },
 };
 
 export const NPC_AVATAR_SHEETS: Record<NpcId, NpcAvatarSpec> = {
@@ -118,7 +209,8 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '向前方目标点投掷旋转金箍棒，到达目标位置后悬停旋转，对圆形范围内所有敌人间隔造成持续伤害，随后消失。',
     attackSummary: '飞出悬停旋转 · 范围持续伤害',
     upgradeSummary: '升级扩大旋转半径、持续时间与伤害',
-    unlockNote: '初始解锁',
+    unlockNote: '通关第3关后开放',
+    unlockStage: 3,
     weaponName: '如意金箍棒',
     baseDamage: 24,
     fireIntervalMs: 1350,
@@ -136,7 +228,8 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '牵引红线发射高速银针，自带多目标直线穿透，等级提升可增加穿透目标数量与飞针数量。',
     attackSummary: '高速直线穿刺 · 穿透多名敌人',
     upgradeSummary: '升级增加飞针数量、穿透上限与伤害',
-    unlockNote: '初始解锁',
+    unlockNote: '第1关营救阿木获赠',
+    unlockStage: 1,
     weaponName: '红线银针',
     baseDamage: 22,
     fireIntervalMs: 280,
@@ -154,7 +247,8 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '向前方照亮一片扇形光束区域，对处于扇形照射范围内的所有敌人造成高频率范围光束伤害。',
     attackSummary: '扇形光束照射 · 范围内群体伤害',
     upgradeSummary: '升级扩大照射扇形角度、射程与伤害',
-    unlockNote: '初始解锁',
+    unlockNote: '通关第3关后开放',
+    unlockStage: 3,
     weaponName: '强光射线',
     baseDamage: 26,
     fireIntervalMs: 480,
@@ -172,8 +266,8 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '向前抛掷粘稠便便团，命中敌人后溅开一滩恶臭沼泽，持续减速并腐蚀踩中其中的敌军。',
     attackSummary: '抛掷爆裂 · 生成臭雾减速毒区',
     upgradeSummary: '升级扩大臭雾范围并提高持续伤害',
-    unlockNote: '通关第2关解锁',
-    unlockStage: 2,
+    unlockNote: '通关第4关解锁',
+    unlockStage: 4,
     weaponName: '臭臭炸弹',
     baseDamage: 24,
     fireIntervalMs: 740,
@@ -191,8 +285,8 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '放出跃动前进的小火人精灵，撞击敌人后引发火焰溅射并附带持续燃烧掉血效果。',
     attackSummary: '火焰弹冲撞 · 点燃目标持续灼烧',
     upgradeSummary: '升级增加小火人数量与每秒灼烧伤害',
-    unlockNote: '通关第3关解锁',
-    unlockStage: 3,
+    unlockNote: '通关第4关解锁',
+    unlockStage: 4,
     weaponName: '炽焰小火人',
     baseDamage: 30,
     fireIntervalMs: 520,
@@ -210,8 +304,8 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '连珠发射饱满翠绿豌豆弹，射速轻快稳定，升级后可一次打出多颗连发豌豆压制前排。',
     attackSummary: '多发连续速射 · 稳定单体输出',
     upgradeSummary: '升级增加每次连发豌豆数与伤害',
-    unlockNote: '通关第4关解锁',
-    unlockStage: 4,
+    unlockNote: '第2关营救小艾获赠',
+    unlockStage: 2,
     weaponName: '连发豌豆炮',
     baseDamage: 20,
     fireIntervalMs: 360,
@@ -870,8 +964,8 @@ export const MAPS: MapConfig[] = [
 ];
 
 // Build balanced 30 stages (6 maps * 5 stages)
-// Stages 1-4 of each map = Mini-Boss (smooth & approachable)
-// Stage 5 of each map = Major Boss (big difficulty spike + big rewards)
+// Early Stages 1-3 are carefully tuned for the new-player story tutorial progression:
+// Stage 1: easy win with Lv.1 bullet alone; Stage 2: bullet + needle; Stage 3: rematch with upgraded 3-bullet squad.
 export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
   [1, 2, 3, 4, 5].map((stageInMap) => {
     const globalStage = (map.id - 1) * 5 + stageInMap;
@@ -883,12 +977,37 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
     const bossSpike = isMajorBoss ? 2.35 : 1.0;
     const bossTierScale = isMajorBoss ? 15 : 10;
 
-    const mobHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.45 : 1.2)).toFixed(2));
-    const mobSpeedMult = Number((Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03)).toFixed(2));
-    const crateHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.35 : 1.15)).toFixed(2));
-    const bossHp = Math.round(
+    let mobHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.45 : 1.2)).toFixed(2));
+    let mobSpeedMult = Number((Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03)).toFixed(2));
+    let crateHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.35 : 1.15)).toFixed(2));
+    let bossHp = Math.round(
       11500 * mapBase * (0.95 + stageInMap * 0.18) * earlyEase * bossSpike * bossTierScale * (2 / 3)
     );
+    let durationSec = isMajorBoss ? 68 : 48 + stageInMap * 4;
+
+    if (globalStage === 1) {
+      mobHpMult = 0.42;
+      mobSpeedMult = 0.85;
+      crateHpMult = 0.42;
+      bossHp = 2400;
+      durationSec = 28;
+    } else if (globalStage === 2) {
+      mobHpMult = 0.62;
+      mobSpeedMult = 0.9;
+      crateHpMult = 0.58;
+      bossHp = 5600;
+      durationSec = 34;
+    } else if (globalStage === 3) {
+      mobHpMult = 0.82;
+      mobSpeedMult = 0.95;
+      crateHpMult = 0.78;
+      bossHp = 9800;
+      durationSec = 40;
+    } else if (globalStage === 4) {
+      mobHpMult = 1.08;
+      crateHpMult = 1.02;
+      bossHp = 28000;
+    }
 
     return {
       globalStage,
@@ -896,7 +1015,7 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
       stageInMap,
       isMajorBoss,
       bossName: isMajorBoss ? map.majorBossName : `${map.miniBossName} (${map.id}-${stageInMap})`,
-      durationSec: isMajorBoss ? 68 : 48 + stageInMap * 4,
+      durationSec,
       mobHpMult,
       mobSpeedMult,
       crateHpMult,
@@ -1047,18 +1166,10 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   claimedMapMilestones: {},
   heroLevels: {
     bullet: 1,
-    wukong: 1,
-    needle: 1,
-    flashlight: 1,
   },
-  weaponShards: {
-    bullet: 6,
-    wukong: 5,
-    needle: 2,
-    flashlight: 1,
-  },
-  unlockedHeroes: ['bullet', 'wukong', 'needle', 'flashlight'],
-  equippedSlots: ['bullet', 'wukong', 'needle', 'flashlight'],
+  weaponShards: {},
+  unlockedHeroes: ['bullet'],
+  equippedSlots: ['bullet'],
   unlockedNpcs: [],
   npcLevels: {},
   npcShards: {},
@@ -1078,7 +1189,44 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   shopLevel: 1,
   shopExp: 0,
   firstRechargeClaimed: {},
+  tutorialStep: 'INTRO_COMIC',
+  tutorialUpgradedInForce: false,
 };
+
+export function getTutorialUiFlags(step?: TutorialStep): TutorialUiFlags {
+  const s: TutorialStep = step || 'DONE';
+  const isTutorial = s !== 'DONE';
+  const showShopTab = s === 'DONE';
+  const showUpgradeTab =
+    s === 'FORCE_UPGRADE' || s === 'STAGE_3_REMATCH' || s === 'DONE';
+  const showIdleTab =
+    s === 'HOMELAND_1' ||
+    s === 'STAGE_2' ||
+    s === 'HOMELAND_2' ||
+    s === 'STAGE_3_LOSS' ||
+    s === 'HOMELAND_3_ENCOURAGE' ||
+    s === 'FORCE_UPGRADE' ||
+    s === 'STAGE_3_REMATCH' ||
+    s === 'DONE';
+  const showBattleTab = s !== 'INTRO_COMIC' && s !== 'POST_1_RESCUE_COMIC';
+
+  return {
+    isTutorial,
+    showBottomNav: showIdleTab || showUpgradeTab || showShopTab,
+    showShopTab,
+    showUpgradeTab,
+    showBattleTab,
+    showIdleTab,
+    showSideRails: s === 'DONE',
+    showChapterInfoBtn: s === 'DONE',
+    showMapSwitcher: s === 'DONE',
+    showStageSelector: s === 'DONE',
+    showMilestoneBar: s === 'DONE',
+    showTopResourceAddBtns: s === 'DONE',
+    showBattleStatsBtn: s !== 'STAGE_1' && s !== 'INTRO_COMIC',
+    allowDungeonTab: s === 'DONE',
+  };
+}
 
 export const CHECK_IN_REWARDS = [
   { day: 1, label: '金币 x150', type: 'coins' as const, amount: 150 },

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BattleArena } from './components/BattleArena';
+import { ComicStoryModal } from './components/ComicStoryModal';
 import { LoadingScreen } from './components/LoadingScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { SplashScreen } from './components/SplashScreen';
@@ -47,6 +48,15 @@ function normalizeEquippedSlots(slots: HeroId[], unlockedHeroes: HeroId[]): Hero
 }
 
 function applyShardUnlocks(save: PlayerSaveData): PlayerSaveData {
+  // During the story tutorial, weapon unlocks are strictly scripted (bullet -> needle -> pea).
+  if (save.tutorialStep && save.tutorialStep !== 'DONE') {
+    const normalizedSlots = normalizeEquippedSlots(save.equippedSlots, save.unlockedHeroes);
+    const slotsChanged =
+      normalizedSlots.length !== save.equippedSlots.length ||
+      normalizedSlots.some((id, idx) => save.equippedSlots[idx] !== id);
+    return slotsChanged ? { ...save, equippedSlots: normalizedSlots } : save;
+  }
+
   const unlockReq = getWeaponShardsRequired(1);
   let changed = false;
   const unlockedHeroes = [...save.unlockedHeroes];
@@ -186,10 +196,19 @@ function loadSaveData(): PlayerSaveData {
         ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday))
         : 0;
 
+    const migratedTutorialStep =
+      parsed.tutorialStep ||
+      ((Array.isArray(parsed.clearedStages) && parsed.clearedStages.length > 0) ||
+      unlockedHeroes.length > 1
+        ? 'DONE'
+        : 'INTRO_COMIC');
+
     return applyTimedStaminaRegen(
       applyShardUnlocks({
         ...DEFAULT_SAVE,
         ...parsed,
+        tutorialStep: migratedTutorialStep,
+        tutorialUpgradedInForce: Boolean(parsed.tutorialUpgradedInForce),
         heroLevels,
         weaponShards,
         unlockedHeroes,
@@ -222,7 +241,10 @@ function loadSaveData(): PlayerSaveData {
 
 export default function App() {
   const [screen, setScreen] = useState<ScreenState>('SPLASH');
-  const [loadingTarget, setLoadingTarget] = useState<'LOBBY' | 'BATTLE'>('LOBBY');
+  const [loadingTarget, setLoadingTarget] = useState<'LOBBY' | 'BATTLE' | 'COMIC'>('LOBBY');
+  const [lobbyForcedTab, setLobbyForcedTab] = useState<'BATTLE' | 'IDLE' | 'UPGRADE' | undefined>(
+    undefined
+  );
   const [battleMode, setBattleMode] = useState<'normal' | 'dungeon'>('normal');
   const [save, setSave] = useState<PlayerSaveData>(loadSaveData);
 
@@ -286,9 +308,28 @@ export default function App() {
   );
 
   const handleSplashContinue = useCallback(() => {
+    if (save.tutorialStep === 'INTRO_COMIC') {
+      setScreen('COMIC');
+      return;
+    }
+    if (save.tutorialStep === 'POST_1_RESCUE_COMIC') {
+      setScreen('COMIC');
+      return;
+    }
+    if (
+      save.tutorialStep === 'HOMELAND_1' ||
+      save.tutorialStep === 'HOMELAND_2' ||
+      save.tutorialStep === 'HOMELAND_3_ENCOURAGE'
+    ) {
+      setLobbyForcedTab('IDLE');
+    } else if (save.tutorialStep === 'FORCE_UPGRADE') {
+      setLobbyForcedTab('UPGRADE');
+    } else {
+      setLobbyForcedTab(undefined);
+    }
     setLoadingTarget('LOBBY');
     setScreen('LOADING');
-  }, []);
+  }, [save.tutorialStep]);
 
   const handleLoadingComplete = useCallback(() => {
     setScreen(loadingTarget);
@@ -299,6 +340,45 @@ export default function App() {
     setLoadingTarget('BATTLE');
     setScreen('LOADING');
   }, []);
+
+  const handleLaunchTutorialStage = useCallback((stageNum: number) => {
+    const clampedStage = Math.min(30, Math.max(1, stageNum));
+    setSave((prev) => ({
+      ...prev,
+      selectedStage: clampedStage,
+      maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage),
+      stamina: prev.stamina >= BATTLE_STAMINA_COST ? prev.stamina - BATTLE_STAMINA_COST : prev.stamina,
+    }));
+    setBattleMode('normal');
+    setLoadingTarget('BATTLE');
+    setScreen('LOADING');
+  }, []);
+
+  const handleComicComplete = useCallback(() => {
+    if (save.tutorialStep === 'POST_1_RESCUE_COMIC') {
+      setSave((prev) => ({
+        ...prev,
+        tutorialStep: 'HOMELAND_1',
+      }));
+      setLobbyForcedTab('IDLE');
+      setScreen('LOBBY');
+      return;
+    }
+    // INTRO_COMIC -> launch Stage 1 directly with only starter bullet
+    setSave((prev) => ({
+      ...prev,
+      tutorialStep: 'STAGE_1',
+      selectedStage: 1,
+      maxUnlockedStage: Math.max(1, prev.maxUnlockedStage),
+      unlockedHeroes: ['bullet'],
+      equippedSlots: ['bullet'],
+      heroLevels: { ...prev.heroLevels, bullet: prev.heroLevels.bullet || 1 },
+      stamina: Math.max(BATTLE_STAMINA_COST, prev.stamina) - BATTLE_STAMINA_COST,
+    }));
+    setBattleMode('normal');
+    setLoadingTarget('BATTLE');
+    setScreen('LOADING');
+  }, [save.tutorialStep]);
 
   const handleNextStage = useCallback((nextStageNum: number) => {
     const clampedStage = Math.min(30, Math.max(1, nextStageNum));
@@ -375,6 +455,22 @@ export default function App() {
           });
         }
 
+        let nextTutorialStep = prev.tutorialStep || 'DONE';
+        if (nextTutorialStep === 'STAGE_1' && result.victory && result.globalStage === 1) {
+          nextTutorialStep = 'POST_1_RESCUE_COMIC';
+        } else if (nextTutorialStep === 'STAGE_2' && result.victory && result.globalStage === 2) {
+          nextTutorialStep = 'HOMELAND_2';
+        } else if (nextTutorialStep === 'STAGE_3_LOSS' && !result.victory && result.globalStage === 3) {
+          nextTutorialStep = 'HOMELAND_3_ENCOURAGE';
+        } else if (nextTutorialStep === 'STAGE_3_REMATCH' && result.victory && result.globalStage === 3) {
+          nextTutorialStep = 'DONE';
+        }
+
+        const tutorialSelectedStage =
+          nextTutorialStep === 'HOMELAND_3_ENCOURAGE'
+            ? 3
+            : nextSelected;
+
         return applyTimedStaminaRegen(
           applyShardUnlocks({
             ...prev,
@@ -383,19 +479,38 @@ export default function App() {
             totalKills: prev.totalKills + result.kills,
             clearedStages: cleared,
             maxUnlockedStage: nextUnlock,
-            selectedStage: nextSelected,
+            selectedStage: tutorialSelectedStage,
             weaponShards: nextShards,
             unlockedNpcs: nextUnlockedNpcs,
             npcLevels: nextNpcLevels,
             npcShards: nextNpcShards,
             idleAssignedNpcs: nextAssignedNpcs.slice(0, MAX_IDLE_SLOTS),
             idleLastClaimAt: prev.idleLastClaimAt > 0 ? prev.idleLastClaimAt : Date.now(),
+            tutorialStep: nextTutorialStep,
           })
         );
       });
     },
     [battleMode]
   );
+
+  const handleExitBattleToLobby = useCallback(() => {
+    if (save.tutorialStep === 'POST_1_RESCUE_COMIC') {
+      setScreen('COMIC');
+      return;
+    }
+    if (
+      save.tutorialStep === 'HOMELAND_1' ||
+      save.tutorialStep === 'HOMELAND_2' ||
+      save.tutorialStep === 'HOMELAND_3_ENCOURAGE'
+    ) {
+      setLobbyForcedTab('IDLE');
+      setScreen('LOBBY');
+      return;
+    }
+    setLobbyForcedTab('BATTLE');
+    setScreen('LOBBY');
+  }, [save.tutorialStep]);
 
   return (
     <div className="min-h-screen w-full bg-slate-950 flex flex-col lg:flex-row items-center justify-center gap-8 md:p-4 overflow-hidden">
@@ -504,11 +619,20 @@ export default function App() {
           );
         })()}
 
+        {screen === 'COMIC' && (
+          <ComicStoryModal
+            storyId={save.tutorialStep === 'POST_1_RESCUE_COMIC' ? 'rescue' : 'intro'}
+            onComplete={handleComicComplete}
+          />
+        )}
+
         {screen === 'LOBBY' && (
           <LobbyScreen
             save={save}
+            forcedTab={lobbyForcedTab}
             onUpdateSave={handleUpdateSave}
             onStartBattle={handleStartBattle}
+            onLaunchTutorialStage={handleLaunchTutorialStage}
           />
         )}
 
@@ -518,7 +642,7 @@ export default function App() {
             mode={battleMode}
             onFinish={handleBattleFinish}
             onNextStage={handleNextStage}
-            onExitToLobby={() => setScreen('LOBBY')}
+            onExitToLobby={handleExitBattleToLobby}
           />
         )}
       </div>

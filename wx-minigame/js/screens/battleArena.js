@@ -99,7 +99,14 @@ class BattleArena {
     const curSave = this.save;
     const rawStart = curSave.equippedSlots[0];
     const startHero = rawStart && HEROES[rawStart] && HEROES[rawStart].canStarter ? rawStart : 'bullet';
-    const duration = this.mode === 'dungeon' ? 48 : this.stage.durationSec;
+    const isStage1Tutorial =
+      this.stage.globalStage === 1 &&
+      (curSave.tutorialStep === 'STAGE_1' || curSave.tutorialStep === 'INTRO_COMIC');
+    const isStage3LossTutorial =
+      this.mode === 'normal' &&
+      this.stage.globalStage === 3 &&
+      curSave.tutorialStep === 'STAGE_3_LOSS';
+    const duration = this.mode === 'dungeon' ? 48 : isStage3LossTutorial ? 13 : this.stage.durationSec;
 
     const initialModifiers = {
       damageMult: 1,
@@ -158,6 +165,7 @@ class BattleArena {
       spawnedRescueNpcs: [],
       rescuedNpcs: [],
       npcShardDrops: {},
+      bossVillager: null,
       paused: false,
       ended: false,
       endingAnim: null,
@@ -192,7 +200,9 @@ class BattleArena {
       }
     }
 
-    const recruitCandidate = curSave.equippedSlots.find((id) => id !== startHero) || 'wukong';
+    const recruitCandidate = !isStage1Tutorial
+      ? curSave.equippedSlots.find((id) => id !== startHero) || null
+      : null;
 
     s.crates.push({
       id: s.nextId++,
@@ -210,22 +220,40 @@ class BattleArena {
       badgeLabel: '弹道+1',
     });
 
-    s.crates.push({
-      id: s.nextId++,
-      lane: 1,
-      x: RIGHT_LANE_CENTER,
-      y: 145,
-      w: 72,
-      h: 48,
-      hp: Math.round(280 * this.stage.crateHpMult),
-      maxHp: Math.round(280 * this.stage.crateHpMult),
-      speed: 24,
-      hitFlash: 0,
-      isGolden: true,
-      rewardHero: recruitCandidate,
-      rewardType: 'hero',
-      badgeLabel: (HEROES[recruitCandidate] && HEROES[recruitCandidate].name) || recruitCandidate,
-    });
+    if (recruitCandidate) {
+      s.crates.push({
+        id: s.nextId++,
+        lane: 1,
+        x: RIGHT_LANE_CENTER,
+        y: 145,
+        w: 72,
+        h: 48,
+        hp: Math.round(280 * this.stage.crateHpMult),
+        maxHp: Math.round(280 * this.stage.crateHpMult),
+        speed: 24,
+        hitFlash: 0,
+        isGolden: true,
+        rewardHero: recruitCandidate,
+        rewardType: 'hero',
+        badgeLabel: (HEROES[recruitCandidate] && HEROES[recruitCandidate].name) || recruitCandidate,
+      });
+    } else {
+      s.crates.push({
+        id: s.nextId++,
+        lane: 1,
+        x: RIGHT_LANE_CENTER,
+        y: 145,
+        w: 68,
+        h: 46,
+        hp: Math.round(170 * this.stage.crateHpMult),
+        maxHp: Math.round(170 * this.stage.crateHpMult),
+        speed: 24,
+        hitFlash: 0,
+        isGolden: false,
+        rewardType: 'damage',
+        badgeLabel: '火力+12%',
+      });
+    }
 
     this.sim = s;
     this.simNowMs = 0;
@@ -659,6 +687,60 @@ class BattleArena {
         }
       }
 
+      // Shatter Boss purple seal & free trapped villager once Boss finishes bursting
+      if (t >= 2.95 && s.bossVillager && s.bossVillager.phase !== 'rescued') {
+        const bv = s.bossVillager;
+        bv.phase = 'rescued';
+        bv.shatterProgress = 0;
+        soundFX.playChestUnlock();
+        this._spawnParticles(s, bv.x, bv.y, '#4ade80', 24);
+        this._spawnParticles(s, bv.x, bv.y, '#c084fc', 16);
+        anim.shockwaves.push({
+          x: bv.x,
+          y: bv.y,
+          radius: 10,
+          maxRadius: 96,
+          life: 0.45,
+          maxLife: 0.45,
+          color: '#4ade80',
+          lineWidth: 4.5,
+        });
+        if (!bv.rescueGranted) {
+          bv.rescueGranted = true;
+          const npcId = bv.npcId;
+          const npcCfg = NPCS[npcId];
+          const alreadyOwned =
+            (this.save.unlockedNpcs || []).includes(npcId) ||
+            s.rescuedNpcs.includes(npcId);
+          if (!alreadyOwned) {
+            s.rescuedNpcs.push(npcId);
+            s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + 100);
+            this._addFloatingText(
+              s,
+              bv.x,
+              bv.y - 38,
+              `成功营救 ${(npcCfg && npcCfg.name) || '村民'}！`,
+              '#4ade80',
+              1.3
+            );
+          } else {
+            const shardGain = this.stage.isMajorBoss ? 3 : 2;
+            s.npcShardDrops[npcId] = (s.npcShardDrops[npcId] || 0) + shardGain;
+            this._addFloatingText(
+              s,
+              bv.x,
+              bv.y - 38,
+              `${(npcCfg && npcCfg.name) || '村民'} 碎片 +${shardGain}！`,
+              '#38bdf8',
+              1.2
+            );
+          }
+        }
+      }
+      if (s.bossVillager && s.bossVillager.phase === 'rescued') {
+        s.bossVillager.shatterProgress = Math.min(1, s.bossVillager.shatterProgress + dt * 2.1);
+      }
+
       if (t >= anim.modalTriggerAt && !anim.resultShown) {
         anim.resultShown = true;
         this._finishBattle(s, true);
@@ -1041,11 +1123,31 @@ class BattleArena {
       activeMobsNow === 0
     ) {
       s.bossWarningShown = true;
-      s.bossSpawnAt = s.battleActiveSec + 2.4;
-      s.bossWarningUntil = s.battleActiveSec + 2.8;
+      s.bossSpawnAt = s.battleActiveSec + 2.8;
+      s.bossWarningUntil = s.battleActiveSec + 2.5;
       soundFX.playBossWarning();
       this.bossWarningActive = true;
       s.screenShake = Math.max(s.screenShake, 5);
+
+      if (this.mode === 'normal' && !s.bossVillager) {
+        const knownOwned = [
+          ...(this.save.unlockedNpcs || []),
+          ...s.rescuedNpcs,
+        ];
+        const pickedNpc = pickStageRescueNpc(this.stage.globalStage, knownOwned, []);
+        s.bossVillager = {
+          npcId: pickedNpc,
+          phase: 'running',
+          x: WORLD_W * 0.5,
+          y: -28,
+          targetX: ROAD_RIGHT - 48,
+          targetY: 118,
+          age: 0,
+          spellProgress: 0,
+          shatterProgress: 0,
+          rescueGranted: false,
+        };
+      }
     }
     if (s.bossWarningUntil > 0 && s.battleActiveSec >= s.bossWarningUntil) {
       s.bossWarningUntil = 0;
@@ -1084,8 +1186,25 @@ class BattleArena {
         stepDustTimer: 0.35,
         bossState: 'patrol',
       });
+      if (s.bossVillager) {
+        s.bossVillager.phase = 'casting';
+        s.bossVillager.spellProgress = 0;
+      }
     } else if (s.bossSpawned) {
       const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
+      if (
+        activeBoss &&
+        this.save.tutorialStep === 'STAGE_3_LOSS' &&
+        this.stage.globalStage === 3 &&
+        activeBoss.age >= 2.2 &&
+        !(s.bossVillager && s.bossVillager.scriptedLossTriggered)
+      ) {
+        if (s.bossVillager) s.bossVillager.scriptedLossTriggered = true;
+        this._addFloatingText(s, activeBoss.x, activeBoss.y - 36, '狂暴铁甲碾压！', '#ef4444', 1.35);
+        s.barricadeHp = 0;
+        this._startPlayerDeathAnimation(s);
+        return;
+      }
       const bossCanSummon = Boolean(activeBoss && (activeBoss.bossState || 'patrol') !== 'sieging');
       if (bossCanSummon) {
         s.bossSummonTimer -= dt;
@@ -1234,9 +1353,15 @@ class BattleArena {
             ? 4.4
             : 5.4;
         const center = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+        const isStage1Tutorial =
+          this.stage.globalStage === 1 &&
+          (this.save.tutorialStep === 'STAGE_1' || this.save.tutorialStep === 'INTRO_COMIC');
         const unequipped = this.save.equippedSlots.filter((id) => !s.squad.includes(id));
         const shouldDropHero =
-          s.squad.length < 4 && unequipped.length > 0 && Math.random() < 0.48;
+          !isStage1Tutorial &&
+          s.squad.length < 4 &&
+          unequipped.length > 0 &&
+          Math.random() < 0.48;
         const hp = Math.round(
           (shouldDropHero ? 360 + progress * 340 : 210 + progress * 240) *
             this.stage.crateHpMult
@@ -1277,44 +1402,23 @@ class BattleArena {
       }
     }
 
-    // Spawn NPC Rescue Cages in normal stages
-    if (this.mode === 'normal' && !s.bossSpawned && !s.bossWarningShown && s.elapsed < s.totalDuration) {
-      const maxRescueThisStage = this.stage.isMajorBoss || this.stage.globalStage >= 3 ? 2 : 1;
-      const triggerPct = s.rescueSpawnedCount === 0 ? 0.34 : 0.66;
-      if (s.rescueSpawnedCount < maxRescueThisStage && progress >= triggerPct) {
-        const lane = !isLaneTopBusy(0) ? 0 : !isLaneTopBusy(1) ? 1 : (Math.random() < 0.5 ? 0 : 1);
-        const center = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
-        const knownOwned = [
-          ...(this.save.unlockedNpcs || []),
-          ...s.rescuedNpcs,
-        ];
-        const pickedNpc = pickStageRescueNpc(
-          this.stage.globalStage,
-          knownOwned,
-          s.spawnedRescueNpcs
-        );
-        const npcCfg = NPCS[pickedNpc];
-        const isOwned = knownOwned.includes(pickedNpc);
-        const cageHp = Math.round((240 + progress * 240) * this.stage.crateHpMult);
-        s.rescueSpawnedCount += 1;
-        s.spawnedRescueNpcs.push(pickedNpc);
-        s.crates.push({
-          id: s.nextId++,
-          lane,
-          x: center,
-          y: -(s.topOverflow || 0) - 52,
-          w: 72,
-          h: 54,
-          hp: cageHp,
-          maxHp: cageHp,
-          speed: 24,
-          hitFlash: 0,
-          isGolden: false,
-          isRescueCage: true,
-          rescueNpcId: pickedNpc,
-          rewardType: 'npc_rescue',
-          badgeLabel: `${isOwned ? '碎片' : '解救'}·${(npcCfg && npcCfg.name) || 'NPC'}`,
-        });
+    // Advance Boss-phase villager abduction sequence (runs from top -> Boss casts seal -> trapped until Boss falls)
+    if (s.bossVillager) {
+      const bv = s.bossVillager;
+      bv.age += dt;
+      if (bv.phase === 'running') {
+        bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 2.6);
+        bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 2.8);
+      } else if (bv.phase === 'casting') {
+        bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 5);
+        bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 5);
+        bv.spellProgress = Math.min(1, bv.spellProgress + dt * 1.15);
+        if (bv.spellProgress >= 1) {
+          bv.phase = 'trapped';
+          soundFX.playBossWarning();
+          this._spawnParticles(s, bv.x, bv.y, '#c084fc', 16);
+          this._addFloatingText(s, bv.x, bv.y - 38, '法阵封印！击败首领营救', '#e9d5ff', 1.05);
+        }
       }
     }
 

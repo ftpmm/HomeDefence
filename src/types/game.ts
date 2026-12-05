@@ -1,6 +1,36 @@
-export type ScreenState = 'SPLASH' | 'LOADING' | 'LOBBY' | 'BATTLE';
+export type ScreenState = 'SPLASH' | 'LOADING' | 'COMIC' | 'LOBBY' | 'BATTLE';
 
 export type LobbyTab = 'SHOP' | 'UPGRADE' | 'BATTLE' | 'IDLE';
+
+export type TutorialStep =
+  | 'INTRO_COMIC'
+  | 'STAGE_1'
+  | 'POST_1_RESCUE_COMIC'
+  | 'HOMELAND_1'
+  | 'STAGE_2'
+  | 'HOMELAND_2'
+  | 'STAGE_3_LOSS'
+  | 'HOMELAND_3_ENCOURAGE'
+  | 'FORCE_UPGRADE'
+  | 'STAGE_3_REMATCH'
+  | 'DONE';
+
+export interface TutorialUiFlags {
+  isTutorial: boolean;
+  showBottomNav: boolean;
+  showShopTab: boolean;
+  showUpgradeTab: boolean;
+  showBattleTab: boolean;
+  showIdleTab: boolean;
+  showSideRails: boolean;
+  showChapterInfoBtn: boolean;
+  showMapSwitcher: boolean;
+  showStageSelector: boolean;
+  showMilestoneBar: boolean;
+  showTopResourceAddBtns: boolean;
+  showBattleStatsBtn: boolean;
+  allowDungeonTab: boolean;
+}
 
 export type CampStationId =
   | 'forge'
@@ -249,6 +279,8 @@ export interface PlayerSaveData {
   shopLevel: number;
   shopExp: number;
   firstRechargeClaimed: Record<string, boolean>;
+  tutorialStep: TutorialStep;
+  tutorialUpgradedInForce?: boolean;
 }
 
 export interface HeroDamageStat {

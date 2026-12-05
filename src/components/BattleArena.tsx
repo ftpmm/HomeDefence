@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BarChart3, Flame, Heart, Home, Pause, Play, RotateCcw } from 'lucide-react';
-import { GAME_IMAGES, HEROES, MAPS, NPCS, STAGES } from '../data/gameData';
+import {
+  GAME_IMAGES,
+  HEROES,
+  MAPS,
+  NPCS,
+  STAGES,
+  getTutorialUiFlags,
+} from '../data/gameData';
 import {
   BattleModifiers,
   HeroDamageStat,
@@ -331,6 +338,20 @@ interface EndingAnimState {
   vignetteAlpha: number;
 }
 
+interface BossVillagerState {
+  npcId: NpcId;
+  phase: 'running' | 'casting' | 'trapped' | 'rescued';
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  age: number;
+  spellProgress: number;
+  shatterProgress: number;
+  rescueGranted: boolean;
+  scriptedLossTriggered?: boolean;
+}
+
 const LOGICAL_W = 420;
 const LOGICAL_H = 780;
 const ROAD_LEFT = 46;
@@ -446,6 +467,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     paused: boolean;
     ended: boolean;
     endingAnim: EndingAnimState | null;
+    bossVillager: BossVillagerState | null;
   } | null>(null);
 
   const initSimulation = useCallback(() => {
@@ -453,7 +475,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const rawStart = curSave.equippedSlots[0];
     const startHero: HeroId =
       rawStart && HEROES[rawStart]?.canStarter ? rawStart : 'bullet';
-    const duration = mode === 'dungeon' ? 62 : stage.durationSec;
+    const isStage1Tutorial =
+      stage.globalStage === 1 &&
+      (curSave.tutorialStep === 'STAGE_1' || curSave.tutorialStep === 'INTRO_COMIC');
+    const isStage3LossTutorial =
+      stage.globalStage === 3 && curSave.tutorialStep === 'STAGE_3_LOSS';
+    const duration =
+      mode === 'dungeon' ? 62 : isStage3LossTutorial ? 13 : stage.durationSec;
 
     const initialModifiers: BattleModifiers = {
       damageMult: 1,
@@ -515,6 +543,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       paused: false,
       ended: false,
       endingAnim: null,
+      bossVillager: null,
     };
 
     const s = simRef.current;
@@ -548,9 +577,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     }
 
-    // Opening crates on right lane (all power-ups come from breaking crates!)
-    const recruitCandidate =
-      curSave.equippedSlots.find((id) => id !== startHero) || 'wukong';
+    // Opening crates on right lane: Stage 1 tutorial only drops basic buff crates (no extra weapon chests)
+    const recruitCandidate = curSave.equippedSlots.find((id) => id !== startHero);
 
     s.crates.push({
       id: s.nextId++,
@@ -568,22 +596,40 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       badgeLabel: '弹道+1',
     });
 
-    s.crates.push({
-      id: s.nextId++,
-      lane: 1,
-      x: rightCenter,
-      y: 145,
-      w: 72,
-      h: 48,
-      hp: Math.round(280 * stage.crateHpMult),
-      maxHp: Math.round(280 * stage.crateHpMult),
-      speed: 24,
-      hitFlash: 0,
-      isGolden: true,
-      rewardHero: recruitCandidate,
-      rewardType: 'hero',
-      badgeLabel: HEROES[recruitCandidate].name,
-    });
+    if (!isStage1Tutorial && recruitCandidate) {
+      s.crates.push({
+        id: s.nextId++,
+        lane: 1,
+        x: rightCenter,
+        y: 145,
+        w: 72,
+        h: 48,
+        hp: Math.round(280 * stage.crateHpMult),
+        maxHp: Math.round(280 * stage.crateHpMult),
+        speed: 24,
+        hitFlash: 0,
+        isGolden: true,
+        rewardHero: recruitCandidate,
+        rewardType: 'hero',
+        badgeLabel: HEROES[recruitCandidate].name,
+      });
+    } else {
+      s.crates.push({
+        id: s.nextId++,
+        lane: 1,
+        x: rightCenter,
+        y: 145,
+        w: 68,
+        h: 46,
+        hp: Math.round(170 * stage.crateHpMult),
+        maxHp: Math.round(170 * stage.crateHpMult),
+        speed: 24,
+        hitFlash: 0,
+        isGolden: false,
+        rewardType: 'damage',
+        badgeLabel: '火力+12%',
+      });
+    }
 
     setBarricadeHp(maxBarricadeHp);
     setBossHud(null);
@@ -798,8 +844,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       s.endingAnim = {
         type: 'boss_death',
         elapsed: 0,
-        duration: 5.0,
-        modalTriggerAt: 4.65,
+        duration: 5.2,
+        modalTriggerAt: 4.85,
         resultShown: false,
         bossX: boss.x,
         bossY: boss.y,
@@ -1101,6 +1147,60 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               gravity: 220,
             });
           }
+        }
+
+        // Beat 8.5 (2.95s): Break purple Boss magic seal & celebrate rescued villager
+        if (t >= 2.95 && s.bossVillager && s.bossVillager.phase !== 'rescued') {
+          const bv = s.bossVillager;
+          bv.phase = 'rescued';
+          bv.shatterProgress = 0;
+          soundFX.playChestUnlock();
+          spawnParticles(s, bv.x, bv.y, '#4ade80', 24);
+          spawnParticles(s, bv.x, bv.y, '#c084fc', 16);
+          anim.shockwaves.push({
+            x: bv.x,
+            y: bv.y,
+            radius: 10,
+            maxRadius: 96,
+            life: 0.45,
+            maxLife: 0.45,
+            color: '#4ade80',
+            lineWidth: 4.5,
+          });
+          if (!bv.rescueGranted) {
+            bv.rescueGranted = true;
+            const npcId = bv.npcId;
+            const npcCfg = NPCS[npcId];
+            const alreadyOwned =
+              (saveRef.current.unlockedNpcs || []).includes(npcId) ||
+              s.rescuedNpcs.includes(npcId);
+            if (!alreadyOwned) {
+              s.rescuedNpcs.push(npcId);
+              s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + 100);
+              addFloatingText(
+                s,
+                bv.x,
+                bv.y - 38,
+                `成功营救 ${npcCfg?.name || '村民'}！`,
+                '#4ade80',
+                1.3
+              );
+            } else {
+              const shardGain = stage.isMajorBoss ? 3 : 2;
+              s.npcShardDrops[npcId] = (s.npcShardDrops[npcId] || 0) + shardGain;
+              addFloatingText(
+                s,
+                bv.x,
+                bv.y - 38,
+                `${npcCfg?.name || '村民'} 碎片 +${shardGain}！`,
+                '#38bdf8',
+                1.2
+              );
+            }
+          }
+        }
+        if (s.bossVillager && s.bossVillager.phase === 'rescued') {
+          s.bossVillager.shatterProgress = Math.min(1, s.bossVillager.shatterProgress + dt * 2.1);
         }
 
         if (t >= anim.modalTriggerAt && !anim.resultShown) {
@@ -2413,11 +2513,32 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         activeMobsNow === 0
       ) {
         s.bossWarningShown = true;
-        s.bossSpawnAt = s.battleActiveSec + 2.4;
-        s.bossWarningUntil = s.battleActiveSec + 2.8;
+        s.bossSpawnAt = s.battleActiveSec + 2.8;
+        s.bossWarningUntil = s.battleActiveSec + 2.5;
         soundFX.playBossWarning();
         setBossWarningActive(true);
         s.screenShake = Math.max(s.screenShake, 5);
+
+        // Spawn frightened villager running from the top shouting for help
+        if (mode === 'normal' && !s.bossVillager) {
+          const knownOwned = [
+            ...(saveRef.current.unlockedNpcs || []),
+            ...s.rescuedNpcs,
+          ];
+          const pickedNpc = pickStageRescueNpc(stage.globalStage, knownOwned, []);
+          s.bossVillager = {
+            npcId: pickedNpc,
+            phase: 'running',
+            x: LOGICAL_W * 0.5,
+            y: -28,
+            targetX: ROAD_RIGHT - 48,
+            targetY: 118,
+            age: 0,
+            spellProgress: 0,
+            shatterProgress: 0,
+            rescueGranted: false,
+          };
+        }
       }
       if (s.bossWarningUntil > 0 && s.battleActiveSec >= s.bossWarningUntil) {
         s.bossWarningUntil = 0;
@@ -2456,11 +2577,29 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           stepDustTimer: 0.35,
           bossState: 'patrol',
         });
+        if (s.bossVillager) {
+          s.bossVillager.phase = 'casting';
+          s.bossVillager.spellProgress = 0;
+        }
       } else if (s.bossSpawned) {
         // After Boss appears, normal monster waves STOP completely.
         // Instead, the Boss periodically summons the OTHER monster species of this map
         // (pauses while sieging the barricade, resumes as soon as Boss begins returning upward).
         const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
+        // Stage 3 Scripted Tutorial Loss: Boss unleashes crushing armor slam shortly after arrival
+        if (
+          activeBoss &&
+          saveRef.current.tutorialStep === 'STAGE_3_LOSS' &&
+          stage.globalStage === 3 &&
+          activeBoss.age >= 2.2 &&
+          !s.bossVillager?.scriptedLossTriggered
+        ) {
+          if (s.bossVillager) s.bossVillager.scriptedLossTriggered = true;
+          addFloatingText(s, activeBoss.x, activeBoss.y - 36, '狂暴铁甲碾压！', '#ef4444', 1.35);
+          s.barricadeHp = 0;
+          startPlayerDeathAnimation(s);
+          return;
+        }
         const bossCanSummon = Boolean(activeBoss && (activeBoss.bossState ?? 'patrol') !== 'sieging');
         if (bossCanSummon) {
           s.bossSummonTimer -= dt;
@@ -2622,9 +2761,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               ? 4.4
               : 5.4;
           const center = lane === 0 ? leftLaneX : rightLaneX;
+          const isStage1Tutorial =
+            stage.globalStage === 1 &&
+            (saveRef.current.tutorialStep === 'STAGE_1' ||
+              saveRef.current.tutorialStep === 'INTRO_COMIC');
           const unequipped = saveRef.current.equippedSlots.filter((id) => !s.squad.includes(id));
           const shouldDropHero =
-            s.squad.length < 4 && unequipped.length > 0 && Math.random() < 0.48;
+            !isStage1Tutorial &&
+            s.squad.length < 4 &&
+            unequipped.length > 0 &&
+            Math.random() < 0.48;
           const hp = Math.round(
             (shouldDropHero ? 360 + progress * 340 : 210 + progress * 240) *
               stage.crateHpMult
@@ -2667,44 +2813,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
-      // Spawn NPC Rescue Cages in normal stages (1st at ~34%, 2nd at ~66% on Stage >= 3 / Major Boss)
-      if (mode === 'normal' && !s.bossSpawned && !s.bossWarningShown && s.elapsed < s.totalDuration) {
-        const maxRescueThisStage = stage.isMajorBoss || stage.globalStage >= 3 ? 2 : 1;
-        const triggerPct = s.rescueSpawnedCount === 0 ? 0.34 : 0.66;
-        if (s.rescueSpawnedCount < maxRescueThisStage && progress >= triggerPct) {
-          const lane: 0 | 1 = !isLaneTopBusy(0) ? 0 : !isLaneTopBusy(1) ? 1 : (Math.random() < 0.5 ? 0 : 1);
-          const center = lane === 0 ? leftLaneX : rightLaneX;
-          const knownOwned = [
-            ...(saveRef.current.unlockedNpcs || []),
-            ...s.rescuedNpcs,
-          ];
-          const pickedNpc = pickStageRescueNpc(
-            stage.globalStage,
-            knownOwned,
-            s.spawnedRescueNpcs
-          );
-          const npcCfg = NPCS[pickedNpc];
-          const isOwned = knownOwned.includes(pickedNpc);
-          const cageHp = Math.round((240 + progress * 240) * stage.crateHpMult);
-          s.rescueSpawnedCount += 1;
-          s.spawnedRescueNpcs.push(pickedNpc);
-          s.crates.push({
-            id: s.nextId++,
-            lane,
-            x: center,
-            y: -52,
-            w: 72,
-            h: 54,
-            hp: cageHp,
-            maxHp: cageHp,
-            speed: 24,
-            hitFlash: 0,
-            isGolden: false,
-            isRescueCage: true,
-            rescueNpcId: pickedNpc,
-            rewardType: 'npc_rescue',
-            badgeLabel: `${isOwned ? '碎片' : '解救'}·${npcCfg.name}`,
-          });
+      // Advance Boss-phase villager abduction sequence (runs from top -> Boss casts seal -> trapped until Boss falls)
+      if (s.bossVillager) {
+        const bv = s.bossVillager;
+        bv.age += dt;
+        if (bv.phase === 'running') {
+          bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 2.6);
+          bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 2.8);
+        } else if (bv.phase === 'casting') {
+          bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 5);
+          bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 5);
+          bv.spellProgress = Math.min(1, bv.spellProgress + dt * 1.15);
+          if (bv.spellProgress >= 1) {
+            bv.phase = 'trapped';
+            soundFX.playBossWarning();
+            spawnParticles(s, bv.x, bv.y, '#c084fc', 16);
+            addFloatingText(s, bv.x, bv.y - 38, '法阵封印！击败首领营救', '#e9d5ff', 1.05);
+          }
         }
       }
 
@@ -3801,6 +3926,137 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             );
             ctx.stroke();
           }
+        }
+        ctx.restore();
+      }
+
+      // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence
+      if (s.bossVillager) {
+        const bv = s.bossVillager;
+        const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
+        ctx.save();
+
+        // Purple magic casting tether from Boss to villager
+        if (bv.phase === 'casting' && activeBoss) {
+          const pulse = 0.6 + Math.sin(now * 0.025) * 0.4;
+          ctx.strokeStyle = `rgba(192, 132, 252, ${pulse})`;
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(activeBoss.x, activeBoss.y);
+          const midX = (activeBoss.x + bv.x) * 0.5 + Math.sin(now * 0.03) * 14;
+          const midY = (activeBoss.y + bv.y) * 0.5 - 12;
+          ctx.quadraticCurveTo(midX, midY, bv.x, bv.y);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+
+        if (bv.phase === 'running') {
+          const hop = -Math.abs(Math.sin(bv.age * 14)) * 5;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+          ctx.beginPath();
+          ctx.ellipse(bv.x, bv.y + 20, 16, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          drawNpcCanvasIcon(ctx, bv.npcId, bv.x, bv.y + hop, 42);
+
+          // Speech bubble: 救救我！
+          const bx = bv.x;
+          const by = bv.y + hop - 38;
+          ctx.fillStyle = '#fffbeb';
+          ctx.strokeStyle = '#3b1e0a';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.roundRect(bx - 36, by - 12, 72, 24, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#dc2626';
+          ctx.font = '800 12px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('救救我！', bx, by + 0.5);
+        } else if (bv.phase === 'casting' || bv.phase === 'trapped') {
+          const trembleX = bv.phase === 'casting' ? Math.sin(now * 0.06) * 2.5 : 0;
+          const vx = bv.x + trembleX;
+          const vy = bv.y;
+          const cageSprite = getCachedSprite('rescue_cage');
+          const cageSize = 84;
+
+          // Purple arcane magic seal dome
+          const auraR = 46 + Math.sin(now * 0.009) * 3;
+          const auraGrad = ctx.createRadialGradient(vx, vy, 8, vx, vy, auraR);
+          auraGrad.addColorStop(0, 'rgba(168, 85, 247, 0.12)');
+          auraGrad.addColorStop(0.7, 'rgba(168, 85, 247, 0.36)');
+          auraGrad.addColorStop(1, 'rgba(147, 51, 234, 0)');
+          ctx.fillStyle = auraGrad;
+          ctx.beginPath();
+          ctx.arc(vx, vy, auraR, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (cageSprite) {
+            ctx.drawImage(cageSprite, vx - cageSize / 2, vy - cageSize / 2, cageSize, cageSize);
+          }
+          const bob = Math.sin(now * 0.007) * 1.5;
+          drawNpcCanvasIcon(ctx, bv.npcId, vx, vy + 10 + bob, 38);
+
+          // Swirling purple barrier ring
+          ctx.strokeStyle = '#d8b4fe';
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([8, 5]);
+          ctx.lineDashOffset = -now * 0.04;
+          ctx.beginPath();
+          ctx.arc(vx, vy + 2, 34, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Lock status pill above cage
+          ctx.fillStyle = '#3b0764';
+          ctx.strokeStyle = '#d8b4fe';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(vx - 46, vy - 48, 92, 19, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f3e8ff';
+          ctx.font = '800 9.5px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(
+            bv.phase === 'casting' ? '首领施法困住中!' : '首领护盾 · 无法营救',
+            vx,
+            vy - 38
+          );
+        } else if (bv.phase === 'rescued') {
+          const jumpY = -Math.abs(Math.sin(now * 0.011)) * 10;
+          // Emerald liberation halo
+          if (bv.shatterProgress < 1) {
+            ctx.strokeStyle = `rgba(74, 222, 128, ${1 - bv.shatterProgress})`;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(bv.x, bv.y, 26 + bv.shatterProgress * 46, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.3)';
+          ctx.beginPath();
+          ctx.ellipse(bv.x, bv.y + 22, 18, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          drawNpcCanvasIcon(ctx, bv.npcId, bv.x, bv.y + jumpY, 44);
+
+          const bx = bv.x;
+          const by = bv.y + jumpY - 38;
+          ctx.fillStyle = '#ecfdf5';
+          ctx.strokeStyle = '#065f46';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.roundRect(bx - 52, by - 12, 104, 24, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#047857';
+          ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('太感谢你救了我！', bx, by + 0.5);
         }
         ctx.restore();
       }
@@ -5425,17 +5681,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           <span className="font-num text-xs font-extrabold text-white">{progressPct}%</span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            soundFX.playClick();
-            setShowStats((v) => !v);
-          }}
-          className="w-12 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border-2 border-slate-600 flex flex-col items-center text-white shadow"
-        >
-          <BarChart3 className="w-4 h-4 text-cyan-300" />
-          <span className="text-[10px] font-bold mt-0.5">统计</span>
-        </button>
+        {getTutorialUiFlags(save.tutorialStep).showBattleStatsBtn && (
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playClick();
+              setShowStats((v) => !v);
+            }}
+            className="w-12 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border-2 border-slate-600 flex flex-col items-center text-white shadow"
+          >
+            <BarChart3 className="w-4 h-4 text-cyan-300" />
+            <span className="text-[10px] font-bold mt-0.5">统计</span>
+          </button>
+        )}
 
         <div className="flex flex-col gap-1.5">
           {activeSquad.map((heroId) => (
@@ -5603,8 +5861,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* Pause Modal */}
       {paused && !endResult && (
-        <div className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-6">
-          <div className="w-full max-w-xs rounded-2xl bg-slate-900 border-2 border-slate-600 p-5 text-white text-center space-y-3 shadow-2xl">
+        <div className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-slate-900 border-2 border-slate-600 p-5 text-white text-center space-y-3 shadow-2xl">
             <h3 className="font-display text-xl font-extrabold text-amber-300">战斗已暂停</h3>
             <p className="text-xs text-slate-300">
               第 {stage.globalStage} 关 · 进度 {progressPct}% · 防线耐久 {barricadeHp}/{maxBarricadeHp}
@@ -5650,9 +5908,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* Victory / Defeat Settlement Modal */}
       {endResult && (
-        <div className="absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-5">
+        <div className="absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
           <div
-            className={`w-full max-w-xs rounded-2xl bg-slate-900 border-2 p-5 text-white text-center space-y-3 shadow-2xl ${
+            className={`w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-slate-900 border-2 p-5 text-white text-center space-y-3 shadow-2xl ${
               endResult.victory ? 'border-amber-400' : 'border-rose-500'
             }`}
           >
@@ -5790,39 +6048,79 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             )}
 
             <div className="pt-2 flex gap-2">
-              {endResult.victory && mode === 'normal' && stage.globalStage < 30 ? (
+              {save.tutorialStep === 'POST_1_RESCUE_COMIC' ||
+              (save.tutorialStep === 'STAGE_1' && endResult.victory) ? (
                 <button
                   type="button"
                   onClick={() => {
                     soundFX.playClick();
-                    onNextStage(stage.globalStage + 1);
+                    onExitToLobby();
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm"
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-extrabold text-sm shadow"
                 >
-                  下一关
+                  继续剧情漫画
+                </button>
+              ) : save.tutorialStep === 'HOMELAND_2' ||
+                (save.tutorialStep === 'STAGE_2' && endResult.victory) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    onExitToLobby();
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-extrabold text-sm shadow"
+                >
+                  回到家园小镇
+                </button>
+              ) : save.tutorialStep === 'HOMELAND_3_ENCOURAGE' ||
+                (save.tutorialStep === 'STAGE_3_LOSS' && !endResult.victory) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    onExitToLobby();
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-orange-500 text-slate-950 font-extrabold text-sm shadow"
+                >
+                  回镇重整防线
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    initSimulation();
-                  }}
-                  className="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm"
-                >
-                  再来一局
-                </button>
+                <>
+                  {endResult.victory && mode === 'normal' && stage.globalStage < 30 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFX.playClick();
+                        onNextStage(stage.globalStage + 1);
+                      }}
+                      className="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm"
+                    >
+                      下一关
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFX.playClick();
+                        initSimulation();
+                      }}
+                      className="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm"
+                    >
+                      再来一局
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      onExitToLobby();
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm"
+                  >
+                    返回主界面
+                  </button>
+                </>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  onExitToLobby();
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm"
-              >
-                返回主界面
-              </button>
             </div>
           </div>
         </div>

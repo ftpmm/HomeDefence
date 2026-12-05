@@ -80,6 +80,10 @@ class LobbyScreen {
     this.shopScroll = { offset: 0, maxScroll: 0 };
     this.codexScroll = { offset: 0, maxScroll: 0 };
     this.idleScroll = { offset: 0, maxScroll: 0 };
+    this.heroInspectScroll = { offset: 0, maxScroll: 0 };
+    this.helpModalScroll = { offset: 0, maxScroll: 0 };
+    this.rewardScroll = { offset: 0, maxScroll: 0 };
+    this._lastModalKey = '';
 
     this.homelandState = {
       pan: { x: 0, y: 0, initialized: false, minX: 0, maxX: 0, minY: 0, maxY: 0 },
@@ -90,6 +94,7 @@ class LobbyScreen {
       showRosterModal: false,
       showRulesModal: false,
       rosterScroll: { offset: 0, maxScroll: 0 },
+      rulesScroll: { offset: 0, maxScroll: 0 },
     };
   }
 
@@ -961,19 +966,13 @@ class LobbyScreen {
         return;
       }
       if (this.save.stamina < BATTLE_STAMINA_COST) {
-        soundFX.playClick();
-        if (ADS_ENABLED) {
-          this.openAdShopItem(DAILY_SHOP_ITEMS[1]);
-          this.showToast('体力不足！观看广告或前往商店补充体力');
-        } else {
-          const regen = getStaminaRegenStatus(this.save, Date.now());
-          this.activeTab = 'SHOP';
-          this.showToast(
-            regen.isFullOrOver
-              ? '体力不足！请前往商店补充体力'
-              : `体力不足！距下次回复还需 ${regen.nextLabel}（每${STAMINA_REGEN_MINUTES}分钟+1）`
-          );
-        }
+        soundFX.playDamage();
+        const regen = getStaminaRegenStatus(this.save, Date.now());
+        this.showToast(
+          regen.isFullOrOver
+            ? `体力不足（每次挑战需 ${BATTLE_STAMINA_COST} 点体力）`
+            : `体力不足（需 ${BATTLE_STAMINA_COST} 点）· ${regen.nextLabel} 后回复 +1`
+        );
         return;
       }
       soundFX.playClick();
@@ -1005,6 +1004,15 @@ class LobbyScreen {
     const navH = 66 + safeBottom;
     const topBarY = 10 + safeTop;
     const topHeaderH = this.activeTab === 'SHOP' ? topBarY + 34 : topBarY + 56;
+    this._layoutBounds = {
+      safeTop,
+      safeBottom,
+      topBarY,
+      topHeaderH,
+      navH,
+      modalMinTop: topHeaderH + 8,
+      modalMaxBot: H - navH - 12,
+    };
 
     // 1. Background image + biome scale & scrim (Battle & Upgrade only)
     ctx.fillStyle = this.activeTab === 'IDLE' ? '#1e311c' : '#0f172a';
