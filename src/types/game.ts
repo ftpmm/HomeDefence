@@ -297,6 +297,7 @@ export interface PlayerSaveData {
   unlockedFeatures?: UnlockableFeatureId[];
   pendingFeatureUnlocks?: UnlockableFeatureId[];
   guidedFeature?: UnlockableFeatureId | null;
+  pendingNpcWelcomes?: NpcId[];
 }
 
 export interface HeroDamageStat {

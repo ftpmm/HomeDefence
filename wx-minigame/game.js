@@ -1,6 +1,7 @@
 const {
   BATTLE_STAMINA_COST,
   DEFAULT_SAVE,
+  FEATURE_UNLOCK_CONFIGS,
   FEATURE_UNLOCK_ORDER,
   GAME_IMAGES,
   HEROES,
@@ -243,49 +244,196 @@ function sanitizeSaveObject(parsed) {
       ? sanitizeFeatureId(String(parsed.guidedFeature))
       : null;
 
-  return applyTimedStaminaRegen(applyShardUnlocks({
-    ...cloneObj(DEFAULT_SAVE),
-    ...parsed,
-    tutorialStep: migratedTutorialStep,
-    tutorialUpgradedInForce: Boolean(parsed.tutorialUpgradedInForce),
+  const pendingNpcWelcomes = Array.isArray(parsed.pendingNpcWelcomes)
+    ? Array.from(
+        new Set(
+          parsed.pendingNpcWelcomes
+            .map((id) => sanitizeNpcId(String(id)))
+            .filter((id) => id && unlockedNpcs.includes(id))
+        )
+      )
+    : [];
+
+  return applyTimedStaminaRegen(
+    applyShardUnlocks(
+      repairTutorialProgress({
+        ...cloneObj(DEFAULT_SAVE),
+        ...parsed,
+        tutorialStep: migratedTutorialStep,
+        tutorialUpgradedInForce: Boolean(parsed.tutorialUpgradedInForce),
+        heroLevels,
+        weaponShards,
+        unlockedHeroes,
+        equippedSlots,
+        unlockedNpcs,
+        npcLevels,
+        npcShards,
+        idleAssignedNpcs,
+        unlockedFeatures,
+        pendingFeatureUnlocks,
+        pendingNpcWelcomes,
+        guidedFeature,
+        idleLastClaimAt:
+          typeof parsed.idleLastClaimAt === 'number' && parsed.idleLastClaimAt > 0
+            ? parsed.idleLastClaimAt
+            : Date.now(),
+        staminaLastRegenAt:
+          typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
+            ? parsed.staminaLastRegenAt
+            : 0,
+        idleQuickUsedToday:
+          typeof parsed.idleQuickUsedToday === 'number' && parsed.idleQuickUsedToday >= 0
+            ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday))
+            : 0,
+        soundVolume:
+          typeof parsed.soundVolume === 'number'
+            ? Math.max(0, Math.min(1, parsed.soundVolume))
+            : DEFAULT_SAVE.soundVolume,
+        musicVolume:
+          typeof parsed.musicVolume === 'number'
+            ? Math.max(0, Math.min(1, parsed.musicVolume))
+            : DEFAULT_SAVE.musicVolume,
+        claimedMapMilestones: {
+          ...DEFAULT_SAVE.claimedMapMilestones,
+          ...(parsed.claimedMapMilestones || {}),
+        },
+        dailyShopBought: parsed.dailyShopBought || {},
+        firstRechargeClaimed: parsed.firstRechargeClaimed || {},
+      })
+    )
+  );
+}
+
+function repairTutorialProgress(saveObj) {
+  const step = saveObj.tutorialStep || 'DONE';
+  const tutorialSubStep =
+    typeof saveObj.tutorialSubStep === 'number'
+      ? Math.max(0, Math.min(3, Math.floor(saveObj.tutorialSubStep)))
+      : 0;
+  const tutorialComicPage =
+    typeof saveObj.tutorialComicPage === 'number'
+      ? Math.max(0, Math.floor(saveObj.tutorialComicPage))
+      : 0;
+  const tutorialRewardClaimedSteps = Array.isArray(saveObj.tutorialRewardClaimedSteps)
+    ? Array.from(new Set(saveObj.tutorialRewardClaimedSteps.map(String)))
+    : [];
+
+  if (step === 'DONE') {
+    return {
+      ...saveObj,
+      tutorialSubStep,
+      tutorialComicPage,
+      tutorialRewardClaimedSteps,
+    };
+  }
+
+  const unlockedHeroes = [...(saveObj.unlockedHeroes || ['bullet'])];
+  const heroLevels = { ...(saveObj.heroLevels || {}) };
+  const weaponShards = { ...(saveObj.weaponShards || {}) };
+  const equippedSlots = [...(saveObj.equippedSlots || ['bullet'])];
+  const unlockedNpcs = [...(saveObj.unlockedNpcs || [])];
+  const npcLevels = { ...(saveObj.npcLevels || {}) };
+
+  const ensureHero = (hid, equip) => {
+    if (!unlockedHeroes.includes(hid)) unlockedHeroes.push(hid);
+    heroLevels[hid] = heroLevels[hid] || 1;
+    if (equip && !equippedSlots.includes(hid) && equippedSlots.length < 4) {
+      equippedSlots.push(hid);
+    }
+  };
+  const ensureNpc = (nid) => {
+    if (!unlockedNpcs.includes(nid)) unlockedNpcs.push(nid);
+    npcLevels[nid] = npcLevels[nid] || 1;
+  };
+
+  let selectedStage = saveObj.selectedStage;
+  let maxUnlockedStage = Math.max(1, saveObj.maxUnlockedStage || 1);
+  let coins = saveObj.coins || 0;
+  let tutorialUpgradedInForce = Boolean(saveObj.tutorialUpgradedInForce);
+
+  if (step === 'INTRO_COMIC' || step === 'STAGE_1') {
+    selectedStage = 1;
+    ensureHero('bullet', true);
+  } else if (step === 'POST_1_RESCUE_COMIC' || step === 'HOMELAND_1') {
+    selectedStage = 2;
+    maxUnlockedStage = Math.max(2, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureNpc('npc_scout');
+    if (step === 'HOMELAND_1' && tutorialRewardClaimedSteps.includes('HOMELAND_1')) {
+      ensureHero('needle', true);
+    }
+  } else if (step === 'STAGE_2') {
+    selectedStage = 2;
+    maxUnlockedStage = Math.max(2, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureNpc('npc_scout');
+  } else if (step === 'HOMELAND_2') {
+    selectedStage = 3;
+    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+    if (tutorialRewardClaimedSteps.includes('HOMELAND_2')) {
+      ensureHero('pea', true);
+    }
+  } else if (step === 'STAGE_3_LOSS' || step === 'HOMELAND_3_ENCOURAGE') {
+    selectedStage = 3;
+    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureHero('pea', true);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+  } else if (step === 'FORCE_UPGRADE') {
+    selectedStage = 3;
+    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureHero('pea', true);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+    if (!tutorialUpgradedInForce) {
+      ['bullet', 'needle', 'pea'].forEach((hid) => {
+        const lv = heroLevels[hid] || 1;
+        const req = getWeaponShardsRequired(lv);
+        weaponShards[hid] = Math.max(weaponShards[hid] || 0, req, 6);
+      });
+      coins = Math.max(coins, 260);
+    }
+  } else if (step === 'STAGE_3_REMATCH') {
+    selectedStage = 3;
+    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    tutorialUpgradedInForce = true;
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureHero('pea', true);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+  }
+
+  return {
+    ...saveObj,
+    selectedStage,
+    maxUnlockedStage,
+    coins,
+    unlockedHeroes,
     heroLevels,
     weaponShards,
-    unlockedHeroes,
-    equippedSlots,
+    equippedSlots:
+      step === 'INTRO_COMIC' || step === 'STAGE_1'
+        ? ['bullet']
+        : normalizeEquippedSlots(equippedSlots, unlockedHeroes),
     unlockedNpcs,
     npcLevels,
-    npcShards,
-    idleAssignedNpcs,
-    unlockedFeatures,
-    pendingFeatureUnlocks,
-    guidedFeature,
-    idleLastClaimAt:
-      typeof parsed.idleLastClaimAt === 'number' && parsed.idleLastClaimAt > 0
-        ? parsed.idleLastClaimAt
-        : Date.now(),
-    staminaLastRegenAt:
-      typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
-        ? parsed.staminaLastRegenAt
-        : 0,
-    idleQuickUsedToday:
-      typeof parsed.idleQuickUsedToday === 'number' && parsed.idleQuickUsedToday >= 0
-        ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday))
-        : 0,
-    soundVolume:
-      typeof parsed.soundVolume === 'number'
-        ? Math.max(0, Math.min(1, parsed.soundVolume))
-        : DEFAULT_SAVE.soundVolume,
-    musicVolume:
-      typeof parsed.musicVolume === 'number'
-        ? Math.max(0, Math.min(1, parsed.musicVolume))
-        : DEFAULT_SAVE.musicVolume,
-    claimedMapMilestones: {
-      ...DEFAULT_SAVE.claimedMapMilestones,
-      ...(parsed.claimedMapMilestones || {}),
-    },
-    dailyShopBought: parsed.dailyShopBought || {},
-    firstRechargeClaimed: parsed.firstRechargeClaimed || {},
-  }));
+    idleAssignedNpcs: [...unlockedNpcs],
+    tutorialStep: step,
+    tutorialUpgradedInForce,
+    tutorialSubStep,
+    tutorialComicPage,
+    tutorialRewardClaimedSteps,
+  };
 }
 
 function loadSaveData() {
@@ -354,6 +502,8 @@ function persistSave(nextSave) {
   }
   if (screenState === 'LOBBY' && activeScreen && activeScreen.setSave) {
     activeScreen.setSave(save);
+  } else if (screenState === 'BATTLE' && activeScreen) {
+    activeScreen.save = save;
   }
 }
 
@@ -409,17 +559,21 @@ function enterScreen(nextState) {
           enterScreen('COMIC');
           return;
         }
-        if (
-          save.tutorialStep === 'HOMELAND_1' ||
-          save.tutorialStep === 'HOMELAND_2' ||
-          save.tutorialStep === 'HOMELAND_3_ENCOURAGE'
-        ) {
-          lobbyForcedTab = 'IDLE';
-        } else if (save.tutorialStep === 'FORCE_UPGRADE') {
-          lobbyForcedTab = 'UPGRADE';
-        } else {
-          lobbyForcedTab = null;
+        if (save.tutorialStep === 'STAGE_1') {
+          updateSave((prev) => ({
+            ...prev,
+            selectedStage: 1,
+            maxUnlockedStage: Math.max(1, prev.maxUnlockedStage),
+            unlockedHeroes: ['bullet'],
+            equippedSlots: ['bullet'],
+            heroLevels: { ...prev.heroLevels, bullet: (prev.heroLevels && prev.heroLevels.bullet) || 1 },
+          }));
+          battleMode = 'normal';
+          loadingTarget = 'BATTLE';
+          enterScreen('LOADING');
+          return;
         }
+        lobbyForcedTab = save.tutorialStep !== 'DONE' ? 'IDLE' : null;
         loadingTarget = 'LOBBY';
         enterScreen('LOADING');
       },
@@ -454,31 +608,47 @@ function enterScreen(nextState) {
     soundFX.setBgmDucked(false);
     soundFX.playBgm('lobby');
     const storyId = save.tutorialStep === 'POST_1_RESCUE_COMIC' ? 'rescue' : 'intro';
-    activeScreen = new ComicScreen(storyId, () => {
-      if (save.tutorialStep === 'POST_1_RESCUE_COMIC') {
+    activeScreen = new ComicScreen(
+      storyId,
+      () => {
+        if (save.tutorialStep === 'POST_1_RESCUE_COMIC') {
+          updateSave((prev) => ({
+            ...prev,
+            tutorialStep: 'HOMELAND_1',
+            tutorialSubStep: 0,
+            tutorialComicPage: 0,
+          }));
+          lobbyForcedTab = 'IDLE';
+          enterScreen('LOBBY');
+          return;
+        }
+        // INTRO_COMIC -> launch Stage 1 directly with only starter bullet
         updateSave((prev) => ({
           ...prev,
-          tutorialStep: 'HOMELAND_1',
+          tutorialStep: 'STAGE_1',
+          tutorialSubStep: 0,
+          tutorialComicPage: 0,
+          selectedStage: 1,
+          maxUnlockedStage: Math.max(1, prev.maxUnlockedStage),
+          unlockedHeroes: ['bullet'],
+          equippedSlots: ['bullet'],
+          heroLevels: { ...prev.heroLevels, bullet: (prev.heroLevels && prev.heroLevels.bullet) || 1 },
+          stamina: Math.max(BATTLE_STAMINA_COST, prev.stamina) - BATTLE_STAMINA_COST,
         }));
-        lobbyForcedTab = 'IDLE';
-        enterScreen('LOBBY');
-        return;
+        battleMode = 'normal';
+        loadingTarget = 'BATTLE';
+        enterScreen('LOADING');
+      },
+      {
+        initialPage: save.tutorialComicPage || 0,
+        onPageChange: (pageIdx) => {
+          updateSave((prev) => ({
+            ...prev,
+            tutorialComicPage: pageIdx,
+          }));
+        },
       }
-      // INTRO_COMIC -> launch Stage 1 directly with only starter bullet
-      updateSave((prev) => ({
-        ...prev,
-        tutorialStep: 'STAGE_1',
-        selectedStage: 1,
-        maxUnlockedStage: Math.max(1, prev.maxUnlockedStage),
-        unlockedHeroes: ['bullet'],
-        equippedSlots: ['bullet'],
-        heroLevels: { ...prev.heroLevels, bullet: (prev.heroLevels && prev.heroLevels.bullet) || 1 },
-        stamina: Math.max(BATTLE_STAMINA_COST, prev.stamina) - BATTLE_STAMINA_COST,
-      }));
-      battleMode = 'normal';
-      loadingTarget = 'BATTLE';
-      enterScreen('LOADING');
-    });
+    );
     return;
   }
 
@@ -534,13 +704,18 @@ function enterScreen(nextState) {
             });
           }
 
+          const prevUnlockedSet = new Set(prev.unlockedNpcs || []);
           const nextUnlockedNpcs = [...(prev.unlockedNpcs || [])];
           const nextNpcLevels = { ...(prev.npcLevels || {}) };
+          const newlyRescuedNpcs = [];
           if (result.rescuedNpcs) {
             result.rescuedNpcs.forEach((npcId) => {
               if (NPCS[npcId] && !nextUnlockedNpcs.includes(npcId)) {
                 nextUnlockedNpcs.push(npcId);
                 nextNpcLevels[npcId] = nextNpcLevels[npcId] || 1;
+                if (!prevUnlockedSet.has(npcId)) {
+                  newlyRescuedNpcs.push(npcId);
+                }
               }
             });
           }
@@ -581,6 +756,25 @@ function enterScreen(nextState) {
             });
           }
 
+          const nextPendingNpcWelcomes = [...(prev.pendingNpcWelcomes || [])];
+          newlyRescuedNpcs.forEach((npcId) => {
+            const coveredByTutorial =
+              (nextTutorialStep === 'POST_1_RESCUE_COMIC' && npcId === 'npc_scout') ||
+              (nextTutorialStep === 'HOMELAND_2' &&
+                npcId === nextUnlockedNpcs[nextUnlockedNpcs.length - 1]);
+            const coveredByFeatureUnlock = nextPendingUnlocks.some(
+              (fid) => FEATURE_UNLOCK_CONFIGS[fid] && FEATURE_UNLOCK_CONFIGS[fid].npcId === npcId
+            );
+            if (
+              !coveredByTutorial &&
+              !coveredByFeatureUnlock &&
+              !nextPendingNpcWelcomes.includes(npcId)
+            ) {
+              nextPendingNpcWelcomes.push(npcId);
+            }
+          });
+
+          const tutorialStepChanged = nextTutorialStep !== (prev.tutorialStep || 'DONE');
           const tutorialSelectedStage =
             nextTutorialStep === 'HOMELAND_3_ENCOURAGE'
               ? 3
@@ -601,8 +795,11 @@ function enterScreen(nextState) {
             idleAssignedNpcs: nextUnlockedNpcs,
             idleLastClaimAt: prev.idleLastClaimAt > 0 ? prev.idleLastClaimAt : Date.now(),
             tutorialStep: nextTutorialStep,
+            tutorialSubStep: tutorialStepChanged ? 0 : prev.tutorialSubStep,
+            tutorialComicPage: tutorialStepChanged ? 0 : prev.tutorialComicPage,
             unlockedFeatures: nextUnlockedFeatures,
             pendingFeatureUnlocks: nextPendingUnlocks,
+            pendingNpcWelcomes: nextPendingNpcWelcomes,
           };
         });
       },

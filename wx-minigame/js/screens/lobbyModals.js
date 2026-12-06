@@ -3,19 +3,21 @@ const {
   CHECK_IN_REWARDS,
   HEROES,
   HERO_ORDER,
+  NPCS,
   STAMINA_REGEN_MINUTES,
   getWeaponShardsRequired,
   getWeaponUpgradeCoins,
 } = require('../data/gameData');
 const { getStaminaRegenStatus } = require('../utils/staminaSystem');
 const { soundFX } = require('../utils/sound');
-const { getShopGraphic } = require('../utils/spriteLoader');
+const { getShopGraphic, getSprite } = require('../utils/spriteLoader');
 const {
   FONT_NUM,
   FONT_STACK,
   draw3DButton,
   drawChestGraphic,
   drawHeroIcon,
+  drawNpcIcon,
   drawOutlinedText,
   drawResourceIcon,
   drawShardIcon,
@@ -115,8 +117,9 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
   ctx.font = `600 12px ${FONT_STACK}`;
   const descLines = wrapLines(ctx, hero.description, preMw - 44);
   const descH = Math.max(38, descLines.length * 17 + 16);
-  const showTutBattleCta = unlocked && save.tutorialStep === 'FORCE_UPGRADE' && Boolean(save.tutorialUpgradedInForce);
-  const desiredH = (unlocked ? 388 : 344) + descH - 38 + (showTutBattleCta ? 50 : 0);
+  const showCloseGuide =
+    save.tutorialStep === 'FORCE_UPGRADE' && Boolean(save.tutorialUpgradedInForce);
+  const desiredH = (unlocked ? 388 : 344) + descH - 38;
   const { mx, my, mw, mh } = computeModalBox(W, H, 340, desiredH, {
     minMarginX: 14,
     minTop,
@@ -203,11 +206,43 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
   );
 
   // Close btn
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.roundRect(cx, cy, 28, 28, 8);
-  ctx.fill();
-  drawVectorIcon(ctx, 'close', cx + 14, cy + 14, 15, '#94a3b8', 2.2);
+  if (showCloseGuide) {
+    const pulse = 0.65 + Math.sin(lobby.animTime * 6) * 0.35;
+    ctx.save();
+    ctx.fillStyle = `rgba(245, 158, 11, ${0.22 + pulse * 0.14})`;
+    ctx.strokeStyle = `rgba(253, 224, 71, ${0.65 + pulse * 0.35})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(cx - 2, cy - 2, 32, 32, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    const pillBob = Math.sin(lobby.animTime * 6.5) * 3;
+    const pillW = 64;
+    const pillH = 20;
+    const pillX = cx - pillW - 8 + pillBob;
+    const pillY = cy + 4;
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#3b1e0a';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = `800 10px ${FONT_STACK}`;
+    ctx.fillStyle = '#3b1e0a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('点此关闭 →', pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+    ctx.restore();
+    drawVectorIcon(ctx, 'close', cx + 14, cy + 14, 15, '#fde68a', 2.4);
+  } else {
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(cx, cy, 28, 28, 8);
+    ctx.fill();
+    drawVectorIcon(ctx, 'close', cx + 14, cy + 14, 15, '#94a3b8', 2.2);
+  }
   hits.add(cx - 4, cy - 4, 36, 36, () => {
     lobby.selectedHeroInspect = null;
   });
@@ -381,30 +416,6 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
       ctx.restore();
       drawTutorialGuideArrow(ctx, btnX + btnW / 2, y - 4, '点击升级武器！', lobby.animTime, {
         maxW: W,
-      });
-    }
-
-    if (showTutBattleCta) {
-      y += btnH + 10;
-      const ctaH = 40;
-      const ctaPy = draw3DButton(ctx, btnX, y, btnW, ctaH, {
-        radius: 12,
-        topColor: '#fde047',
-        bottomColor: '#f59e0b',
-        borderColor: '#0b0d14',
-        borderWidth: 2,
-        lipColor: '#78350f',
-        lipDepth: 3,
-        gloss: true,
-      });
-      ctx.font = `900 12px ${FONT_STACK}`;
-      ctx.fillStyle = '#0b0d14';
-      ctx.textAlign = 'center';
-      ctx.fillText('强化成功！返回「家园」去出击 →', btnX + btnW / 2, ctaPy + ctaH / 2, btnW - 14);
-      hitIfBodyVisible(btnX, y, btnW, ctaH, () => {
-        soundFX.playClick();
-        lobby.selectedHeroInspect = null;
-        lobby.activeTab = 'IDLE';
       });
     }
   } else {
@@ -1557,152 +1568,256 @@ function renderAdModal(ctx, W, H, hits, lobby) {
 
 function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
   const rs = lobby.rewardShowcase;
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+  const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
+  const giverCfg = rs.giverNpcId ? NPCS[rs.giverNpcId] : null;
+  const itemCount = (rs.items && rs.items.length) || 0;
+  const isCompactGrid = itemCount >= 5;
+
+  // Translucent scrim — tap anywhere to dismiss
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
   ctx.fillRect(0, 0, W, H);
   hits.add(0, 0, W, H, () => {
-    lobby.rewardShowcase = null;
+    soundFX.playClick();
+    lobby.dismissRewardShowcase();
   });
 
-  const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
-  const cols = Math.min(2, Math.max(1, rs.items.length));
-  const rows = Math.ceil(rs.items.length / 2);
-  const desiredH = (rs.chestTier ? 215 : 138) + rows * 108;
-  const { mx, my, mw, mh } = computeModalBox(W, H, 328, desiredH, {
-    minMarginX: 16,
-    minTop,
-    maxBot,
-  });
-  hits.add(mx, my, mw, mh, () => {});
+  // Compute total vertical stack height so showcase stays centered comfortably above NPC presenter
+  const bannerW = Math.min(304, Math.round(W * 0.86));
+  const bannerH = Math.round((bannerW * 9) / 16);
+  const perRowMax = isCompactGrid ? 4 : 3;
+  const rows = Math.max(1, Math.ceil(itemCount / perRowMax));
+  const cardW = isCompactGrid ? 66 : itemCount <= 2 ? 88 : 74;
+  const cardH = isCompactGrid ? 84 : 94;
+  const cardGap = isCompactGrid ? 8 : 12;
+  const gridH = rows * cardH + Math.max(0, rows - 1) * cardGap;
 
-  ctx.fillStyle = makeLinearGradient(ctx, mx, my, mx, my + mh, [
-    [0, '#1e293b'],
-    [0.5, '#0f172a'],
-    [1, '#020617'],
-  ]);
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
-  ctx.lineWidth = 2;
+  const extraSubH = rs.subtitle ? 26 : 0;
+  const extraChestH = rs.chestTier ? 54 : 0;
+  const stackH = bannerH + extraSubH + extraChestH + gridH + 44;
+  const bottomReserve = giverCfg ? 94 + safeBottom : 24 + safeBottom;
+  const availCenterY = Math.round((H - bottomReserve) * 0.5);
+  const startY = Math.max(24, Math.round(availCenterY - stackH * 0.5));
+
+  // Soft warm golden ambient glow directly over scene
+  ctx.save();
+  const glowCy = startY + bannerH * 0.56 + extraSubH + gridH * 0.42;
+  const rg = ctx.createRadialGradient(W / 2, glowCy, 10, W / 2, glowCy, 155);
+  rg.addColorStop(0, 'rgba(253, 224, 71, 0.3)');
+  rg.addColorStop(0.5, 'rgba(251, 191, 36, 0.09)');
+  rg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+  ctx.fillStyle = rg;
   ctx.beginPath();
-  ctx.roundRect(mx, my, mw, mh, 24);
+  ctx.arc(W / 2, glowCy, 155, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // AI-Generated Q-Style Gift Box + Plump Coral-Red Ribbon Header
+  const bannerX = Math.round((W - bannerW) / 2);
+  const bannerY = startY;
+  const ribbonImg = getSprite('reward_ribbon_header');
+  if (ribbonImg) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 6;
+    ctx.drawImage(ribbonImg, bannerX, bannerY, bannerW, bannerH);
+    ctx.restore();
+  } else {
+    draw3DButton(ctx, bannerX + 24, bannerY + bannerH * 0.48, bannerW - 48, bannerH * 0.34, {
+      radius: 14,
+      topColor: '#fb7185',
+      midColor: '#ef4444',
+      bottomColor: '#b91c1c',
+      borderColor: '#450a0a',
+      borderWidth: 2.5,
+      lipColor: '#7f1d1d',
+      lipDepth: 4,
+    });
+  }
+
+  // Title centered strictly inside coral-red ribbon band (52.5%..76%)
+  drawOutlinedText(ctx, rs.title, W / 2, bannerY + bannerH * 0.642, {
+    font: `800 18px ${FONT_STACK}`,
+    fill: '#fef08a',
+    stroke: '#0b0d14',
+    lineWidth: 3.8,
+    maxWidth: bannerW * 0.58,
+  });
+
+  let cy = bannerY + bannerH - 2;
+
+  // Subtitle translucent dark pill
+  if (rs.subtitle) {
+    ctx.save();
+    ctx.font = `800 11px ${FONT_STACK}`;
+    const subW = Math.min(W - 36, Math.round(ctx.measureText(rs.subtitle).width + 24));
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.38)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.roundRect((W - subW) / 2, cy, subW, 21, 10.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fef3c7';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(rs.subtitle, W / 2, cy + 10.8, subW - 16);
+    ctx.restore();
+    cy += 27;
+  }
+
+  // Optional animated floating chest icon
+  if (rs.chestTier) {
+    const floatY = Math.sin(lobby.animTime * 3.5) * 3;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 5;
+    drawChestGraphic(ctx, rs.chestTier, W / 2, cy + 22 + floatY, 44);
+    ctx.restore();
+    cy += 52;
+  } else {
+    cy += 6;
+  }
+
+  // Compact Q-style translucent rounded reward item bubbles (centered per row)
+  for (let row = 0; row < rows; row++) {
+    const startIdx = row * perRowMax;
+    const rowItems = rs.items.slice(startIdx, startIdx + perRowMax);
+    const rowW = rowItems.length * cardW + Math.max(0, rowItems.length - 1) * cardGap;
+    const rowStartX = Math.round((W - rowW) / 2);
+    const iy = cy + row * (cardH + cardGap);
+
+    rowItems.forEach((it, col) => {
+      const ix = rowStartX + col * (cardW + cardGap);
+      const tColor =
+        it.type === 'coin'
+          ? '#fcd34d'
+          : it.type === 'gem'
+            ? '#6ee7b7'
+            : it.type === 'meat'
+              ? '#fdba74'
+              : it.type === 'ticket'
+                ? '#fef08a'
+                : '#67e8f9';
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.52)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(ix, iy, cardW, cardH, 20);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      const circleR = isCompactGrid ? 19 : 23;
+      const circleY = iy + (isCompactGrid ? 25 : 29);
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.18)';
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.38)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(ix + cardW / 2, circleY, circleR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (it.type === 'hero' && it.heroId) {
+        drawHeroIcon(ctx, it.heroId, ix + cardW / 2, circleY, isCompactGrid ? 30 : 36);
+      } else if (it.type !== 'hero') {
+        drawResourceIcon(ctx, it.type, ix + cardW / 2, circleY, isCompactGrid ? 26 : 32);
+      }
+
+      drawOutlinedText(ctx, it.amountText, ix + cardW / 2, iy + (isCompactGrid ? 57 : 64), {
+        font: `800 ${isCompactGrid ? 12 : 13.5}px ${FONT_NUM}`,
+        fill: tColor,
+        stroke: '#020617',
+        lineWidth: 2.8,
+        maxWidth: cardW - 8,
+      });
+
+      drawOutlinedText(ctx, it.label, ix + cardW / 2, iy + (isCompactGrid ? 73 : 81), {
+        font: `800 10px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: '#020617',
+        lineWidth: 2.2,
+        maxWidth: cardW - 8,
+      });
+    });
+  }
+
+  // "轻触任意位置收下" gentle pulsing pill
+  const hintY = cy + gridH + 16;
+  const hintAlpha = 0.65 + Math.sin(lobby.animTime * 4) * 0.35;
+  ctx.save();
+  ctx.globalAlpha = hintAlpha;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.52)';
+  ctx.strokeStyle = 'rgba(253, 230, 138, 0.38)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - 64, hintY, 128, 22, 11);
   ctx.fill();
   ctx.stroke();
-
-  let cy = my + 32;
-  drawOutlinedText(ctx, rs.title, W / 2, cy, {
-    font: `800 20px ${FONT_STACK}`,
-    fill: '#fcd34d',
-    stroke: '#0b0d14',
-    lineWidth: 4,
-  });
-  cy += 22;
-  ctx.font = `700 12px ${FONT_STACK}`;
-  ctx.fillStyle = '#cbd5e1';
+  ctx.font = `800 11px ${FONT_STACK}`;
+  ctx.fillStyle = '#fde68a';
   ctx.textAlign = 'center';
-  ctx.fillText(rs.subtitle, W / 2, cy, mw - 32);
-  cy += 18;
-
-  if (rs.chestTier) {
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.15)';
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(W / 2, cy + 38, 36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    drawChestGraphic(ctx, rs.chestTier, W / 2, cy + 38, 56);
-    cy += 84;
-  } else {
-    cy += 8;
-  }
-
-  const btnY = my + mh - 56;
-  const itemsViewY = cy;
-  const itemsViewH = Math.max(84, btnY - 10 - itemsViewY);
-  const cardW = cols === 1 ? 136 : (mw - 48) / 2;
-  const cardH = 98;
-  const cardsTotalH = rows * (cardH + 10) - 10;
-  if (!lobby.rewardScroll) lobby.rewardScroll = { offset: 0, maxScroll: 0 };
-  const scrollOff = cardsTotalH > itemsViewH ? lobby.rewardScroll.offset : 0;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(mx + 12, itemsViewY, mw - 24, itemsViewH);
-  ctx.clip();
-
-  for (let i = 0; i < rs.items.length; i++) {
-    const it = rs.items[i];
-    const row = Math.floor(i / 2);
-    const col = i % 2;
-    const rowCount = row === rows - 1 && rs.items.length % 2 === 1 ? 1 : 2;
-    const startX = rowCount === 1 ? (W - cardW) / 2 : mx + 18 + col * (cardW + 12);
-    const iy = itemsViewY + row * (cardH + 10) - scrollOff;
-
-    const bColor =
-      it.type === 'coin'
-        ? 'rgba(251, 191, 36, 0.6)'
-        : it.type === 'gem'
-          ? 'rgba(52, 211, 153, 0.6)'
-          : it.type === 'meat'
-            ? 'rgba(251, 146, 60, 0.6)'
-            : it.type === 'ticket'
-              ? 'rgba(253, 224, 71, 0.6)'
-              : 'rgba(34, 211, 238, 0.6)';
-    const tColor =
-      it.type === 'coin'
-        ? '#fcd34d'
-        : it.type === 'gem'
-          ? '#6ee7b7'
-          : it.type === 'meat'
-            ? '#fdba74'
-            : it.type === 'ticket'
-              ? '#fef08a'
-              : '#67e8f9';
-
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.strokeStyle = bColor;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.roundRect(startX, iy, cardW, cardH, 16);
-    ctx.fill();
-    ctx.stroke();
-
-    if (it.type === 'hero' && it.heroId) {
-      drawHeroIcon(ctx, it.heroId, startX + cardW / 2, iy + 32, 42);
-    } else {
-      drawResourceIcon(ctx, it.type, startX + cardW / 2, iy + 32, 36);
-    }
-
-    ctx.font = `800 16px ${FONT_NUM}`;
-    ctx.fillStyle = tColor;
-    ctx.textAlign = 'center';
-    ctx.fillText(it.amountText, startX + cardW / 2, iy + 68);
-
-    ctx.font = `700 11px ${FONT_STACK}`;
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(it.label, startX + cardW / 2, iy + 86, cardW - 10);
-  }
+  ctx.textBaseline = 'middle';
+  ctx.fillText('轻触任意位置收下', W / 2, hintY + 11.5);
   ctx.restore();
-  if (cardsTotalH > itemsViewH) {
-    hits.addScroll(mx + 12, itemsViewY, mw - 24, itemsViewH, lobby.rewardScroll, cardsTotalH - itemsViewH);
-  }
 
-  const py = draw3DButton(ctx, mx + 20, btnY, mw - 40, 42, {
-    radius: 16,
-    topColor: '#fcd34d',
-    midColor: '#fbbf24',
-    bottomColor: '#f97316',
-    borderColor: '#451a03',
-    borderWidth: 2,
-    lipColor: '#78350f',
-    lipDepth: 4,
-  });
-  ctx.font = `800 16px ${FONT_STACK}`;
-  ctx.fillStyle = '#020617';
-  ctx.textAlign = 'center';
-  ctx.fillText('开心收下', W / 2, py + 21);
-  hits.add(mx + 20, btnY, mw - 40, 42, () => {
-    soundFX.playClick();
-    lobby.rewardShowcase = null;
-  });
+  // Persistent NPC Presenter Anchored at Bottom-Left When Gift Comes From Villager
+  if (giverCfg) {
+    const nx = 14;
+    const ny = H - safeBottom - 84;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = makeLinearGradient(ctx, nx, ny, nx, ny + 54, [
+      [0, '#fef3c7'],
+      [1, '#fde68a'],
+    ]);
+    ctx.strokeStyle = '#3b1e0a';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(nx, ny, 54, 54, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawNpcIcon(ctx, rs.giverNpcId, nx + 27, ny + 27, 44);
+
+    ctx.fillStyle = '#3b1e0a';
+    ctx.beginPath();
+    ctx.roundRect(nx + 4, ny + 58, 46, 15, 7.5);
+    ctx.fill();
+    ctx.font = `800 9.5px ${FONT_STACK}`;
+    ctx.fillStyle = '#fde047';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(giverCfg.name, nx + 27, ny + 65.8);
+
+    // Speech bubble
+    const bx = nx + 62;
+    const by = ny + 12;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = 'rgba(255, 251, 235, 0.96)';
+    ctx.strokeStyle = '#3b1e0a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, 132, 30, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    ctx.font = `800 11.5px ${FONT_STACK}`;
+    ctx.fillStyle = '#3b1e0a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('「请您一定收下！」', bx + 66, by + 15.5);
+  }
 }
 
 module.exports = { renderLobbyModals };

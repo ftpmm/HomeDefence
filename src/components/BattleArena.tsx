@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, Flame, Heart, Home, Pause, Play, RotateCcw } from 'lucide-react';
+import { BarChart3, Heart, Home, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   GAME_IMAGES,
   HEROES,
@@ -338,13 +338,41 @@ interface EndingAnimState {
   vignetteAlpha: number;
 }
 
+interface BossVillagerDustPuff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  maxR: number;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
+interface BossVillagerGroundRing {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  life: number;
+  maxLife: number;
+}
+
 interface BossVillagerState {
   npcId: NpcId;
   phase: 'running' | 'casting' | 'trapped' | 'rescued';
   x: number;
   y: number;
+  startX: number;
+  startY: number;
+  ctrlX: number;
+  ctrlY: number;
   targetX: number;
   targetY: number;
+  facingDir: 1 | -1;
+  moveSpeed: number;
+  stepPhase: number;
   age: number;
   spellProgress: number;
   slamProgress: number;
@@ -352,6 +380,8 @@ interface BossVillagerState {
   shatterProgress: number;
   rescueGranted: boolean;
   scriptedLossTriggered?: boolean;
+  dustPuffs: BossVillagerDustPuff[];
+  groundRings: BossVillagerGroundRing[];
 }
 
 const LOGICAL_W = 420;
@@ -1163,8 +1193,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           bv.phase = 'rescued';
           bv.shatterProgress = 0;
           soundFX.playChestUnlock();
-          spawnParticles(s, bv.x, bv.y, '#4ade80', 24);
-          spawnParticles(s, bv.x, bv.y, '#c084fc', 16);
+          spawnParticles(s, bv.x, bv.y, '#4ade80', 22);
+          spawnParticles(s, bv.x, bv.y, '#fbbf24', 16);
           anim.shockwaves.push({
             x: bv.x,
             y: bv.y,
@@ -2541,18 +2571,27 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           s.bossVillager = {
             npcId: pickedNpc,
             phase: 'running',
-            x: LOGICAL_W * 0.52,
-            y: -24,
-            targetX: ROAD_RIGHT - 48,
-            targetY: 138,
+            x: ROAD_LEFT + 28,
+            y: -22,
+            startX: ROAD_LEFT + 28,
+            startY: -22,
+            ctrlX: LOGICAL_W * 0.42,
+            ctrlY: 220,
+            targetX: ROAD_RIGHT - 62,
+            targetY: 312,
+            facingDir: 1,
+            moveSpeed: 180,
+            stepPhase: 0,
             age: 0,
             spellProgress: 0,
             slamProgress: 0,
-            dustTimer: 0.08,
+            dustTimer: 0.07,
             shatterProgress: 0,
             rescueGranted: false,
+            dustPuffs: [],
+            groundRings: [],
           };
-          addFloatingText(s, LOGICAL_W * 0.52, 46, '⚠ 发现受困村民！', '#fef08a', 1.15);
+          addFloatingText(s, ROAD_LEFT + 64, 52, '⚠ 发现受困村民！', '#fef08a', 1.15);
         }
       }
       if (s.bossWarningUntil > 0 && s.battleActiveSec >= s.bossWarningUntil) {
@@ -2906,55 +2945,145 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
-      // Advance Boss-phase villager abduction sequence (runs from top -> Boss casts magic cage -> trapped until Boss falls)
+      // Advance Boss-phase villager rescue sprint -> sky-drop wooden cage -> slam dust clouds
       if (s.bossVillager) {
         const bv = s.bossVillager;
         bv.age += dt;
         if (bv.phase === 'running') {
-          bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 2.5);
-          bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 2.7);
-          bv.dustTimer -= dt;
-          if (bv.dustTimer <= 0) {
-            bv.dustTimer = 0.09;
-            s.particles.push({
-              x: bv.x - 10 + (Math.random() - 0.5) * 10,
-              y: bv.y + 18,
-              vx: -24 - Math.random() * 18,
-              vy: -14 - Math.random() * 12,
-              life: 0.34,
-              maxLife: 0.34,
-              color: 'rgba(255, 251, 235, 0.8)',
-              size: 4.2,
-            });
+          const prevX = bv.x;
+          const prevY = bv.y;
+          const runDur = 2.35;
+          const u = Math.min(1, bv.age / runDur);
+          const easeT = 1 - Math.pow(1 - u, 1.55);
+          const oneMinus = 1 - easeT;
+          // Smooth quadratic Bezier sprint curve with subtle decaying panic weave
+          const weave = Math.sin(u * Math.PI * 2.2) * 16 * (1 - u);
+          bv.x =
+            oneMinus * oneMinus * bv.startX +
+            2 * oneMinus * easeT * bv.ctrlX +
+            easeT * easeT * bv.targetX +
+            weave;
+          bv.y =
+            oneMinus * oneMinus * bv.startY +
+            2 * oneMinus * easeT * bv.ctrlY +
+            easeT * easeT * bv.targetY;
+
+          const dx = bv.x - prevX;
+          const dy = bv.y - prevY;
+          bv.moveSpeed = dt > 0.0001 ? Math.hypot(dx, dy) / dt : 0;
+
+          if (u < 0.995) {
+            if (Math.abs(dx) > 0.15) {
+              bv.facingDir = dx >= 0 ? 1 : -1;
+            }
+            bv.stepPhase += Math.min(24, Math.max(9, bv.moveSpeed * 0.12)) * dt;
+            bv.dustTimer -= dt;
+            if (bv.dustTimer <= 0 && bv.y > 16) {
+              bv.dustTimer = 0.085;
+              const backDirX = bv.moveSpeed > 1 ? -dx / Math.max(1, Math.hypot(dx, dy)) : -bv.facingDir;
+              bv.dustPuffs.push({
+                x: bv.x + backDirX * 10 + (Math.random() - 0.5) * 8,
+                y: bv.y + 19,
+                vx: backDirX * (22 + Math.random() * 18),
+                vy: -10 - Math.random() * 12,
+                r: 4,
+                maxR: 10 + Math.random() * 4.5,
+                life: 0.4,
+                maxLife: 0.4,
+                color: 'rgba(254, 243, 199, 0.78)',
+              });
+            }
+          } else {
+            // Arrived briefly before cage drops: look around nervously
+            bv.moveSpeed = 0;
+            bv.facingDir = Math.sin((bv.age - runDur) * 10) >= 0 ? -1 : 1;
           }
         } else if (bv.phase === 'casting') {
-          bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 5);
-          bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 5);
-          bv.spellProgress = Math.min(1, bv.spellProgress + dt * 0.92);
-          if (Math.random() < 0.45) {
-            const ang = Math.random() * Math.PI * 2;
-            s.particles.push({
-              x: bv.x + Math.cos(ang) * 30,
-              y: bv.y + Math.sin(ang) * 24,
-              vx: -Math.cos(ang) * 26,
-              vy: -Math.sin(ang) * 26 - 18,
-              life: 0.38,
-              maxLife: 0.38,
-              color: Math.random() < 0.5 ? '#c084fc' : '#fde047',
-              size: 3.4,
-            });
-          }
+          bv.moveSpeed = 0;
+          bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 8);
+          bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 8);
+          bv.spellProgress = Math.min(1, bv.spellProgress + dt * 1.45);
           if (bv.spellProgress >= 1) {
             bv.phase = 'trapped';
             bv.slamProgress = 0;
-            s.screenShake = Math.max(s.screenShake, 6);
-            soundFX.playBossWarning();
-            spawnParticles(s, bv.x, bv.y + 14, '#c084fc', 22);
-            spawnParticles(s, bv.x, bv.y, '#fde047', 10);
-            addFloatingText(s, bv.x - 16, bv.y - 44, '法阵封印！击败首领营救', '#e9d5ff', 1.05);
+            s.screenShake = Math.max(s.screenShake, 10);
+            soundFX.playCrateBreak();
+
+            // Ground shockwave dust rings
+            bv.groundRings.push(
+              { x: bv.x, y: bv.y + 24, r: 14, maxR: 86, life: 0.48, maxLife: 0.48 },
+              { x: bv.x, y: bv.y + 24, r: 10, maxR: 62, life: 0.36, maxLife: 0.36 }
+            );
+
+            // Billowing cartoon dust clouds bursting left, right, and upward from the wooden cage slam
+            const dustPalette = [
+              'rgba(254, 243, 199, 0.92)',
+              'rgba(241, 245, 249, 0.88)',
+              'rgba(226, 232, 240, 0.86)',
+              'rgba(253, 230, 138, 0.84)',
+            ];
+            for (let di = 0; di < 18; di++) {
+              const side = di % 2 === 0 ? -1 : 1;
+              const spreadX = (0.35 + Math.random() * 0.65) * side;
+              const speed = 55 + Math.random() * 115;
+              bv.dustPuffs.push({
+                x: bv.x + spreadX * 18,
+                y: bv.y + 20 + (Math.random() - 0.5) * 10,
+                vx: spreadX * speed,
+                vy: -12 - Math.random() * 44,
+                r: 7 + Math.random() * 5,
+                maxR: 18 + Math.random() * 13,
+                life: 0.55 + Math.random() * 0.38,
+                maxLife: 0.9,
+                color: dustPalette[di % dustPalette.length],
+              });
+            }
+
+            spawnParticles(s, bv.x, bv.y + 14, '#fde68a', 14);
+            addFloatingText(s, bv.x - 16, bv.y - 54, '木笼砸落！击败首领营救', '#fef08a', 1.05);
           }
         } else if (bv.phase === 'trapped') {
-          bv.slamProgress = Math.min(1, bv.slamProgress + dt * 3.8);
+          bv.slamProgress = Math.min(1, bv.slamProgress + dt * 3.4);
+          if (bv.slamProgress < 0.45 && Math.random() < 0.4) {
+            const side = Math.random() < 0.5 ? -1 : 1;
+            bv.dustPuffs.push({
+              x: bv.x + side * (20 + Math.random() * 14),
+              y: bv.y + 22,
+              vx: side * (28 + Math.random() * 36),
+              vy: -14 - Math.random() * 20,
+              r: 6,
+              maxR: 16 + Math.random() * 7,
+              life: 0.48,
+              maxLife: 0.48,
+              color: 'rgba(241, 245, 249, 0.78)',
+            });
+          }
+        }
+
+        // Update billowing dust puffs & ground rings
+        for (let i = bv.dustPuffs.length - 1; i >= 0; i--) {
+          const dp = bv.dustPuffs[i];
+          dp.life -= dt;
+          if (dp.life <= 0) {
+            bv.dustPuffs.splice(i, 1);
+            continue;
+          }
+          dp.x += dp.vx * dt;
+          dp.y += dp.vy * dt;
+          dp.vx *= Math.pow(0.12, dt);
+          dp.vy *= Math.pow(0.28, dt);
+          const p = 1 - dp.life / dp.maxLife;
+          dp.r = dp.r + (dp.maxR - dp.r) * Math.min(1, dt * 6 * (0.4 + p));
+        }
+        for (let i = bv.groundRings.length - 1; i >= 0; i--) {
+          const gr = bv.groundRings[i];
+          gr.life -= dt;
+          if (gr.life <= 0) {
+            bv.groundRings.splice(i, 1);
+            continue;
+          }
+          const p = 1 - gr.life / gr.maxLife;
+          gr.r = 12 + (gr.maxR - 12) * (1 - Math.pow(1 - p, 2.2));
         }
       }
 
@@ -4060,47 +4189,31 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         ctx.restore();
       }
 
-      // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence (Upgraded with AI Magic Trap Cage)
+      // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence (Rounded Q-Style Wooden Cage)
       if (s.bossVillager) {
         const bv = s.bossVillager;
-        const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
-        const magicCageSprite = getCachedSprite('magic_trap_cage') || getCachedSprite('rescue_cage');
+        const woodenCageSprite = getCachedSprite('magic_trap_cage') || getCachedSprite('rescue_cage');
         ctx.save();
 
-        // Glowing Arcane Tether Beam from Boss to Villager during Casting
-        if (bv.phase === 'casting' && activeBoss) {
-          const pulse = 0.65 + Math.sin(now * 0.028) * 0.35;
-          const midX = (activeBoss.x + bv.x) * 0.5 + Math.sin(now * 0.032) * 16;
-          const midY = (activeBoss.y + bv.y) * 0.5 - 16;
-
-          ctx.strokeStyle = `rgba(168, 85, 247, ${pulse * 0.45})`;
-          ctx.lineWidth = 10;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(activeBoss.x, activeBoss.y);
-          ctx.quadraticCurveTo(midX, midY, bv.x, bv.y);
-          ctx.stroke();
-
-          ctx.strokeStyle = `rgba(216, 180, 254, ${pulse})`;
-          ctx.lineWidth = 4.2;
-          ctx.stroke();
-
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-        }
-
         if (bv.phase === 'running') {
-          const hop = -Math.abs(Math.sin(bv.age * 16)) * 6.5;
-          const panicTilt = Math.sin(bv.age * 20) * 0.14;
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+          const isMoving = bv.moveSpeed > 8;
+          const hop = isMoving
+            ? -Math.abs(Math.sin(bv.stepPhase)) * 7
+            : -Math.abs(Math.sin(bv.age * 8)) * 2.5;
+          const leanAngle = isMoving
+            ? bv.facingDir * 0.1 + Math.sin(bv.stepPhase * 2) * 0.05
+            : Math.sin(bv.age * 14) * 0.04;
+          const shadowScale = 1 - Math.min(0.24, Math.abs(hop) * 0.03);
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
           ctx.beginPath();
-          ctx.ellipse(bv.x, bv.y + 21, 16, 5.5, 0, 0, Math.PI * 2);
+          ctx.ellipse(bv.x, bv.y + 21, 16 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2);
           ctx.fill();
 
           ctx.save();
           ctx.translate(bv.x, bv.y + hop);
-          ctx.rotate(panicTilt);
+          ctx.rotate(leanAngle);
+          ctx.scale(bv.facingDir, 1);
           drawNpcCanvasIcon(ctx, bv.npcId, 0, 0, 44);
           ctx.restore();
 
@@ -4129,7 +4242,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           ctx.roundRect(bx - 36, by - 13, 72, 24, 10);
           ctx.fill();
           ctx.stroke();
-          // Speech tail
           ctx.beginPath();
           ctx.moveTo(bx - 4, by + 11);
           ctx.lineTo(bx + 2, by + 17);
@@ -4143,79 +4255,72 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           ctx.textBaseline = 'middle';
           ctx.fillText('救命啊！', bx, by - 0.5);
         } else if (bv.phase === 'casting' || bv.phase === 'trapped') {
-          const trembleX = bv.phase === 'casting' ? Math.sin(now * 0.065) * 2.8 : 0;
-          const vx = bv.x + trembleX;
+          const vx = bv.x;
           const vy = bv.y;
           const sp = bv.phase === 'casting' ? bv.spellProgress : 1;
+          const fallP = bv.phase === 'trapped' ? 1 : Math.max(0, Math.min(1, sp));
 
-          // Rotating arcane rune circle under the cage
-          ctx.save();
-          ctx.translate(vx, vy + 22);
-          ctx.scale(1, 0.42);
-          ctx.rotate(now * 0.0022);
-          const ringR = bv.phase === 'casting' ? 14 + sp * 28 : 42;
-          ctx.strokeStyle = 'rgba(216, 180, 254, 0.9)';
-          ctx.lineWidth = 3;
+          // Ground shadow growing as the sky-drop wooden cage plummets toward the villager
+          const shadowScale = bv.phase === 'trapped' ? 1 : 0.28 + fallP * 0.72;
+          const shadowAlpha = bv.phase === 'trapped' ? 0.38 : 0.14 + fallP * 0.24;
+          ctx.fillStyle = `rgba(15, 23, 42, ${shadowAlpha})`;
           ctx.beginPath();
-          ctx.arc(0, 0, ringR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
-          ctx.lineWidth = 2;
-          for (let ri = 0; ri < 6; ri++) {
-            const ang = (ri / 6) * Math.PI * 2;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(ang) * (ringR - 7), Math.sin(ang) * (ringR - 7));
-            ctx.lineTo(Math.cos(ang) * (ringR + 4), Math.sin(ang) * (ringR + 4));
-            ctx.stroke();
-          }
-          ctx.restore();
-
-          // Soft violet energy aura around cage
-          const auraR = 48 + Math.sin(now * 0.008) * 3;
-          const auraGrad = ctx.createRadialGradient(vx, vy, 10, vx, vy, auraR);
-          auraGrad.addColorStop(0, 'rgba(192, 132, 252, 0.14)');
-          auraGrad.addColorStop(0.68, 'rgba(168, 85, 247, 0.34)');
-          auraGrad.addColorStop(1, 'rgba(147, 51, 234, 0)');
-          ctx.fillStyle = auraGrad;
-          ctx.beginPath();
-          ctx.arc(vx, vy, auraR, 0, Math.PI * 2);
+          ctx.ellipse(vx, vy + 24, 34 * shadowScale, 11 * shadowScale, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // Trapped villager bobbing inside the crystal cage window
-          const bob = Math.sin(now * 0.0075) * 1.8;
-          drawNpcCanvasIcon(ctx, bv.npcId, vx, vy + 8 + bob, 40);
+          // Ground shockwave dust rings expanding outward on cage slam
+          for (const gr of bv.groundRings) {
+            const gAlpha = Math.max(0, gr.life / gr.maxLife);
+            ctx.save();
+            ctx.strokeStyle = `rgba(254, 243, 199, ${gAlpha * 0.85})`;
+            ctx.lineWidth = 3.5 * gAlpha + 1;
+            ctx.beginPath();
+            ctx.ellipse(gr.x, gr.y, gr.r, gr.r * 0.38, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
 
-          // AI-Generated Violet Crystal & Thorny Magic Cage descending + bouncing on slam
-          const dropY =
-            bv.phase === 'casting'
-              ? -68 * Math.pow(1 - sp, 2.2)
-              : 0;
-          const bounceY =
-            bv.phase === 'trapped' && bv.slamProgress < 1
-              ? -Math.sin(bv.slamProgress * Math.PI) * 7
-              : 0;
-          const scaleX =
-            bv.phase === 'trapped' && bv.slamProgress < 1
-              ? 1 + Math.sin(bv.slamProgress * Math.PI) * 0.1
-              : bv.phase === 'casting'
-                ? 0.55 + sp * 0.45
-                : 1;
-          const scaleY =
-            bv.phase === 'trapped' && bv.slamProgress < 1
-              ? 1 - Math.sin(bv.slamProgress * Math.PI) * 0.09
-              : bv.phase === 'casting'
-                ? 0.55 + sp * 0.45
-                : 1;
+          // Villager looking panicked before & inside the wooden cage
+          const bob = bv.phase === 'trapped'
+            ? Math.sin(now * 0.0075) * 1.6
+            : Math.sin(now * 0.025) * 2.5;
+          drawNpcCanvasIcon(ctx, bv.npcId, vx, vy + 4 + bob, 40);
 
-          const cageSize = 94;
+          // Sky-drop Q-style wooden cage animation: drops swiftly from above, then squashes & rebounds on slam
+          const dropY = bv.phase === 'casting' ? -460 * Math.pow(1 - fallP, 2.15) : 0;
+
+          let bounceY = 0;
+          let scaleX = 1;
+          let scaleY = 1;
+          let tilt = 0;
+          if (bv.phase === 'casting') {
+            scaleX = 0.9 + fallP * 0.1;
+            scaleY = 1.12 - fallP * 0.12;
+            tilt = (1 - fallP) * -0.08;
+          } else if (bv.phase === 'trapped' && bv.slamProgress < 1) {
+            if (bv.slamProgress < 0.34) {
+              const sq = Math.sin((bv.slamProgress / 0.34) * Math.PI);
+              scaleX = 1 + sq * 0.2;
+              scaleY = 1 - sq * 0.18;
+              bounceY = sq * 5;
+            } else {
+              const rb = Math.sin(((bv.slamProgress - 0.34) / 0.66) * Math.PI);
+              scaleX = 1 - rb * 0.05;
+              scaleY = 1 + rb * 0.05;
+              bounceY = -rb * 8;
+            }
+          }
+
+          const cageSize = 98;
           ctx.save();
           ctx.translate(vx, vy + dropY + bounceY);
+          ctx.rotate(tilt);
           ctx.scale(scaleX, scaleY);
-          ctx.globalAlpha = bv.phase === 'casting' ? Math.min(1, 0.35 + sp * 0.75) : 1;
-          if (magicCageSprite) {
-            ctx.drawImage(magicCageSprite, -cageSize / 2, -cageSize / 2, cageSize, cageSize);
+          ctx.globalAlpha = bv.phase === 'casting' ? Math.min(1, 0.72 + fallP * 0.28) : 1;
+          if (woodenCageSprite) {
+            ctx.drawImage(woodenCageSprite, -cageSize / 2, -cageSize / 2, cageSize, cageSize);
           } else {
-            ctx.strokeStyle = '#c084fc';
+            ctx.strokeStyle = '#92400e';
             ctx.lineWidth = 4;
             ctx.beginPath();
             ctx.roundRect(-34, -36, 68, 72, 22);
@@ -4224,9 +4329,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           ctx.restore();
 
           // Compact status badge cleanly below the top bar
-          const badgeY = vy - 50;
-          ctx.fillStyle = '#3b0764';
-          ctx.strokeStyle = '#e9d5ff';
+          const badgeY = vy - 52;
+          ctx.fillStyle = '#451a03';
+          ctx.strokeStyle = '#fde68a';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.roundRect(vx - 46, badgeY - 10, 92, 20, 9);
@@ -4237,7 +4342,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(
-            bv.phase === 'casting' ? '魔法囚笼降临!' : '击退首领营救',
+            bv.phase === 'casting' ? '小心头顶！' : '击退首领营救',
             vx,
             badgeY + 0.5
           );
@@ -4250,7 +4355,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             ctx.arc(bv.x, bv.y, 26 + bv.shatterProgress * 54, 0, Math.PI * 2);
             ctx.stroke();
 
-            ctx.strokeStyle = `rgba(192, 132, 252, ${1 - bv.shatterProgress})`;
+            ctx.strokeStyle = `rgba(251, 191, 36, ${1 - bv.shatterProgress})`;
             ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.arc(bv.x, bv.y, 16 + bv.shatterProgress * 42, 0, Math.PI * 2);
@@ -4276,6 +4381,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('太感谢你救了我！', bx, by + 0.5);
+        }
+
+        // Render billowing cartoon dust clouds across phases (sprint dust + slam dust)
+        for (const dp of bv.dustPuffs) {
+          const alpha = Math.max(0, Math.min(1, dp.life / dp.maxLife));
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = dp.color;
+          ctx.strokeStyle = 'rgba(71, 85, 105, 0.38)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(dp.x, dp.y, dp.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
         }
         ctx.restore();
       }
@@ -5947,10 +6067,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* Right HUD */}
       <div className="absolute top-14 right-3 z-20 flex flex-col items-center gap-2.5">
-        <div className="w-13 h-13 rounded-full bg-slate-900/75 border-[3px] border-cyan-400 flex items-center justify-center shadow-md">
-          <span className="font-num text-xs font-extrabold text-white">{progressPct}%</span>
-        </div>
-
         {getTutorialUiFlags(save.tutorialStep).showBattleStatsBtn && (
           <button
             type="button"
@@ -6023,20 +6139,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               width: `${Math.max(0, Math.min(100, (barricadeHp / maxBarricadeHp) * 100))}%`,
             }}
           />
-        </div>
-      </div>
-
-      {/* Bottom-Right Live DPS Badge */}
-      <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-700/75 pointer-events-none shadow-md">
-        <Flame className="w-4 h-4 text-amber-400 fill-amber-400/30 shrink-0" />
-        <div className="flex items-baseline gap-1">
-          <span className="text-[10px] font-extrabold tracking-wide text-slate-300">DPS</span>
-          <span className="font-num text-xs font-extrabold text-amber-300 tabular-nums">
-            {liveDps >= 100000
-              ? `${(liveDps / 1000).toFixed(1)}k`
-              : liveDps.toLocaleString()}
-            /s
-          </span>
         </div>
       </div>
 
@@ -6334,6 +6436,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-orange-500 text-slate-950 font-extrabold text-sm shadow"
                 >
                   回镇重整防线
+                </button>
+              ) : (endResult.rescuedNpcs && endResult.rescuedNpcs.length > 0) ||
+                (save.pendingNpcWelcomes && save.pendingNpcWelcomes.length > 0) ||
+                (save.pendingFeatureUnlocks && save.pendingFeatureUnlocks.length > 0) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    onExitToLobby();
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-extrabold text-sm shadow"
+                >
+                  护送新伙伴回镇
                 </button>
               ) : (
                 <>

@@ -36,6 +36,7 @@ import {
   NPCS,
   NPC_MAX_LEVEL,
   NPC_ORDER,
+  NPC_WELCOME_DIALOGUES,
   getNpcShardsRequired,
 } from '../data/gameData';
 import {
@@ -55,8 +56,8 @@ import {
 } from '../utils/idleSystem';
 import { soundFX } from '../utils/sound';
 import {
-  getCachedClaimChestIconUrl,
-  loadClaimChestIconUrl,
+  getCachedHomelandYieldBtnUrl,
+  loadHomelandYieldBtnUrl,
 } from '../utils/spriteLoader';
 import { ChestIcon, HeroAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
 import { NpcAvatar } from './NpcAvatar';
@@ -82,6 +83,7 @@ interface IdleCampViewProps {
   onOpenCodex?: () => void;
   onOpenCheckIn?: () => void;
   onCompleteFeatureUnlock: (featureId: UnlockableFeatureId) => void;
+  onCompleteNpcWelcome?: (npcId: NpcId) => void;
   onDismissFeatureGuide: (featureId: UnlockableFeatureId) => void;
   onShowToast?: (msg: string) => void;
   onTriggerTutorialRewardShowcase?: (
@@ -602,6 +604,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   onOpenCodex,
   onOpenCheckIn,
   onCompleteFeatureUnlock,
+  onCompleteNpcWelcome,
   onDismissFeatureGuide,
   onShowToast,
   onTriggerTutorialRewardShowcase,
@@ -615,8 +618,8 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   const [inspectLandmark, setInspectLandmark] = useState<CampLandmarkConfig | null>(null);
   const [showRosterModal, setShowRosterModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
-  const [claimChestUrl, setClaimChestUrl] = useState<string | null>(() =>
-    getCachedClaimChestIconUrl()
+  const [yieldBtnUrl, setYieldBtnUrl] = useState<string | null>(() =>
+    getCachedHomelandYieldBtnUrl()
   );
   const [simPositions, setSimPositions] = useState<Partial<Record<NpcId, SimNpcState>>>(() =>
     buildInitialSimPositions(save.unlockedNpcs)
@@ -656,19 +659,24 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   const [awaitingTutorialReward, setAwaitingTutorialReward] = useState(false);
   const prevTutorialStepRef = useRef(save.tutorialStep);
   const [featureCutscene, setFeatureCutscene] = useState<{
-    featureId: UnlockableFeatureId;
+    featureId: UnlockableFeatureId | 'upgrade';
     stage: 'PRE_BUBBLE' | 'UNLOCK_ANIM' | 'POST_BUBBLE';
+    bubbleIdx: number;
+  } | null>(null);
+  const [npcWelcomeCutscene, setNpcWelcomeCutscene] = useState<{
+    npcId: NpcId;
     bubbleIdx: number;
   } | null>(null);
 
   // Feature unlock animation choreography
+  const upgradeIconRef = useRef<HTMLDivElement | null>(null);
   const shopIconRef = useRef<HTMLDivElement | null>(null);
   const rosterIconRef = useRef<HTMLDivElement | null>(null);
   const checkinIconRef = useRef<HTMLDivElement | null>(null);
   const codexIconRef = useRef<HTMLDivElement | null>(null);
 
   const [unlockAnim, setUnlockAnim] = useState<{
-    featureId: UnlockableFeatureId;
+    featureId: UnlockableFeatureId | 'upgrade';
     phase: 'POPUP' | 'FLYING' | 'EMERGING';
     dx: number;
     dy: number;
@@ -676,12 +684,12 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   } | null>(null);
 
   useEffect(() => {
-    if (!claimChestUrl) {
-      void loadClaimChestIconUrl().then((url) => {
-        if (url) setClaimChestUrl(url);
+    if (!yieldBtnUrl) {
+      void loadHomelandYieldBtnUrl().then((url) => {
+        if (url) setYieldBtnUrl(url);
       });
     }
-  }, [claimChestUrl]);
+  }, [yieldBtnUrl]);
 
   useEffect(() => {
     if (prevTutorialStepRef.current !== save.tutorialStep) {
@@ -825,33 +833,63 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   // Trigger NPC rescue speech-bubble cutscene -> feature unlock animation -> post-unlock guidance
   const pendingUnlockHead =
     save.tutorialStep === 'DONE' &&
+    !hasOverlayOpen &&
     !showRosterModal &&
     !showRulesModal &&
     !inspectNpc &&
-    !inspectLandmark
+    !inspectLandmark &&
+    !npcWelcomeCutscene
       ? save.pendingFeatureUnlocks?.[0] || null
       : null;
 
   useEffect(() => {
     if (!pendingUnlockHead) return;
-    if (featureCutscene || unlockAnim) return;
+    if (featureCutscene || unlockAnim || npcWelcomeCutscene) return;
     soundFX.playPop();
     setFeatureCutscene({
       featureId: pendingUnlockHead,
       stage: 'PRE_BUBBLE',
       bubbleIdx: 0,
     });
-  }, [pendingUnlockHead, featureCutscene, unlockAnim]);
+  }, [pendingUnlockHead, featureCutscene, unlockAnim, npcWelcomeCutscene]);
+
+  // Trigger multi-turn gratitude & chatter dialogue for newly rescued NPCs without a feature-unlock guide
+  const pendingNpcWelcomeHead =
+    save.tutorialStep === 'DONE' &&
+    !pendingUnlockHead &&
+    !featureCutscene &&
+    !unlockAnim &&
+    !hasOverlayOpen &&
+    !showRosterModal &&
+    !showRulesModal &&
+    !inspectNpc &&
+    !inspectLandmark
+      ? (save.pendingNpcWelcomes || []).find((id) => id in NPCS) || null
+      : null;
+
+  useEffect(() => {
+    if (!pendingNpcWelcomeHead) return;
+    if (npcWelcomeCutscene || featureCutscene || unlockAnim) return;
+    soundFX.playPop();
+    setNpcWelcomeCutscene({
+      npcId: pendingNpcWelcomeHead,
+      bubbleIdx: 0,
+    });
+  }, [pendingNpcWelcomeHead, npcWelcomeCutscene, featureCutscene, unlockAnim]);
 
   const isTutorialHomeland =
     save.tutorialStep === 'HOMELAND_1' ||
     save.tutorialStep === 'HOMELAND_2' ||
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
-  const isAnyCutsceneActive = isTutorialHomeland || Boolean(featureCutscene);
+  const isHomelandUpgradeUnlocking =
+    save.tutorialStep === 'HOMELAND_3_ENCOURAGE' &&
+    Boolean(featureCutscene?.featureId === 'upgrade' || unlockAnim?.featureId === 'upgrade');
+  const isAnyCutsceneActive =
+    isTutorialHomeland || Boolean(featureCutscene) || Boolean(npcWelcomeCutscene);
 
   // Reveal Top HUD during FLYING/EMERGING and POST_BUBBLE so player clearly sees where the unlocked icon appeared
   const showTopHudBar =
-    !isTutorialHomeland &&
+    (!isTutorialHomeland || isHomelandUpgradeUnlocking) &&
     (!featureCutscene ||
       featureCutscene.stage === 'POST_BUBBLE' ||
       (featureCutscene.stage === 'UNLOCK_ANIM' &&
@@ -859,19 +897,22 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   const showBottomActionAndYield = !isAnyCutsceneActive;
   const showMapLabelsAndWell = !isAnyCutsceneActive;
 
-  // Interactive spotlight guide after unlock cutscene (or before entering Arsenal during FORCE_UPGRADE)
-  const activeSpotlightTarget: UnlockableFeatureId | 'upgrade' | null =
+  // Interactive spotlight guide after unlock cutscene (or guiding upgrade/battle during FORCE_UPGRADE)
+  const activeSpotlightTarget: UnlockableFeatureId | 'upgrade' | 'battle' | null =
     !hasOverlayOpen &&
     !isAnyCutsceneActive &&
     !unlockAnim &&
+    !npcWelcomeCutscene &&
     !showRosterModal &&
     !showRulesModal &&
     !inspectNpc &&
     !inspectLandmark
       ? save.guidedFeature
         ? save.guidedFeature
-        : save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce
-          ? 'upgrade'
+        : save.tutorialStep === 'FORCE_UPGRADE'
+          ? save.tutorialUpgradedInForce
+            ? 'battle'
+            : 'upgrade'
           : null
       : null;
 
@@ -879,29 +920,48 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     onCutsceneActiveChange?.(isAnyCutsceneActive);
   }, [isAnyCutsceneActive, onCutsceneActiveChange]);
 
-  const handleConfirmUnlockPopup = () => {
-    if (!unlockAnim || unlockAnim.phase !== 'POPUP') return;
-    const fid = unlockAnim.featureId;
-    const refMap: Record<UnlockableFeatureId, React.RefObject<HTMLDivElement | null>> = {
+  const unlockAnimFeatureId = unlockAnim?.featureId || null;
+  const unlockAnimPhase = unlockAnim?.phase || null;
+
+  // Auto-play feature unlock animation without requiring user click:
+  // POPUP (reveal) -> FLYING (fly to HUD icon) -> EMERGING (sparks) -> POST_BUBBLE / guide
+  useEffect(() => {
+    if (unlockAnimPhase !== 'POPUP' || !unlockAnimFeatureId) return;
+    const timer = window.setTimeout(() => {
+      soundFX.playGateBuff();
+      setUnlockAnim((curr) =>
+        curr && curr.featureId === unlockAnimFeatureId && curr.phase === 'POPUP'
+          ? {
+              featureId: unlockAnimFeatureId,
+              phase: 'FLYING',
+              dx: 0,
+              dy: -220,
+              flyActive: false,
+            }
+          : curr
+      );
+    }, 1050);
+    return () => window.clearTimeout(timer);
+  }, [unlockAnimPhase, unlockAnimFeatureId]);
+
+  useEffect(() => {
+    if (unlockAnimPhase !== 'FLYING' || !unlockAnimFeatureId) return;
+    const refMap: Record<
+      UnlockableFeatureId | 'upgrade',
+      React.RefObject<HTMLDivElement | null>
+    > = {
+      upgrade: upgradeIconRef,
       shop: shopIconRef,
       roster: rosterIconRef,
       checkin: checkinIconRef,
       codex: codexIconRef,
     };
 
-    soundFX.playGateBuff();
-    setUnlockAnim({
-      featureId: fid,
-      phase: 'FLYING',
-      dx: 0,
-      dy: -220,
-      flyActive: false,
-    });
-
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
         const vpEl = viewportRef.current;
-        const targetEl = refMap[fid]?.current;
+        const targetEl = refMap[unlockAnimFeatureId]?.current;
         let dx = 0;
         let dy = -220;
         if (vpEl && targetEl) {
@@ -911,31 +971,41 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
           dy = targetRect.top + targetRect.height / 2 - (vpRect.top + vpRect.height / 2);
         }
         setUnlockAnim((curr) =>
-          curr && curr.featureId === fid && curr.phase === 'FLYING'
+          curr && curr.featureId === unlockAnimFeatureId && curr.phase === 'FLYING'
             ? { ...curr, dx, dy, flyActive: true }
             : curr
         );
       });
     });
 
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       soundFX.playPop();
       setUnlockAnim((curr) =>
-        curr && curr.featureId === fid && curr.phase === 'FLYING'
+        curr && curr.featureId === unlockAnimFeatureId && curr.phase === 'FLYING'
           ? { ...curr, phase: 'EMERGING' }
           : curr
       );
     }, 540);
 
-    window.setTimeout(() => {
-      setUnlockAnim((curr) => (curr && curr.featureId === fid ? null : curr));
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(timer);
+    };
+  }, [unlockAnimPhase, unlockAnimFeatureId]);
+
+  useEffect(() => {
+    if (unlockAnimPhase !== 'EMERGING' || !unlockAnimFeatureId) return;
+    const timer = window.setTimeout(() => {
+      setUnlockAnim((curr) => (curr && curr.featureId === unlockAnimFeatureId ? null : curr));
       setFeatureCutscene((curr) =>
-        curr && curr.featureId === fid
-          ? { featureId: fid, stage: 'POST_BUBBLE', bubbleIdx: 0 }
+        curr && curr.featureId === unlockAnimFeatureId
+          ? { featureId: unlockAnimFeatureId, stage: 'POST_BUBBLE', bubbleIdx: 0 }
           : curr
       );
-    }, 1360);
-  };
+    }, 820);
+    return () => window.clearTimeout(timer);
+  }, [unlockAnimPhase, unlockAnimFeatureId]);
 
   const unlockedSet = useMemo(() => new Set(save.unlockedNpcs || []), [save.unlockedNpcs]);
   const activeTownNpcs = useMemo(
@@ -1390,28 +1460,25 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
               }}
               aria-label="领取家园累积收益"
               title="点击领取家园累积收益"
-              className={`relative w-12 h-12 rounded-2xl flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none ${
+              className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none ${
                 hasClaimable ? 'animate-bounce' : ''
               }`}
             >
               {hasClaimable && (
-                <span className="pointer-events-none absolute inset-1 rounded-full bg-amber-400/55 blur-[6px] animate-pulse" />
+                <span className="pointer-events-none absolute inset-0 rounded-full bg-amber-400/55 blur-[7px] animate-pulse" />
               )}
-              {claimChestUrl ? (
-                <img
-                  src={claimChestUrl}
-                  alt="家园宝箱"
-                  referrerPolicy="no-referrer"
-                  draggable={false}
-                  className={`relative w-11 h-11 object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.65)] ${
-                    hasClaimable ? 'brightness-110' : 'opacity-90 saturate-75'
-                  }`}
-                />
-              ) : (
-                <div className="relative flex items-center justify-center drop-shadow-[0_3px_6px_rgba(0,0,0,0.65)]">
-                  <ChestIcon tier={hasClaimable ? 'gold' : 'wood'} size={40} />
-                </div>
-              )}
+              <img
+                src={yieldBtnUrl || GAME_IMAGES.homelandYieldBtn}
+                alt="家园收益"
+                referrerPolicy="no-referrer"
+                draggable={false}
+                className={`relative w-14 h-14 rounded-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.72)] ${
+                  hasClaimable ? 'brightness-110' : 'opacity-95 saturate-85'
+                }`}
+              />
+              <span className="pointer-events-none absolute -bottom-1.5 px-2 py-[1px] rounded-full bg-[#3b1e0a] border-[1.5px] border-amber-300/90 text-[9px] font-extrabold text-amber-200 leading-none shadow">
+                收益
+              </span>
               {hasClaimable && (
                 <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-amber-400 border-2 border-[#3b1e0a] shadow-[0_0_8px_#fde047]" />
               )}
@@ -1569,12 +1636,16 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-slate-950/70 via-slate-950/25 to-transparent z-20" />
       )}
 
-      {/* Post-Unlock Spotlight Backdrop — dims Homeland so player taps the exact unlocked HUD button */}
+      {/* Post-Unlock Spotlight Backdrop — dims Homeland so player taps the exact unlocked HUD or Battle button */}
       {activeSpotlightTarget && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => {
             soundFX.playClick();
+            if (activeSpotlightTarget === 'battle') {
+              onShowToast?.('请点击下方高亮的「出击」按钮前往第 3 关');
+              return;
+            }
             const label =
               activeSpotlightTarget === 'upgrade'
                 ? '上阵武器'
@@ -1585,12 +1656,12 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         />
       )}
 
-      {/* 2. Floating Top Homeland HUD (elevates above spotlight scrim when guiding player to a button) */}
+      {/* 2. Floating Top Homeland HUD (elevates above spotlight scrim when guiding player to a top button) */}
       {showTopHudBar && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
           className={`absolute top-[66px] inset-x-2.5 pointer-events-none ${
-            activeSpotlightTarget ? 'z-45' : 'z-30'
+            activeSpotlightTarget && activeSpotlightTarget !== 'battle' ? 'z-45' : 'z-30'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -1598,28 +1669,59 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
             <div className="flex items-center gap-1.5 pointer-events-auto">
               {(save.tutorialStep === 'FORCE_UPGRADE' ||
                 save.tutorialStep === 'STAGE_3_REMATCH' ||
-                save.tutorialStep === 'DONE') &&
+                save.tutorialStep === 'DONE' ||
+                unlockAnim?.featureId === 'upgrade' ||
+                featureCutscene?.featureId === 'upgrade') &&
                 onOpenUpgrade && (() => {
-                  const isGuidedUpgrade = activeSpotlightTarget === 'upgrade';
+                  const isUnlocking = unlockAnim?.featureId === 'upgrade';
+                  const hideButton =
+                    isUnlocking && (unlockAnim.phase === 'POPUP' || unlockAnim.phase === 'FLYING');
+                  const isEmerging = isUnlocking && unlockAnim.phase === 'EMERGING';
+                  const isPostBubbleGlow =
+                    featureCutscene?.stage === 'POST_BUBBLE' &&
+                    featureCutscene.featureId === 'upgrade';
+                  const isGuidedUpgrade = !isUnlocking && activeSpotlightTarget === 'upgrade';
                   const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpgrade);
                   return (
-                    <div className={`relative ${dimmed ? 'opacity-25 pointer-events-none' : ''}`}>
+                    <div
+                      ref={upgradeIconRef}
+                      className={`relative w-9 h-9 ${dimmed ? 'opacity-25 pointer-events-none' : ''}`}
+                    >
                       <button
                         type="button"
                         onClick={() => {
+                          if (hideButton) return;
                           soundFX.playClick();
                           onOpenUpgrade();
                         }}
                         aria-label="上阵武器"
                         title="上阵武器"
                         className={`w-9 h-9 rounded-xl bg-[#2b1b47]/90 hover:bg-[#3b2563] border-2 flex items-center justify-center text-amber-300 shadow-[0_2px_0_#160b29] active:translate-y-0.5 transition ${
-                          isGuidedUpgrade
-                            ? 'border-amber-300 ring-3 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.9)] animate-pulse'
-                            : 'border-violet-300/75'
+                          hideButton ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                        } ${
+                          isEmerging
+                            ? 'animate-feature-emerge border-amber-300'
+                            : isGuidedUpgrade || isPostBubbleGlow
+                              ? 'border-amber-300 ring-3 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.9)] animate-pulse'
+                              : 'border-violet-300/75'
                         }`}
                       >
                         <Shield className="w-4.5 h-4.5" />
                       </button>
+
+                      {isEmerging && (
+                        <div className="pointer-events-none absolute inset-0 overflow-visible">
+                          <span className="absolute left-1/2 top-1/2 w-9 h-9 rounded-full border-2 border-amber-300 animate-feature-ring" />
+                          {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                            <span
+                              key={deg}
+                              style={{ '--spark-angle': `${deg}deg` } as React.CSSProperties}
+                              className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_6px_#fde047] animate-feature-spark"
+                            />
+                          ))}
+                        </div>
+                      )}
+
                       {isGuidedUpgrade && (
                         <div className="pointer-events-none absolute left-0 top-full mt-1 z-50 flex flex-col items-start animate-bounce">
                           <ArrowUp className="w-5 h-5 ml-2 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
@@ -1911,7 +2013,9 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
       {showBottomActionAndYield && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-3 inset-x-0 z-30 flex items-end justify-center gap-2 px-3 pointer-events-none"
+          className={`absolute bottom-3 inset-x-0 flex items-end justify-center gap-2 px-3 pointer-events-none ${
+            activeSpotlightTarget === 'battle' ? 'z-45' : 'z-30'
+          }`}
         >
           {/* Left Prev Stage Arrow (keeps symmetric w-9 spacer when stage arrows active) */}
           {save.tutorialStep === 'DONE' && onSelectStage && save.maxUnlockedStage > 1 && (
@@ -2415,15 +2519,24 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
 
       {/* Progressive Feature Unlock Popup & Fly-to-Icon Animation Overlay */}
       {unlockAnim && unlockAnim.phase !== 'EMERGING' && (() => {
-        const meta = FEATURE_UNLOCK_CONFIGS[unlockAnim.featureId];
+        const meta =
+          unlockAnim.featureId === 'upgrade'
+            ? {
+                title: '上阵武器',
+                subtitle: '武器店修复完毕 · 强化子弹开放',
+                npcId: (save.unlockedNpcs[0] || 'npc_scout') as NpcId,
+              }
+            : FEATURE_UNLOCK_CONFIGS[unlockAnim.featureId];
         const FeatureIcon =
-          unlockAnim.featureId === 'shop'
-            ? ShoppingBag
-            : unlockAnim.featureId === 'checkin'
-              ? CalendarCheck
-              : unlockAnim.featureId === 'roster'
-                ? Settings
-                : BookOpen;
+          unlockAnim.featureId === 'upgrade'
+            ? Shield
+            : unlockAnim.featureId === 'shop'
+              ? ShoppingBag
+              : unlockAnim.featureId === 'checkin'
+                ? CalendarCheck
+                : unlockAnim.featureId === 'roster'
+                  ? Settings
+                  : BookOpen;
 
         if (unlockAnim.phase === 'POPUP') {
           return (
@@ -2453,14 +2566,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 <p className="relative text-xs font-extrabold text-cyan-200 text-stroke-sm drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] mt-1">
                   {meta.subtitle}
                 </p>
-
-                <button
-                  type="button"
-                  onClick={handleConfirmUnlockPopup}
-                  className="relative mt-5 px-8 py-2.5 rounded-2xl bg-gradient-to-b from-[#4ade80] via-[#22c55e] to-[#16a34a] hover:brightness-105 border-[2.5px] border-[#0b0d14] shadow-[0_4px_0_#14532d,0_8px_20px_rgba(0,0,0,0.5)] active:translate-y-0.5 font-display text-base font-extrabold text-white text-stroke-dark transition"
-                >
-                  开启并安放入口
-                </button>
               </div>
             </div>
           );
@@ -2491,6 +2596,8 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
       {/* Tutorial Rescued Villager Multi-Turn Comic Speech Bubbles + Reward Showcase */}
       {isTutorialHomeland &&
         !awaitingTutorialReward &&
+        !featureCutscene &&
+        !unlockAnim &&
         onTutorialHomelandAction && (() => {
           const phase = save.tutorialStep as 'HOMELAND_1' | 'HOMELAND_2' | 'HOMELAND_3_ENCOURAGE';
           const isH1 = phase === 'HOMELAND_1';
@@ -2567,13 +2674,13 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   },
                   {
                     speaker: 'npc',
-                    text: '别灰心！刚刚我和街坊们连夜把镇东的「上阵武器工坊」修通了，还从废墟翻出整套子弹碎片与金币！',
+                    text: '别灰心！趁您不在的这段时间，我已经把之前破损的武器店修好了，现在我能帮您强化子弹了！还从废墟翻出了整套子弹碎片与金币，快收下吧！',
                     btnLabel: '收下强化补给',
                   },
                   {
                     speaker: 'npc',
-                    text: '材料全齐啦！快跟我打开刚刚开放的「上阵武器」面板，把武器升一级再去杀回第 3 关！',
-                    btnLabel: '打开「上阵武器」',
+                    text: '武器店和强化台都已经修缮完毕啦！我现在就把「上阵武器」的入口帮您放到左上角，待会就一起强化子弹去杀回第 3 关！',
+                    btnLabel: '点击继续',
                   },
                 ];
 
@@ -2601,6 +2708,22 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 setTutorialBubbleStep(3);
                 onTutorialSubStepChange?.(3);
               }
+              return;
+            }
+            if (phase === 'HOMELAND_3_ENCOURAGE') {
+              soundFX.playChestUnlock();
+              setFeatureCutscene({
+                featureId: 'upgrade',
+                stage: 'UNLOCK_ANIM',
+                bubbleIdx: 0,
+              });
+              setUnlockAnim({
+                featureId: 'upgrade',
+                phase: 'POPUP',
+                dx: 0,
+                dy: 0,
+                flyActive: false,
+              });
               return;
             }
             soundFX.playChestUnlock();
@@ -2694,12 +2817,15 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         featureCutscene.stage !== 'UNLOCK_ANIM' &&
         !unlockAnim && (() => {
           const fid = featureCutscene.featureId;
-          const meta = FEATURE_UNLOCK_CONFIGS[fid];
-          const npcCfg = NPCS[meta.npcId] || NPCS.npc_scout;
+          const npcIdForFeature: NpcId =
+            fid === 'upgrade'
+              ? save.unlockedNpcs[0] || 'npc_scout'
+              : FEATURE_UNLOCK_CONFIGS[fid].npcId;
+          const npcCfg = NPCS[npcIdForFeature] || NPCS.npc_scout;
           const playerStarterId = save.equippedSlots[0] || 'bullet';
 
           const FEATURE_SCRIPTS: Record<
-            UnlockableFeatureId,
+            UnlockableFeatureId | 'upgrade',
             {
               pre: Array<{ speaker: 'npc' | 'player'; text: string }>;
               post: Array<{ speaker: 'npc' | 'player'; text: string }>;
@@ -2707,6 +2833,22 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
               finishBtn: string;
             }
           > = {
+            upgrade: {
+              pre: [
+                {
+                  speaker: 'npc',
+                  text: '趁您不在的这段时间，我已经把之前破损的武器店修好了，现在我能帮您强化子弹了！',
+                },
+              ],
+              post: [
+                {
+                  speaker: 'npc',
+                  text: '「上阵武器」图标已经在左上角亮起啦！材料全都备齐了，快点开它把子弹升一级再去迎战第 3 关吧！',
+                },
+              ],
+              unlockBtn: '点击继续',
+              finishBtn: '去强化子弹！',
+            },
             checkin: {
               pre: [
                 {
@@ -2719,7 +2861,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 },
                 {
                   speaker: 'npc',
-                  text: '嘻嘻，我把物资都记在了「七日签到」本上，这就把入口交给您开启！',
+                  text: '嘻嘻，我把物资都记在了「七日签到」本上，这就帮您把入口安放好！',
                 },
               ],
               post: [
@@ -2728,7 +2870,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   text: '诺，「七日签到」图标已经挂到右上角啦！每天点开都能白领金币、钻石和体力，记得常来哦！',
                 },
               ],
-              unlockBtn: '开启「七日签到」',
+              unlockBtn: '点击继续',
               finishBtn: '去看看签到礼！',
             },
             shop: {
@@ -2743,7 +2885,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 },
                 {
                   speaker: 'npc',
-                  text: '本姑娘的「珍宝商店」正式开张！快点下面让我把商铺招牌挂起来吧！',
+                  text: '本姑娘的「珍宝商店」正式开张！我这就把商铺招牌挂起来！',
                 },
               ],
               post: [
@@ -2752,7 +2894,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   text: '商铺图标已在左上角亮起啦！里面有普通宝箱、史诗宝箱和每日特惠，快去逛逛挑好货吧！',
                 },
               ],
-              unlockBtn: '开张「珍宝商店」',
+              unlockBtn: '点击继续',
               finishBtn: '逛逛珍宝商店！',
             },
             roster: {
@@ -2776,7 +2918,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   text: '「系统设置」和「家园百科」已经就位在右上角，随时可以调音或查看小镇规则哦！',
                 },
               ],
-              unlockBtn: '接入「系统设置与百科」',
+              unlockBtn: '点击继续',
               finishBtn: '明白啦！',
             },
             codex: {
@@ -2791,7 +2933,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 },
                 {
                   speaker: 'npc',
-                  text: '请收下这本「全武器图鉴」档案，以后配阵随时可查！',
+                  text: '这就把「全武器图鉴」档案挂到营地，以后配阵随时可查！',
                 },
               ],
               post: [
@@ -2800,7 +2942,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   text: '「武器图鉴」书本图标已挂在右上角！想看 19 款武器的秘密特性时点它就对了！',
                 },
               ],
-              unlockBtn: '收录「武器图鉴」',
+              unlockBtn: '点击继续',
               finishBtn: '收下档案！',
             },
           };
@@ -2842,7 +2984,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
             // Post-unlock dialogue finished -> hand control back with HUD guide arrow active
             soundFX.playClick();
             setFeatureCutscene(null);
-            onCompleteFeatureUnlock(fid);
+            if (fid === 'upgrade') {
+              onTutorialHomelandAction?.('HOMELAND_3_ENCOURAGE');
+            } else {
+              onCompleteFeatureUnlock(fid);
+            }
           };
 
           return (
@@ -2867,7 +3013,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                       {isPlayerBeat ? (
                         <HeroAvatar heroId={playerStarterId} size={48} />
                       ) : (
-                        <NpcAvatar npcId={meta.npcId} size={52} />
+                        <NpcAvatar npcId={npcIdForFeature} size={52} />
                       )}
                     </div>
                     <span
@@ -2916,6 +3062,117 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                         }`}
                       >
                         {isLast ? (isPre ? script.unlockBtn : script.finishBtn) : '点击继续'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* Newly Rescued NPC Multi-Turn Gratitude & Welcome Speech Bubbles */}
+      {npcWelcomeCutscene &&
+        !featureCutscene &&
+        !unlockAnim && (() => {
+          const npcId = npcWelcomeCutscene.npcId;
+          const npcCfg = NPCS[npcId] || NPCS.npc_scout;
+          const playerStarterId = save.equippedSlots[0] || 'bullet';
+          const list = NPC_WELCOME_DIALOGUES[npcId] || NPC_WELCOME_DIALOGUES.npc_scout;
+          const idx = Math.min(npcWelcomeCutscene.bubbleIdx, list.length - 1);
+          const beat = list[idx];
+          const isLast = idx >= list.length - 1;
+          const isPlayerBeat = beat.speaker === 'player';
+
+          const handleAdvanceNpcWelcome = () => {
+            if (!isLast) {
+              soundFX.playClick();
+              setNpcWelcomeCutscene({
+                npcId,
+                bubbleIdx: idx + 1,
+              });
+              return;
+            }
+            soundFX.playChestUnlock();
+            setNpcWelcomeCutscene(null);
+            onCompleteNpcWelcome?.(npcId);
+          };
+
+          return (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/38 flex flex-col items-center justify-end px-3 pb-4"
+            >
+              <div className="mb-auto mt-16 px-3.5 py-1 rounded-full bg-[#3b1e0a]/90 border-2 border-amber-300/85 text-amber-200 text-[11px] font-extrabold shadow-lg animate-comic-bubble">
+                新伙伴加入家园 · {npcCfg.name}（{npcCfg.title}）
+              </div>
+
+              <div className="w-full max-w-[392px] flex flex-col gap-2.5 animate-comic-bubble">
+                <div
+                  className={`flex items-end gap-2.5 ${
+                    isPlayerBeat ? 'flex-row-reverse' : 'flex-row'
+                  }`}
+                >
+                  <div className="flex flex-col items-center shrink-0">
+                    <div
+                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] ${
+                        isPlayerBeat
+                          ? 'bg-gradient-to-b from-sky-200 to-cyan-300'
+                          : 'bg-gradient-to-b from-[#fef3c7] to-[#fde68a]'
+                      }`}
+                    >
+                      {isPlayerBeat ? (
+                        <HeroAvatar heroId={playerStarterId} size={48} />
+                      ) : (
+                        <NpcAvatar npcId={npcId} size={52} />
+                      )}
+                    </div>
+                    <span
+                      className={`mt-1 px-2 py-0.5 rounded-full border-[1.5px] border-[#3b1e0a] text-[10px] font-extrabold leading-none shadow ${
+                        isPlayerBeat
+                          ? 'bg-sky-700 text-white'
+                          : 'bg-[#3b1e0a] text-[#fde047]'
+                      }`}
+                    >
+                      {isPlayerBeat ? '战车指挥官' : npcCfg.name}
+                    </span>
+                  </div>
+
+                  <div
+                    onClick={handleAdvanceNpcWelcome}
+                    className={`relative flex-1 rounded-[22px] border-[3px] border-[#3b1e0a] p-3.5 shadow-[0_8px_22px_rgba(0,0,0,0.5)] cursor-pointer ${
+                      isPlayerBeat
+                        ? 'bg-[#e0f2fe] text-[#0c4a6e]'
+                        : 'bg-[#fffbeb] text-[#3b1e0a]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute bottom-5 w-3.5 h-3.5 rotate-45 border-[#3b1e0a] ${
+                        isPlayerBeat
+                          ? '-right-2 bg-[#e0f2fe] border-t-[3px] border-r-[3px]'
+                          : '-left-2 bg-[#fffbeb] border-b-[3px] border-l-[3px]'
+                      }`}
+                    />
+                    <p className="relative text-[12.5px] font-extrabold leading-relaxed">
+                      「{beat.text}」
+                    </p>
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold opacity-60">
+                        伙伴归乡 · {idx + 1}/{list.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAdvanceNpcWelcome();
+                        }}
+                        className={`px-3.5 py-1.5 rounded-xl border-2 border-[#3b1e0a] font-display text-xs font-extrabold shadow-[0_2px_0_#3b1e0a] active:translate-y-0.5 transition ${
+                          isLast
+                            ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] text-white text-stroke-sm'
+                            : 'bg-gradient-to-b from-amber-300 to-amber-400 text-[#3b1e0a]'
+                        }`}
+                      >
+                        {isLast ? '欢迎回家！' : '点击继续'}
                       </button>
                     </div>
                   </div>

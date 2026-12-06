@@ -1261,115 +1261,180 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     }
   }
 
-  // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence
+  // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence (Rounded Q-Style Wooden Cage)
   if (s.bossVillager) {
     const bv = s.bossVillager;
-    const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
+    const woodenCageSprite = getSprite('wooden_trap_cage') || getSprite('rescue_cage');
     ctx.save();
 
-    if (bv.phase === 'casting' && activeBoss) {
-      const pulse = 0.6 + Math.sin(simNowMs * 0.025) * 0.4;
-      ctx.strokeStyle = `rgba(192, 132, 252, ${pulse})`;
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.moveTo(activeBoss.x, activeBoss.y);
-      const midX = (activeBoss.x + bv.x) * 0.5 + Math.sin(simNowMs * 0.03) * 14;
-      const midY = (activeBoss.y + bv.y) * 0.5 - 12;
-      ctx.quadraticCurveTo(midX, midY, bv.x, bv.y);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-    }
-
     if (bv.phase === 'running') {
-      const hop = -Math.abs(Math.sin(bv.age * 14)) * 5;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-      ctx.beginPath();
-      ctx.ellipse(bv.x, bv.y + 20, 16, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      drawNpcIcon(ctx, bv.npcId, bv.x, bv.y + hop, 42);
+      const isMoving = (bv.moveSpeed || 0) > 8;
+      const hop = isMoving
+        ? -Math.abs(Math.sin(bv.stepPhase || 0)) * 7
+        : -Math.abs(Math.sin(bv.age * 8)) * 2.5;
+      const leanAngle = isMoving
+        ? (bv.facingDir || 1) * 0.1 + Math.sin((bv.stepPhase || 0) * 2) * 0.05
+        : Math.sin(bv.age * 14) * 0.04;
+      const shadowScale = 1 - Math.min(0.24, Math.abs(hop) * 0.03);
 
-      const bx = bv.x;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(bv.x, bv.y + 21, 16 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(bv.x, bv.y + hop);
+      ctx.rotate(leanAngle);
+      ctx.scale(bv.facingDir || 1, 1);
+      drawNpcIcon(ctx, bv.npcId, 0, 0, 44);
+      ctx.restore();
+
+      [-1, 1].forEach((dropSide) => {
+        const dOff = (bv.age * 3 + (dropSide > 0 ? 0.5 : 0)) % 1;
+        ctx.save();
+        ctx.globalAlpha = 1 - dOff;
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(bv.x + dropSide * (18 + dOff * 9), bv.y + hop - 14 - dOff * 8, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      const bx = bv.x - 4;
       const by = bv.y + hop - 38;
       ctx.fillStyle = '#fffbeb';
       ctx.strokeStyle = '#3b1e0a';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.roundRect(bx - 36, by - 12, 72, 24, 10);
+      ctx.roundRect(bx - 36, by - 13, 72, 24, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx - 4, by + 11);
+      ctx.lineTo(bx + 2, by + 17);
+      ctx.lineTo(bx + 6, by + 11);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#dc2626';
       ctx.font = `800 12px ${FONT_STACK}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('救救我！', bx, by + 0.5);
+      ctx.fillText('救命啊！', bx, by - 0.5);
     } else if (bv.phase === 'casting' || bv.phase === 'trapped') {
-      const trembleX = bv.phase === 'casting' ? Math.sin(simNowMs * 0.06) * 2.5 : 0;
-      const vx = bv.x + trembleX;
+      const vx = bv.x;
       const vy = bv.y;
-      const cageSprite = getSprite('rescue_cage');
-      const cageSize = 84;
+      const sp = bv.phase === 'casting' ? bv.spellProgress : 1;
+      const fallP = bv.phase === 'trapped' ? 1 : Math.max(0, Math.min(1, sp));
 
-      const auraR = 46 + Math.sin(simNowMs * 0.009) * 3;
-      const auraGrad = ctx.createRadialGradient(vx, vy, 8, vx, vy, auraR);
-      auraGrad.addColorStop(0, 'rgba(168, 85, 247, 0.12)');
-      auraGrad.addColorStop(0.7, 'rgba(168, 85, 247, 0.36)');
-      auraGrad.addColorStop(1, 'rgba(147, 51, 234, 0)');
-      ctx.fillStyle = auraGrad;
+      const shadowScale = bv.phase === 'trapped' ? 1 : 0.28 + fallP * 0.72;
+      const shadowAlpha = bv.phase === 'trapped' ? 0.38 : 0.14 + fallP * 0.24;
+      ctx.fillStyle = `rgba(15, 23, 42, ${shadowAlpha})`;
       ctx.beginPath();
-      ctx.arc(vx, vy, auraR, 0, Math.PI * 2);
+      ctx.ellipse(vx, vy + 24, 34 * shadowScale, 11 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (cageSprite) {
-        ctx.drawImage(cageSprite, vx - cageSize / 2, vy - cageSize / 2, cageSize, cageSize);
+      (bv.groundRings || []).forEach((gr) => {
+        const gAlpha = Math.max(0, gr.life / gr.maxLife);
+        ctx.save();
+        ctx.strokeStyle = `rgba(254, 243, 199, ${gAlpha * 0.85})`;
+        ctx.lineWidth = 3.5 * gAlpha + 1;
+        ctx.beginPath();
+        ctx.ellipse(gr.x, gr.y, gr.r, gr.r * 0.38, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      const bob =
+        bv.phase === 'trapped'
+          ? Math.sin(simNowMs * 0.0075) * 1.6
+          : Math.sin(simNowMs * 0.025) * 2.5;
+      drawNpcIcon(ctx, bv.npcId, vx, vy + 4 + bob, 40);
+
+      const dropY = bv.phase === 'casting' ? -460 * Math.pow(1 - fallP, 2.15) : 0;
+      let bounceY = 0;
+      let scaleX = 1;
+      let scaleY = 1;
+      let tilt = 0;
+      if (bv.phase === 'casting') {
+        scaleX = 0.9 + fallP * 0.1;
+        scaleY = 1.12 - fallP * 0.12;
+        tilt = (1 - fallP) * -0.08;
+      } else if (bv.phase === 'trapped' && (bv.slamProgress || 0) < 1) {
+        const sl = bv.slamProgress || 0;
+        if (sl < 0.34) {
+          const sq = Math.sin((sl / 0.34) * Math.PI);
+          scaleX = 1 + sq * 0.2;
+          scaleY = 1 - sq * 0.18;
+          bounceY = sq * 5;
+        } else {
+          const rb = Math.sin(((sl - 0.34) / 0.66) * Math.PI);
+          scaleX = 1 - rb * 0.05;
+          scaleY = 1 + rb * 0.05;
+          bounceY = -rb * 8;
+        }
       }
-      const bob = Math.sin(simNowMs * 0.007) * 1.5;
-      drawNpcIcon(ctx, bv.npcId, vx, vy + 10 + bob, 38);
 
-      ctx.strokeStyle = '#d8b4fe';
-      ctx.lineWidth = 2.6;
-      ctx.setLineDash([8, 5]);
-      ctx.lineDashOffset = -simNowMs * 0.04;
-      ctx.beginPath();
-      ctx.arc(vx, vy + 2, 34, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      const cageSize = 98;
+      ctx.save();
+      ctx.translate(vx, vy + dropY + bounceY);
+      ctx.rotate(tilt);
+      ctx.scale(scaleX, scaleY);
+      ctx.globalAlpha = bv.phase === 'casting' ? Math.min(1, 0.72 + fallP * 0.28) : 1;
+      if (woodenCageSprite) {
+        ctx.drawImage(woodenCageSprite, -cageSize / 2, -cageSize / 2, cageSize, cageSize);
+      } else {
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(-34, -36, 68, 72, 22);
+        ctx.stroke();
+      }
+      ctx.restore();
 
-      ctx.fillStyle = '#3b0764';
-      ctx.strokeStyle = '#d8b4fe';
-      ctx.lineWidth = 1.8;
+      const badgeY = vy - 52;
+      ctx.fillStyle = '#451a03';
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(vx - 46, vy - 48, 92, 19, 8);
+      ctx.roundRect(vx - 46, badgeY - 10, 92, 20, 9);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#f3e8ff';
-      ctx.font = `800 9.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#fef08a';
+      ctx.font = `800 10px ${FONT_STACK}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(
-        bv.phase === 'casting' ? '首领施法困住中!' : '首领护盾 · 无法营救',
+        bv.phase === 'casting' ? '小心头顶！' : '击退首领营救',
         vx,
-        vy - 38
+        badgeY + 0.5
       );
     } else if (bv.phase === 'rescued') {
-      const jumpY = -Math.abs(Math.sin(simNowMs * 0.011)) * 10;
+      const jumpY = -Math.abs(Math.sin(simNowMs * 0.012)) * 12;
       if (bv.shatterProgress < 1) {
         ctx.strokeStyle = `rgba(74, 222, 128, ${1 - bv.shatterProgress})`;
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(bv.x, bv.y, 26 + bv.shatterProgress * 46, 0, Math.PI * 2);
+        ctx.arc(bv.x, bv.y, 26 + bv.shatterProgress * 54, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(251, 191, 36, ${1 - bv.shatterProgress})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(bv.x, bv.y, 16 + bv.shatterProgress * 42, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.fillStyle = 'rgba(15, 23, 42, 0.3)';
       ctx.beginPath();
       ctx.ellipse(bv.x, bv.y + 22, 18, 6, 0, 0, Math.PI * 2);
       ctx.fill();
-      drawNpcIcon(ctx, bv.npcId, bv.x, bv.y + jumpY, 44);
+      drawNpcIcon(ctx, bv.npcId, bv.x, bv.y + jumpY, 46);
 
-      const bx = bv.x;
-      const by = bv.y + jumpY - 38;
+      const bx = bv.x - 6;
+      const by = bv.y + jumpY - 40;
       ctx.fillStyle = '#ecfdf5';
       ctx.strokeStyle = '#065f46';
       ctx.lineWidth = 2.2;
@@ -1383,6 +1448,20 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.textBaseline = 'middle';
       ctx.fillText('太感谢你救了我！', bx, by + 0.5);
     }
+
+    (bv.dustPuffs || []).forEach((dp) => {
+      const alpha = Math.max(0, Math.min(1, dp.life / dp.maxLife));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = dp.color;
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.38)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(dp.x, dp.y, dp.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
     ctx.restore();
   }
 
@@ -1998,28 +2077,12 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     }
   }
 
-  // Right HUD: Progress Circle, Stats Button, Active Squad Icons
+  // Right HUD: Stats Button & Active Squad Icons
   {
     const rightX = W - 12;
-    const progCy = topY + (safeTop > 40 ? 24 : 56) + 26;
-    const progCx = rightX - 26;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-    ctx.strokeStyle = '#22d3ee';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(progCx, progCy, 25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = `800 12px ${FONT_NUM}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${arena.progressPct}%`, progCx, progCy + 0.5);
-
     const tutUi = getTutorialUiFlags(arena.save && arena.save.tutorialStep);
     const stX = rightX - 48;
-    const stY = progCy + 34;
+    const stY = topY + (safeTop > 40 ? 24 : 52);
     const stW = 48;
     const stH = 42;
     if (tutUi.showBattleStatsBtn) {
@@ -2040,7 +2103,7 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       });
     }
 
-    const sqStartY = tutUi.showBattleStatsBtn ? stY + stH + 10 : progCy + 34;
+    const sqStartY = tutUi.showBattleStatsBtn ? stY + stH + 10 : stY;
     arena.activeSquad.forEach((heroId, i) => {
       const sy = sqStartY + i * 50;
       const sx = rightX - 44;
@@ -2104,37 +2167,6 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       ctx.roundRect(hpX + 10, hpY + 25, (hpW - 20) * ratio, 6, 3);
       ctx.fill();
     }
-  }
-
-  // Bottom-Right Live DPS Badge
-  {
-    const dpsText =
-      arena.liveDps >= 100000
-        ? `${(arena.liveDps / 1000).toFixed(1)}k/s`
-        : `${arena.liveDps.toLocaleString()}/s`;
-    const dpsW = Math.max(106, 62 + dpsText.length * 7);
-    const dpsH = 34;
-    const dpsX = W - 12 - dpsW;
-    const dpsY = botBase - dpsH;
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.74)';
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(dpsX, dpsY, dpsW, dpsH, 11);
-    ctx.fill();
-    ctx.stroke();
-
-    drawVectorIcon(ctx, 'flame', dpsX + 16, dpsY + dpsH / 2, 16, '#fbbf24', 2);
-    ctx.font = `800 10px ${FONT_STACK}`;
-    ctx.fillStyle = '#cbd5e1';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('DPS', dpsX + 27, dpsY + dpsH / 2 + 0.5);
-
-    ctx.font = `800 12px ${FONT_NUM}`;
-    ctx.fillStyle = '#fcd34d';
-    ctx.textAlign = 'right';
-    ctx.fillText(dpsText, dpsX + dpsW - 10, dpsY + dpsH / 2 + 0.5);
   }
 
   // Wave Banner Notice
@@ -2530,30 +2562,41 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       hits.addScroll(mx + 10, scrollY, mw - 20, scrollH, arena.settlementScroll, totalMiddleH - scrollH);
     }
 
-    // Bottom Action Buttons (single tutorial story CTA or standard Next/Exit buttons)
+    // Bottom Action Buttons (single tutorial/escort story CTA or standard Next/Exit buttons)
     const tutStep = (arena.save && arena.save.tutorialStep) || 'DONE';
     const isTutPost1 = tutStep === 'POST_1_RESCUE_COMIC' || (tutStep === 'STAGE_1' && res.victory);
     const isTutPost2 = tutStep === 'HOMELAND_2' || (tutStep === 'STAGE_2' && res.victory);
     const isTutPost3Loss =
       tutStep === 'HOMELAND_3_ENCOURAGE' || (tutStep === 'STAGE_3_LOSS' && !res.victory);
+    const hasEscort =
+      (res.rescuedNpcs && res.rescuedNpcs.length > 0) ||
+      (arena.save &&
+        arena.save.pendingNpcWelcomes &&
+        arena.save.pendingNpcWelcomes.length > 0) ||
+      (arena.save &&
+        arena.save.pendingFeatureUnlocks &&
+        arena.save.pendingFeatureUnlocks.length > 0);
 
-    if (isTutPost1 || isTutPost2 || isTutPost3Loss) {
+    if (isTutPost1 || isTutPost2 || isTutPost3Loss || hasEscort) {
       const fullW = mw - 40;
       const singleLabel = isTutPost1
         ? '继续剧情漫画'
         : isTutPost2
           ? '回到家园小镇'
-          : '回镇重整防线';
+          : isTutPost3Loss
+            ? '回镇重整防线'
+            : '护送新伙伴回镇';
+      const useGreen = isTutPost2 || (!isTutPost1 && !isTutPost3Loss && hasEscort);
       draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
         radius: 12,
-        topColor: isTutPost2 ? '#4ade80' : '#fbbf24',
-        bottomColor: isTutPost2 ? '#16a34a' : isTutPost3Loss ? '#ea580c' : '#f59e0b',
+        topColor: useGreen ? '#4ade80' : '#fbbf24',
+        bottomColor: useGreen ? '#16a34a' : isTutPost3Loss ? '#ea580c' : '#f59e0b',
         borderColor: '#020617',
         borderWidth: 1.5,
         lipDepth: 0,
       });
       ctx.font = `800 14px ${FONT_STACK}`;
-      ctx.fillStyle = isTutPost2 ? '#ffffff' : '#020617';
+      ctx.fillStyle = useGreen ? '#ffffff' : '#020617';
       ctx.textAlign = 'center';
       ctx.fillText(singleLabel, mx + 20 + fullW / 2, btnY + 20.5);
       hits.add(mx + 20, btnY, fullW, 40, () => {

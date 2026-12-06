@@ -8,6 +8,7 @@ import {
   ADS_ENABLED,
   BATTLE_STAMINA_COST,
   DEFAULT_SAVE,
+  FEATURE_UNLOCK_CONFIGS,
   FEATURE_UNLOCK_ORDER,
   GAME_IMAGES,
   getWeaponShardsRequired,
@@ -429,6 +430,16 @@ function loadSaveData(): PlayerSaveData {
         ? sanitizeFeatureId(String(parsed.guidedFeature))
         : null;
 
+    const pendingNpcWelcomes: NpcId[] = Array.isArray(parsed.pendingNpcWelcomes)
+      ? Array.from(
+          new Set(
+            parsed.pendingNpcWelcomes
+              .map((id) => sanitizeNpcId(String(id)))
+              .filter((id): id is NpcId => id !== null && unlockedNpcs.includes(id))
+          )
+        )
+      : [];
+
     return applyTimedStaminaRegen(
       repairTutorialProgress(
         applyShardUnlocks({
@@ -447,6 +458,7 @@ function loadSaveData(): PlayerSaveData {
           unlockedFeatures,
           pendingFeatureUnlocks,
           guidedFeature,
+          pendingNpcWelcomes,
           staminaLastRegenAt:
             typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
               ? parsed.staminaLastRegenAt
@@ -666,13 +678,18 @@ export default function App() {
           });
         }
 
+        const prevUnlockedSet = new Set(prev.unlockedNpcs || []);
         const nextUnlockedNpcs = [...(prev.unlockedNpcs || [])];
         const nextNpcLevels: Partial<Record<NpcId, number>> = { ...(prev.npcLevels || {}) };
+        const newlyRescuedNpcs: NpcId[] = [];
         if (result.rescuedNpcs) {
           result.rescuedNpcs.forEach((npcId) => {
             if (npcId in NPCS && !nextUnlockedNpcs.includes(npcId)) {
               nextUnlockedNpcs.push(npcId);
               nextNpcLevels[npcId] = nextNpcLevels[npcId] || 1;
+              if (!prevUnlockedSet.has(npcId)) {
+                newlyRescuedNpcs.push(npcId);
+              }
             }
           });
         }
@@ -713,6 +730,24 @@ export default function App() {
           });
         }
 
+        const nextPendingNpcWelcomes: NpcId[] = [...(prev.pendingNpcWelcomes || [])];
+        newlyRescuedNpcs.forEach((npcId) => {
+          const coveredByTutorial =
+            (nextTutorialStep === 'POST_1_RESCUE_COMIC' && npcId === 'npc_scout') ||
+            (nextTutorialStep === 'HOMELAND_2' &&
+              npcId === nextUnlockedNpcs[nextUnlockedNpcs.length - 1]);
+          const coveredByFeatureUnlock = nextPendingUnlocks.some(
+            (fid) => FEATURE_UNLOCK_CONFIGS[fid].npcId === npcId
+          );
+          if (
+            !coveredByTutorial &&
+            !coveredByFeatureUnlock &&
+            !nextPendingNpcWelcomes.includes(npcId)
+          ) {
+            nextPendingNpcWelcomes.push(npcId);
+          }
+        });
+
         const tutorialStepChanged = nextTutorialStep !== (prev.tutorialStep || 'DONE');
         const tutorialSelectedStage =
           nextTutorialStep === 'HOMELAND_3_ENCOURAGE'
@@ -739,6 +774,7 @@ export default function App() {
             tutorialComicPage: tutorialStepChanged ? 0 : prev.tutorialComicPage,
             unlockedFeatures: nextUnlockedFeatures,
             pendingFeatureUnlocks: nextPendingUnlocks,
+            pendingNpcWelcomes: nextPendingNpcWelcomes,
           })
         );
       });

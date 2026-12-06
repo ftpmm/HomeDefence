@@ -93,6 +93,11 @@ class LobbyScreen {
       nextSurpriseRollMs: 30000 + Math.floor(Math.random() * 20000),
       floatingPopups: [],
       unlockAnim: null,
+      featureCutscene: null,
+      npcWelcomeCutscene: null,
+      tutorialBubbleStep: 0,
+      lastTutorialStep: null,
+      awaitingTutorialReward: false,
       hudAnchors: {},
       filterMode: 'all',
       inspectNpc: null,
@@ -118,6 +123,8 @@ class LobbyScreen {
             hs.inspectNpc ||
             hs.inspectLandmark ||
             hs.showRulesModal ||
+            hs.featureCutscene ||
+            hs.npcWelcomeCutscene ||
             (hs.unlockAnim &&
               (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING'))))
     );
@@ -439,6 +446,13 @@ class LobbyScreen {
     }));
   }
 
+  handleCompleteNpcWelcome(npcId) {
+    this.onUpdateSave((prev) => ({
+      ...prev,
+      pendingNpcWelcomes: (prev.pendingNpcWelcomes || []).filter((id) => id !== npcId),
+    }));
+  }
+
   handleDismissFeatureGuide(featureId) {
     if (featureId === 'shop') {
       this.showShopGuideHint = true;
@@ -446,6 +460,143 @@ class LobbyScreen {
     this.onUpdateSave((prev) =>
       prev.guidedFeature === featureId ? { ...prev, guidedFeature: null } : prev
     );
+  }
+
+  handleTutorialSubStepChange(subStep) {
+    this.onUpdateSave((prev) =>
+      prev.tutorialSubStep === subStep ? prev : { ...prev, tutorialSubStep: subStep }
+    );
+  }
+
+  dismissRewardShowcase() {
+    const cb = this.rewardShowcase && this.rewardShowcase.onClose;
+    this.rewardShowcase = null;
+    if (cb) cb();
+  }
+
+  handleTriggerTutorialRewardShowcase(phase, onClosed) {
+    soundFX.playChestUnlock();
+    if (phase === 'HOMELAND_1') {
+      this.onUpdateSave((prev) => {
+        const claimed = prev.tutorialRewardClaimedSteps || [];
+        const alreadyClaimed = claimed.includes('HOMELAND_1');
+        const unlocked = prev.unlockedHeroes.includes('needle')
+          ? prev.unlockedHeroes
+          : [...prev.unlockedHeroes, 'needle'];
+        const equipped = prev.equippedSlots.includes('needle')
+          ? prev.equippedSlots
+          : [...prev.equippedSlots, 'needle'].slice(0, 4);
+        return {
+          ...prev,
+          coins: alreadyClaimed ? prev.coins : prev.coins + 120,
+          unlockedHeroes: unlocked,
+          equippedSlots: equipped,
+          heroLevels: { ...prev.heroLevels, needle: prev.heroLevels.needle || 1 },
+          tutorialSubStep: 3,
+          tutorialRewardClaimedSteps: alreadyClaimed ? claimed : [...claimed, 'HOMELAND_1'],
+        };
+      });
+      this.rewardShowcase = {
+        title: '获得家园谢礼',
+        subtitle: '阿木递上塔楼珍藏的新子弹与金币',
+        giverNpcId: (this.save.unlockedNpcs && this.save.unlockedNpcs[0]) || 'npc_scout',
+        items: [
+          {
+            type: 'hero',
+            heroId: 'needle',
+            label: HEROES.needle.name,
+            amountText: '新武器上阵',
+          },
+          { type: 'coin', label: '金币', amountText: '+120' },
+        ],
+        onClose: onClosed,
+      };
+      return;
+    }
+
+    if (phase === 'HOMELAND_2') {
+      this.onUpdateSave((prev) => {
+        const claimed = prev.tutorialRewardClaimedSteps || [];
+        const alreadyClaimed = claimed.includes('HOMELAND_2');
+        const unlocked = prev.unlockedHeroes.includes('pea')
+          ? prev.unlockedHeroes
+          : [...prev.unlockedHeroes, 'pea'];
+        const equipped = prev.equippedSlots.includes('pea')
+          ? prev.equippedSlots
+          : [...prev.equippedSlots, 'pea'].slice(0, 4);
+        return {
+          ...prev,
+          coins: alreadyClaimed ? prev.coins : prev.coins + 180,
+          unlockedHeroes: unlocked,
+          equippedSlots: equipped,
+          heroLevels: { ...prev.heroLevels, pea: prev.heroLevels.pea || 1 },
+          tutorialSubStep: 3,
+          tutorialRewardClaimedSteps: alreadyClaimed ? claimed : [...claimed, 'HOMELAND_2'],
+        };
+      });
+      this.rewardShowcase = {
+        title: '获得风车镇谢礼',
+        subtitle: '朵拉送来连发武器与巡逻补给',
+        giverNpcId:
+          (this.save.unlockedNpcs &&
+            this.save.unlockedNpcs[this.save.unlockedNpcs.length - 1]) ||
+          'npc_forager',
+        items: [
+          {
+            type: 'hero',
+            heroId: 'pea',
+            label: HEROES.pea.name,
+            amountText: '新武器上阵',
+          },
+          { type: 'coin', label: '金币', amountText: '+180' },
+        ],
+        onClose: onClosed,
+      };
+      return;
+    }
+
+    // HOMELAND_3_ENCOURAGE
+    this.onUpdateSave((prev) => {
+      const claimed = prev.tutorialRewardClaimedSteps || [];
+      const alreadyClaimed = claimed.includes('HOMELAND_3_ENCOURAGE');
+      const trio = ['bullet', 'needle', 'pea'];
+      const unlocked = [...prev.unlockedHeroes];
+      const levels = { ...prev.heroLevels };
+      const shards = { ...(prev.weaponShards || {}) };
+      const equipped = [...prev.equippedSlots];
+      trio.forEach((hid) => {
+        if (!unlocked.includes(hid)) unlocked.push(hid);
+        const lv = levels[hid] || 1;
+        levels[hid] = lv;
+        const req = getWeaponShardsRequired(lv);
+        shards[hid] = Math.max(shards[hid] || 0, req, 6);
+        if (!equipped.includes(hid) && equipped.length < 4) {
+          equipped.push(hid);
+        }
+      });
+      return {
+        ...prev,
+        unlockedHeroes: unlocked,
+        heroLevels: levels,
+        weaponShards: shards,
+        equippedSlots: equipped.slice(0, 4),
+        coins: Math.max(prev.coins, 260),
+        tutorialSubStep: 3,
+        tutorialRewardClaimedSteps: alreadyClaimed
+          ? claimed
+          : [...claimed, 'HOMELAND_3_ENCOURAGE'],
+      };
+    });
+    this.rewardShowcase = {
+      title: '获得工坊支援',
+      subtitle: '乡亲们凑齐了三款武器的升级碎片与金币！',
+      giverNpcId: (this.save.unlockedNpcs && this.save.unlockedNpcs[0]) || 'npc_scout',
+      items: [
+        { type: 'hero', heroId: 'bullet', label: '武器碎片组', amountText: '+6' },
+        { type: 'coin', label: '强化金币', amountText: '+260' },
+      ],
+      onClose: onClosed,
+    };
   }
 
   handleTutorialHomelandAction(phase) {
@@ -460,6 +611,7 @@ class LobbyScreen {
         return {
           ...prev,
           tutorialStep: 'STAGE_2',
+          tutorialSubStep: 0,
           selectedStage: 2,
           maxUnlockedStage: Math.max(2, prev.maxUnlockedStage),
           unlockedHeroes: unlocked,
@@ -486,6 +638,7 @@ class LobbyScreen {
         return {
           ...prev,
           tutorialStep: 'STAGE_3_LOSS',
+          tutorialSubStep: 0,
           selectedStage: 3,
           maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
           unlockedHeroes: unlocked,
@@ -528,6 +681,7 @@ class LobbyScreen {
         selectedStage: 3,
         maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
         tutorialStep: 'FORCE_UPGRADE',
+        tutorialSubStep: 0,
         tutorialUpgradedInForce: false,
       };
     });
@@ -2349,6 +2503,12 @@ class LobbyScreen {
       soundFX.playClick();
       this.activeTab = 'IDLE';
     });
+
+    if (isReadyRematch && !this.hasBlockingModal()) {
+      drawTutorialGuideArrow(ctx, btnX + btnW / 2, btnY - 4, '点击返回家园去出击', this.animTime, {
+        maxW: W,
+      });
+    }
   }
 }
 

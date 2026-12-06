@@ -71,7 +71,7 @@ export const UpgradeWorkshopBanner: React.FC<{
         <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
           {pulseClose && (
             <span className="pointer-events-none px-2 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-extrabold text-[#3b1e0a] shadow-lg animate-bounce whitespace-nowrap">
-              返回家园出击 →
+              点此关闭回家园 →
             </span>
           )}
           <button

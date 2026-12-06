@@ -62,7 +62,10 @@ const npcSheetImagePromises = new Map<string, Promise<HTMLImageElement | null>>(
 let bossWarningBannerUrlCache: string | null = null;
 let bossWarningBannerPromise: Promise<string | null> | null = null;
 
-function removeOuterWhiteBackgroundFromCanvas(canvas: HTMLCanvasElement): HTMLCanvasElement {
+function removeOuterWhiteBackgroundFromCanvas(
+  canvas: HTMLCanvasElement,
+  removeInteriorWhite = false
+): HTMLCanvasElement {
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
@@ -117,6 +120,22 @@ function removeOuterWhiteBackgroundFromCanvas(canvas: HTMLCanvasElement): HTMLCa
     if (cy < h - 1) tryEnqueue(cx, cy + 1);
   }
 
+  if (removeInteriorWhite) {
+    for (let idx = 0; idx < w * h; idx++) {
+      if (visited[idx]) continue;
+      const p = idx * 4;
+      const r = data[p];
+      const g = data[p + 1];
+      const b = data[p + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      if (minC > 232 && maxC - minC < 20) {
+        visited[idx] = 1;
+        data[p + 3] = 0;
+      }
+    }
+  }
+
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       const idx = y * w + x;
@@ -147,7 +166,8 @@ function removeOuterWhiteBackgroundFromCanvas(canvas: HTMLCanvasElement): HTMLCa
 function removeOuterWhiteBackground(
   img: HTMLImageElement,
   targetWidth = 256,
-  targetHeight = targetWidth
+  targetHeight = targetWidth,
+  removeInteriorWhite = false
 ): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = targetWidth;
@@ -158,7 +178,7 @@ function removeOuterWhiteBackground(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
-  return removeOuterWhiteBackgroundFromCanvas(canvas);
+  return removeOuterWhiteBackgroundFromCanvas(canvas, removeInteriorWhite);
 }
 
 function cropAndCenterCell(
@@ -276,7 +296,12 @@ export function loadSprite(key: SpriteKey): Promise<HTMLCanvasElement | null> {
           resolve(canvas);
         } else {
           const targetSize = key.startsWith('boss') ? 320 : 256;
-          const processed = removeOuterWhiteBackground(img, targetSize);
+          const processed = removeOuterWhiteBackground(
+            img,
+            targetSize,
+            targetSize,
+            key === 'magic_trap_cage'
+          );
           spriteCache[key] = processed;
           resolve(processed);
         }
@@ -507,6 +532,74 @@ export function getCachedClaimChestIconUrl(): string | null {
   return null;
 }
 
+let rewardRibbonHeaderUrlCache: string | null = null;
+let rewardRibbonHeaderPromise: Promise<string | null> | null = null;
+
+export function loadRewardRibbonHeaderUrl(): Promise<string | null> {
+  if (rewardRibbonHeaderUrlCache) return Promise.resolve(rewardRibbonHeaderUrlCache);
+  if (rewardRibbonHeaderPromise) return rewardRibbonHeaderPromise;
+
+  rewardRibbonHeaderPromise = new Promise<string | null>((resolve) => {
+    const rawImg = new Image();
+    rawImg.crossOrigin = 'anonymous';
+    rawImg.referrerPolicy = 'no-referrer';
+    rawImg.onload = () => {
+      try {
+        const processed = removeOuterWhiteBackground(rawImg, 768, 432);
+        const pngDataUrl = processed.toDataURL('image/png');
+        rewardRibbonHeaderUrlCache = pngDataUrl;
+        resolve(pngDataUrl);
+      } catch {
+        resolve(GAME_IMAGES.rewardRibbonHeader);
+      }
+    };
+    rawImg.onerror = () => resolve(null);
+    rawImg.src = GAME_IMAGES.rewardRibbonHeader;
+  });
+
+  return rewardRibbonHeaderPromise;
+}
+
+export function getCachedRewardRibbonHeaderUrl(): string | null {
+  if (rewardRibbonHeaderUrlCache) return rewardRibbonHeaderUrlCache;
+  void loadRewardRibbonHeaderUrl();
+  return null;
+}
+
+let homelandYieldBtnUrlCache: string | null = null;
+let homelandYieldBtnPromise: Promise<string | null> | null = null;
+
+export function loadHomelandYieldBtnUrl(): Promise<string | null> {
+  if (homelandYieldBtnUrlCache) return Promise.resolve(homelandYieldBtnUrlCache);
+  if (homelandYieldBtnPromise) return homelandYieldBtnPromise;
+
+  homelandYieldBtnPromise = new Promise<string | null>((resolve) => {
+    const rawImg = new Image();
+    rawImg.crossOrigin = 'anonymous';
+    rawImg.referrerPolicy = 'no-referrer';
+    rawImg.onload = () => {
+      try {
+        const processed = removeOuterWhiteBackground(rawImg, 256, 256);
+        const pngDataUrl = processed.toDataURL('image/png');
+        homelandYieldBtnUrlCache = pngDataUrl;
+        resolve(pngDataUrl);
+      } catch {
+        resolve(GAME_IMAGES.homelandYieldBtn);
+      }
+    };
+    rawImg.onerror = () => resolve(null);
+    rawImg.src = GAME_IMAGES.homelandYieldBtn;
+  });
+
+  return homelandYieldBtnPromise;
+}
+
+export function getCachedHomelandYieldBtnUrl(): string | null {
+  if (homelandYieldBtnUrlCache) return homelandYieldBtnUrlCache;
+  void loadHomelandYieldBtnUrl();
+  return null;
+}
+
 const decodedImageCache = new Map<string, HTMLImageElement>();
 const imagePreloadPromises = new Map<string, Promise<void>>();
 
@@ -576,6 +669,8 @@ export function preloadAllSprites(): Promise<void> {
     preloadHeroIcons(),
     preloadNpcIcons(),
     loadBossWarningBanner(),
+    loadRewardRibbonHeaderUrl(),
+    loadHomelandYieldBtnUrl(),
   ]).then(() => undefined);
 }
 

@@ -178,6 +178,16 @@ export function normalizeCloudSaveData(
       ? sanitizeFeatureId(String(parsed.guidedFeature))
       : null;
 
+  const pendingNpcWelcomes: NpcId[] = Array.isArray(parsed.pendingNpcWelcomes)
+    ? Array.from(
+        new Set(
+          parsed.pendingNpcWelcomes
+            .map((id) => sanitizeNpcId(String(id)))
+            .filter((id): id is NpcId => id !== null && unlockedNpcs.includes(id))
+        )
+      )
+    : [];
+
   return applyTimedStaminaRegen({
     ...DEFAULT_SAVE,
     ...parsed,
@@ -205,6 +215,7 @@ export function normalizeCloudSaveData(
     unlockedFeatures,
     pendingFeatureUnlocks,
     guidedFeature,
+    pendingNpcWelcomes,
     staminaLastRegenAt:
       typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
         ? parsed.staminaLastRegenAt

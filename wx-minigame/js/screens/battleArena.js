@@ -687,14 +687,14 @@ class BattleArena {
         }
       }
 
-      // Shatter Boss purple seal & free trapped villager once Boss finishes bursting
+      // Shatter wooden cage & free trapped villager once Boss finishes bursting
       if (t >= 2.95 && s.bossVillager && s.bossVillager.phase !== 'rescued') {
         const bv = s.bossVillager;
         bv.phase = 'rescued';
         bv.shatterProgress = 0;
         soundFX.playChestUnlock();
         this._spawnParticles(s, bv.x, bv.y, '#4ade80', 24);
-        this._spawnParticles(s, bv.x, bv.y, '#c084fc', 16);
+        this._spawnParticles(s, bv.x, bv.y, '#fbbf24', 16);
         anim.shockwaves.push({
           x: bv.x,
           y: bv.y,
@@ -737,8 +737,39 @@ class BattleArena {
           }
         }
       }
-      if (s.bossVillager && s.bossVillager.phase === 'rescued') {
-        s.bossVillager.shatterProgress = Math.min(1, s.bossVillager.shatterProgress + dt * 2.1);
+      if (s.bossVillager) {
+        const bv = s.bossVillager;
+        if (bv.phase === 'rescued') {
+          bv.shatterProgress = Math.min(1, bv.shatterProgress + dt * 2.1);
+        }
+        if (bv.dustPuffs) {
+          for (let i = bv.dustPuffs.length - 1; i >= 0; i--) {
+            const dp = bv.dustPuffs[i];
+            dp.life -= dt;
+            if (dp.life <= 0) {
+              bv.dustPuffs.splice(i, 1);
+              continue;
+            }
+            dp.x += dp.vx * dt;
+            dp.y += dp.vy * dt;
+            dp.vx *= Math.pow(0.12, dt);
+            dp.vy *= Math.pow(0.28, dt);
+            const p = 1 - dp.life / dp.maxLife;
+            dp.r = dp.r + (dp.maxR - dp.r) * Math.min(1, dt * 6 * (0.4 + p));
+          }
+        }
+        if (bv.groundRings) {
+          for (let i = bv.groundRings.length - 1; i >= 0; i--) {
+            const gr = bv.groundRings[i];
+            gr.life -= dt;
+            if (gr.life <= 0) {
+              bv.groundRings.splice(i, 1);
+              continue;
+            }
+            const p = 1 - gr.life / gr.maxLife;
+            gr.r = 12 + (gr.maxR - 12) * (1 - Math.pow(1 - p, 2.2));
+          }
+        }
       }
 
       if (t >= anim.modalTriggerAt && !anim.resultShown) {
@@ -1135,18 +1166,32 @@ class BattleArena {
           ...s.rescuedNpcs,
         ];
         const pickedNpc = pickStageRescueNpc(this.stage.globalStage, knownOwned, []);
+        const startX = ROAD_LEFT + 28;
+        const startY = -(s.topOverflow || 0) - 22;
         s.bossVillager = {
           npcId: pickedNpc,
           phase: 'running',
-          x: WORLD_W * 0.5,
-          y: -28,
-          targetX: ROAD_RIGHT - 48,
-          targetY: 118,
+          x: startX,
+          y: startY,
+          startX,
+          startY,
+          ctrlX: WORLD_W * 0.42,
+          ctrlY: 220,
+          targetX: ROAD_RIGHT - 62,
+          targetY: 312,
+          facingDir: 1,
+          moveSpeed: 180,
+          stepPhase: 0,
           age: 0,
           spellProgress: 0,
+          slamProgress: 0,
+          dustTimer: 0.07,
           shatterProgress: 0,
           rescueGranted: false,
+          dustPuffs: [],
+          groundRings: [],
         };
+        this._addFloatingText(s, ROAD_LEFT + 64, 52, '⚠ 发现受困村民！', '#fef08a', 1.15);
       }
     }
     if (s.bossWarningUntil > 0 && s.battleActiveSec >= s.bossWarningUntil) {
@@ -1402,22 +1447,144 @@ class BattleArena {
       }
     }
 
-    // Advance Boss-phase villager abduction sequence (runs from top -> Boss casts seal -> trapped until Boss falls)
+    // Advance Boss-phase villager rescue sprint -> sky-drop wooden cage -> slam dust clouds
     if (s.bossVillager) {
       const bv = s.bossVillager;
       bv.age += dt;
       if (bv.phase === 'running') {
-        bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 2.6);
-        bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 2.8);
+        const prevX = bv.x;
+        const prevY = bv.y;
+        const runDur = 2.35;
+        const u = Math.min(1, bv.age / runDur);
+        const easeT = 1 - Math.pow(1 - u, 1.55);
+        const oneMinus = 1 - easeT;
+        const weave = Math.sin(u * Math.PI * 2.2) * 16 * (1 - u);
+        bv.x =
+          oneMinus * oneMinus * bv.startX +
+          2 * oneMinus * easeT * bv.ctrlX +
+          easeT * easeT * bv.targetX +
+          weave;
+        bv.y =
+          oneMinus * oneMinus * bv.startY +
+          2 * oneMinus * easeT * bv.ctrlY +
+          easeT * easeT * bv.targetY;
+
+        const dx = bv.x - prevX;
+        const dy = bv.y - prevY;
+        bv.moveSpeed = dt > 0.0001 ? Math.hypot(dx, dy) / dt : 0;
+
+        if (u < 0.995) {
+          if (Math.abs(dx) > 0.15) {
+            bv.facingDir = dx >= 0 ? 1 : -1;
+          }
+          bv.stepPhase += Math.min(24, Math.max(9, bv.moveSpeed * 0.12)) * dt;
+          bv.dustTimer -= dt;
+          if (bv.dustTimer <= 0 && bv.y > 16) {
+            bv.dustTimer = 0.085;
+            const backDirX =
+              bv.moveSpeed > 1 ? -dx / Math.max(1, Math.hypot(dx, dy)) : -bv.facingDir;
+            bv.dustPuffs.push({
+              x: bv.x + backDirX * 10 + (Math.random() - 0.5) * 8,
+              y: bv.y + 19,
+              vx: backDirX * (22 + Math.random() * 18),
+              vy: -10 - Math.random() * 12,
+              r: 4,
+              maxR: 10 + Math.random() * 4.5,
+              life: 0.4,
+              maxLife: 0.4,
+              color: 'rgba(254, 243, 199, 0.78)',
+            });
+          }
+        } else {
+          bv.moveSpeed = 0;
+          bv.facingDir = Math.sin((bv.age - runDur) * 10) >= 0 ? -1 : 1;
+        }
       } else if (bv.phase === 'casting') {
-        bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 5);
-        bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 5);
-        bv.spellProgress = Math.min(1, bv.spellProgress + dt * 1.15);
+        bv.moveSpeed = 0;
+        bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 8);
+        bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 8);
+        bv.spellProgress = Math.min(1, bv.spellProgress + dt * 1.45);
         if (bv.spellProgress >= 1) {
           bv.phase = 'trapped';
-          soundFX.playBossWarning();
-          this._spawnParticles(s, bv.x, bv.y, '#c084fc', 16);
-          this._addFloatingText(s, bv.x, bv.y - 38, '法阵封印！击败首领营救', '#e9d5ff', 1.05);
+          bv.slamProgress = 0;
+          s.screenShake = Math.max(s.screenShake, 10);
+          soundFX.playCrateBreak();
+
+          bv.groundRings.push(
+            { x: bv.x, y: bv.y + 24, r: 14, maxR: 86, life: 0.48, maxLife: 0.48 },
+            { x: bv.x, y: bv.y + 24, r: 10, maxR: 62, life: 0.36, maxLife: 0.36 }
+          );
+
+          const dustPalette = [
+            'rgba(254, 243, 199, 0.92)',
+            'rgba(241, 245, 249, 0.88)',
+            'rgba(226, 232, 240, 0.86)',
+            'rgba(253, 230, 138, 0.84)',
+          ];
+          for (let di = 0; di < 18; di++) {
+            const side = di % 2 === 0 ? -1 : 1;
+            const spreadX = (0.35 + Math.random() * 0.65) * side;
+            const speed = 55 + Math.random() * 115;
+            bv.dustPuffs.push({
+              x: bv.x + spreadX * 18,
+              y: bv.y + 20 + (Math.random() - 0.5) * 10,
+              vx: spreadX * speed,
+              vy: -12 - Math.random() * 44,
+              r: 7 + Math.random() * 5,
+              maxR: 18 + Math.random() * 13,
+              life: 0.55 + Math.random() * 0.38,
+              maxLife: 0.9,
+              color: dustPalette[di % dustPalette.length],
+            });
+          }
+
+          this._spawnParticles(s, bv.x, bv.y + 14, '#fde68a', 14);
+          this._addFloatingText(s, bv.x - 16, bv.y - 54, '木笼砸落！击败首领营救', '#fef08a', 1.05);
+        }
+      } else if (bv.phase === 'trapped') {
+        bv.slamProgress = Math.min(1, bv.slamProgress + dt * 3.4);
+        if (bv.slamProgress < 0.45 && Math.random() < 0.4) {
+          const side = Math.random() < 0.5 ? -1 : 1;
+          bv.dustPuffs.push({
+            x: bv.x + side * (20 + Math.random() * 14),
+            y: bv.y + 22,
+            vx: side * (28 + Math.random() * 36),
+            vy: -14 - Math.random() * 20,
+            r: 6,
+            maxR: 16 + Math.random() * 7,
+            life: 0.48,
+            maxLife: 0.48,
+            color: 'rgba(241, 245, 249, 0.78)',
+          });
+        }
+      }
+
+      if (bv.dustPuffs) {
+        for (let i = bv.dustPuffs.length - 1; i >= 0; i--) {
+          const dp = bv.dustPuffs[i];
+          dp.life -= dt;
+          if (dp.life <= 0) {
+            bv.dustPuffs.splice(i, 1);
+            continue;
+          }
+          dp.x += dp.vx * dt;
+          dp.y += dp.vy * dt;
+          dp.vx *= Math.pow(0.12, dt);
+          dp.vy *= Math.pow(0.28, dt);
+          const p = 1 - dp.life / dp.maxLife;
+          dp.r = dp.r + (dp.maxR - dp.r) * Math.min(1, dt * 6 * (0.4 + p));
+        }
+      }
+      if (bv.groundRings) {
+        for (let i = bv.groundRings.length - 1; i >= 0; i--) {
+          const gr = bv.groundRings[i];
+          gr.life -= dt;
+          if (gr.life <= 0) {
+            bv.groundRings.splice(i, 1);
+            continue;
+          }
+          const p = 1 - gr.life / gr.maxLife;
+          gr.r = 12 + (gr.maxR - 12) * (1 - Math.pow(1 - p, 2.2));
         }
       }
     }

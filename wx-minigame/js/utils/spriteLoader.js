@@ -15,7 +15,10 @@ const SPRITE_FILES = {
   chest_wood: 'assets/sprites/chest_wood.png',
   chest_gold: 'assets/sprites/chest_gold.png',
   rescue_cage: 'assets/sprites/rescue_cage_q.jpg',
+  wooden_trap_cage: 'assets/sprites/wooden_trap_cage_q.jpg',
   boss_warning_art: 'assets/sprites/boss_warning_art.jpg',
+  reward_ribbon_header: 'assets/sprites/reward_ribbon_header.jpg',
+  homeland_yield_btn: 'assets/sprites/homeland_yield_btn.jpg',
   monster_forest: 'assets/sprites/monster_forest.png',
   monster_forest_wasp: 'assets/sprites/monster_forest_wasp.png',
   monster_forest_beetle: 'assets/sprites/monster_forest_beetle.png',
@@ -66,7 +69,13 @@ const COMIC_FILES = [
   'assets/comics/comic_cta_button.jpg',
 ];
 
-const WHITE_KEY_SPRITES = new Set(['rescue_cage', 'boss_warning_art']);
+const WHITE_KEY_SPRITES = new Set([
+  'rescue_cage',
+  'wooden_trap_cage',
+  'boss_warning_art',
+  'reward_ribbon_header',
+  'homeland_yield_btn',
+]);
 
 const imageCache = new Map();
 const imageReady = new Set();
@@ -98,7 +107,7 @@ function buildTintCanvas(img, overlayColor) {
   }
 }
 
-function removeOuterWhiteBackgroundFromCanvas(canvas) {
+function removeOuterWhiteBackgroundFromCanvas(canvas, removeInteriorWhite = false) {
   try {
     const c = canvas.getContext('2d');
     if (!c) return canvas;
@@ -151,6 +160,15 @@ function removeOuterWhiteBackgroundFromCanvas(canvas) {
       if (cy < h - 1) tryEnqueue(cx, cy + 1);
     }
 
+    if (removeInteriorWhite) {
+      for (let i = 0; i < w * h; i++) {
+        if (!visited[i] && isNearWhite(i)) {
+          visited[i] = 1;
+          data[i * 4 + 3] = 0;
+        }
+      }
+    }
+
     for (let y = 1; y < h - 1; y++) {
       for (let x = 1; x < w - 1; x++) {
         const idx = y * w + x;
@@ -182,7 +200,7 @@ function removeOuterWhiteBackgroundFromCanvas(canvas) {
   return canvas;
 }
 
-function buildWhiteKeyCanvas(img, targetW, targetH) {
+function buildWhiteKeyCanvas(img, targetW, targetH, removeInteriorWhite = false) {
   try {
     const off = createCanvasElement();
     if (!off) return img;
@@ -193,7 +211,7 @@ function buildWhiteKeyCanvas(img, targetW, targetH) {
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
     c.drawImage(img, 0, 0, targetW, targetH);
-    return removeOuterWhiteBackgroundFromCanvas(off);
+    return removeOuterWhiteBackgroundFromCanvas(off, removeInteriorWhite);
   } catch (e) {
     return img;
   }
@@ -363,9 +381,12 @@ function processComicCtaButton(img) {
 function processSpriteKey(key, img) {
   let baseImg = img;
   if (WHITE_KEY_SPRITES.has(key)) {
-    const tw = key === 'boss_warning_art' ? 640 : 256;
-    const th = key === 'boss_warning_art' ? 360 : 256;
-    const processed = buildWhiteKeyCanvas(img, tw, th);
+    const tw =
+      key === 'reward_ribbon_header' ? 768 : key === 'boss_warning_art' ? 640 : 256;
+    const th =
+      key === 'reward_ribbon_header' ? 432 : key === 'boss_warning_art' ? 360 : 256;
+    const removeInterior = key === 'wooden_trap_cage';
+    const processed = buildWhiteKeyCanvas(img, tw, th, removeInterior);
     processedSpriteCache.set(key, processed);
     baseImg = processed;
   }
@@ -446,7 +467,14 @@ function getBiomeSpriteKeys(bossType) {
       : bossType === 'pharaoh'
         ? ['boss_desert', 'monster_desert', 'monster_desert_scorpion', 'monster_desert_scarab']
         : ['boss_ocean', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];
-  keys.push('chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage', 'boss_warning_art');
+  keys.push(
+    'chariot_vehicle',
+    'chest_wood',
+    'chest_gold',
+    'rescue_cage',
+    'wooden_trap_cage',
+    'boss_warning_art'
+  );
   return keys;
 }
 

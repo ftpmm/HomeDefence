@@ -28,10 +28,13 @@ import comicIntroPage2 from '../assets/images/comic_intro_full_2_1796487479761.j
 import comicRescuePage from '../assets/images/comic_rescue_full_1_1796487480957.jpg';
 import comicCtaButton from '../assets/images/comic_cta_button_1796487479527.jpg';
 import chariotBattleVehicle from '../assets/images/chariot_battle_q_1796546480175.jpg';
-import magicTrapCageSprite from '../assets/images/magic_trap_cage_q_1796546479150.jpg';
+import magicTrapCageSprite from '../assets/images/wooden_trap_cage_q_1796553702129.jpg';
 import claimChestIcon from '../assets/images/claim_chest_icon_q_1796546480304.jpg';
 import shopHeaderBanner from '../assets/images/shop_banner_cartoon_q_1796546481921.jpg';
 import upgradeHeaderBanner from '../assets/images/upgrade_banner_cartoon_q_1796546483426.jpg';
+import rewardPopupPanel from '../assets/images/reward_popup_panel_1796551543939.jpg';
+import rewardRibbonHeader from '../assets/images/reward_ribbon_header_1796553059375.jpg';
+import homelandYieldBtn from '../assets/images/homeland_yield_btn_1796553060497.jpg';
 import {
   CampLandmarkConfig,
   CampStationConfig,
@@ -85,6 +88,9 @@ export const GAME_IMAGES = {
   claimChestIcon,
   shopHeaderBanner,
   upgradeHeaderBanner,
+  rewardPopupPanel,
+  rewardRibbonHeader,
+  homelandYieldBtn,
   bossWarningArt,
   campWorldMap,
   comicIntroPage,
@@ -1330,6 +1336,7 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   unlockedFeatures: [],
   pendingFeatureUnlocks: [],
   guidedFeature: null,
+  pendingNpcWelcomes: [],
 };
 
 export interface FeatureUnlockConfig {
@@ -1868,4 +1875,208 @@ export const NPC_ORDER: NpcId[] = [
   'npc_oracle',
   'npc_pharaoh',
 ];
+
+export interface NpcDialogueBeat {
+  speaker: 'npc' | 'player';
+  text: string;
+}
+
+export const NPC_WELCOME_DIALOGUES: Record<NpcId, NpcDialogueBeat[]> = {
+  npc_scout: [
+    {
+      speaker: 'npc',
+      text: '恩人！终于回到安全的小镇了……谢谢您冲进怪潮把我从魔笼里救出来，这份救命之恩我一辈子都记在心里！',
+    },
+    {
+      speaker: 'player',
+      text: '平安回来就好！镇上的大家一直都很惦记你呢。',
+    },
+    {
+      speaker: 'npc',
+      text: '休息一下我就能登上哨塔帮忙啦！以后沿途的巡逻金币与外围侦察全都包在我身上，祝您下一战旗开得胜！',
+    },
+  ],
+  npc_forager: [
+    {
+      speaker: 'npc',
+      text: '呜哇，终于呼吸到小镇的青草香了！刚才在外面吓得草药篮都要抓不稳了，真的太谢谢指挥官救我出来！',
+    },
+    {
+      speaker: 'player',
+      text: '别怕了小艾，以后就在家园的炼药房安心照料草药吧。',
+    },
+    {
+      speaker: 'npc',
+      text: '嗯嗯！我刚看了眼药圃，嫩芽都还好好长着呢！等我煮好元气药茶，大家战斗累了随时都能补充体力哦！',
+    },
+  ],
+  npc_cook: [
+    {
+      speaker: 'npc',
+      text: '哈哈，可算脱离虎口啦！多亏指挥官火力够猛，把那些烦人的怪物全轰跑了，大恩大德胖虎先记在锅铲上！',
+    },
+    {
+      speaker: 'player',
+      text: '哈哈，你的手艺大家可都念叨着呢，篝火灶台一直给你留着。',
+    },
+    {
+      speaker: 'npc',
+      text: '那是必须的！等我把秘制烤肉架起来，让整座营地都飘满肉香！战士们吃饱喝足，士气和产出肯定节节高！',
+    },
+  ],
+  npc_tinker: [
+    {
+      speaker: 'npc',
+      text: '呼……总算能摘下护目镜喘口气了！谢谢指挥官顶着火力把我救回来，不然我这把老扳手可真要折在外面了！',
+    },
+    {
+      speaker: 'player',
+      text: '能把你救回来真是太及时了，铁匠工坊正缺一把好手呢。',
+    },
+    {
+      speaker: 'npc',
+      text: '包在我身上！回到工坊听到熔炉和齿轮响就踏实了，平时我还能帮您敲打拆解些武器碎片出来，咱们战车一定会越来越强！',
+    },
+  ],
+  npc_medic: [
+    {
+      speaker: 'npc',
+      text: '指挥官，非常感谢您冒着危险救我脱困！一路上看到战车那么拼命守护大家，我都感动得不行呢。',
+    },
+    {
+      speaker: 'player',
+      text: '保护每一位乡亲都是应该的，快回医疗站好好歇歇吧。',
+    },
+    {
+      speaker: 'npc',
+      text: '我没事的！能回到温暖的营地我就浑身有劲了，以后大家的伤口照料与体力恢复就交给我吧！',
+    },
+  ],
+  npc_pearl: [
+    {
+      speaker: 'npc',
+      text: '哎呀，终于得救啦！谢谢亲爱的指挥官出手相救，不然我这一兜子宝贝珍珠可都要便宜那群怪物了！',
+    },
+    {
+      speaker: 'player',
+      text: '人平安回来比什么都重要，镇上的摊位大伙一直替你看着呢。',
+    },
+    {
+      speaker: 'npc',
+      text: '还是家里踏实又敞亮！等我把货架擦亮、挑出最剔透的宝石，肯定让咱们营地的补给越来越富裕！',
+    },
+  ],
+  npc_diver: [
+    {
+      speaker: 'npc',
+      text: '呼哈！总算回到陆地上见到亲人了！多谢指挥官把我从怪物包围圈捞出来，您这波救援简直太帅了！',
+    },
+    {
+      speaker: 'player',
+      text: '不客气，在水下坚持那么久你也辛苦了！',
+    },
+    {
+      speaker: 'npc',
+      text: '小意思啦！镇中央那口水井看着就清凉，有空我再去水底摸几箱沉船金币回来，给战车添添家底！',
+    },
+  ],
+  npc_sentry: [
+    {
+      speaker: 'npc',
+      text: '敬礼！感谢指挥官精准突围将我营救回镇，外围怪潮的火力比预想中密集不少，您辛苦了。',
+    },
+    {
+      speaker: 'player',
+      text: '有你这样经验丰富的哨兵归队，小镇防线就更稳固了。',
+    },
+    {
+      speaker: 'npc',
+      text: '职责所在！我会立刻登上高塔重新校对瞄准镜、盯紧外围动向，顺便帮您多筹备些悬赏探索券！',
+    },
+  ],
+  npc_archaeologist: [
+    {
+      speaker: 'npc',
+      text: '难以置信……多亏了指挥官的神勇救援，我才带着这批古代石板安全脱身！请允许我向您致以最诚挚的谢意！',
+    },
+    {
+      speaker: 'player',
+      text: '沙漠遗迹里危机四伏，这些古文献能平安带回来实在难得。',
+    },
+    {
+      speaker: 'npc',
+      text: '嗯！我还抢救出了几卷记载古代兵器的残破图纸呢！安顿好后我就在炼药台旁慢慢破译，定能转化成珍贵的武器碎片！',
+    },
+  ],
+  npc_guardian: [
+    {
+      speaker: 'npc',
+      text: '哈哈，痛快！感谢指挥官一路杀进沙海救出老巴图！您战车的炮火可比沙漠的烈日还要威风！',
+    },
+    {
+      speaker: 'player',
+      text: '巴图队长威名远扬，有你坐镇营地防卫，大家心里都踏实多了。',
+    },
+    {
+      speaker: 'npc',
+      text: '客气客气！我已经把盾牌擦得锃亮，待会儿就去哨塔巡逻放哨，顺带替您打点试炼悬赏，只管放心向前推进吧！',
+    },
+  ],
+  npc_alchemist: [
+    {
+      speaker: 'npc',
+      text: '哎呀呀……还以为要被困在那片阴森古林里了呢。多谢勇敢的指挥官破笼相救，这份人情我一定加倍奉还！',
+    },
+    {
+      speaker: 'player',
+      text: '欢迎来到我们的小镇！这里的炼药房应该很合你心意。',
+    },
+    {
+      speaker: 'npc',
+      text: '嘻嘻，我看那口炼药坩埚就很有灵气呢！等我架起炉火调出紫色秘药，说不定还能帮营地提纯出不少璀璨钻石哦！',
+    },
+  ],
+  npc_artisan: [
+    {
+      speaker: 'npc',
+      text: '哼……欠了指挥官一条命啊！多谢您击退那些深渊魔物把我带回来，要不然这身锻造手艺可就要埋没了。',
+    },
+    {
+      speaker: 'player',
+      text: '神匠不必多礼，工坊里的熔炉正等着高手来大显身手呢。',
+    },
+    {
+      speaker: 'npc',
+      text: '好铁还需千锤百炼！等工坊炉火重新烧旺，我每天都会尽力锻出更精良的武器碎片，助您的战车一路势如破竹！',
+    },
+  ],
+  npc_oracle: [
+    {
+      speaker: 'npc',
+      text: '星海的预言果然没有错……感谢您穿越深渊险境救我归来，指挥官，您身上正闪耀着守护众人的光芒。',
+    },
+    {
+      speaker: 'player',
+      text: '能将你平安带回家园，大家对未来的决战就更有信心了。',
+    },
+    {
+      speaker: 'npc',
+      text: '嗯，海风告诉我，这座小镇正在凝聚起强大的生机呢。今后我会以星辰祈福守护大家，愿丰收与好运常伴您左右。',
+    },
+  ],
+  npc_pharaoh: [
+    {
+      speaker: 'npc',
+      text: '吾乃王陵守秘人阿努。感谢阁下打破黑暗枷锁将我救回，这份勇气与仁义，足以赢得黄金圣库的敬重。',
+    },
+    {
+      speaker: 'player',
+      text: '欢迎加入家园大家庭，阿努！有你守护营地财库，我们更有底气迎接最终挑战了。',
+    },
+    {
+      speaker: 'npc',
+      text: '荣幸之至。黄金圣库的秘钥已随我归来，今后镇上的集市与各类物资产出都将受我庇佑，愿您的战车所向披靡！',
+    },
+  ],
+};
 

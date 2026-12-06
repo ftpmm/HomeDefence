@@ -30,12 +30,15 @@ function parseClipPolygon(clipPath) {
 }
 
 class ComicScreen {
-  constructor(storyId, onComplete) {
+  constructor(storyId, onComplete, options = {}) {
     this.storyId = storyId || 'intro';
     this.story = COMIC_STORIES[this.storyId] || COMIC_STORIES.intro;
     this.onComplete = onComplete;
+    this.onPageChange = options && typeof options.onPageChange === 'function' ? options.onPageChange : null;
 
-    this.pageIdx = 0;
+    const maxIdx = Math.max(0, this.story.pages.length - 1);
+    const rawPage = options && typeof options.initialPage === 'number' ? Math.floor(options.initialPage) : 0;
+    this.pageIdx = Math.max(0, Math.min(maxIdx, rawPage));
     this.revealedPanels = 1;
     this.revealedBubbles = 0;
     this.autoBubbleTimer = 0;
@@ -110,6 +113,7 @@ class ComicScreen {
       this.panelPopTimer = 0;
       this.bubblePopTimer = 0;
       this.ctaPopTimer = 0;
+      if (this.onPageChange) this.onPageChange(this.pageIdx);
       return;
     }
     soundFX.playChestUnlock();

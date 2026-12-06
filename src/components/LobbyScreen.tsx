@@ -71,7 +71,12 @@ import {
   calculateAccumulatedIdleRewards,
   rollWeaponShardDistribution,
 } from '../utils/idleSystem';
-import { preloadAndDecodeImage, preloadNpcIcons } from '../utils/spriteLoader';
+import {
+  getCachedRewardRibbonHeaderUrl,
+  loadRewardRibbonHeaderUrl,
+  preloadAndDecodeImage,
+  preloadNpcIcons,
+} from '../utils/spriteLoader';
 import { getStaminaRegenStatus, spendBattleStamina } from '../utils/staminaSystem';
 import { AdModal } from './AdModal';
 import { ChestIcon, HeroAvatar, LockBadgeIcon, ResourceIcon, ShardIcon } from './HeroAvatar';
@@ -140,7 +145,18 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   } | null>(null);
   const [pendingDiamondPack, setPendingDiamondPack] = useState<DiamondPack | null>(null);
   const [rewardShowcase, setRewardShowcase] = useState<RewardShowcaseState | null>(null);
+  const [rewardHeaderUrl, setRewardHeaderUrl] = useState<string | null>(() =>
+    getCachedRewardRibbonHeaderUrl()
+  );
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!rewardHeaderUrl) {
+      void loadRewardRibbonHeaderUrl().then((url) => {
+        if (url) setRewardHeaderUrl(url);
+      });
+    }
+  }, [rewardHeaderUrl]);
   const [cloudBusy, setCloudBusy] = useState<'upload' | 'download' | null>(null);
   const [cloudMeta, setCloudMeta] = useState<CloudSaveMeta | null>(null);
   const [cloudNotice, setCloudNotice] = useState<string | null>(null);
@@ -410,6 +426,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       ...prev,
       pendingFeatureUnlocks: (prev.pendingFeatureUnlocks || []).filter((id) => id !== featureId),
       guidedFeature: featureId,
+    }));
+  };
+
+  const handleCompleteNpcWelcome = (npcId: NpcId) => {
+    onUpdateSave((prev) => ({
+      ...prev,
+      pendingNpcWelcomes: (prev.pendingNpcWelcomes || []).filter((id) => id !== npcId),
     }));
   };
 
@@ -1456,6 +1479,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           onOpenCodex={() => setModal('CODEX')}
           onOpenCheckIn={() => setModal('CHECKIN')}
           onCompleteFeatureUnlock={handleCompleteFeatureUnlock}
+          onCompleteNpcWelcome={handleCompleteNpcWelcome}
           onDismissFeatureGuide={handleDismissFeatureGuide}
           onShowToast={showToast}
           onTriggerTutorialRewardShowcase={handleTriggerTutorialRewardShowcase}
@@ -2308,13 +2332,25 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     <p className="text-xs text-cyan-300 font-bold mt-0.5">{hero.role}</p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedHeroInspect(null)}
-                  className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white transition"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="relative flex items-center gap-1.5 shrink-0">
+                  {save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce && (
+                    <span className="pointer-events-none px-2 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-extrabold text-[#3b1e0a] shadow-lg animate-bounce whitespace-nowrap">
+                      点此关闭 →
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedHeroInspect(null)}
+                    aria-label="关闭武器详情"
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center transition ${
+                      save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
+                        ? 'bg-amber-500/25 border-2 border-amber-300 ring-3 ring-amber-300 text-amber-200 animate-pulse'
+                        : 'bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               <p className="mt-3 text-xs text-slate-200 leading-relaxed bg-slate-950/50 p-2.5 rounded-xl border border-slate-700/60">
@@ -2426,19 +2462,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         <span>{coinCost}</span>
                       </span>
                     </button>
-                    {save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundFX.playClick();
-                          setSelectedHeroInspect(null);
-                          setActivePopup('NONE');
-                        }}
-                        className="mt-2 w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 border-2 border-[#3b1e0a] text-slate-950 font-extrabold text-xs shadow animate-pulse"
-                      >
-                        强化成功！返回家园去出击 →
-                      </button>
-                    )}
                   </div>
                 </>
               ) : (
@@ -3162,11 +3185,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
         </div>
       )}
-      {/* Unobstructed Panel-less Floating Reward Showcase (Zero Backplate Over Homeland) */}
+      {/* Q-Style Transparent-Backplate Reward Showcase with AI Gift Ribbon Header */}
       {rewardShowcase && (() => {
         const giverCfg = rewardShowcase.giverNpcId
           ? NPCS[rewardShowcase.giverNpcId]
           : null;
+        const itemCount = rewardShowcase.items.length;
+        const isCompactGrid = itemCount >= 5;
 
         return (
           <div
@@ -3174,89 +3199,123 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               soundFX.playClick();
               dismissRewardShowcase();
             }}
-            className="absolute inset-0 z-[60] bg-slate-950/32 flex flex-col items-center justify-center px-5 cursor-pointer select-none"
+            className="absolute inset-0 z-[60] bg-slate-950/38 backdrop-blur-[1.5px] flex flex-col items-center justify-center px-4 cursor-pointer select-none"
           >
-            {/* Soft Warm Ambient Radial Aura Behind Floating Items (No Box/Card) */}
-            <div className="pointer-events-none relative flex flex-col items-center justify-center w-full max-w-[360px] pb-10">
-              <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] h-[280px] rounded-full bg-[radial-gradient(circle,rgba(253,224,71,0.28)_0%,rgba(251,191,36,0.08)_48%,transparent_72%)]" />
+            {/* Soft Warm Ambient Glow Directly Over Scene (Transparent Backplate) */}
+            <div className="pointer-events-none relative flex flex-col items-center justify-center w-full max-w-[350px] pb-8 animate-comic-bubble">
+              <div className="pointer-events-none absolute top-[54%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[250px] rounded-full bg-[radial-gradient(circle,rgba(253,224,71,0.28)_0%,rgba(251,191,36,0.08)_50%,transparent_74%)]" />
 
-              {/* Clean Outlined Heading Floating in Air */}
-              <div className="relative text-center animate-comic-bubble">
-                <h3 className="font-display text-[23px] font-extrabold tracking-wide text-amber-300 text-stroke-dark drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)]">
-                  {rewardShowcase.title}
-                </h3>
-                <p className="text-xs font-extrabold text-white/95 text-stroke-sm drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] mt-0.5">
-                  {rewardShowcase.subtitle}
-                </p>
+              {/* AI-Generated Q-Style Gift Box + Plump Coral-Red Ribbon Header */}
+              <div className="relative w-[304px] max-w-[88vw] aspect-[16/9] shrink-0">
+                <img
+                  src={rewardHeaderUrl || GAME_IMAGES.rewardRibbonHeader}
+                  alt={rewardShowcase.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)]"
+                />
+                <div className="absolute top-[52.5%] left-[20%] right-[20%] h-[23.5%] flex items-center justify-center px-2">
+                  <h3 className="font-display text-[18px] font-extrabold tracking-wide text-[#fef08a] text-stroke-dark drop-shadow-[0_2px_3px_rgba(124,45,18,0.85)] truncate">
+                    {rewardShowcase.title}
+                  </h3>
+                </div>
               </div>
 
-              {/* Optional Floating Chest */}
-              {rewardShowcase.chestTier && (
-                <div className="relative mt-2.5 flex justify-center animate-float-slow drop-shadow-[0_10px_18px_rgba(0,0,0,0.75)]">
-                  <ChestIcon tier={rewardShowcase.chestTier} size={62} />
-                </div>
-              )}
+              {/* Transparent Display Area Directly Under Ribbon */}
+              <div className="relative -mt-1 flex flex-col items-center justify-center gap-2.5 w-full">
+                {rewardShowcase.subtitle && (
+                  <div className="px-3 py-0.5 rounded-full bg-slate-900/45 border border-amber-200/35 backdrop-blur-[2px] text-[11px] font-extrabold text-amber-100 leading-tight text-center max-w-[92%] truncate shadow">
+                    {rewardShowcase.subtitle}
+                  </div>
+                )}
 
-              {/* Floating Items Directly Over Scene (No Rectangular Card/Backplate) */}
-              <div className="relative mt-5 flex items-start justify-center gap-7 flex-wrap">
-                {rewardShowcase.items.map((item, idx) => {
-                  const textStyle =
-                    item.type === 'coin'
-                      ? 'text-amber-300'
-                      : item.type === 'gem'
-                        ? 'text-emerald-300'
-                        : item.type === 'meat'
-                          ? 'text-orange-300'
-                          : item.type === 'ticket'
-                            ? 'text-yellow-200'
-                            : 'text-cyan-300';
+                {rewardShowcase.chestTier && (
+                  <div className="flex justify-center animate-float-slow drop-shadow-[0_6px_12px_rgba(0,0,0,0.55)]">
+                    <ChestIcon tier={rewardShowcase.chestTier} size={42} />
+                  </div>
+                )}
 
-                  return (
-                    <div
-                      key={`${item.label}-${idx}`}
-                      className="relative flex flex-col items-center text-center animate-comic-bubble"
-                    >
-                      <div className="relative flex items-center justify-center w-22 h-22">
-                        <div className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(254,240,138,0.52)_0%,rgba(251,191,36,0.16)_52%,transparent_74%)] animate-pulse" />
-                        <div className="relative animate-float-slow drop-shadow-[0_8px_16px_rgba(0,0,0,0.75)]">
-                          {item.type === 'hero' && item.heroId ? (
-                            <HeroAvatar heroId={item.heroId} size={64} />
-                          ) : item.type !== 'hero' ? (
-                            <ResourceIcon type={item.type} size={56} />
-                          ) : null}
+                {/* Rounded Q-Style Translucent Reward Item Bubbles */}
+                <div
+                  className={`flex flex-wrap items-center justify-center w-full mt-1 ${
+                    isCompactGrid ? 'gap-2' : 'gap-3'
+                  }`}
+                >
+                  {rewardShowcase.items.map((item, idx) => {
+                    const amountColor =
+                      item.type === 'coin'
+                        ? 'text-amber-300'
+                        : item.type === 'gem'
+                          ? 'text-emerald-300'
+                          : item.type === 'meat'
+                            ? 'text-orange-300'
+                            : item.type === 'ticket'
+                              ? 'text-yellow-200'
+                              : 'text-cyan-300';
+
+                    return (
+                      <div
+                        key={`${item.label}-${idx}`}
+                        className={`flex flex-col items-center text-center rounded-[22px] bg-slate-950/30 border-2 border-amber-200/50 backdrop-blur-[2px] shadow-[0_6px_16px_rgba(0,0,0,0.35)] ${
+                          isCompactGrid
+                            ? 'w-[66px] px-1.5 py-1.5'
+                            : itemCount <= 2
+                              ? 'w-[86px] px-2 py-2'
+                              : 'w-[74px] px-1.5 py-2'
+                        }`}
+                      >
+                        <div
+                          className={`relative rounded-full bg-amber-300/18 border border-amber-200/35 flex items-center justify-center ${
+                            isCompactGrid ? 'w-10 h-10' : 'w-12 h-12'
+                          }`}
+                        >
+                          <div className="relative drop-shadow-[0_3px_6px_rgba(0,0,0,0.55)]">
+                            {item.type === 'hero' && item.heroId ? (
+                              <HeroAvatar
+                                heroId={item.heroId}
+                                size={isCompactGrid ? 32 : 38}
+                              />
+                            ) : item.type !== 'hero' ? (
+                              <ResourceIcon
+                                type={item.type}
+                                size={isCompactGrid ? 28 : 34}
+                              />
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div
+                          className={`mt-1.5 font-num font-extrabold leading-none text-stroke-dark drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] ${
+                            isCompactGrid ? 'text-xs' : 'text-sm'
+                          } ${amountColor}`}
+                        >
+                          {item.amountText}
+                        </div>
+                        <div className="mt-0.5 text-[10px] font-extrabold text-white text-stroke-sm drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)] leading-tight truncate max-w-full">
+                          {item.label}
                         </div>
                       </div>
-
-                      <div
-                        className={`-mt-0.5 font-num text-lg font-extrabold leading-tight text-stroke-dark drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${textStyle}`}
-                      >
-                        {item.amountText}
-                      </div>
-                      <div className="text-xs font-extrabold text-white text-stroke-sm drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] mt-0.5">
-                        {item.label}
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="relative mt-6 text-[11px] font-extrabold text-amber-200/95 text-stroke-sm drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] animate-pulse">
+              <div className="mt-5 px-4 py-1 rounded-full bg-slate-900/50 border border-amber-200/35 backdrop-blur-[2px] text-[11px] font-extrabold text-amber-200 tracking-wide shadow animate-pulse">
                 轻触任意位置收下
               </div>
             </div>
 
             {/* Persistent NPC Presenter Anchored at Bottom-Left When Gift Comes From Villager */}
             {rewardShowcase.giverNpcId && giverCfg && (
-              <div className="pointer-events-none absolute bottom-4 left-3.5 right-3.5 flex items-end gap-2.5 animate-comic-bubble">
+              <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-end gap-2 animate-comic-bubble">
                 <div className="flex flex-col items-center shrink-0">
-                  <div className="w-15 h-15 rounded-2xl border-[3px] border-[#3b1e0a] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
-                    <NpcAvatar npcId={rewardShowcase.giverNpcId} size={48} />
+                  <div className="w-14 h-14 rounded-2xl border-[3px] border-[#3b1e0a] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
+                    <NpcAvatar npcId={rewardShowcase.giverNpcId} size={44} />
                   </div>
                   <span className="mt-1 px-2 py-0.5 rounded-full border-[1.5px] border-[#3b1e0a] bg-[#3b1e0a] text-[#fde047] text-[10px] font-extrabold leading-none shadow">
                     {giverCfg.name}
                   </span>
                 </div>
-                <div className="mb-3 px-3 py-1.5 rounded-2xl border-[2.5px] border-[#3b1e0a] bg-[#fffbeb]/95 text-[#3b1e0a] text-xs font-extrabold shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
+                <div className="mb-2.5 px-3 py-1.5 rounded-2xl border-[2.5px] border-[#3b1e0a] bg-[#fffbeb]/95 text-[#3b1e0a] text-xs font-extrabold shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
                   「请您一定收下！」
                 </div>
               </div>

@@ -8,6 +8,7 @@ const {
   NPCS,
   NPC_MAX_LEVEL,
   NPC_ORDER,
+  NPC_WELCOME_DIALOGUES,
   getNpcShardsRequired,
 } = require('../data/gameData');
 const { soundFX } = require('../utils/sound');
@@ -15,7 +16,7 @@ const {
   calculateAccumulatedIdleRewards,
   getNpcRarityLabel,
 } = require('../utils/idleSystem');
-const { getImage } = require('../utils/spriteLoader');
+const { getImage, getSprite } = require('../utils/spriteLoader');
 const {
   FONT_NUM,
   FONT_STACK,
@@ -414,12 +415,40 @@ function ensureSimPositions(hs, unlockedNpcs) {
   return activeTownNpcs;
 }
 
+function resolveTutorialBubbleStep(save) {
+  const step = save.tutorialStep;
+  const raw = typeof save.tutorialSubStep === 'number' ? save.tutorialSubStep : 0;
+  if (
+    (step === 'HOMELAND_1' || step === 'HOMELAND_2' || step === 'HOMELAND_3_ENCOURAGE') &&
+    Array.isArray(save.tutorialRewardClaimedSteps) &&
+    save.tutorialRewardClaimedSteps.includes(step)
+  ) {
+    return 3;
+  }
+  return raw >= 0 && raw <= 3 ? raw : 0;
+}
+
 function updateHomelandState(lobby, dt) {
   const hs = lobby.homelandState;
   if (!hs) return;
   const save = lobby.save;
   const dtMs = dt * 1000;
   hs.simClockMs = (hs.simClockMs || 0) + dtMs;
+
+  if (hs.lastTutorialStep !== save.tutorialStep) {
+    hs.lastTutorialStep = save.tutorialStep;
+    hs.tutorialBubbleStep = resolveTutorialBubbleStep(save);
+    hs.awaitingTutorialReward = false;
+  } else if (
+    (save.tutorialStep === 'HOMELAND_1' ||
+      save.tutorialStep === 'HOMELAND_2' ||
+      save.tutorialStep === 'HOMELAND_3_ENCOURAGE') &&
+    Array.isArray(save.tutorialRewardClaimedSteps) &&
+    save.tutorialRewardClaimedSteps.includes(save.tutorialStep) &&
+    hs.tutorialBubbleStep < 3
+  ) {
+    hs.tutorialBubbleStep = 3;
+  }
 
   // Floating popups update
   if (hs.floatingPopups && hs.floatingPopups.length > 0) {
@@ -431,34 +460,88 @@ function updateHomelandState(lobby, dt) {
     }
   }
 
-  // Progressive feature unlock queue & animation progression
+  const hasOtherOverlay = Boolean(
+    lobby.selectedHeroInspect ||
+      (lobby.modal && lobby.modal !== 'NONE') ||
+      lobby.pendingDiamondPack ||
+      lobby.pendingAdAction ||
+      lobby.rewardShowcase ||
+      hs.showRosterModal ||
+      hs.inspectNpc ||
+      hs.inspectLandmark ||
+      hs.showRulesModal
+  );
+
+  // Trigger NPC rescue speech-bubble cutscene -> feature unlock animation -> post-unlock guidance
   const pendingHead =
     save.tutorialStep === 'DONE' &&
-    !lobby.hasBlockingModal() &&
+    !hasOtherOverlay &&
+    !hs.featureCutscene &&
     !hs.unlockAnim &&
+    !hs.npcWelcomeCutscene &&
     save.pendingFeatureUnlocks &&
     save.pendingFeatureUnlocks[0];
   if (pendingHead && FEATURE_UNLOCK_CONFIGS[pendingHead]) {
-    soundFX.playChestUnlock();
-    hs.unlockAnim = {
+    soundFX.playPop();
+    hs.featureCutscene = {
       featureId: pendingHead,
-      phase: 'POPUP',
-      elapsed: 0,
-      targetX: 28,
-      targetY: 82,
+      stage: 'PRE_BUBBLE',
+      bubbleIdx: 0,
     };
   }
 
+  // Trigger multi-turn gratitude & chatter dialogue for newly rescued NPCs without a feature-unlock guide
+  const pendingWelcome =
+    save.tutorialStep === 'DONE' &&
+    !pendingHead &&
+    !hasOtherOverlay &&
+    !hs.featureCutscene &&
+    !hs.unlockAnim &&
+    !hs.npcWelcomeCutscene &&
+    save.pendingNpcWelcomes &&
+    save.pendingNpcWelcomes.find((id) => id in NPCS);
+  if (pendingWelcome) {
+    soundFX.playPop();
+    hs.npcWelcomeCutscene = {
+      npcId: pendingWelcome,
+      bubbleIdx: 0,
+    };
+  }
+
+  // Hands-free unlock animation: POPUP (1.05s) -> FLYING (0.54s) -> EMERGING (0.82s) -> POST_BUBBLE
   if (hs.unlockAnim) {
     hs.unlockAnim.elapsed += dt;
-    if (hs.unlockAnim.phase === 'FLYING' && hs.unlockAnim.elapsed >= 0.54) {
-      soundFX.playPop();
-      hs.unlockAnim.phase = 'EMERGING';
+    if (hs.unlockAnim.phase === 'POPUP' && hs.unlockAnim.elapsed >= 1.05) {
+      soundFX.playGateBuff();
+      const fid = hs.unlockAnim.featureId;
+      const anchor = (hs.hudAnchors && hs.hudAnchors[fid]) || null;
+      hs.unlockAnim.phase = 'FLYING';
       hs.unlockAnim.elapsed = 0;
+      hs.unlockAnim.targetX = anchor ? anchor.x : null;
+      hs.unlockAnim.targetY = anchor ? anchor.y : null;
+    } else if (hs.unlockAnim.phase === 'FLYING') {
+      const anchor = hs.hudAnchors && hs.hudAnchors[hs.unlockAnim.featureId];
+      if (anchor) {
+        hs.unlockAnim.targetX = anchor.x;
+        hs.unlockAnim.targetY = anchor.y;
+      }
+      if (hs.unlockAnim.elapsed >= 0.54) {
+        soundFX.playPop();
+        hs.unlockAnim.phase = 'EMERGING';
+        hs.unlockAnim.elapsed = 0;
+      }
     } else if (hs.unlockAnim.phase === 'EMERGING' && hs.unlockAnim.elapsed >= 0.82) {
       const fid = hs.unlockAnim.featureId;
       hs.unlockAnim = null;
-      lobby.handleCompleteFeatureUnlock(fid);
+      if (hs.featureCutscene && hs.featureCutscene.featureId === fid) {
+        hs.featureCutscene = {
+          featureId: fid,
+          stage: 'POST_BUBBLE',
+          bubbleIdx: 0,
+        };
+      } else if (fid !== 'upgrade') {
+        lobby.handleCompleteFeatureUnlock(fid);
+      }
     }
   }
 
@@ -649,12 +732,14 @@ function updateHomelandState(lobby, dt) {
 }
 
 function drawFeatureHudIcon(ctx, fid, cx, cy, size, color) {
-  if (fid === 'shop') {
+  if (fid === 'upgrade') {
+    drawVectorIcon(ctx, 'shield', cx, cy, size, color, 2.1);
+  } else if (fid === 'shop') {
     drawVectorIcon(ctx, 'shop', cx, cy, size, color, 2.1);
   } else if (fid === 'checkin') {
     drawVectorIcon(ctx, 'calendar', cx, cy, size, color, 2.1);
   } else if (fid === 'roster') {
-    drawVectorIcon(ctx, 'mapPin', cx, cy, size, color, 2.1);
+    drawVectorIcon(ctx, 'settings', cx, cy, size, color, 2.1);
   } else {
     drawVectorIcon(ctx, 'book', cx, cy, size, color, 2.1);
   }
@@ -760,136 +845,215 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     save.tutorialStep === 'HOMELAND_1' ||
     save.tutorialStep === 'HOMELAND_2' ||
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
+  const isHomelandUpgradeUnlocking =
+    save.tutorialStep === 'HOMELAND_3_ENCOURAGE' &&
+    Boolean(
+      (hs.featureCutscene && hs.featureCutscene.featureId === 'upgrade') ||
+        (hs.unlockAnim && hs.unlockAnim.featureId === 'upgrade')
+    );
+  const isAnyCutsceneActive =
+    inTutorialOverlay || Boolean(hs.featureCutscene) || Boolean(hs.npcWelcomeCutscene);
 
-  const hudTop = 10 + safeTop + 56;
-  const hudMinSafeY = hudTop + 44;
-  const hudMaxSafeY = H - safeBottom - 76;
+  const showTopHudBar =
+    (!inTutorialOverlay || isHomelandUpgradeUnlocking) &&
+    (!hs.featureCutscene ||
+      hs.featureCutscene.stage === 'POST_BUBBLE' ||
+      (hs.featureCutscene.stage === 'UNLOCK_ANIM' &&
+        Boolean(hs.unlockAnim && hs.unlockAnim.phase !== 'POPUP')));
+  const showBottomActionAndYield = !isAnyCutsceneActive;
+  const showMapLabelsAndWell = !isAnyCutsceneActive;
+
+  const hasOtherOverlay = Boolean(
+    lobby.selectedHeroInspect ||
+      (lobby.modal && lobby.modal !== 'NONE') ||
+      lobby.pendingDiamondPack ||
+      lobby.pendingAdAction ||
+      lobby.rewardShowcase ||
+      hs.showRosterModal ||
+      hs.inspectNpc ||
+      hs.inspectLandmark ||
+      hs.showRulesModal
+  );
+  const activeSpotlightTarget =
+    !hasOtherOverlay &&
+    !isAnyCutsceneActive &&
+    !hs.unlockAnim &&
+    !hs.npcWelcomeCutscene
+      ? save.guidedFeature
+        ? save.guidedFeature
+        : save.tutorialStep === 'FORCE_UPGRADE'
+          ? save.tutorialUpgradedInForce
+            ? 'battle'
+            : 'upgrade'
+          : null
+      : null;
 
   const addMapHit = (hx, hy, hw, hh, fn) => {
-    if (isBlocking) return;
+    if (isBlocking || activeSpotlightTarget) return;
     // Do not intercept touches sitting directly under top header or bottom HUD
     const cy = hy + hh / 2;
     if (cy < 10 + safeTop + 52) return;
     hits.add(hx, hy, hw, hh, fn);
   };
 
-  // Exploration Landmarks in Outer Corners
-  EXPLORATION_LANDMARKS.forEach((lm) => {
-    const lx = ox + (lm.xPct / 100) * mapW;
-    const ly = oy + (lm.yPct / 100) * mapH;
-    if (lx < -90 || lx > W + 90 || ly < -60 || ly > H + 60) return;
+  if (showMapLabelsAndWell) {
+    // Exploration Landmarks in Outer Corners (hidden during dialogue cutscenes)
+    EXPLORATION_LANDMARKS.forEach((lm) => {
+      const lx = ox + (lm.xPct / 100) * mapW;
+      const ly = oy + (lm.yPct / 100) * mapH;
+      if (lx < -90 || lx > W + 90 || ly < -60 || ly > H + 60) return;
 
-    ctx.font = `800 11px ${FONT_STACK}`;
-    const pillW = Math.max(76, Math.round(ctx.measureText(lm.name).width + 32));
-    const pillH = 22;
-    const px = lx - pillW / 2;
-    const py = ly - 17;
+      ctx.font = `800 11px ${FONT_STACK}`;
+      const pillW = Math.max(76, Math.round(ctx.measureText(lm.name).width + 32));
+      const pillH = 22;
+      const px = lx - pillW / 2;
+      const py = ly - 17;
 
-    ctx.save();
-    ctx.fillStyle = 'rgba(42, 23, 11, 0.92)';
-    ctx.strokeStyle = 'rgba(252, 211, 77, 0.8)';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.roundRect(px, py, pillW, pillH, 10);
-    ctx.fill();
-    ctx.stroke();
+      ctx.save();
+      ctx.fillStyle = 'rgba(42, 23, 11, 0.92)';
+      ctx.strokeStyle = 'rgba(252, 211, 77, 0.8)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(px, py, pillW, pillH, 10);
+      ctx.fill();
+      ctx.stroke();
 
-    drawVectorIcon(ctx, 'compass', px + 13, py + pillH / 2, 13, '#fcd34d', 2);
-    ctx.font = `800 11px ${FONT_STACK}`;
-    ctx.fillStyle = '#fef3c7';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(lm.name, px + 23, py + pillH / 2 + 0.5);
+      drawVectorIcon(ctx, 'compass', px + 13, py + pillH / 2, 13, '#fcd34d', 2);
+      ctx.font = `800 11px ${FONT_STACK}`;
+      ctx.fillStyle = '#fef3c7';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lm.name, px + 23, py + pillH / 2 + 0.5);
 
-    const subW = 48;
-    const subY = py + pillH + 3;
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
-    ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(lx - subW / 2, subY, subW, 15, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `700 9px ${FONT_STACK}`;
-    ctx.fillStyle = '#a5f3fc';
-    ctx.textAlign = 'center';
-    ctx.fillText('点击探索', lx, subY + 7.5);
-    ctx.restore();
+      const subW = 48;
+      const subY = py + pillH + 3;
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(lx - subW / 2, subY, subW, 15, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `700 9px ${FONT_STACK}`;
+      ctx.fillStyle = '#a5f3fc';
+      ctx.textAlign = 'center';
+      ctx.fillText('点击探索', lx, subY + 7.5);
+      ctx.restore();
 
-    addMapHit(px - 4, py - 4, pillW + 8, 46, () => {
-      soundFX.playClick();
-      hs.inspectLandmark = lm;
+      addMapHit(px - 4, py - 4, pillW + 8, 46, () => {
+        soundFX.playClick();
+        hs.inspectLandmark = lm;
+      });
     });
-  });
 
-  // Workstation Building Name Tags
-  CAMP_STATIONS.forEach((st) => {
-    const sx = ox + (st.labelXPct / 100) * mapW;
-    const sy = oy + (st.labelYPct / 100) * mapH;
-    if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) return;
+    // Workstation Building Name Tags (hidden during dialogue cutscenes)
+    CAMP_STATIONS.forEach((st) => {
+      const sx = ox + (st.labelXPct / 100) * mapW;
+      const sy = oy + (st.labelYPct / 100) * mapH;
+      if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) return;
 
-    ctx.font = `800 10px ${FONT_STACK}`;
-    const tagW = Math.max(56, Math.round(ctx.measureText(st.name).width + 16));
-    const tagH = 20;
-    ctx.save();
-    ctx.fillStyle = 'rgba(43, 24, 12, 0.88)';
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.55)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(sx - tagW / 2, sy - tagH / 2, tagW, tagH, 7);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#fef3c7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(st.name, sx, sy + 0.5);
-    ctx.restore();
+      ctx.font = `800 10px ${FONT_STACK}`;
+      const tagW = Math.max(56, Math.round(ctx.measureText(st.name).width + 16));
+      const tagH = 20;
+      ctx.save();
+      ctx.fillStyle = 'rgba(43, 24, 12, 0.88)';
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(sx - tagW / 2, sy - tagH / 2, tagW, tagH, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef3c7';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(st.name, sx, sy + 0.5);
+      ctx.restore();
 
-    addMapHit(sx - tagW / 2 - 4, sy - tagH / 2 - 4, tagW + 8, tagH + 8, () => {
-      soundFX.playClick();
-      if (save.tutorialStep === 'DONE') {
-        hs.filterMode = 'all';
-        hs.showRosterModal = true;
-      } else {
-        lobby.showToast(`${st.name} · 伙伴们会自动前往劳作`);
+      addMapHit(sx - tagW / 2 - 4, sy - tagH / 2 - 4, tagW + 8, tagH + 8, () => {
+        soundFX.playClick();
+        if (save.tutorialStep === 'DONE') {
+          hs.filterMode = 'all';
+          hs.showRosterModal = true;
+        } else {
+          lobby.showToast(`${st.name} · 伙伴们会自动前往劳作`);
+        }
+      });
+    });
+
+    // Central Village Wishing Well (51.5%, 54%) -> Stylized Circular Yield Button
+    const wellX = ox + 0.515 * mapW;
+    const wellY = oy + 0.54 * mapH;
+    if (wellX > -70 && wellX < W + 70 && wellY > -40 && wellY < H + 40) {
+      const btnSize = 56;
+      const bounceY = hasClaimable ? Math.abs(Math.sin(lobby.animTime * 4.5)) * -5 : 0;
+      const cy = wellY + bounceY;
+      const yieldImg = getSprite('homeland_yield_btn');
+
+      ctx.save();
+      if (hasClaimable) {
+        const pulse = 0.45 + Math.sin(lobby.animTime * 5) * 0.2;
+        const glow = ctx.createRadialGradient(wellX, cy, 8, wellX, cy, 36);
+        glow.addColorStop(0, `rgba(251, 191, 36, ${pulse})`);
+        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(wellX, cy, 36, 0, Math.PI * 2);
+        ctx.fill();
       }
-    });
-  });
 
-  // Central Village Wishing Well (51.5%, 54%) -> Claim Accumulated Idle Rewards
-  const wellX = ox + 0.515 * mapW;
-  const wellY = oy + 0.54 * mapH;
-  if (wellX > -70 && wellX < W + 70 && wellY > -40 && wellY < H + 40) {
-    const wbW = 86;
-    const wbH = 26;
-    const wx = wellX - wbW / 2;
-    const wy = wellY - wbH / 2;
-    const py = draw3DButton(ctx, wx, wy, wbW, wbH, {
-      radius: 11,
-      topColor: hasClaimable ? '#fef08a' : '#f5e6c8',
-      midColor: hasClaimable ? '#fbbf24' : null,
-      bottomColor: hasClaimable ? '#d97706' : '#d6b888',
-      borderColor: '#3b1e0a',
-      borderWidth: 2.2,
-      lipColor: '#3b1e0a',
-      lipDepth: 2,
-    });
-    drawVectorIcon(
-      ctx,
-      'sparkles',
-      wx + 15,
-      py + wbH / 2,
-      13,
-      hasClaimable ? '#9a3412' : '#78350f',
-      1.8
-    );
-    ctx.font = `800 11px ${FONT_STACK}`;
-    ctx.fillStyle = hasClaimable ? '#3b1e0a' : '#4a2810';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('领取收益', wx + 25, py + wbH / 2 + 0.5);
+      if (yieldImg) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 4;
+        ctx.beginPath();
+        ctx.arc(wellX, cy, btnSize / 2, 0, Math.PI * 2);
+        ctx.clip();
+        if (!hasClaimable) ctx.globalAlpha = 0.92;
+        ctx.drawImage(yieldImg, wellX - btnSize / 2, cy - btnSize / 2, btnSize, btnSize);
+        ctx.restore();
+      } else {
+        draw3DButton(ctx, wellX - 26, cy - 26, 52, 52, {
+          radius: 26,
+          topColor: hasClaimable ? '#fef08a' : '#f5e6c8',
+          midColor: hasClaimable ? '#fbbf24' : null,
+          bottomColor: hasClaimable ? '#d97706' : '#d6b888',
+          borderColor: '#3b1e0a',
+          borderWidth: 2.4,
+          lipColor: '#3b1e0a',
+          lipDepth: 2,
+        });
+        drawVectorIcon(ctx, 'sparkles', wellX, cy, 22, '#9a3412', 2.1);
+      }
 
-    addMapHit(wx - 4, wy - 4, wbW + 8, wbH + 10, () => lobby.handleClaimIdle());
+      // Bottom "收益" pill badge
+      ctx.fillStyle = '#3b1e0a';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.9)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(wellX - 18, cy + 19, 36, 14, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `800 9.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#fde68a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('收益', wellX, cy + 26.2);
+
+      // Pulsing top-right amber dot when claimable
+      if (hasClaimable) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#3b1e0a';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(wellX + 20, cy - 20, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      addMapHit(wellX - 32, wellY - 34, 64, 70, () => lobby.handleClaimIdle());
+    }
   }
 
   // Autonomous Simulated Town Villagers (Depth sorted by yPct)
@@ -1132,78 +1296,149 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     ctx.restore();
   });
 
-  // Register Drag Pan on whole map viewport when no blocking modal
-  if (!isBlocking) {
+  // Register Drag Pan on whole map viewport when no blocking modal or spotlight guide
+  if (!isBlocking && !activeSpotlightTarget) {
     hits.addPan(0, 0, W, H, hs.pan, minX, maxX, minY, maxY);
   }
 
   // Top Canopy Scrim for Overlaid Resource Header & HUD
-  ctx.fillStyle = makeLinearGradient(ctx, 0, 0, 0, 114 + safeTop, [
-    [0, 'rgba(2, 6, 23, 0.72)'],
-    [0.65, 'rgba(2, 6, 23, 0.25)'],
-    [1, 'rgba(2, 6, 23, 0)'],
-  ]);
-  ctx.fillRect(0, 0, W, 114 + safeTop);
+  if (showTopHudBar) {
+    ctx.fillStyle = makeLinearGradient(ctx, 0, 0, 0, 114 + safeTop, [
+      [0, 'rgba(2, 6, 23, 0.72)'],
+      [0.65, 'rgba(2, 6, 23, 0.25)'],
+      [1, 'rgba(2, 6, 23, 0)'],
+    ]);
+    ctx.fillRect(0, 0, W, 114 + safeTop);
+  }
 
-  // Floating Homeland HUD (hidden during HOMELAND_1/2/3 tutorial speech dialogs)
-  if (!inTutorialOverlay) {
+  // Post-Unlock / Tutorial Spotlight Backdrop (dims map so player taps the exact highlighted icon)
+  const renderSpotlightOverlay = () => {
+    if (!activeSpotlightTarget) return;
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.58)';
+    ctx.fillRect(0, 0, W, H);
+    hits.add(0, 0, W, H, () => {
+      soundFX.playClick();
+      if (activeSpotlightTarget === 'battle') {
+        lobby.showToast('请点击下方高亮的「出击」按钮前往第 3 关');
+        return;
+      }
+      const label =
+        activeSpotlightTarget === 'upgrade'
+          ? '上阵武器'
+          : (FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget] &&
+              FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget].title) ||
+            '功能';
+      lobby.showToast(`请点击上方高亮的「${label}」图标前往使用`);
+    });
+  };
+
+  let spotlightDrawFn = null;
+
+  // Floating Homeland HUD (revealed during gameplay & unlock FLYING/EMERGING/POST_BUBBLE)
+  if (showTopHudBar) {
     const hudY = 66 + safeTop;
     const btnSize = 36;
     const gap = 6;
     let lx = 10;
 
-    // Left HUD 1: Upgrade Weapons (FORCE_UPGRADE / STAGE_3_REMATCH / DONE)
+    // Left HUD 1: Upgrade Weapons (FORCE_UPGRADE / STAGE_3_REMATCH / DONE / upgrade unlock)
+    const upgradeUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'upgrade';
+    const upgradeCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'upgrade';
     if (
       save.tutorialStep === 'FORCE_UPGRADE' ||
       save.tutorialStep === 'STAGE_3_REMATCH' ||
-      save.tutorialStep === 'DONE'
+      save.tutorialStep === 'DONE' ||
+      upgradeUnlocking ||
+      upgradeCutscene
     ) {
-      const highlightUpg =
-        save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce;
-      draw3DButton(ctx, lx, hudY, btnSize, btnSize, {
-        radius: 10,
-        topColor: '#3b2563',
-        bottomColor: '#2b1b47',
-        borderColor: highlightUpg ? '#fde047' : 'rgba(196, 181, 253, 0.75)',
-        borderWidth: 2,
-        lipColor: '#160b29',
-        lipDepth: 2,
-      });
-      drawVectorIcon(ctx, 'shield', lx + btnSize / 2, hudY + btnSize / 2, 18, '#fcd34d', 2.2);
-      if (highlightUpg && !isBlocking) {
-        drawTutorialGuideArrow(ctx, lx + btnSize / 2, hudY + btnSize + 28, '点击进入上阵强化', lobby.animTime, {
-          maxW: W,
+      const ux = lx;
+      hs.hudAnchors.upgrade = { x: ux + btnSize / 2, y: hudY + btnSize / 2 };
+      const hideBtn =
+        upgradeUnlocking &&
+        (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
+      const isEmerging = upgradeUnlocking && hs.unlockAnim.phase === 'EMERGING';
+      const isPostBubbleGlow =
+        hs.featureCutscene &&
+        hs.featureCutscene.stage === 'POST_BUBBLE' &&
+        hs.featureCutscene.featureId === 'upgrade';
+      const isGuidedUpg = !upgradeUnlocking && activeSpotlightTarget === 'upgrade';
+      const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpg);
+
+      const drawUpgradeBtn = () => {
+        if (hideBtn) return;
+        const uScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
+        ctx.save();
+        if (dimmed) ctx.globalAlpha = 0.25;
+        ctx.translate(ux + btnSize / 2, hudY + btnSize / 2);
+        ctx.scale(uScale, uScale);
+        draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
+          radius: 10,
+          topColor: '#3b2563',
+          bottomColor: '#2b1b47',
+          borderColor:
+            isEmerging || isPostBubbleGlow || isGuidedUpg
+              ? '#fde047'
+              : 'rgba(196, 181, 253, 0.75)',
+          borderWidth: 2,
+          lipColor: '#160b29',
+          lipDepth: 2,
         });
-      }
-      if (!isBlocking) {
-        hits.add(lx, hudY, btnSize, btnSize, () => {
-          soundFX.playClick();
-          lobby.activeTab = 'UPGRADE';
-        });
-      }
+        drawVectorIcon(ctx, 'shield', 0, 0, 18, '#fcd34d', 2.2);
+        ctx.restore();
+
+        if (isEmerging) {
+          drawEmergingSparks(ctx, ux + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fde047');
+        }
+        if (isGuidedUpg && !isBlocking) {
+          drawTutorialGuideArrow(ctx, ux + btnSize / 2, hudY + btnSize + 28, '点击进入「上阵强化」', lobby.animTime, {
+            maxW: W,
+          });
+        }
+        if (!isBlocking && !dimmed) {
+          hits.add(ux, hudY, btnSize, btnSize, () => {
+            soundFX.playClick();
+            lobby.activeTab = 'UPGRADE';
+          });
+        }
+      };
+
+      if (isGuidedUpg) spotlightDrawFn = drawUpgradeBtn;
+      else drawUpgradeBtn();
       lx += btnSize + gap;
     }
 
     // Left HUD 2: Shop (unlocked at Stage 5)
     const shopUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'shop';
-    if (lobby.hasShopUnlocked || shopUnlocking) {
-      hs.hudAnchors.shop = { x: lx + btnSize / 2, y: hudY + btnSize / 2 };
+    const shopCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'shop';
+    if (lobby.hasShopUnlocked || shopUnlocking || shopCutscene) {
+      const sx = lx;
+      hs.hudAnchors.shop = { x: sx + btnSize / 2, y: hudY + btnSize / 2 };
       const hideBtn =
         shopUnlocking &&
         (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
       const isEmerging = shopUnlocking && hs.unlockAnim.phase === 'EMERGING';
+      const isPostBubbleGlow =
+        hs.featureCutscene &&
+        hs.featureCutscene.stage === 'POST_BUBBLE' &&
+        hs.featureCutscene.featureId === 'shop';
       const isGuided = !shopUnlocking && save.guidedFeature === 'shop';
+      const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'shop');
 
-      if (!hideBtn) {
+      const drawShopBtn = () => {
+        if (hideBtn) return;
         const sScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
         ctx.save();
-        ctx.translate(lx + btnSize / 2, hudY + btnSize / 2);
+        if (dimmed) ctx.globalAlpha = 0.25;
+        ctx.translate(sx + btnSize / 2, hudY + btnSize / 2);
         ctx.scale(sScale, sScale);
         draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
           radius: 10,
           topColor: '#4f212f',
           bottomColor: '#381822',
-          borderColor: isEmerging || isGuided ? '#fde047' : 'rgba(253, 164, 175, 0.75)',
+          borderColor:
+            isEmerging || isPostBubbleGlow || isGuided
+              ? '#fde047'
+              : 'rgba(253, 164, 175, 0.75)',
           borderWidth: 2,
           lipColor: '#1f0a11',
           lipDepth: 2,
@@ -1212,31 +1447,37 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
         ctx.restore();
 
         if (isEmerging) {
-          drawEmergingSparks(ctx, lx + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fde047');
+          drawEmergingSparks(ctx, sx + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fde047');
         }
-        if (isGuided && !isBlocking) {
+        if (isGuided && activeSpotlightTarget === 'shop' && !isBlocking) {
           drawTutorialGuideArrow(
             ctx,
-            lx + btnSize / 2,
+            sx + btnSize / 2,
             hudY + btnSize + 28,
             FEATURE_UNLOCK_CONFIGS.shop.guideText,
             lobby.animTime,
             { maxW: W }
           );
         }
-        if (!isBlocking) {
-          hits.add(lx, hudY, btnSize, btnSize, () => {
+        if (!isBlocking && !dimmed) {
+          hits.add(sx, hudY, btnSize, btnSize, () => {
             soundFX.playClick();
             if (isGuided) lobby.handleDismissFeatureGuide('shop');
             lobby.activeTab = 'SHOP';
           });
         }
-      }
+      };
+
+      if (isGuided && activeSpotlightTarget === 'shop') spotlightDrawFn = drawShopBtn;
+      else drawShopBtn();
       lx += btnSize + gap;
     }
 
     // Left HUD 3: Partner Roster (always visible after tutorial DONE)
     if (save.tutorialStep === 'DONE') {
+      const dimmed = Boolean(activeSpotlightTarget);
+      ctx.save();
+      if (dimmed) ctx.globalAlpha = 0.25;
       draw3DButton(ctx, lx, hudY, btnSize, btnSize, {
         radius: 10,
         topColor: '#3a2110',
@@ -1247,7 +1488,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
         lipDepth: 2,
       });
       drawVectorIcon(ctx, 'users', lx + btnSize / 2, hudY + btnSize / 2, 18, '#fcd34d', 2.2);
-      if (!isBlocking) {
+      ctx.restore();
+      if (!isBlocking && !dimmed) {
         hits.add(lx, hudY, btnSize, btnSize, () => {
           soundFX.playClick();
           hs.showRosterModal = true;
@@ -1255,70 +1497,132 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       }
     }
 
-    // Right HUD Group (from right edge inward): Rules, Settings, Codex, Checkin
+    // Right HUD Group (from right edge inward): Rules, Settings (Stage 6 'roster'), Codex (Stage 7), Checkin (Stage 4)
     let rx = W - 10 - btnSize;
+    const rosterUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'roster';
+    const rosterCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'roster';
+    if (lobby.hasRosterUnlocked || rosterUnlocking || rosterCutscene) {
+      const rulesX = rx;
+      const settingsX = rx - (btnSize + gap);
+      hs.hudAnchors.roster = { x: settingsX + btnSize / 2, y: hudY + btnSize / 2 };
 
-    // Rules (?) (Stage 7 alongside Codex)
-    if (lobby.hasCodexUnlocked) {
-      draw3DButton(ctx, rx, hudY, btnSize, btnSize, {
-        radius: 10,
-        topColor: '#1e293b',
-        bottomColor: '#0f172a',
-        borderColor: 'rgba(100, 116, 139, 0.75)',
-        borderWidth: 2,
-        lipColor: null,
-        lipDepth: 0,
-      });
-      drawVectorIcon(ctx, 'helpCircle', rx + btnSize / 2, hudY + btnSize / 2, 18, '#fcd34d', 2.2);
-      if (!isBlocking) {
-        hits.add(rx, hudY, btnSize, btnSize, () => {
-          soundFX.playClick();
-          hs.showRulesModal = true;
-        });
-      }
-      rx -= btnSize + gap;
+      const hideBtn =
+        rosterUnlocking &&
+        (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
+      const isEmerging = rosterUnlocking && hs.unlockAnim.phase === 'EMERGING';
+      const isPostBubbleGlow =
+        hs.featureCutscene &&
+        hs.featureCutscene.stage === 'POST_BUBBLE' &&
+        hs.featureCutscene.featureId === 'roster';
+      const isGuided = !rosterUnlocking && save.guidedFeature === 'roster';
+      const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'roster');
 
-      // Settings
-      draw3DButton(ctx, rx, hudY, btnSize, btnSize, {
-        radius: 10,
-        topColor: '#1e293b',
-        bottomColor: '#0f172a',
-        borderColor: 'rgba(100, 116, 139, 0.75)',
-        borderWidth: 2,
-        lipColor: null,
-        lipDepth: 0,
-      });
-      drawVectorIcon(ctx, 'settings', rx + btnSize / 2, hudY + btnSize / 2, 18, '#e2e8f0', 2.2);
-      if (!isBlocking) {
-        hits.add(rx, hudY, btnSize, btnSize, () => {
-          soundFX.playClick();
-          lobby.modal = 'SETTINGS';
-          lobby.refreshCloudMeta();
+      // Rules (?) button
+      if (!hideBtn) {
+        ctx.save();
+        if (activeSpotlightTarget) ctx.globalAlpha = 0.25;
+        draw3DButton(ctx, rulesX, hudY, btnSize, btnSize, {
+          radius: 10,
+          topColor: '#1e293b',
+          bottomColor: '#0f172a',
+          borderColor: isEmerging || isPostBubbleGlow ? '#7dd3fc' : 'rgba(100, 116, 139, 0.75)',
+          borderWidth: 2,
+          lipColor: null,
+          lipDepth: 0,
         });
+        drawVectorIcon(ctx, 'helpCircle', rulesX + btnSize / 2, hudY + btnSize / 2, 18, '#fcd34d', 2.2);
+        ctx.restore();
+        if (!isBlocking && !activeSpotlightTarget) {
+          hits.add(rulesX, hudY, btnSize, btnSize, () => {
+            soundFX.playClick();
+            hs.showRulesModal = true;
+          });
+        }
       }
-      rx -= btnSize + gap;
+
+      // Settings button (target for 'roster' Stage 6 unlock animation)
+      const drawSettingsBtn = () => {
+        if (hideBtn) return;
+        const rScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
+        ctx.save();
+        if (dimmed) ctx.globalAlpha = 0.25;
+        ctx.translate(settingsX + btnSize / 2, hudY + btnSize / 2);
+        ctx.scale(rScale, rScale);
+        draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
+          radius: 10,
+          topColor: '#1e293b',
+          bottomColor: '#0f172a',
+          borderColor:
+            isEmerging || isPostBubbleGlow || isGuided
+              ? '#7dd3fc'
+              : 'rgba(100, 116, 139, 0.75)',
+          borderWidth: 2,
+          lipColor: null,
+          lipDepth: 0,
+        });
+        drawVectorIcon(ctx, 'settings', 0, 0, 18, '#e2e8f0', 2.2);
+        ctx.restore();
+
+        if (isEmerging) {
+          drawEmergingSparks(ctx, settingsX + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#7dd3fc');
+        }
+        if (isGuided && activeSpotlightTarget === 'roster' && !isBlocking) {
+          drawTutorialGuideArrow(
+            ctx,
+            settingsX + btnSize / 2,
+            hudY + btnSize + 28,
+            FEATURE_UNLOCK_CONFIGS.roster.guideText,
+            lobby.animTime,
+            { maxW: W }
+          );
+        }
+        if (!isBlocking && !dimmed) {
+          hits.add(settingsX, hudY, btnSize, btnSize, () => {
+            soundFX.playClick();
+            if (isGuided) lobby.handleDismissFeatureGuide('roster');
+            lobby.modal = 'SETTINGS';
+            lobby.refreshCloudMeta();
+          });
+        }
+      };
+
+      if (isGuided && activeSpotlightTarget === 'roster') spotlightDrawFn = drawSettingsBtn;
+      else drawSettingsBtn();
+      rx -= (btnSize + gap) * 2;
     }
 
     // Codex (Stage 7)
     const codexUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'codex';
-    if (lobby.hasCodexUnlocked || codexUnlocking) {
-      hs.hudAnchors.codex = { x: rx + btnSize / 2, y: hudY + btnSize / 2 };
+    const codexCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'codex';
+    if (lobby.hasCodexUnlocked || codexUnlocking || codexCutscene) {
+      const cxPos = rx;
+      hs.hudAnchors.codex = { x: cxPos + btnSize / 2, y: hudY + btnSize / 2 };
       const hideBtn =
         codexUnlocking &&
         (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
       const isEmerging = codexUnlocking && hs.unlockAnim.phase === 'EMERGING';
+      const isPostBubbleGlow =
+        hs.featureCutscene &&
+        hs.featureCutscene.stage === 'POST_BUBBLE' &&
+        hs.featureCutscene.featureId === 'codex';
       const isGuided = !codexUnlocking && save.guidedFeature === 'codex';
+      const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'codex');
 
-      if (!hideBtn) {
+      const drawCodexBtn = () => {
+        if (hideBtn) return;
         const cScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
         ctx.save();
-        ctx.translate(rx + btnSize / 2, hudY + btnSize / 2);
+        if (dimmed) ctx.globalAlpha = 0.25;
+        ctx.translate(cxPos + btnSize / 2, hudY + btnSize / 2);
         ctx.scale(cScale, cScale);
         draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
           radius: 10,
           topColor: '#1e293b',
           bottomColor: '#0f172a',
-          borderColor: isEmerging || isGuided ? '#fde047' : 'rgba(251, 191, 36, 0.6)',
+          borderColor:
+            isEmerging || isPostBubbleGlow || isGuided
+              ? '#fde047'
+              : 'rgba(251, 191, 36, 0.6)',
           borderWidth: 2,
           lipColor: null,
           lipDepth: 0,
@@ -1327,49 +1631,64 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
         ctx.restore();
 
         if (isEmerging) {
-          drawEmergingSparks(ctx, rx + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#7dd3fc');
+          drawEmergingSparks(ctx, cxPos + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#7dd3fc');
         }
-        if (isGuided && !isBlocking) {
+        if (isGuided && activeSpotlightTarget === 'codex' && !isBlocking) {
           drawTutorialGuideArrow(
             ctx,
-            rx + btnSize / 2,
+            cxPos + btnSize / 2,
             hudY + btnSize + 28,
             FEATURE_UNLOCK_CONFIGS.codex.guideText,
             lobby.animTime,
             { maxW: W }
           );
         }
-        if (!isBlocking) {
-          hits.add(rx, hudY, btnSize, btnSize, () => {
+        if (!isBlocking && !dimmed) {
+          hits.add(cxPos, hudY, btnSize, btnSize, () => {
             soundFX.playClick();
             if (isGuided) lobby.handleDismissFeatureGuide('codex');
             lobby.modal = 'CODEX';
           });
         }
-      }
+      };
+
+      if (isGuided && activeSpotlightTarget === 'codex') spotlightDrawFn = drawCodexBtn;
+      else drawCodexBtn();
       rx -= btnSize + gap;
     }
 
     // Check-in (Stage 4)
     const checkinUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'checkin';
-    if (lobby.hasCheckinUnlocked || checkinUnlocking) {
-      hs.hudAnchors.checkin = { x: rx + btnSize / 2, y: hudY + btnSize / 2 };
+    const checkinCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'checkin';
+    if (lobby.hasCheckinUnlocked || checkinUnlocking || checkinCutscene) {
+      const chX = rx;
+      hs.hudAnchors.checkin = { x: chX + btnSize / 2, y: hudY + btnSize / 2 };
       const hideBtn =
         checkinUnlocking &&
         (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
       const isEmerging = checkinUnlocking && hs.unlockAnim.phase === 'EMERGING';
+      const isPostBubbleGlow =
+        hs.featureCutscene &&
+        hs.featureCutscene.stage === 'POST_BUBBLE' &&
+        hs.featureCutscene.featureId === 'checkin';
       const isGuided = !checkinUnlocking && save.guidedFeature === 'checkin';
+      const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'checkin');
 
-      if (!hideBtn) {
+      const drawCheckinBtn = () => {
+        if (hideBtn) return;
         const chScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
         ctx.save();
-        ctx.translate(rx + btnSize / 2, hudY + btnSize / 2);
+        if (dimmed) ctx.globalAlpha = 0.25;
+        ctx.translate(chX + btnSize / 2, hudY + btnSize / 2);
         ctx.scale(chScale, chScale);
         draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
           radius: 10,
           topColor: '#1e293b',
           bottomColor: '#0f172a',
-          borderColor: isEmerging || isGuided ? '#fde047' : 'rgba(251, 113, 133, 0.65)',
+          borderColor:
+            isEmerging || isPostBubbleGlow || isGuided
+              ? '#fde047'
+              : 'rgba(251, 113, 133, 0.65)',
           borderWidth: 2,
           lipColor: null,
           lipDepth: 0,
@@ -1382,189 +1701,101 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.arc(rx + btnSize - 2, hudY + 2, 4.2, 0, Math.PI * 2);
+          ctx.arc(chX + btnSize - 2, hudY + 2, 4.2, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
         if (isEmerging) {
-          drawEmergingSparks(ctx, rx + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fda4af');
+          drawEmergingSparks(ctx, chX + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fda4af');
         }
-        if (isGuided && !isBlocking) {
+        if (isGuided && activeSpotlightTarget === 'checkin' && !isBlocking) {
           drawTutorialGuideArrow(
             ctx,
-            rx + btnSize / 2,
+            chX + btnSize / 2,
             hudY + btnSize + 28,
             FEATURE_UNLOCK_CONFIGS.checkin.guideText,
             lobby.animTime,
             { maxW: W }
           );
         }
-        if (!isBlocking) {
-          hits.add(rx, hudY, btnSize, btnSize, () => {
+        if (!isBlocking && !dimmed) {
+          hits.add(chX, hudY, btnSize, btnSize, () => {
             soundFX.playClick();
             if (isGuided) lobby.handleDismissFeatureGuide('checkin');
             lobby.modal = 'CHECKIN';
           });
         }
-      }
-    }
+      };
 
-    // Bottom-Center 出击 (Launch Battle) + Stage < / > Switcher
+      if (isGuided && activeSpotlightTarget === 'checkin') spotlightDrawFn = drawCheckinBtn;
+      else drawCheckinBtn();
+    }
+  }
+
+  // Bottom-Center 出击 (Launch Battle) + Stage < / > Switcher + Bottom-Left Yield Column (hidden during cutscenes)
+  if (showBottomActionAndYield) {
     const isBoss = currentStage.isMajorBoss;
     const btnW = 164;
     const btnH = 58;
     const btnX = Math.round((W - btnW) / 2);
     const btnY = Math.round(H - safeBottom - 12 - btnH);
 
-    // Stage Switcher Arrows (unlocked at Stage 6 as 'roster')
-    const rosterUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'roster';
-    if ((lobby.hasRosterUnlocked || rosterUnlocking) && save.maxUnlockedStage > 1) {
+    // Stage Switcher Arrows (available once tutorial DONE & maxUnlockedStage > 1)
+    if (save.tutorialStep === 'DONE' && save.maxUnlockedStage > 1) {
       const arrowSize = 36;
       const leftArrowX = btnX - 10 - arrowSize;
       const rightArrowX = btnX + btnW + 10;
       const arrowY = btnY + btnH - arrowSize - 4;
+      const canPrev = save.selectedStage > 1;
+      const canNext = save.selectedStage < save.maxUnlockedStage;
+      const dimmedArrow = Boolean(activeSpotlightTarget);
 
-      hs.hudAnchors.roster = { x: leftArrowX + arrowSize / 2, y: arrowY + arrowSize / 2 };
+      ctx.save();
+      if (dimmedArrow) ctx.globalAlpha = 0.25;
+      else if (!canPrev) ctx.globalAlpha = 0.42;
+      draw3DButton(ctx, leftArrowX, arrowY, arrowSize, arrowSize, {
+        radius: 10,
+        topColor: '#fcd34d',
+        bottomColor: '#f59e0b',
+        borderColor: '#451a03',
+        borderWidth: 2.2,
+        lipColor: '#451a03',
+        lipDepth: 3,
+      });
+      drawVectorIcon(ctx, 'chevronLeft', leftArrowX + arrowSize / 2, arrowY + arrowSize / 2, 18, '#451a03', 3);
+      ctx.restore();
 
-      const hideBtn =
-        rosterUnlocking &&
-        (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
-      const isEmerging = rosterUnlocking && hs.unlockAnim.phase === 'EMERGING';
-      const isGuided = !rosterUnlocking && save.guidedFeature === 'roster';
-
-      if (!hideBtn) {
-        const canPrev = save.selectedStage > 1;
-        const canNext = save.selectedStage < save.maxUnlockedStage;
-
+      if (canNext) {
         ctx.save();
-        if (!canPrev) ctx.globalAlpha = 0.42;
-        draw3DButton(ctx, leftArrowX, arrowY, arrowSize, arrowSize, {
-          radius: 10,
-          topColor: '#fcd34d',
-          bottomColor: '#f59e0b',
-          borderColor: isEmerging || isGuided ? '#ffffff' : '#451a03',
-          borderWidth: 2.2,
-          lipColor: '#451a03',
-          lipDepth: 3,
-        });
-        drawVectorIcon(ctx, 'chevronLeft', leftArrowX + arrowSize / 2, arrowY + arrowSize / 2, 18, '#451a03', 3);
-        ctx.restore();
-
-        ctx.save();
-        if (!canNext) ctx.globalAlpha = 0.42;
+        if (dimmedArrow) ctx.globalAlpha = 0.25;
         draw3DButton(ctx, rightArrowX, arrowY, arrowSize, arrowSize, {
           radius: 10,
           topColor: '#fcd34d',
           bottomColor: '#f59e0b',
-          borderColor: isEmerging ? '#ffffff' : '#451a03',
+          borderColor: '#451a03',
           borderWidth: 2.2,
           lipColor: '#451a03',
           lipDepth: 3,
         });
         drawVectorIcon(ctx, 'chevronRight', rightArrowX + arrowSize / 2, arrowY + arrowSize / 2, 18, '#451a03', 3);
         ctx.restore();
+      }
 
-        if (isEmerging) {
-          drawEmergingSparks(ctx, leftArrowX + arrowSize / 2, arrowY + arrowSize / 2, hs.unlockAnim.elapsed, '#fde047');
+      if (!isBlocking && !dimmedArrow) {
+        if (canPrev) {
+          hits.add(leftArrowX, arrowY, arrowSize, arrowSize + 3, () => {
+            lobby.handleSelectStage(Math.max(1, save.selectedStage - 1));
+          });
         }
-        if (isGuided && !isBlocking) {
-          drawTutorialGuideArrow(
-            ctx,
-            leftArrowX + arrowSize / 2,
-            arrowY - 4,
-            FEATURE_UNLOCK_CONFIGS.roster.guideText,
-            lobby.animTime,
-            { maxW: W }
-          );
-        }
-        if (!isBlocking) {
-          if (canPrev) {
-            hits.add(leftArrowX, arrowY, arrowSize, arrowSize + 3, () => {
-              if (isGuided) lobby.handleDismissFeatureGuide('roster');
-              lobby.handleSelectStage(Math.max(1, save.selectedStage - 1));
-            });
-          }
-          if (canNext) {
-            hits.add(rightArrowX, arrowY, arrowSize, arrowSize + 3, () => {
-              if (isGuided) lobby.handleDismissFeatureGuide('roster');
-              lobby.handleSelectStage(Math.min(save.maxUnlockedStage, save.selectedStage + 1));
-            });
-          }
+        if (canNext) {
+          hits.add(rightArrowX, arrowY, arrowSize, arrowSize + 3, () => {
+            lobby.handleSelectStage(Math.min(save.maxUnlockedStage, save.selectedStage + 1));
+          });
         }
       }
     }
 
-    // Highlight arrow when Stage 3 Rematch is ready after FORCE_UPGRADE
-    if (
-      save.tutorialStep === 'FORCE_UPGRADE' &&
-      save.tutorialUpgradedInForce &&
-      !isBlocking
-    ) {
-      drawTutorialGuideArrow(
-        ctx,
-        btnX + btnW / 2,
-        btnY - 4,
-        '战力提升！点击出击第 3 关救回村民',
-        lobby.animTime,
-        { maxW: W }
-      );
-    }
-
-    if (isBoss) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
-      ctx.beginPath();
-      ctx.roundRect(btnX - 4, btnY - 3, btnW + 8, btnH + 9, 18);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    const py = draw3DButton(ctx, btnX, btnY, btnW, btnH, {
-      radius: 15,
-      topColor: isBoss ? '#fb923c' : '#fcd34d',
-      midColor: isBoss ? '#dc2626' : '#fbbf24',
-      bottomColor: isBoss ? '#9f1239' : '#f59e0b',
-      borderColor: isBoss ? '#4c0519' : '#451a03',
-      borderWidth: 2.8,
-      lipColor: isBoss ? '#4c0519' : '#451a03',
-      lipDepth: 4,
-      gloss: true,
-    });
-
-    if (isBoss) {
-      drawVectorIcon(ctx, 'skull', W / 2 - 40, py + 21, 17, '#fde68a', 2);
-      drawVectorIcon(ctx, 'swords', W / 2 + 40, py + 21, 16, '#fde68a', 2);
-    }
-    drawOutlinedText(ctx, '出击', W / 2, py + 21, {
-      font: `800 20px ${FONT_STACK}`,
-      fill: '#ffffff',
-      stroke: '#0b0d14',
-      lineWidth: 3.8,
-    });
-
-    // Bottom pill: 第X关 · meat x3
-    ctx.fillStyle = isBoss ? 'rgba(0, 0, 0, 0.32)' : 'rgba(69, 26, 3, 0.68)';
-    ctx.strokeStyle = isBoss ? 'rgba(252, 211, 77, 0.35)' : 'rgba(253, 230, 138, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(W / 2 - 48, py + 36, 96, 17, 8.5);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = `800 10.5px ${FONT_STACK}`;
-    ctx.fillStyle = isBoss ? '#fde68a' : '#fef3c7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`第${currentStage.globalStage}关 ·`, W / 2 - 14, py + 45);
-    drawResourceIcon(ctx, 'meat', W / 2 + 19, py + 44.5, 13);
-    ctx.font = `800 10.5px ${FONT_NUM}`;
-    ctx.fillText('x3', W / 2 + 33, py + 45);
-
-    if (!isBlocking) {
-      hits.add(btnX, btnY, btnW, btnH + 4, () => lobby.handleLaunchGame('normal'));
-    }
-
-    // Bottom-Left Compact Vertical Yield Column (no backdrop panel, no hourly rates)
+    // Bottom-Left Compact Vertical Yield Column (hidden/dimmed cleanly behind spotlight if active)
     const yieldRows = [
       { type: 'coin', val: `${rewards.coins}`, color: '#fcd34d' },
       { type: 'gem', val: `${rewards.gems}`, color: '#6ee7b7' },
@@ -1573,6 +1804,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       { type: 'ticket', val: `${rewards.tickets}`, color: '#fef08a' },
     ];
     const startYy = H - safeBottom - 10 - yieldRows.length * 16;
+    ctx.save();
+    if (activeSpotlightTarget) ctx.globalAlpha = 0.25;
     yieldRows.forEach((r, idx) => {
       const ry = startYy + idx * 16 + 7;
       if (r.type === 'shard') drawShardIcon(ctx, 16, ry, 13);
@@ -1585,6 +1818,95 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
         align: 'left',
       });
     });
+    ctx.restore();
+
+    const drawBattleBtn = () => {
+      const battleGuideLabel =
+        save.tutorialStep === 'STAGE_1'
+          ? '点击出击 · 通关第 1 关营救村民'
+          : save.tutorialStep === 'STAGE_2'
+            ? '继续引导 · 点击出击第 2 关'
+            : save.tutorialStep === 'STAGE_3_LOSS'
+              ? '继续引导 · 点击出击迎战第 3 关'
+              : save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
+                ? '战力提升！点击出击第 3 关救回村民'
+                : save.tutorialStep === 'STAGE_3_REMATCH'
+                  ? '火力已强化！点击出击第 3 关救回村民'
+                  : null;
+      const dimmedBattle = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'battle');
+
+      ctx.save();
+      if (dimmedBattle) ctx.globalAlpha = 0.25;
+      if (isBoss) {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+        ctx.beginPath();
+        ctx.roundRect(btnX - 4, btnY - 3, btnW + 8, btnH + 9, 18);
+        ctx.fill();
+      }
+
+      const py = draw3DButton(ctx, btnX, btnY, btnW, btnH, {
+        radius: 15,
+        topColor: isBoss ? '#fb923c' : '#fcd34d',
+        midColor: isBoss ? '#dc2626' : '#fbbf24',
+        bottomColor: isBoss ? '#9f1239' : '#f59e0b',
+        borderColor: isBoss ? '#4c0519' : '#451a03',
+        borderWidth: 2.8,
+        lipColor: isBoss ? '#4c0519' : '#451a03',
+        lipDepth: 4,
+        gloss: true,
+      });
+
+      if (isBoss) {
+        drawVectorIcon(ctx, 'skull', W / 2 - 40, py + 21, 17, '#fde68a', 2);
+        drawVectorIcon(ctx, 'swords', W / 2 + 40, py + 21, 16, '#fde68a', 2);
+      }
+      drawOutlinedText(ctx, '出击', W / 2, py + 21, {
+        font: `800 20px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: '#0b0d14',
+        lineWidth: 3.8,
+      });
+
+      // Bottom pill: 第X关 · meat x3
+      ctx.fillStyle = isBoss ? 'rgba(0, 0, 0, 0.32)' : 'rgba(69, 26, 3, 0.68)';
+      ctx.strokeStyle = isBoss ? 'rgba(252, 211, 77, 0.35)' : 'rgba(253, 230, 138, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 48, py + 36, 96, 17, 8.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = `800 10.5px ${FONT_STACK}`;
+      ctx.fillStyle = isBoss ? '#fde68a' : '#fef3c7';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`第${currentStage.globalStage}关 ·`, W / 2 - 14, py + 45);
+      drawResourceIcon(ctx, 'meat', W / 2 + 19, py + 44.5, 13);
+      ctx.font = `800 10.5px ${FONT_NUM}`;
+      ctx.fillText('x3', W / 2 + 33, py + 45);
+      ctx.restore();
+
+      if (battleGuideLabel && !isBlocking && !dimmedBattle) {
+        drawTutorialGuideArrow(ctx, btnX + btnW / 2, btnY - 4, battleGuideLabel, lobby.animTime, {
+          maxW: W,
+        });
+      }
+      if (!isBlocking && !dimmedBattle) {
+        hits.add(btnX, btnY, btnW, btnH + 4, () => lobby.handleLaunchGame('normal'));
+      }
+    };
+
+    if (activeSpotlightTarget === 'battle') {
+      spotlightDrawFn = drawBattleBtn;
+    } else {
+      drawBattleBtn();
+    }
+  }
+
+  // Render spotlight scrim and re-draw target widget on top so only target is clickable
+  if (activeSpotlightTarget) {
+    renderSpotlightOverlay();
+    if (spotlightDrawFn) spotlightDrawFn();
   }
 }
 
@@ -1613,8 +1935,14 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
   if (hs.unlockAnim && hs.unlockAnim.phase !== 'EMERGING') {
     renderFeatureUnlockOverlay(ctx, W, H, hits, lobby);
   }
-  if (isTutOverlay) {
+  if (isTutOverlay && !hs.awaitingTutorialReward && !hs.featureCutscene && !hs.unlockAnim) {
     renderHomelandTutorialBubble(ctx, W, H, hits, lobby);
+  }
+  if (hs.featureCutscene && hs.featureCutscene.stage !== 'UNLOCK_ANIM' && !hs.unlockAnim) {
+    renderFeatureCutsceneBubble(ctx, W, H, hits, lobby);
+  }
+  if (hs.npcWelcomeCutscene && !hs.featureCutscene && !hs.unlockAnim) {
+    renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby);
   }
 }
 
@@ -2243,72 +2571,54 @@ function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
   const hs = lobby.homelandState;
   const anim = hs.unlockAnim;
   if (!anim) return;
-  const meta = FEATURE_UNLOCK_CONFIGS[anim.featureId];
+  const save = lobby.save;
+  const meta =
+    anim.featureId === 'upgrade'
+      ? {
+          title: '上阵武器',
+          subtitle: '武器店修复完毕 · 强化子弹开放',
+          npcId: (save.unlockedNpcs && save.unlockedNpcs[0]) || 'npc_scout',
+        }
+      : FEATURE_UNLOCK_CONFIGS[anim.featureId];
   if (!meta) return;
 
   if (anim.phase === 'POPUP') {
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    // Transparent scrim without card panel or button; auto-flies to HUD after 1.05s
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.38)';
     ctx.fillRect(0, 0, W, H);
     hits.add(0, 0, W, H, () => {});
 
-    const { mx, my, mw, mh } = computeModalBox(W, H, 332, 338, {
-      minMarginX: 18,
-      minTop: 40,
-      maxBot: H - 40,
-    });
+    const centerY = Math.round(H * 0.46);
+    const tileCenterY = centerY - 12;
 
-    ctx.fillStyle = makeLinearGradient(ctx, mx, my, mx, my + mh, [
-      [0, '#2b2042'],
-      [0.5, '#1d1831'],
-      [1, '#131122'],
-    ]);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(mx, my, mw, mh, 26);
-    ctx.fill();
-    ctx.stroke();
-
-    // Rotating subtle sunburst
+    // Warm radial golden halo
     ctx.save();
+    const rg = ctx.createRadialGradient(W / 2, tileCenterY, 12, W / 2, tileCenterY, 130);
+    rg.addColorStop(0, 'rgba(253, 224, 71, 0.38)');
+    rg.addColorStop(0.55, 'rgba(251, 191, 36, 0.12)');
+    rg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = rg;
     ctx.beginPath();
-    ctx.roundRect(mx + 2, my + 2, mw - 4, mh - 4, 24);
-    ctx.clip();
-    const rcx = W / 2;
-    const rcy = my + 78;
-    ctx.fillStyle = 'rgba(253, 224, 71, 0.14)';
-    for (let i = 0; i < 12; i++) {
-      const a0 = lobby.animTime * 0.4 + (i * Math.PI) / 6;
-      const a1 = a0 + Math.PI / 12;
-      ctx.beginPath();
-      ctx.moveTo(rcx, rcy);
-      ctx.lineTo(rcx + Math.cos(a0) * 180, rcy + Math.sin(a0) * 180);
-      ctx.lineTo(rcx + Math.cos(a1) * 180, rcy + Math.sin(a1) * 180);
-      ctx.closePath();
-      ctx.fill();
-    }
+    ctx.arc(W / 2, tileCenterY, 130, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
-    // "新功能解锁" badge
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.2)';
-    ctx.strokeStyle = 'rgba(252, 211, 77, 0.6)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(W / 2 - 44, my + 16, 88, 22, 11);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `800 11px ${FONT_STACK}`;
-    ctx.fillStyle = '#fcd34d';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('新功能解锁', W / 2, my + 27);
+    drawOutlinedText(ctx, '解锁新功能', W / 2, tileCenterY - 62, {
+      font: `800 13px ${FONT_STACK}`,
+      fill: '#fde68a',
+      stroke: '#0b0d14',
+      lineWidth: 3,
+    });
 
-    // Big Golden Icon Tile + NPC Avatar Corner Badge
-    const boxSize = 76;
+    const floatY = Math.sin(lobby.animTime * 4) * 3;
+    const boxSize = 86;
     const bx = W / 2 - boxSize / 2;
-    const by = my + 50;
+    const by = tileCenterY - boxSize / 2 + floatY;
+    ctx.save();
+    ctx.shadowColor = 'rgba(251, 191, 36, 0.75)';
+    ctx.shadowBlur = 24;
     draw3DButton(ctx, bx, by, boxSize, boxSize, {
-      radius: 16,
+      radius: 22,
       topColor: '#fcd34d',
       midColor: '#fbbf24',
       bottomColor: '#f97316',
@@ -2317,94 +2627,60 @@ function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
       lipColor: '#78350f',
       lipDepth: 5,
     });
-    drawFeatureHudIcon(ctx, anim.featureId, W / 2, by + boxSize / 2, 38, '#ffffff');
+    ctx.restore();
+    drawFeatureHudIcon(ctx, anim.featureId, W / 2, by + boxSize / 2, 42, '#ffffff');
 
-    const npcBx = W / 2 + boxSize / 2 + 8;
-    const npcBy = by + boxSize - 10;
-    ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#fcd34d';
-    ctx.lineWidth = 2;
+    // Overlapping cream NPC badge at bottom-right
+    const npcBx = W / 2 + boxSize / 2 + 4;
+    const npcBy = by + boxSize - 6;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#fef3c7';
+    ctx.strokeStyle = '#3b1e0a';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.roundRect(npcBx - 20, npcBy - 20, 40, 40, 10);
+    ctx.roundRect(npcBx - 22, npcBy - 22, 44, 44, 13);
     ctx.fill();
     ctx.stroke();
-    drawNpcIcon(ctx, meta.npcId, npcBx, npcBy, 34);
+    ctx.restore();
+    drawNpcIcon(ctx, meta.npcId, npcBx, npcBy, 36);
 
-    drawOutlinedText(ctx, meta.title, W / 2, by + boxSize + 28, {
-      font: `800 22px ${FONT_STACK}`,
+    drawOutlinedText(ctx, meta.title, W / 2, by + boxSize + 30, {
+      font: `800 24px ${FONT_STACK}`,
       fill: '#fcd34d',
       stroke: '#0b0d14',
-      lineWidth: 3.5,
+      lineWidth: 4,
     });
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = '#67e8f9';
-    ctx.fillText(meta.subtitle, W / 2, by + boxSize + 51);
-
-    // Description Card
-    const dY = by + boxSize + 68;
-    ctx.font = `600 11.5px ${FONT_STACK}`;
-    const dLines = wrapLines(ctx, meta.description, mw - 56);
-    const dH = Math.max(54, dLines.length * 17 + 16);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(mx + 18, dY, mw - 36, dH, 14);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#e2e8f0';
-    ctx.textAlign = 'left';
-    dLines.forEach((ln, li) => ctx.fillText(ln, mx + 28, dY + 18 + li * 17));
-
-    // Confirm Button
-    const cBtnY = my + mh - 56;
-    const cBtnW = mw - 36;
-    const py = draw3DButton(ctx, mx + 18, cBtnY, cBtnW, 40, {
-      radius: 14,
-      topColor: '#4ade80',
-      midColor: '#22c55e',
-      bottomColor: '#16a34a',
-      borderColor: '#0b0d14',
-      borderWidth: 2.5,
-      lipColor: '#14532d',
-      lipDepth: 4,
-    });
-    drawOutlinedText(ctx, '收下并解锁功能', W / 2, py + 20.5, {
-      font: `800 15px ${FONT_STACK}`,
-      lineWidth: 3,
-    });
-
-    hits.add(mx + 18, cBtnY, cBtnW, 44, () => {
-      soundFX.playGateBuff();
-      const anchor = (hs.hudAnchors && hs.hudAnchors[anim.featureId]) || {
-        x: W / 2,
-        y: 80,
-      };
-      anim.phase = 'FLYING';
-      anim.elapsed = 0;
-      anim.targetX = anchor.x;
-      anim.targetY = anchor.y;
+    drawOutlinedText(ctx, meta.subtitle, W / 2, by + boxSize + 54, {
+      font: `800 12px ${FONT_STACK}`,
+      fill: '#a5f3fc',
+      stroke: '#020617',
+      lineWidth: 2.8,
     });
     return;
   }
 
   // Phase: FLYING -> flies directly to HUD icon coordinates and vanishes into it
+  const anchor = (hs.hudAnchors && hs.hudAnchors[anim.featureId]) || null;
+  const targetX = anchor ? anchor.x : Number.isFinite(anim.targetX) ? anim.targetX : W / 2;
+  const targetY = anchor ? anchor.y : Number.isFinite(anim.targetY) ? anim.targetY : 80;
   const tRaw = Math.min(1, anim.elapsed / 0.54);
   const easeOut = 1 - Math.pow(1 - tRaw, 3);
-  const cx = W / 2 + (anim.targetX - W / 2) * easeOut;
-  const cy = H / 2 + (anim.targetY - H / 2) * easeOut;
-  const scale = 1.22 + (0.3 - 1.22) * easeOut;
-  const alpha = Math.max(0.08, 1 - Math.max(0, (tRaw - 0.15) / 0.85) * 0.9);
+  const cx = W / 2 + (targetX - W / 2) * easeOut;
+  const cy = H / 2 + (targetY - H / 2) * easeOut;
+  const scale = 1.25 + (0.26 - 1.25) * easeOut;
+  const alpha = Math.max(0.05, 1 - Math.max(0, (tRaw - 0.12) / 0.88) * 0.92);
   const box = 64;
 
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
-  ctx.shadowColor = 'rgba(251, 191, 36, 0.85)';
-  ctx.shadowBlur = 22;
+  ctx.shadowColor = 'rgba(251, 191, 36, 0.9)';
+  ctx.shadowBlur = 24;
   draw3DButton(ctx, -box / 2, -box / 2, box, box, {
-    radius: 15,
+    radius: 16,
     topColor: '#fcd34d',
     midColor: '#fbbf24',
     bottomColor: '#f97316',
@@ -2417,11 +2693,206 @@ function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
   ctx.restore();
 }
 
+function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
+  const {
+    topPillText,
+    isPlayerBeat,
+    speakerName,
+    playerStarterId,
+    npcId,
+    text,
+    progressLabel,
+    btnLabel,
+    isActionBtnGreen,
+    safeBottom,
+    scrimAlpha = 0.36,
+    onAdvance,
+  } = opts;
+
+  hits.add(0, 0, W, H, () => {});
+  ctx.fillStyle = `rgba(2, 6, 23, ${scrimAlpha})`;
+  ctx.fillRect(0, 0, W, H);
+
+  if (topPillText) {
+    ctx.save();
+    ctx.font = `800 11.5px ${FONT_STACK}`;
+    const pillW = Math.min(W - 28, Math.round(ctx.measureText(topPillText).width + 28));
+    const pillX = Math.round((W - pillW) / 2);
+    const pillY = Math.round(H * 0.14);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = 'rgba(59, 30, 10, 0.92)';
+    ctx.strokeStyle = 'rgba(252, 211, 77, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, 28, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(topPillText, W / 2, pillY + 14.5, pillW - 16);
+    ctx.restore();
+  }
+
+  const cardW = Math.min(392, W - 20);
+  const avatarW = 64;
+  const gap = 10;
+  const bubbleW = cardW - avatarW - gap;
+  const lineText = `「${text}」`;
+  ctx.font = `800 12.5px ${FONT_STACK}`;
+  const lines = wrapLines(ctx, lineText, bubbleW - 28);
+  const bubbleH = Math.max(92, lines.length * 19 + 58);
+
+  const groupX = Math.round((W - cardW) / 2);
+  const bottomY = Math.round(H - safeBottom - 16);
+  const bubbleY = bottomY - bubbleH;
+
+  const avX = isPlayerBeat ? groupX + cardW - avatarW : groupX;
+  const avY = bottomY - 82;
+  const bubbleX = isPlayerBeat ? groupX : groupX + avatarW + gap;
+
+  // Portrait Box
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = makeLinearGradient(
+    ctx,
+    avX,
+    avY,
+    avX,
+    avY + avatarW,
+    isPlayerBeat
+      ? [
+          [0, '#bae6fd'],
+          [1, '#67e8f9'],
+        ]
+      : [
+          [0, '#fef3c7'],
+          [1, '#fde68a'],
+        ]
+  );
+  ctx.strokeStyle = '#3b1e0a';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(avX, avY, avatarW, avatarW, 16);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  if (isPlayerBeat) {
+    drawHeroIcon(ctx, playerStarterId, avX + avatarW / 2, avY + avatarW / 2, 48);
+  } else {
+    drawNpcIcon(ctx, npcId, avX + avatarW / 2, avY + avatarW / 2, 52);
+  }
+
+  // Name badge pill
+  ctx.fillStyle = isPlayerBeat ? '#0369a1' : '#3b1e0a';
+  ctx.strokeStyle = '#3b1e0a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(avX + 2, avY + avatarW + 4, avatarW - 4, 16, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = `800 9.5px ${FONT_STACK}`;
+  ctx.fillStyle = isPlayerBeat ? '#ffffff' : '#fde047';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(speakerName, avX + avatarW / 2, avY + avatarW + 12.2, avatarW - 10);
+
+  // Comic Speech Bubble Body
+  const bubbleBg = isPlayerBeat ? '#e0f2fe' : '#fffbeb';
+  const bubbleTextColor = isPlayerBeat ? '#0c4a6e' : '#3b1e0a';
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = bubbleBg;
+  ctx.strokeStyle = '#3b1e0a';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(bubbleX, bubbleY, bubbleW, bubbleH, 20);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Pointer tail triangle
+  const tailY = bottomY - 30;
+  ctx.save();
+  ctx.fillStyle = bubbleBg;
+  ctx.strokeStyle = '#3b1e0a';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  if (isPlayerBeat) {
+    ctx.moveTo(bubbleX + bubbleW - 1, tailY - 7);
+    ctx.lineTo(bubbleX + bubbleW + 9, tailY);
+    ctx.lineTo(bubbleX + bubbleW - 1, tailY + 7);
+  } else {
+    ctx.moveTo(bubbleX + 1, tailY - 7);
+    ctx.lineTo(bubbleX - 9, tailY);
+    ctx.lineTo(bubbleX + 1, tailY + 7);
+  }
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Dialogue Lines
+  ctx.font = `800 12.5px ${FONT_STACK}`;
+  ctx.fillStyle = bubbleTextColor;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  lines.forEach((ln, li) => {
+    ctx.fillText(ln, bubbleX + 14, bubbleY + 13 + li * 19);
+  });
+
+  // Footer: Step indicator + Action button
+  ctx.font = `700 10px ${FONT_STACK}`;
+  ctx.fillStyle = isPlayerBeat ? 'rgba(12, 74, 110, 0.65)' : 'rgba(59, 30, 10, 0.6)';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(progressLabel, bubbleX + 14, bottomY - 22);
+
+  ctx.font = `800 12px ${FONT_STACK}`;
+  const btnW = Math.min(bubbleW - 92, Math.max(92, Math.round(ctx.measureText(btnLabel).width + 26)));
+  const btnH = 28;
+  const btnX = bubbleX + bubbleW - 12 - btnW;
+  const btnY = bottomY - 36;
+
+  const py = draw3DButton(ctx, btnX, btnY, btnW, btnH, {
+    radius: 10,
+    topColor: isActionBtnGreen ? '#4ade80' : '#fcd34d',
+    bottomColor: isActionBtnGreen ? '#16a34a' : '#f59e0b',
+    borderColor: '#3b1e0a',
+    borderWidth: 2,
+    lipColor: '#3b1e0a',
+    lipDepth: 2,
+  });
+  if (isActionBtnGreen) {
+    drawOutlinedText(ctx, btnLabel, btnX + btnW / 2, py + btnH / 2 + 0.5, {
+      font: `800 11.5px ${FONT_STACK}`,
+      stroke: '#14532d',
+      lineWidth: 2.5,
+      maxWidth: btnW - 10,
+    });
+  } else {
+    ctx.font = `800 11.5px ${FONT_STACK}`;
+    ctx.fillStyle = '#3b1e0a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(btnLabel, btnX + btnW / 2, py + btnH / 2 + 0.5, btnW - 10);
+  }
+
+  // Tapping anywhere on bubble advances dialogue
+  hits.add(bubbleX, bubbleY, bubbleW, bubbleH, onAdvance);
+}
+
 function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
   const { save } = lobby;
-  const step = save.tutorialStep;
-  const isH1 = step === 'HOMELAND_1';
-  const isH2 = step === 'HOMELAND_2';
+  const hs = lobby.homelandState;
+  const phase = save.tutorialStep;
+  const isH1 = phase === 'HOMELAND_1';
+  const isH2 = phase === 'HOMELAND_2';
   const unlockedNpcs = save.unlockedNpcs || [];
   const primaryNpc = isH1
     ? unlockedNpcs[0] || 'npc_scout'
@@ -2429,166 +2900,364 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
       ? unlockedNpcs[unlockedNpcs.length - 1] || 'npc_forager'
       : unlockedNpcs[0] || 'npc_scout';
   const speakerCfg = NPCS[primaryNpc] || NPCS.npc_scout;
-  const giftHeroId = isH1 ? 'needle' : isH2 ? 'pea' : null;
-  const giftHero = giftHeroId ? HEROES[giftHeroId] : null;
+  const playerStarterId = (save.equippedSlots && save.equippedSlots[0]) || 'bullet';
   const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
 
-  const badgeText = isH1
-    ? '劫后重逢 · 小镇守望'
+  const dialogueBeats = isH1
+    ? [
+        {
+          speaker: 'npc',
+          text: '恩人！终于平安回到小镇了……刚刚森林里的虫群差点把我吓坏了！以后我会在哨塔和石道上帮您盯着家园，产出金币和资源等您回来拿！',
+          btnLabel: '点击继续',
+        },
+        {
+          speaker: 'player',
+          text: '大家都平平安安就好！前面镇里肯定还有乡亲被困着，我这就整顿战车再出发！',
+          btnLabel: '点击继续',
+        },
+        {
+          speaker: 'npc',
+          text: '那请您务必带上这件谢礼！我把藏在哨塔暗格里的「红线银针」和新攒的金币整理好了，请恩人收下！',
+          btnLabel: '打开谢礼',
+        },
+        {
+          speaker: 'npc',
+          text: '这枚银针能连环穿透一整排怪物！有它装在战车上，第 2 关一定顺风顺水，快出发救回更多伙伴吧！',
+          btnLabel: '立即出击 · 第 2 关',
+        },
+      ]
     : isH2
-      ? '老街回暖 · 新的援手'
-      : '别气馁 · 工坊点火';
-  const storyText = isH1
-    ? '「恩人，总算活着回到镇口了！以后我就在哨塔和石道边帮您看着镇子——哪怕您出门清剿怪物或歇息时，我们获救的街坊也会默默守望、烧火攒补给等您来取！临行前请收下第二枚「红线银针」子弹，继续去救救大家吧！」'
-    : isH2
-      ? '「风车街口又听见大家的笑声啦！多亏您一路杀穿林道，刚凑回来的伙伴已经在镇上替战车打磨补给了。前面关卡的领主披了厚甲，还把另一位村民困在法阵里！这枚「连发豌豆炮」请您带上，快迎战第 3 关吧！」'
-      : '「快扶住！刚才第 3 关那头领主的硬甲太邪门，差点把战车撞散……但千万别放弃！我和街坊们连夜修通了「武器强化与上阵台」，还翻出了升级三种子弹的全部碎片和金币，快把子弹强化起来再杀回去救人！」';
+      ? [
+          {
+            speaker: 'npc',
+            text: '风车街口又听见乡亲的笑声啦！大家已经把街边的摊位和炉灶点亮了，都会乖乖替战车攒补给呢！',
+            btnLabel: '点击继续',
+          },
+          {
+            speaker: 'player',
+            text: '太好了！听说前面第 3 关出现了一个身披重甲的怪头领，我得抓紧前去迎战！',
+            btnLabel: '点击继续',
+          },
+          {
+            speaker: 'npc',
+            text: '您快等等！这是大伙凑出来的压箱底谢礼——「连发豌豆炮」和巡逻攒下的金币，赶紧收好！',
+            btnLabel: '打开谢礼',
+          },
+          {
+            speaker: 'npc',
+            text: '豌豆炮可以双发并射压制怪群！先收下上阵，我们就在镇口等您凯旋！',
+            btnLabel: '立即迎战 · 第 3 关',
+          },
+        ]
+      : [
+          {
+            speaker: 'npc',
+            text: '快扶住！刚才第 3 关那头领主的硬甲太邪门了，连突击冲撞都这么猛……您没受伤吧？',
+            btnLabel: '点击继续',
+          },
+          {
+            speaker: 'player',
+            text: '战车挡板被撞碎了，现在的火力还穿不透它的重甲……得想办法强化武器！',
+            btnLabel: '点击继续',
+          },
+          {
+            speaker: 'npc',
+            text: '别灰心！趁您不在的这段时间，我已经把之前破损的武器店修好了，现在我能帮您强化子弹了！还从废墟翻出了整套子弹碎片与金币，快收下吧！',
+            btnLabel: '收下强化补给',
+          },
+          {
+            speaker: 'npc',
+            text: '武器店和强化台都已经修缮完毕啦！我现在就把「上阵武器」的入口帮您放到左上角，待会就一起强化子弹去杀回第 3 关！',
+            btnLabel: '点击继续',
+          },
+        ];
 
-  const cardW = Math.min(392, W - 20);
-  const textMaxW = cardW - 102;
-  ctx.font = `700 11.5px ${FONT_STACK}`;
-  const lines = wrapLines(ctx, storyText, textMaxW);
-  const textBlockH = Math.max(76, lines.length * 16 + 24);
-  const cardH = Math.min(H - 120, textBlockH + 132);
-  const cx = Math.round((W - cardW) / 2);
-  const cy = Math.round(H - safeBottom - 12 - cardH);
+  const stepIdx = Math.max(0, Math.min(dialogueBeats.length - 1, hs.tutorialBubbleStep || 0));
+  const beat = dialogueBeats[stepIdx];
+  const isPlayerBeat = beat.speaker === 'player';
 
-  hits.add(0, 0, W, H, () => {});
-
-  ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-  ctx.shadowBlur = 22;
-  ctx.shadowOffsetY = 8;
-  ctx.fillStyle = '#fff7e2';
-  ctx.strokeStyle = '#3b1e0a';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(cx, cy, cardW, cardH, 22);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  // NPC Portrait Box + Name Pill
-  const avX = cx + 14;
-  const avY = cy + 14;
-  ctx.fillStyle = '#fef0c7';
-  ctx.strokeStyle = '#3b1e0a';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.roundRect(avX, avY, 62, 62, 14);
-  ctx.fill();
-  ctx.stroke();
-  drawNpcIcon(ctx, primaryNpc, avX + 31, avY + 31, 52);
-
-  ctx.fillStyle = '#3b1e0a';
-  ctx.beginPath();
-  ctx.roundRect(avX + 5, avY + 66, 52, 16, 8);
-  ctx.fill();
-  ctx.font = `800 10px ${FONT_STACK}`;
-  ctx.fillStyle = '#fde047';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(speakerCfg.name, avX + 31, avY + 74.5);
-
-  // Badge pill + Story paragraph
-  const tx = cx + 86;
-  ctx.fillStyle = 'rgba(253, 230, 138, 0.85)';
-  ctx.strokeStyle = 'rgba(180, 83, 9, 0.35)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(tx, avY, 132, 18, 9);
-  ctx.fill();
-  ctx.stroke();
-  drawVectorIcon(ctx, 'sparkles', tx + 11, avY + 9, 10, '#b45309', 2);
-  ctx.font = `800 10px ${FONT_STACK}`;
-  ctx.fillStyle = '#78350f';
-  ctx.textAlign = 'left';
-  ctx.fillText(badgeText, tx + 20, avY + 9.5);
-
-  ctx.font = `700 11.5px ${FONT_STACK}`;
-  ctx.fillStyle = '#3b1e0a';
-  lines.forEach((ln, li) => {
-    ctx.fillText(ln, tx, avY + 30 + li * 16);
-  });
-
-  // Gift Strip
-  const stripY = cy + cardH - 102;
-  const stripW = cardW - 28;
-  ctx.fillStyle = 'rgba(253, 230, 138, 0.58)';
-  ctx.strokeStyle = 'rgba(180, 83, 9, 0.42)';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.roundRect(cx + 14, stripY, stripW, 44, 13);
-  ctx.fill();
-  ctx.stroke();
-
-  if (giftHero) {
-    ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#3b1e0a';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(cx + 22, stripY + 5, 34, 34, 8);
-    ctx.fill();
-    ctx.stroke();
-    drawHeroIcon(ctx, giftHero.id, cx + 39, stripY + 22, 28);
-
-    ctx.textAlign = 'left';
-    ctx.font = `800 11px ${FONT_STACK}`;
-    ctx.fillStyle = '#78350f';
-    ctx.fillText(`获赠新子弹：${giftHero.name}（自动上阵）`, cx + 64, stripY + 15);
-    ctx.font = `700 10px ${FONT_STACK}`;
-    ctx.fillStyle = '#92400e';
-    ctx.fillText(giftHero.attackSummary, cx + 64, stripY + 31, stripW - 72);
-  } else {
-    const trio = ['bullet', 'needle', 'pea'];
-    trio.forEach((hid, idx) => {
-      const hx = cx + 22 + idx * 72;
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = '#3b1e0a';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(hx, stripY + 10, 66, 24, 6);
-      ctx.fill();
-      ctx.stroke();
-      drawHeroIcon(ctx, hid, hx + 13, stripY + 22, 18);
-      ctx.font = `800 9.5px ${FONT_STACK}`;
-      ctx.fillStyle = '#fde68a';
-      ctx.textAlign = 'left';
-      ctx.fillText('碎片足额', hx + 24, stripY + 22.5);
-    });
-    ctx.font = `800 10px ${FONT_STACK}`;
-    ctx.fillStyle = '#78350f';
-    ctx.textAlign = 'right';
-    ctx.fillText('解锁「上阵强化」', cx + cardW - 22, stripY + 22.5);
-  }
-
-  // CTA Button
-  const btnY = cy + cardH - 50;
-  const btnW = cardW - 28;
-  const py = draw3DButton(ctx, cx + 14, btnY, btnW, 38, {
-    radius: 14,
-    topColor: '#4ade80',
-    midColor: '#22c55e',
-    bottomColor: '#15803d',
-    borderColor: '#3b1e0a',
-    borderWidth: 2.4,
-    lipColor: '#14532d',
-    lipDepth: 3,
-  });
-  const btnLabel = isH1
-    ? '收下「红线银针」· 前往第 2 关'
-    : isH2
-      ? '收下「连发豌豆炮」· 迎战第 3 关'
-      : '打开「上阵强化」升级子弹';
-  drawOutlinedText(ctx, btnLabel, W / 2, py + 19.5, {
-    font: `800 13.5px ${FONT_STACK}`,
-    stroke: '#14532d',
-    lineWidth: 2.8,
-  });
-
-  hits.add(cx + 14, btnY, btnW, 42, () => {
+  const handleAdvance = () => {
+    if (stepIdx === 0 || stepIdx === 1) {
+      soundFX.playClick();
+      const nextStep = stepIdx + 1;
+      hs.tutorialBubbleStep = nextStep;
+      lobby.handleTutorialSubStepChange(nextStep);
+      return;
+    }
+    if (stepIdx === 2) {
+      soundFX.playChestUnlock();
+      hs.awaitingTutorialReward = true;
+      lobby.handleTriggerTutorialRewardShowcase(phase, () => {
+        hs.awaitingTutorialReward = false;
+        hs.tutorialBubbleStep = 3;
+        lobby.handleTutorialSubStepChange(3);
+      });
+      return;
+    }
+    if (phase === 'HOMELAND_3_ENCOURAGE') {
+      soundFX.playChestUnlock();
+      hs.featureCutscene = {
+        featureId: 'upgrade',
+        stage: 'UNLOCK_ANIM',
+        bubbleIdx: 0,
+      };
+      hs.unlockAnim = {
+        featureId: 'upgrade',
+        phase: 'POPUP',
+        elapsed: 0,
+        targetX: null,
+        targetY: null,
+      };
+      return;
+    }
     soundFX.playChestUnlock();
-    lobby.handleTutorialHomelandAction(step);
+    lobby.handleTutorialHomelandAction(phase);
+  };
+
+  renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    isPlayerBeat,
+    speakerName: isPlayerBeat ? '战车指挥官' : speakerCfg.name,
+    playerStarterId,
+    npcId: primaryNpc,
+    text: beat.text,
+    progressLabel: `${stepIdx + 1} / ${dialogueBeats.length}`,
+    btnLabel: beat.btnLabel,
+    isActionBtnGreen: stepIdx >= 2,
+    safeBottom,
+    scrimAlpha: 0.35,
+    onAdvance: handleAdvance,
+  });
+}
+
+function renderFeatureCutsceneBubble(ctx, W, H, hits, lobby) {
+  const { save } = lobby;
+  const hs = lobby.homelandState;
+  const fc = hs.featureCutscene;
+  if (!fc) return;
+  const fid = fc.featureId;
+  const npcIdForFeature =
+    fid === 'upgrade'
+      ? (save.unlockedNpcs && save.unlockedNpcs[0]) || 'npc_scout'
+      : (FEATURE_UNLOCK_CONFIGS[fid] && FEATURE_UNLOCK_CONFIGS[fid].npcId) || 'npc_scout';
+  const npcCfg = NPCS[npcIdForFeature] || NPCS.npc_scout;
+  const playerStarterId = (save.equippedSlots && save.equippedSlots[0]) || 'bullet';
+  const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
+
+  const FEATURE_SCRIPTS = {
+    upgrade: {
+      pre: [
+        {
+          speaker: 'npc',
+          text: '趁您不在的这段时间，我已经把之前破损的武器店修好了，现在我能帮您强化子弹了！',
+        },
+      ],
+      post: [
+        {
+          speaker: 'npc',
+          text: '「上阵武器」图标已经在左上角亮起啦！材料全都备齐了，快点开它把子弹升一级再去迎战第 3 关吧！',
+        },
+      ],
+      unlockBtn: '点击继续',
+      finishBtn: '去强化子弹！',
+    },
+    checkin: {
+      pre: [
+        {
+          speaker: 'npc',
+          text: '多亏您把大伙从森林救回营地！我刚清点完医疗站和粮仓，每天都能稳定拨出一份补给呢！',
+        },
+        {
+          speaker: 'player',
+          text: '辛苦你啦「雪梨」！有固定补给，后续推关会踏实很多。',
+        },
+        {
+          speaker: 'npc',
+          text: '嘻嘻，我把物资都记在了「七日签到」本上，这就帮您把入口安放好！',
+        },
+      ],
+      post: [
+        {
+          speaker: 'npc',
+          text: '诺，「七日签到」图标已经挂到右上角啦！每天点开都能白领金币、钻石和体力，记得常来哦！',
+        },
+      ],
+      unlockBtn: '点击继续',
+      finishBtn: '去看看签到礼！',
+    },
+    shop: {
+      pre: [
+        {
+          speaker: 'npc',
+          text: '哇，镇上总算恢复生气了！我一路把抢救出来的宝箱、宝石和货架都擦得亮晶晶的！',
+        },
+        {
+          speaker: 'player',
+          text: '太及时了「贝拉」！大家正好急需武器碎片和额外补给呢！',
+        },
+        {
+          speaker: 'npc',
+          text: '本姑娘的「珍宝商店」正式开张！我这就把商铺招牌挂起来！',
+        },
+      ],
+      post: [
+        {
+          speaker: 'npc',
+          text: '商铺图标已在左上角亮起啦！里面有普通宝箱、史诗宝箱和每日特惠，快去逛逛挑好货吧！',
+        },
+      ],
+      unlockBtn: '点击继续',
+      finishBtn: '逛逛珍宝商店！',
+    },
+    roster: {
+      pre: [
+        {
+          speaker: 'npc',
+          text: '指挥官！回镇以后我潜进湖底把旧广播和营地总控台重新接通啦！',
+        },
+        {
+          speaker: 'player',
+          text: '干得漂亮「阿浪」！这样音效调节和云存档都方便多了。',
+        },
+        {
+          speaker: 'npc',
+          text: '没错！我现在就把「系统设置与百科」接入营地控制台！',
+        },
+      ],
+      post: [
+        {
+          speaker: 'npc',
+          text: '「系统设置」和「家园百科」已经就位在右上角，随时可以调音或查看小镇规则哦！',
+        },
+      ],
+      unlockBtn: '点击继续',
+      finishBtn: '明白啦！',
+    },
+    codex: {
+      pre: [
+        {
+          speaker: 'npc',
+          text: '报告指挥官！我在哨塔执勤时顺便把所有武器的射速、穿透和联动资料都整理成册了！',
+        },
+        {
+          speaker: 'player',
+          text: '不愧是「夜鹰」，这本全套图鉴正适合搭配后续新武器！',
+        },
+        {
+          speaker: 'npc',
+          text: '这就把「全武器图鉴」档案挂到营地，以后配阵随时可查！',
+        },
+      ],
+      post: [
+        {
+          speaker: 'npc',
+          text: '「武器图鉴」书本图标已挂在右上角！想看 19 款武器的秘密特性时点它就对了！',
+        },
+      ],
+      unlockBtn: '点击继续',
+      finishBtn: '收下档案！',
+    },
+  };
+
+  const script = FEATURE_SCRIPTS[fid] || FEATURE_SCRIPTS.checkin;
+  const isPre = fc.stage === 'PRE_BUBBLE';
+  const list = isPre ? script.pre : script.post;
+  const idx = Math.min(fc.bubbleIdx || 0, list.length - 1);
+  const beat = list[idx];
+  const isLast = idx >= list.length - 1;
+  const isPlayerBeat = beat.speaker === 'player';
+
+  const handleAdvance = () => {
+    if (!isLast) {
+      soundFX.playClick();
+      hs.featureCutscene = {
+        featureId: fid,
+        stage: fc.stage,
+        bubbleIdx: idx + 1,
+      };
+      return;
+    }
+    if (isPre) {
+      soundFX.playChestUnlock();
+      hs.featureCutscene = {
+        featureId: fid,
+        stage: 'UNLOCK_ANIM',
+        bubbleIdx: 0,
+      };
+      hs.unlockAnim = {
+        featureId: fid,
+        phase: 'POPUP',
+        elapsed: 0,
+        targetX: null,
+        targetY: null,
+      };
+      return;
+    }
+    soundFX.playClick();
+    hs.featureCutscene = null;
+    if (fid === 'upgrade') {
+      lobby.handleTutorialHomelandAction('HOMELAND_3_ENCOURAGE');
+    } else {
+      lobby.handleCompleteFeatureUnlock(fid);
+    }
+  };
+
+  renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    isPlayerBeat,
+    speakerName: isPlayerBeat ? '战车指挥官' : npcCfg.name,
+    playerStarterId,
+    npcId: npcIdForFeature,
+    text: beat.text,
+    progressLabel: `${isPre ? '归乡对话' : '指引说明'} · ${idx + 1}/${list.length}`,
+    btnLabel: isLast ? (isPre ? script.unlockBtn : script.finishBtn) : '点击继续',
+    isActionBtnGreen: isLast,
+    safeBottom,
+    scrimAlpha: 0.35,
+    onAdvance: handleAdvance,
+  });
+}
+
+function renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby) {
+  const { save } = lobby;
+  const hs = lobby.homelandState;
+  const wc = hs.npcWelcomeCutscene;
+  if (!wc) return;
+  const npcId = wc.npcId;
+  const npcCfg = NPCS[npcId] || NPCS.npc_scout;
+  const playerStarterId = (save.equippedSlots && save.equippedSlots[0]) || 'bullet';
+  const list = NPC_WELCOME_DIALOGUES[npcId] || NPC_WELCOME_DIALOGUES.npc_scout;
+  const idx = Math.min(wc.bubbleIdx || 0, list.length - 1);
+  const beat = list[idx];
+  const isLast = idx >= list.length - 1;
+  const isPlayerBeat = beat.speaker === 'player';
+  const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
+
+  const handleAdvance = () => {
+    if (!isLast) {
+      soundFX.playClick();
+      hs.npcWelcomeCutscene = {
+        npcId,
+        bubbleIdx: idx + 1,
+      };
+      return;
+    }
+    soundFX.playChestUnlock();
+    hs.npcWelcomeCutscene = null;
+    lobby.handleCompleteNpcWelcome(npcId);
+  };
+
+  renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    topPillText: `新伙伴加入家园 · ${npcCfg.name}（${npcCfg.title}）`,
+    isPlayerBeat,
+    speakerName: isPlayerBeat ? '战车指挥官' : npcCfg.name,
+    playerStarterId,
+    npcId,
+    text: beat.text,
+    progressLabel: `伙伴归乡 · ${idx + 1}/${list.length}`,
+    btnLabel: isLast ? '欢迎回家！' : '点击继续',
+    isActionBtnGreen: isLast,
+    safeBottom,
+    scrimAlpha: 0.38,
+    onAdvance: handleAdvance,
   });
 }
 
