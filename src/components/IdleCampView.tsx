@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   ArrowUpCircle,
-  Briefcase,
-  Check,
-  Clock,
+  BookOpen,
+  CalendarCheck,
+  ChevronLeft,
+  ChevronRight,
   Coins,
   Compass,
   Eye,
@@ -14,19 +17,22 @@ import {
   HelpCircle,
   Lock,
   MapPin,
+  Settings,
+  Shield,
+  ShoppingBag,
+  Skull,
   Sparkles,
   Swords,
   Users,
-  Wand2,
   X,
 } from 'lucide-react';
 import {
   CAMP_STATIONS,
   EXPLORATION_LANDMARKS,
+  FEATURE_UNLOCK_CONFIGS,
   GAME_IMAGES,
   HEROES,
   MAX_IDLE_HOURS,
-  MAX_IDLE_SLOTS,
   NPCS,
   NPC_MAX_LEVEL,
   NPC_ORDER,
@@ -35,26 +41,55 @@ import {
 import {
   CampLandmarkConfig,
   CampStationId,
+  HeroId,
   NpcId,
   NpcRarity,
+  NpcSurpriseBonus,
   PlayerSaveData,
+  StageConfig,
+  UnlockableFeatureId,
 } from '../types/game';
 import {
   calculateAccumulatedIdleRewards,
-  formatIdleDuration,
   getNpcRarityLabel,
 } from '../utils/idleSystem';
 import { soundFX } from '../utils/sound';
-import { HeroAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
+import {
+  getCachedClaimChestIconUrl,
+  loadClaimChestIconUrl,
+} from '../utils/spriteLoader';
+import { ChestIcon, HeroAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
 import { NpcAvatar } from './NpcAvatar';
 
 interface IdleCampViewProps {
   save: PlayerSaveData;
+  currentStage: StageConfig;
+  hasShopUnlocked: boolean;
+  hasCheckinUnlocked: boolean;
+  hasRosterUnlocked: boolean;
+  hasCodexUnlocked: boolean;
+  canCheckIn?: boolean;
+  canSpawnSurprise?: boolean;
+  hasOverlayOpen?: boolean;
+  onSelectStage?: (stageNum: number) => void;
   onClaimIdle: () => void;
-  onToggleAssignNpc: (npcId: NpcId) => void;
-  onAutoAssignNpcs: () => void;
+  onClaimSurpriseBonus: (npcId: NpcId, bonus: NpcSurpriseBonus) => void;
   onUpgradeNpc: (npcId: NpcId) => void;
   onGoToBattle: () => void;
+  onOpenUpgrade?: () => void;
+  onOpenShop?: () => void;
+  onOpenSettings?: () => void;
+  onOpenCodex?: () => void;
+  onOpenCheckIn?: () => void;
+  onCompleteFeatureUnlock: (featureId: UnlockableFeatureId) => void;
+  onDismissFeatureGuide: (featureId: UnlockableFeatureId) => void;
+  onShowToast?: (msg: string) => void;
+  onTriggerTutorialRewardShowcase?: (
+    phase: 'HOMELAND_1' | 'HOMELAND_2' | 'HOMELAND_3_ENCOURAGE',
+    onClosed: () => void
+  ) => void;
+  onCutsceneActiveChange?: (active: boolean) => void;
+  onTutorialSubStepChange?: (subStep: 0 | 1 | 2 | 3) => void;
   onTutorialHomelandAction?: (
     phase: 'HOMELAND_1' | 'HOMELAND_2' | 'HOMELAND_3_ENCOURAGE'
   ) => void;
@@ -62,8 +97,8 @@ interface IdleCampViewProps {
 
 type RoadNodeId =
   | 'lane_nw_mine'
+  | 'lane_nw_mid'
   | 'lane_n_gate'
-  | 'lane_n_mid'
   | 'lane_ne_curve'
   | 'lane_ne_wood'
   | 'street_forge_door'
@@ -73,22 +108,27 @@ type RoadNodeId =
   | 'street_med_front'
   | 'street_west_bend'
   | 'street_west_stone'
-  | 'street_west_bench'
+  | 'street_west_far'
+  | 'street_west_gap'
+  | 'street_west_eastlane'
   | 'street_sw_curve'
+  | 'street_sw_corner'
   | 'street_sw_fork'
+  | 'street_sw_lane'
+  | 'street_sw_tavern'
   | 'street_sw_south'
   | 'street_east_bend'
   | 'street_east_lamp'
-  | 'street_east_herb'
-  | 'street_se_curve'
+  | 'street_east_lane'
+  | 'street_se_turn'
+  | 'street_herb_door'
+  | 'street_se_wagon'
   | 'street_se_fork'
   | 'plaza_w'
   | 'plaza_sw'
   | 'plaza_s'
   | 'plaza_se'
   | 'plaza_e'
-  | 'plaza_lane_w'
-  | 'plaza_lane_e'
   | 'market_apron_w'
   | 'market_apron_mid'
   | 'market_apron_e'
@@ -100,166 +140,203 @@ interface RoadNode {
   neighbors: RoadNodeId[];
 }
 
-// Connected natural village lanes & town-square cobblestone paths strictly avoiding fences, flower boxes, crates, buildings & water
+// Connected cobblestone & sandy village lanes strictly mapped around fences, benches, flowerbeds, crates, buildings & water
 const CAMP_ROAD_GRAPH: Record<RoadNodeId, RoadNode> = {
-  lane_nw_mine: { x: 35, y: 24, neighbors: ['lane_n_gate'] },
-  lane_n_gate: { x: 54, y: 27.5, neighbors: ['lane_nw_mine', 'lane_n_mid', 'lane_ne_curve'] },
-  lane_n_mid: { x: 50, y: 32, neighbors: ['lane_n_gate', 'street_upper_mid'] },
-  lane_ne_curve: { x: 65, y: 26.5, neighbors: ['lane_n_gate', 'lane_ne_wood', 'street_upper_e'] },
-  lane_ne_wood: { x: 75, y: 22.5, neighbors: ['lane_ne_curve'] },
+  lane_nw_mine: { x: 32, y: 24.5, neighbors: ['lane_nw_mid'] },
+  lane_nw_mid: { x: 42, y: 29, neighbors: ['lane_nw_mine', 'lane_n_gate'] },
+  lane_n_gate: {
+    x: 52.5,
+    y: 31,
+    neighbors: ['lane_nw_mid', 'lane_ne_curve', 'street_upper_mid'],
+  },
+  lane_ne_curve: {
+    x: 64.5,
+    y: 27.5,
+    neighbors: ['lane_n_gate', 'lane_ne_wood', 'street_upper_e'],
+  },
+  lane_ne_wood: { x: 74.5, y: 22, neighbors: ['lane_ne_curve'] },
 
-  street_forge_door: { x: 31, y: 38, neighbors: ['street_upper_w'] },
+  street_forge_door: { x: 35.5, y: 40.5, neighbors: ['street_upper_w'] },
   street_upper_w: {
-    x: 35,
+    x: 38,
     y: 42.5,
     neighbors: ['street_forge_door', 'street_upper_mid', 'street_west_bend'],
   },
   street_upper_mid: {
-    x: 49,
+    x: 50,
     y: 38,
-    neighbors: ['lane_n_mid', 'street_upper_w', 'street_upper_e'],
+    neighbors: ['lane_n_gate', 'street_upper_w', 'street_upper_e'],
   },
   street_upper_e: {
-    x: 62,
-    y: 38,
+    x: 62.5,
+    y: 38.5,
     neighbors: ['lane_ne_curve', 'street_upper_mid', 'street_med_front'],
   },
   street_med_front: {
-    x: 72,
+    x: 71.5,
     y: 41.5,
     neighbors: ['street_upper_e', 'street_east_bend'],
   },
 
   street_west_bend: {
-    x: 30,
-    y: 45,
-    neighbors: ['street_upper_w', 'street_west_stone', 'plaza_w'],
+    x: 33,
+    y: 45.5,
+    neighbors: ['street_upper_w', 'street_west_stone', 'street_west_gap'],
   },
   street_west_stone: {
-    x: 20,
-    y: 47,
-    neighbors: ['street_west_bend', 'street_west_bench'],
+    x: 21,
+    y: 48,
+    neighbors: ['street_west_bend', 'street_west_far'],
   },
-  street_west_bench: {
-    x: 25,
-    y: 57,
-    neighbors: ['street_west_stone', 'street_sw_fork', 'plaza_lane_w'],
+  street_west_far: {
+    x: 12,
+    y: 49.5,
+    neighbors: ['street_west_stone'],
+  },
+  street_west_gap: {
+    x: 35.5,
+    y: 51,
+    neighbors: ['street_west_bend', 'plaza_w', 'street_west_eastlane'],
+  },
+  street_west_eastlane: {
+    x: 38,
+    y: 56.5,
+    neighbors: ['street_west_gap', 'plaza_sw', 'street_sw_curve'],
   },
   street_sw_curve: {
+    x: 37,
+    y: 63,
+    neighbors: ['street_west_eastlane', 'street_sw_corner'],
+  },
+  street_sw_corner: {
     x: 33,
-    y: 66,
-    neighbors: ['plaza_lane_w', 'street_sw_fork'],
+    y: 69,
+    neighbors: ['street_sw_curve', 'street_sw_fork'],
   },
   street_sw_fork: {
-    x: 28,
-    y: 70,
-    neighbors: ['street_west_bench', 'street_sw_curve', 'street_sw_south'],
+    x: 29,
+    y: 73.5,
+    neighbors: ['street_sw_corner', 'street_sw_lane', 'street_sw_south'],
+  },
+  street_sw_lane: {
+    x: 21.5,
+    y: 75.5,
+    neighbors: ['street_sw_fork', 'street_sw_tavern'],
+  },
+  street_sw_tavern: {
+    x: 13.5,
+    y: 74.5,
+    neighbors: ['street_sw_lane'],
   },
   street_sw_south: {
-    x: 34,
-    y: 77,
+    x: 33,
+    y: 78.5,
     neighbors: ['street_sw_fork', 'market_apron_w'],
   },
 
   street_east_bend: {
-    x: 77,
-    y: 45,
-    neighbors: ['street_med_front', 'street_east_lamp', 'street_east_herb'],
+    x: 68.5,
+    y: 46,
+    neighbors: ['street_med_front', 'street_east_lamp'],
   },
   street_east_lamp: {
-    x: 69,
-    y: 48.5,
-    neighbors: ['street_east_bend', 'plaza_e', 'plaza_lane_e'],
+    x: 65.5,
+    y: 51,
+    neighbors: ['street_east_bend', 'plaza_e', 'street_east_lane'],
   },
-  street_east_herb: {
-    x: 76,
-    y: 61,
-    neighbors: ['street_east_bend', 'street_se_curve'],
+  street_east_lane: {
+    x: 65.5,
+    y: 57.5,
+    neighbors: ['street_east_lamp', 'plaza_se', 'street_se_turn'],
   },
-  street_se_curve: {
+  street_se_turn: {
+    x: 68,
+    y: 64,
+    neighbors: ['street_east_lane', 'street_herb_door', 'street_se_wagon'],
+  },
+  street_herb_door: {
+    x: 73.5,
+    y: 65.5,
+    neighbors: ['street_se_turn'],
+  },
+  street_se_wagon: {
     x: 69,
-    y: 65,
-    neighbors: ['street_east_herb', 'plaza_lane_e', 'street_se_fork'],
+    y: 71,
+    neighbors: ['street_se_turn', 'street_se_fork'],
   },
   street_se_fork: {
-    x: 72,
-    y: 73,
-    neighbors: ['street_se_curve', 'market_apron_e', 'pier_approach'],
+    x: 69.5,
+    y: 77.5,
+    neighbors: ['street_se_wagon', 'market_apron_e', 'pier_approach'],
   },
 
   plaza_w: {
-    x: 41,
-    y: 51,
-    neighbors: ['street_west_bend', 'plaza_sw', 'plaza_lane_w'],
+    x: 42.5,
+    y: 53.5,
+    neighbors: ['street_west_gap', 'plaza_sw'],
   },
   plaza_sw: {
-    x: 44,
-    y: 57,
-    neighbors: ['plaza_w', 'plaza_s', 'plaza_lane_w'],
+    x: 44.5,
+    y: 57.5,
+    neighbors: ['plaza_w', 'street_west_eastlane', 'plaza_s'],
   },
   plaza_s: {
-    x: 52,
-    y: 58,
+    x: 51.5,
+    y: 59,
     neighbors: ['plaza_sw', 'plaza_se'],
   },
   plaza_se: {
-    x: 60,
-    y: 56.5,
-    neighbors: ['plaza_s', 'plaza_e', 'plaza_lane_e'],
+    x: 58.5,
+    y: 57.5,
+    neighbors: ['plaza_s', 'plaza_e', 'street_east_lane'],
   },
   plaza_e: {
-    x: 62,
-    y: 51,
+    x: 60.5,
+    y: 53,
     neighbors: ['plaza_se', 'street_east_lamp'],
-  },
-  plaza_lane_w: {
-    x: 37,
-    y: 58.5,
-    neighbors: ['street_west_bench', 'plaza_w', 'plaza_sw', 'street_sw_curve'],
-  },
-  plaza_lane_e: {
-    x: 65,
-    y: 58,
-    neighbors: ['street_east_lamp', 'plaza_se', 'street_se_curve'],
   },
 
   market_apron_w: {
-    x: 42,
+    x: 40.5,
     y: 81.5,
     neighbors: ['street_sw_south', 'market_apron_mid'],
   },
   market_apron_mid: {
-    x: 53,
-    y: 82.5,
+    x: 51,
+    y: 82,
     neighbors: ['market_apron_w', 'market_apron_e'],
   },
   market_apron_e: {
-    x: 64,
-    y: 80.5,
-    neighbors: ['market_apron_mid', 'street_se_fork', 'pier_approach'],
+    x: 62,
+    y: 81,
+    neighbors: ['market_apron_mid', 'street_se_fork'],
   },
   pier_approach: {
-    x: 74,
-    y: 80,
-    neighbors: ['market_apron_e', 'street_se_fork'],
+    x: 75,
+    y: 80.5,
+    neighbors: ['street_se_fork'],
   },
 };
 
 const START_ROAD_NODES: RoadNodeId[] = [
   'plaza_s',
-  'plaza_w',
-  'plaza_e',
-  'plaza_lane_w',
-  'plaza_lane_e',
+  'plaza_sw',
+  'plaza_se',
+  'street_west_eastlane',
+  'street_east_lane',
   'street_upper_mid',
-  'street_west_bench',
-  'street_east_lamp',
+  'street_se_turn',
   'market_apron_mid',
   'market_apron_w',
+  'street_sw_fork',
 ];
 
-interface RoamState {
+type NpcSimMode = 'WORKING' | 'TO_ROAD' | 'STROLLING' | 'RESTING' | 'TO_WORK' | 'WALK_PAD';
+
+interface SimNpcState {
+  mode: NpcSimMode;
   nodeId: RoadNodeId;
+  pathQueue: RoadNodeId[];
   x: number;
   y: number;
   facingLeft: boolean;
@@ -267,15 +344,189 @@ interface RoamState {
   moveDurationMs: number;
   nextActionAt: number;
   chatter: string | null;
+  restEmoji: string | null;
+  surprise: NpcSurpriseBonus | null;
+  slotIndexAtStation: number;
 }
 
-// Compact side-by-side standing offsets inside each building's open front yard
+interface FloatingSurprisePopup {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  type: NpcSurpriseBonus['type'];
+}
+
+const STATION_ANCHORS: Record<
+  CampStationId,
+  { x: number; y: number; gateNode: RoadNodeId }
+> = {
+  forge: { x: 31.5, y: 38.5, gateNode: 'street_forge_door' },
+  watchtower: { x: 56.5, y: 29.5, gateNode: 'lane_n_gate' },
+  medical: { x: 76, y: 39.5, gateNode: 'street_med_front' },
+  kitchen: { x: 25.5, y: 71.5, gateNode: 'street_sw_fork' },
+  alchemy: { x: 79, y: 63, gateNode: 'street_herb_door' },
+  market: { x: 49.5, y: 80, gateNode: 'market_apron_mid' },
+};
+
+const REST_EMOJIS = ['☕', '💤', '🌿'];
+const REST_CHATTER_LINES = [
+  '歇一会儿~',
+  '吹吹微风好舒服',
+  '喝口热茶再干活',
+  '小镇越来越热闹啦',
+  '晒晒太阳真惬意~',
+];
+
+function findRoadPath(start: RoadNodeId, goal: RoadNodeId): RoadNodeId[] {
+  if (start === goal) return [];
+  const queue: RoadNodeId[] = [start];
+  const visited = new Set<RoadNodeId>([start]);
+  const parent = new Map<RoadNodeId, RoadNodeId>();
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    const neighbors = CAMP_ROAD_GRAPH[cur]?.neighbors || [];
+    for (const next of neighbors) {
+      if (visited.has(next)) continue;
+      visited.add(next);
+      parent.set(next, cur);
+      if (next === goal) {
+        const path: RoadNodeId[] = [];
+        let trace: RoadNodeId | undefined = goal;
+        while (trace && trace !== start) {
+          path.unshift(trace);
+          trace = parent.get(trace);
+        }
+        return path;
+      }
+      queue.push(next);
+    }
+  }
+  return [];
+}
+
+function createSurpriseBonus(
+  npcId: NpcId,
+  save: PlayerSaveData
+): NpcSurpriseBonus {
+  const lv = save.npcLevels?.[npcId] || 1;
+  const stageScale = Math.max(1, save.maxUnlockedStage || 1);
+  const now = Date.now();
+  const roll = Math.random();
+
+  // Rare low-volume surprise rewards so overall idle balance stays tight
+  if (roll < 0.13) {
+    const amt = lv >= 6 ? 2 : 1;
+    return {
+      type: 'gems',
+      amount: amt,
+      label: `发现宝石 +${amt}`,
+      createdAt: now,
+    };
+  }
+  if (roll < 0.28) {
+    return {
+      type: 'stamina',
+      amount: 1,
+      label: '备好烤肉 +1',
+      createdAt: now,
+    };
+  }
+  if (roll < 0.36) {
+    const pool =
+      save.unlockedHeroes && save.unlockedHeroes.length > 0
+        ? save.unlockedHeroes
+        : (['bullet'] as HeroId[]);
+    const heroId = pool[Math.floor(Math.random() * pool.length)];
+    const heroName = HEROES[heroId]?.name || '武器';
+    return {
+      type: 'weaponShard',
+      amount: 1,
+      heroId,
+      label: `${heroName}碎片 +1`,
+      createdAt: now,
+    };
+  }
+
+  const coinAmt = 8 + lv * 2 + Math.floor(stageScale * 0.8);
+  return {
+    type: 'coins',
+    amount: coinAmt,
+    label: `意外金币 +${coinAmt}`,
+    createdAt: now,
+  };
+}
+
+// Compact standing offsets strictly inside each station's obstacle-free courtyard
 const STATION_MULTI_OFFSETS: Array<{ dx: number; dy: number }> = [
   { dx: 0, dy: 0 },
-  { dx: -4.4, dy: 1.0 },
-  { dx: 4.4, dy: 1.0 },
-  { dx: 0, dy: 2.5 },
+  { dx: -2.2, dy: 0.6 },
+  { dx: 2.2, dy: 0.6 },
+  { dx: 0, dy: 1.4 },
 ];
+
+function createInitialSimEntry(
+  npcId: NpcId,
+  idx: number,
+  stIdx: number,
+  now: number
+): SimNpcState {
+  const cfg = NPCS[npcId];
+  const anchor = STATION_ANCHORS[cfg.stationId] || STATION_ANCHORS.market;
+  const offset = STATION_MULTI_OFFSETS[stIdx % STATION_MULTI_OFFSETS.length];
+
+  if (idx % 2 === 0) {
+    return {
+      mode: 'WORKING',
+      nodeId: anchor.gateNode,
+      pathQueue: [],
+      x: Math.max(10, Math.min(90, anchor.x + offset.dx)),
+      y: Math.max(18, Math.min(90, anchor.y + offset.dy)),
+      facingLeft: false,
+      moving: false,
+      moveDurationMs: 0,
+      nextActionAt: now + 5200 + idx * 1400,
+      chatter: null,
+      restEmoji: null,
+      surprise: null,
+      slotIndexAtStation: stIdx,
+    };
+  }
+
+  const startId = START_ROAD_NODES[(idx * 3) % START_ROAD_NODES.length];
+  const node = CAMP_ROAD_GRAPH[startId];
+  return {
+    mode: 'STROLLING',
+    nodeId: startId,
+    pathQueue: [],
+    x: node.x,
+    y: node.y,
+    facingLeft: idx % 2 === 1,
+    moving: false,
+    moveDurationMs: 0,
+    nextActionAt: now + 1800 + idx * 700,
+    chatter: null,
+    restEmoji: null,
+    surprise: null,
+    slotIndexAtStation: stIdx,
+  };
+}
+
+function buildInitialSimPositions(unlockedNpcs: NpcId[] | undefined): Partial<Record<NpcId, SimNpcState>> {
+  const now = Date.now();
+  const stationCountMap: Partial<Record<CampStationId, number>> = {};
+  const result: Partial<Record<NpcId, SimNpcState>> = {};
+  (unlockedNpcs || [])
+    .filter((id) => id in NPCS)
+    .forEach((id, idx) => {
+      const cfg = NPCS[id];
+      const stIdx = stationCountMap[cfg.stationId] || 0;
+      stationCountMap[cfg.stationId] = stIdx + 1;
+      result[id] = createInitialSimEntry(id, idx, stIdx, now);
+    });
+  return result;
+}
 
 const RARITY_STYLES: Record<
   NpcRarity,
@@ -332,20 +583,113 @@ function renderStationWorkTool(stationId: CampStationId) {
 
 export const IdleCampView: React.FC<IdleCampViewProps> = ({
   save,
+  currentStage,
+  hasShopUnlocked,
+  hasCheckinUnlocked,
+  hasRosterUnlocked,
+  hasCodexUnlocked,
+  canCheckIn = false,
+  canSpawnSurprise = true,
+  hasOverlayOpen = false,
+  onSelectStage,
   onClaimIdle,
-  onToggleAssignNpc,
-  onAutoAssignNpcs,
+  onClaimSurpriseBonus,
   onUpgradeNpc,
   onGoToBattle,
+  onOpenUpgrade,
+  onOpenShop,
+  onOpenSettings,
+  onOpenCodex,
+  onOpenCheckIn,
+  onCompleteFeatureUnlock,
+  onDismissFeatureGuide,
+  onShowToast,
+  onTriggerTutorialRewardShowcase,
+  onCutsceneActiveChange,
+  onTutorialSubStepChange,
   onTutorialHomelandAction,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [filterMode, setFilterMode] = useState<'all' | 'unlocked' | 'assigned' | 'locked'>('all');
+  const [filterMode, setFilterMode] = useState<'all' | 'unlocked' | 'locked'>('all');
   const [inspectNpc, setInspectNpc] = useState<NpcId | null>(null);
   const [inspectLandmark, setInspectLandmark] = useState<CampLandmarkConfig | null>(null);
   const [showRosterModal, setShowRosterModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
-  const [roamPositions, setRoamPositions] = useState<Partial<Record<NpcId, RoamState>>>({});
+  const [claimChestUrl, setClaimChestUrl] = useState<string | null>(() =>
+    getCachedClaimChestIconUrl()
+  );
+  const [simPositions, setSimPositions] = useState<Partial<Record<NpcId, SimNpcState>>>(() =>
+    buildInitialSimPositions(save.unlockedNpcs)
+  );
+  const [floatingPopups, setFloatingPopups] = useState<FloatingSurprisePopup[]>([]);
+  const nextSurpriseRollAtRef = useRef<number>(
+    Date.now() + 30000 + Math.floor(Math.random() * 20000)
+  );
+  const canSpawnSurpriseRef = useRef<boolean>(canSpawnSurprise);
+  canSpawnSurpriseRef.current = canSpawnSurprise;
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  const resolveBubbleStep = useCallback((s: PlayerSaveData): 0 | 1 | 2 | 3 => {
+    const step = s.tutorialStep;
+    if (
+      step !== 'HOMELAND_1' &&
+      step !== 'HOMELAND_2' &&
+      step !== 'HOMELAND_3_ENCOURAGE'
+    ) {
+      return 0;
+    }
+    if (s.tutorialRewardClaimedSteps?.includes(step)) {
+      return 3;
+    }
+    const sub = typeof s.tutorialSubStep === 'number' ? Math.floor(s.tutorialSubStep) : 0;
+    if (sub <= 0) return 0;
+    if (sub === 1) return 1;
+    if (sub === 2) return 2;
+    return 3;
+  }, []);
+
+  // Tutorial speech-bubble & post-tutorial feature-unlock dialogue choreography
+  const [tutorialBubbleStep, setTutorialBubbleStep] = useState<0 | 1 | 2 | 3>(() =>
+    resolveBubbleStep(save)
+  );
+  const [awaitingTutorialReward, setAwaitingTutorialReward] = useState(false);
+  const prevTutorialStepRef = useRef(save.tutorialStep);
+  const [featureCutscene, setFeatureCutscene] = useState<{
+    featureId: UnlockableFeatureId;
+    stage: 'PRE_BUBBLE' | 'UNLOCK_ANIM' | 'POST_BUBBLE';
+    bubbleIdx: number;
+  } | null>(null);
+
+  // Feature unlock animation choreography
+  const shopIconRef = useRef<HTMLDivElement | null>(null);
+  const rosterIconRef = useRef<HTMLDivElement | null>(null);
+  const checkinIconRef = useRef<HTMLDivElement | null>(null);
+  const codexIconRef = useRef<HTMLDivElement | null>(null);
+
+  const [unlockAnim, setUnlockAnim] = useState<{
+    featureId: UnlockableFeatureId;
+    phase: 'POPUP' | 'FLYING' | 'EMERGING';
+    dx: number;
+    dy: number;
+    flyActive: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!claimChestUrl) {
+      void loadClaimChestIconUrl().then((url) => {
+        if (url) setClaimChestUrl(url);
+      });
+    }
+  }, [claimChestUrl]);
+
+  useEffect(() => {
+    if (prevTutorialStepRef.current !== save.tutorialStep) {
+      prevTutorialStepRef.current = save.tutorialStep;
+      setTutorialBubbleStep(resolveBubbleStep(saveRef.current));
+      setAwaitingTutorialReward(false);
+    }
+  }, [save.tutorialStep, resolveBubbleStep]);
 
   // Viewport & spacious pannable 3:4 village map sizing (185% width, >=155% height & 3:4 aspect-safe)
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -372,11 +716,15 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   });
   const suppressClickRef = useRef(false);
 
-  const mapW = useMemo(() => Math.round(viewportSize.w * 1.85), [viewportSize.w]);
-  const mapH = useMemo(
-    () => Math.max(Math.round(viewportSize.h * 1.55), Math.round(mapW * (4 / 3))),
-    [viewportSize.h, mapW]
+  const mapW = useMemo(
+    () =>
+      Math.max(
+        Math.round(viewportSize.w * 1.85),
+        Math.round(viewportSize.h * 1.55 * 0.75)
+      ),
+    [viewportSize.h, viewportSize.w]
   );
+  const mapH = useMemo(() => Math.round(mapW * (4 / 3)), [mapW]);
 
   const clampPan = useCallback(
     (x: number, y: number, vw: number, vh: number, mw: number, mh: number) => {
@@ -399,8 +747,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
       if (rect.width <= 0 || rect.height <= 0) return;
       const vw = Math.round(rect.width);
       const vh = Math.round(rect.height);
-      const nextMapW = Math.round(vw * 1.85);
-      const nextMapH = Math.max(Math.round(vh * 1.55), Math.round(nextMapW * (4 / 3)));
+      const nextMapW = Math.max(
+        Math.round(vw * 1.85),
+        Math.round(vh * 1.55 * 0.75)
+      );
+      const nextMapH = Math.round(nextMapW * (4 / 3));
       setViewportSize({ w: vw, h: vh });
       setPan((prev) => {
         if (!hasCenteredRef.current) {
@@ -471,133 +822,399 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     return () => window.clearInterval(id);
   }, []);
 
-  const unlockedSet = useMemo(() => new Set(save.unlockedNpcs || []), [save.unlockedNpcs]);
-  const assignedList = useMemo(
-    () => (save.idleAssignedNpcs || []).filter((id) => unlockedSet.has(id) && id in NPCS),
-    [save.idleAssignedNpcs, unlockedSet]
-  );
-  const assignedSet = useMemo(() => new Set(assignedList), [assignedList]);
+  // Trigger NPC rescue speech-bubble cutscene -> feature unlock animation -> post-unlock guidance
+  const pendingUnlockHead =
+    save.tutorialStep === 'DONE' &&
+    !showRosterModal &&
+    !showRulesModal &&
+    !inspectNpc &&
+    !inspectLandmark
+      ? save.pendingFeatureUnlocks?.[0] || null
+      : null;
 
-  // Rescued NPCs who are NOT assigned to a workstation stroll freely along cobblestone roads
-  const roamingNpcs = useMemo(
-    () => (save.unlockedNpcs || []).filter((id) => id in NPCS && !assignedSet.has(id)),
-    [save.unlockedNpcs, assignedSet]
-  );
-
-  // Connected road-graph movement for free-roaming NPCs (strictly confined to cobblestone paths & plaza)
   useEffect(() => {
-    if (roamingNpcs.length === 0) return;
+    if (!pendingUnlockHead) return;
+    if (featureCutscene || unlockAnim) return;
+    soundFX.playPop();
+    setFeatureCutscene({
+      featureId: pendingUnlockHead,
+      stage: 'PRE_BUBBLE',
+      bubbleIdx: 0,
+    });
+  }, [pendingUnlockHead, featureCutscene, unlockAnim]);
+
+  const isTutorialHomeland =
+    save.tutorialStep === 'HOMELAND_1' ||
+    save.tutorialStep === 'HOMELAND_2' ||
+    save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
+  const isAnyCutsceneActive = isTutorialHomeland || Boolean(featureCutscene);
+
+  // Reveal Top HUD during FLYING/EMERGING and POST_BUBBLE so player clearly sees where the unlocked icon appeared
+  const showTopHudBar =
+    !isTutorialHomeland &&
+    (!featureCutscene ||
+      featureCutscene.stage === 'POST_BUBBLE' ||
+      (featureCutscene.stage === 'UNLOCK_ANIM' &&
+        Boolean(unlockAnim && unlockAnim.phase !== 'POPUP')));
+  const showBottomActionAndYield = !isAnyCutsceneActive;
+  const showMapLabelsAndWell = !isAnyCutsceneActive;
+
+  // Interactive spotlight guide after unlock cutscene (or before entering Arsenal during FORCE_UPGRADE)
+  const activeSpotlightTarget: UnlockableFeatureId | 'upgrade' | null =
+    !hasOverlayOpen &&
+    !isAnyCutsceneActive &&
+    !unlockAnim &&
+    !showRosterModal &&
+    !showRulesModal &&
+    !inspectNpc &&
+    !inspectLandmark
+      ? save.guidedFeature
+        ? save.guidedFeature
+        : save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce
+          ? 'upgrade'
+          : null
+      : null;
+
+  useEffect(() => {
+    onCutsceneActiveChange?.(isAnyCutsceneActive);
+  }, [isAnyCutsceneActive, onCutsceneActiveChange]);
+
+  const handleConfirmUnlockPopup = () => {
+    if (!unlockAnim || unlockAnim.phase !== 'POPUP') return;
+    const fid = unlockAnim.featureId;
+    const refMap: Record<UnlockableFeatureId, React.RefObject<HTMLDivElement | null>> = {
+      shop: shopIconRef,
+      roster: rosterIconRef,
+      checkin: checkinIconRef,
+      codex: codexIconRef,
+    };
+
+    soundFX.playGateBuff();
+    setUnlockAnim({
+      featureId: fid,
+      phase: 'FLYING',
+      dx: 0,
+      dy: -220,
+      flyActive: false,
+    });
+
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const vpEl = viewportRef.current;
+        const targetEl = refMap[fid]?.current;
+        let dx = 0;
+        let dy = -220;
+        if (vpEl && targetEl) {
+          const vpRect = vpEl.getBoundingClientRect();
+          const targetRect = targetEl.getBoundingClientRect();
+          dx = targetRect.left + targetRect.width / 2 - (vpRect.left + vpRect.width / 2);
+          dy = targetRect.top + targetRect.height / 2 - (vpRect.top + vpRect.height / 2);
+        }
+        setUnlockAnim((curr) =>
+          curr && curr.featureId === fid && curr.phase === 'FLYING'
+            ? { ...curr, dx, dy, flyActive: true }
+            : curr
+        );
+      });
+    });
+
+    window.setTimeout(() => {
+      soundFX.playPop();
+      setUnlockAnim((curr) =>
+        curr && curr.featureId === fid && curr.phase === 'FLYING'
+          ? { ...curr, phase: 'EMERGING' }
+          : curr
+      );
+    }, 540);
+
+    window.setTimeout(() => {
+      setUnlockAnim((curr) => (curr && curr.featureId === fid ? null : curr));
+      setFeatureCutscene((curr) =>
+        curr && curr.featureId === fid
+          ? { featureId: fid, stage: 'POST_BUBBLE', bubbleIdx: 0 }
+          : curr
+      );
+    }, 1360);
+  };
+
+  const unlockedSet = useMemo(() => new Set(save.unlockedNpcs || []), [save.unlockedNpcs]);
+  const activeTownNpcs = useMemo(
+    () => (save.unlockedNpcs || []).filter((id) => id in NPCS),
+    [save.unlockedNpcs]
+  );
+
+  // Autonomous villager simulation: work at stations -> walk cobblestone roads -> rest -> repeat + surprise signals
+  useEffect(() => {
+    if (activeTownNpcs.length === 0) return;
 
     const initNow = Date.now();
-    setRoamPositions((prev) => {
-      const next = { ...prev };
-      roamingNpcs.forEach((id, idx) => {
+    const stationCountMap: Partial<Record<CampStationId, number>> = {};
+
+    setSimPositions((prev) => {
+      let added = false;
+      const next: Partial<Record<NpcId, SimNpcState>> = { ...prev };
+      activeTownNpcs.forEach((id, idx) => {
+        const cfg = NPCS[id];
+        const stIdx = stationCountMap[cfg.stationId] || 0;
+        stationCountMap[cfg.stationId] = stIdx + 1;
         if (!next[id]) {
-          const startId = START_ROAD_NODES[(idx * 3) % START_ROAD_NODES.length];
-          const node = CAMP_ROAD_GRAPH[startId];
-          next[id] = {
-            nodeId: startId,
-            x: node.x,
-            y: node.y,
-            facingLeft: idx % 2 === 1,
-            moving: false,
-            moveDurationMs: 1200,
-            nextActionAt: initNow + 450 + idx * 350,
-            chatter: null,
-          };
+          added = true;
+          next[id] = createInitialSimEntry(id, idx, stIdx, initNow);
         }
       });
-      return next;
+      return added ? next : prev;
     });
 
     const tickId = window.setInterval(() => {
       const now = Date.now();
-      setRoamPositions((prev) => {
+      const curSave = saveRef.current;
+      const inTutorialModal =
+        curSave.tutorialStep === 'HOMELAND_1' ||
+        curSave.tutorialStep === 'HOMELAND_2' ||
+        curSave.tutorialStep === 'HOMELAND_3_ENCOURAGE';
+
+      setSimPositions((prev) => {
         let changed = false;
-        const next: Partial<Record<NpcId, RoamState>> = { ...prev };
+        const next: Partial<Record<NpcId, SimNpcState>> = { ...prev };
 
-        roamingNpcs.forEach((id, idx) => {
-          const fallbackId = START_ROAD_NODES[(idx * 3) % START_ROAD_NODES.length];
-          const fallbackNode = CAMP_ROAD_GRAPH[fallbackId];
-          const cur = next[id] || {
-            nodeId: fallbackId,
-            x: fallbackNode.x,
-            y: fallbackNode.y,
-            facingLeft: false,
-            moving: false,
-            moveDurationMs: 1200,
-            nextActionAt: now + 600,
-            chatter: null,
-          };
+        // Rarely generate a small surprise bonus on one town NPC (low rate, max 1 active, daily capped)
+        if (!inTutorialModal && now >= nextSurpriseRollAtRef.current) {
+          const currentSurprises = activeTownNpcs.filter((id) => Boolean(next[id]?.surprise)).length;
+          if (
+            canSpawnSurpriseRef.current &&
+            currentSurprises === 0 &&
+            Math.random() < 0.2
+          ) {
+            const candidates = activeTownNpcs.filter((id) => next[id] && !next[id]!.surprise);
+            if (candidates.length > 0) {
+              const preferred = candidates.filter(
+                (id) => next[id]!.mode === 'WORKING' || next[id]!.mode === 'RESTING'
+              );
+              const pool = preferred.length > 0 ? preferred : candidates;
+              const pickedId = pool[Math.floor(Math.random() * pool.length)];
+              const curEntry = next[pickedId];
+              if (curEntry) {
+                next[pickedId] = {
+                  ...curEntry,
+                  surprise: createSurpriseBonus(pickedId, curSave),
+                };
+                changed = true;
+              }
+            }
+          }
+          nextSurpriseRollAtRef.current = now + 40000 + Math.floor(Math.random() * 25000);
+        }
 
+        activeTownNpcs.forEach((id, idx) => {
+          const cur = next[id];
+          if (!cur) return;
           if (now < cur.nextActionAt) return;
           changed = true;
 
-          // If just arrived from a walk, settle into grounded idle & pause briefly
-          if (cur.moving) {
-            const wantChatter = Math.random() < 0.36;
-            const lines = NPCS[id]?.idleChatter || ['家园真热闹~'];
+          const cfg = NPCS[id];
+          const anchor = STATION_ANCHORS[cfg.stationId] || STATION_ANCHORS.market;
+          const offset = STATION_MULTI_OFFSETS[cur.slotIndexAtStation % STATION_MULTI_OFFSETS.length];
+          const padX = Math.max(10, Math.min(90, anchor.x + offset.dx));
+          const padY = Math.max(18, Math.min(90, anchor.y + offset.dy));
+
+          // 1. Finished a work shift -> walk out to nearby cobblestone gate node
+          if (cur.mode === 'WORKING') {
+            const gate = CAMP_ROAD_GRAPH[anchor.gateNode];
+            const dist = Math.hypot(gate.x - cur.x, (gate.y - cur.y) * 1.33);
+            const dur = Math.max(650, Math.min(1800, Math.round(dist * 135)));
             next[id] = {
               ...cur,
-              moving: false,
-              nextActionAt: now + 1100 + Math.floor(Math.random() * 1300),
-              chatter: wantChatter ? lines[Math.floor(Math.random() * lines.length)] : null,
+              mode: 'TO_ROAD',
+              nodeId: anchor.gateNode,
+              pathQueue: [],
+              x: gate.x,
+              y: gate.y,
+              facingLeft: Math.abs(gate.x - cur.x) > 0.4 ? gate.x < cur.x : cur.facingLeft,
+              moving: true,
+              moveDurationMs: dur,
+              nextActionAt: now + dur,
+              chatter: null,
+              restEmoji: null,
             };
             return;
           }
 
-          // Choose a directly connected cobblestone neighbor node
-          const curNode = CAMP_ROAD_GRAPH[cur.nodeId] || fallbackNode;
+          // 2. Stepped from workstation onto road -> start strolling
+          if (cur.mode === 'TO_ROAD') {
+            next[id] = {
+              ...cur,
+              mode: 'STROLLING',
+              moving: false,
+              nextActionAt: now + 350,
+              chatter: null,
+              restEmoji: null,
+            };
+            return;
+          }
+
+          // 3. Arrived on station pad -> start working!
+          if (cur.mode === 'WALK_PAD') {
+            const lines = cfg.idleChatter || ['开始干活啦!'];
+            next[id] = {
+              ...cur,
+              mode: 'WORKING',
+              moving: false,
+              nextActionAt: now + 6500 + Math.floor(Math.random() * 4000),
+              chatter: Math.random() < 0.45 ? lines[Math.floor(Math.random() * lines.length)] : null,
+              restEmoji: null,
+            };
+            return;
+          }
+
+          // 4. Walking back toward workstation along cobblestone path
+          if (cur.mode === 'TO_WORK') {
+            if (cur.pathQueue.length > 0) {
+              const [nextNodeId, ...restQueue] = cur.pathQueue;
+              const targetNode = CAMP_ROAD_GRAPH[nextNodeId];
+              const tx = targetNode.x + (Math.random() - 0.5) * 0.8;
+              const ty = targetNode.y + (Math.random() - 0.5) * 0.7;
+              const dist = Math.hypot(tx - cur.x, (ty - cur.y) * 1.33);
+              const dur = Math.max(850, Math.min(2400, Math.round(dist * 130)));
+              next[id] = {
+                ...cur,
+                nodeId: nextNodeId,
+                pathQueue: restQueue,
+                x: tx,
+                y: ty,
+                facingLeft: Math.abs(tx - cur.x) > 0.5 ? tx < cur.x : cur.facingLeft,
+                moving: true,
+                moveDurationMs: dur,
+                nextActionAt: now + dur,
+                chatter: null,
+                restEmoji: null,
+              };
+              return;
+            }
+            // Reached gateNode -> walk onto workstation pad
+            const dist = Math.hypot(padX - cur.x, (padY - cur.y) * 1.33);
+            const dur = Math.max(650, Math.min(1800, Math.round(dist * 135)));
+            next[id] = {
+              ...cur,
+              mode: 'WALK_PAD',
+              x: padX,
+              y: padY,
+              facingLeft: Math.abs(padX - cur.x) > 0.4 ? padX < cur.x : cur.facingLeft,
+              moving: true,
+              moveDurationMs: dur,
+              nextActionAt: now + dur,
+              chatter: null,
+              restEmoji: null,
+            };
+            return;
+          }
+
+          // 5. Finished resting -> either return to work (65%) or stroll again (35%)
+          if (cur.mode === 'RESTING') {
+            if (Math.random() < 0.65) {
+              const path = findRoadPath(cur.nodeId, anchor.gateNode);
+              next[id] = {
+                ...cur,
+                mode: 'TO_WORK',
+                pathQueue: path,
+                moving: false,
+                nextActionAt: now + 200,
+                chatter: null,
+                restEmoji: null,
+              };
+            } else {
+              next[id] = {
+                ...cur,
+                mode: 'STROLLING',
+                moving: false,
+                nextActionAt: now + 200,
+                chatter: null,
+                restEmoji: null,
+              };
+            }
+            return;
+          }
+
+          // 6. STROLLING state: if just arrived from a step, decide to rest, return to work, or walk another hop
+          if (cur.moving) {
+            const actionRoll = Math.random();
+            if (actionRoll < 0.42) {
+              // Stop and take a cozy rest
+              const emoji = REST_EMOJIS[Math.floor(Math.random() * REST_EMOJIS.length)];
+              const restLine =
+                Math.random() < 0.55
+                  ? REST_CHATTER_LINES[Math.floor(Math.random() * REST_CHATTER_LINES.length)]
+                  : null;
+              next[id] = {
+                ...cur,
+                mode: 'RESTING',
+                moving: false,
+                nextActionAt: now + 3800 + Math.floor(Math.random() * 2600),
+                chatter: restLine,
+                restEmoji: emoji,
+              };
+              return;
+            }
+            if (actionRoll < 0.7) {
+              // Head back to workstation
+              const path = findRoadPath(cur.nodeId, anchor.gateNode);
+              next[id] = {
+                ...cur,
+                mode: 'TO_WORK',
+                pathQueue: path,
+                moving: false,
+                nextActionAt: now + 300,
+                chatter: null,
+                restEmoji: null,
+              };
+              return;
+            }
+            // Brief idle pause before next stroll step
+            const lines = cfg.idleChatter || ['家园真热闹~'];
+            next[id] = {
+              ...cur,
+              moving: false,
+              nextActionAt: now + 900 + Math.floor(Math.random() * 1100),
+              chatter: Math.random() < 0.35 ? lines[Math.floor(Math.random() * lines.length)] : null,
+              restEmoji: null,
+            };
+            return;
+          }
+
+          // Pick a connected road neighbor to walk to
+          const fallbackId = START_ROAD_NODES[(idx * 3) % START_ROAD_NODES.length];
+          const curNode = CAMP_ROAD_GRAPH[cur.nodeId] || CAMP_ROAD_GRAPH[fallbackId];
           const neighbors = curNode.neighbors;
           const targetId = neighbors[Math.floor(Math.random() * neighbors.length)];
           const targetNode = CAMP_ROAD_GRAPH[targetId];
-
-          // Tiny local cobblestone offset within road width (+/- 1.2%) so characters don't stack identically
-          const tx = targetNode.x + (Math.random() - 0.5) * 1.8;
-          const ty = targetNode.y + (Math.random() - 0.5) * 1.4;
+          const tx = targetNode.x + (Math.random() - 0.5) * 0.9;
+          const ty = targetNode.y + (Math.random() - 0.5) * 0.8;
           const dist = Math.hypot(tx - cur.x, (ty - cur.y) * 1.33);
-          const durationMs = Math.max(950, Math.min(2600, Math.round(dist * 135)));
+          const dur = Math.max(950, Math.min(2600, Math.round(dist * 135)));
 
           next[id] = {
+            ...cur,
+            mode: 'STROLLING',
             nodeId: targetId,
             x: tx,
             y: ty,
             facingLeft: Math.abs(tx - cur.x) > 0.6 ? tx < cur.x : cur.facingLeft,
             moving: true,
-            moveDurationMs: durationMs,
-            nextActionAt: now + durationMs,
+            moveDurationMs: dur,
+            nextActionAt: now + dur,
             chatter: null,
+            restEmoji: null,
           };
         });
 
         return changed ? next : prev;
       });
-    }, 220);
+    }, 240);
 
     return () => window.clearInterval(tickId);
-  }, [roamingNpcs]);
-
-  // Exact workstation pad placements for deployed NPCs (standing firmly on reserved flat pads)
-  const workingPlacements = useMemo(() => {
-    const stationCounts: Partial<Record<CampStationId, number>> = {};
-    return assignedList.map((npcId) => {
-      const cfg = NPCS[npcId];
-      const stCfg = CAMP_STATIONS.find((s) => s.id === cfg.stationId) || CAMP_STATIONS[0];
-      const countAtStation = stationCounts[stCfg.id] || 0;
-      stationCounts[stCfg.id] = countAtStation + 1;
-      const offset = STATION_MULTI_OFFSETS[countAtStation % STATION_MULTI_OFFSETS.length];
-      return {
-        npcId,
-        cfg,
-        station: stCfg,
-        xPct: Math.max(10, Math.min(90, stCfg.xPct + offset.dx)),
-        yPct: Math.max(18, Math.min(90, stCfg.yPct + offset.dy)),
-      };
-    });
-  }, [assignedList]);
+  }, [activeTownNpcs]);
 
   const summary = calculateAccumulatedIdleRewards(save, nowMs);
-  const { rates, rewards, cappedSec, isFull } = summary;
+  const { rates, rewards } = summary;
   const { teamStats } = rates;
 
   const hasClaimable =
@@ -607,14 +1224,10 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     rewards.stamina > 0 ||
     rewards.tickets > 0;
 
-  const maxAllowedSharePct = (teamStats.chapter1Coeff * 40).toFixed(1);
-
   const sortedNpcs = useMemo(() => {
     const list = [...NPC_ORDER].filter((id) => {
       const unlocked = unlockedSet.has(id);
-      const assigned = assignedSet.has(id);
       if (filterMode === 'unlocked') return unlocked;
-      if (filterMode === 'assigned') return assigned;
       if (filterMode === 'locked') return !unlocked;
       return true;
     });
@@ -622,22 +1235,43 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
       const au = unlockedSet.has(a) ? 0 : 1;
       const bu = unlockedSet.has(b) ? 0 : 1;
       if (au !== bu) return au - bu;
-      const aa = assignedSet.has(a) ? 0 : 1;
-      const ba = assignedSet.has(b) ? 0 : 1;
-      if (aa !== ba) return aa - ba;
       return NPCS[b].unlockStage - NPCS[a].unlockStage;
     });
-  }, [filterMode, unlockedSet, assignedSet]);
+  }, [filterMode, unlockedSet]);
 
   const inspectedCfg = inspectNpc ? NPCS[inspectNpc] : null;
   const inspectedUnlocked = inspectNpc ? unlockedSet.has(inspectNpc) : false;
-  const inspectedAssigned = inspectNpc ? assignedSet.has(inspectNpc) : false;
   const inspectedLv = inspectNpc ? save.npcLevels?.[inspectNpc] || 1 : 1;
   const inspectedShards = inspectNpc ? save.npcShards?.[inspectNpc] || 0 : 0;
   const inspectedReq = getNpcShardsRequired(inspectedLv);
 
+  const handleCollectSurprise = (npcId: NpcId, pos: SimNpcState) => {
+    if (!pos.surprise) return;
+    const bonus = pos.surprise;
+    soundFX.playChestUnlock();
+    setSimPositions((prev) => {
+      const cur = prev[npcId];
+      if (!cur) return prev;
+      return { ...prev, [npcId]: { ...cur, surprise: null } };
+    });
+    const popupId = Date.now() + Math.floor(Math.random() * 1000);
+    setFloatingPopups((prev) => [
+      ...prev,
+      { id: popupId, x: pos.x, y: pos.y - 6, text: bonus.label, type: bonus.type },
+    ]);
+    window.setTimeout(() => {
+      setFloatingPopups((prev) => prev.filter((p) => p.id !== popupId));
+    }, 1250);
+    onClaimSurpriseBonus(npcId, bonus);
+  };
+
   const handleMapNpcClick = (npcId: NpcId) => {
     if (suppressClickRef.current) return;
+    const pos = simPositions[npcId];
+    if (pos?.surprise) {
+      handleCollectSurprise(npcId, pos);
+      return;
+    }
     soundFX.playClick();
     setInspectNpc(npcId);
   };
@@ -681,180 +1315,136 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
           className="w-full h-full object-cover pointer-events-none select-none"
         />
 
-        {/* Exploration Landmarks in Outer Corners (positioning wrapper separated from button transform) */}
-        {EXPLORATION_LANDMARKS.map((lm) => (
-          <div
-            key={lm.id}
-            style={{ left: `${lm.xPct}%`, top: `${lm.yPct}%` }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-20"
-          >
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleMapLandmarkClick(lm);
-              }}
-              className="group flex flex-col items-center focus:outline-none transition-transform duration-100 active:translate-y-[1.5px]"
-              title={`${lm.name} · ${lm.subtitle}`}
-            >
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-[#2a170b]/92 border-2 border-amber-300/80 shadow-[0_2px_6px_rgba(0,0,0,0.55)] group-hover:brightness-110">
-                <Compass className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="text-[11px] font-extrabold text-amber-100 whitespace-nowrap">
-                  {lm.name}
-                </span>
-              </div>
-              <span className="mt-0.5 px-1.5 py-0.5 rounded-md bg-slate-950/80 border border-cyan-400/45 text-[9px] font-bold text-cyan-200 whitespace-nowrap shadow">
-                点击探索
-              </span>
-            </button>
-          </div>
-        ))}
-
-        {/* Workstation Building Name Tags (pinned cleanly over building roofs, never overlapping pad NPCs) */}
-        {CAMP_STATIONS.map((station) => (
-          <div
-            key={station.id}
-            style={{
-              left: `${station.labelXPct}%`,
-              top: `${station.labelYPct}%`,
-            }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
-          >
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (suppressClickRef.current) return;
-                soundFX.playClick();
-                setFilterMode('all');
-                setShowRosterModal(true);
-              }}
-              className="px-2 py-0.5 rounded-lg bg-[#2b180c]/88 border border-amber-200/55 text-[10px] font-extrabold text-amber-100 whitespace-nowrap shadow-sm hover:brightness-110 active:translate-y-[1px] transition-transform duration-100 focus:outline-none"
-            >
-              {station.name}
-            </button>
-          </div>
-        ))}
-
-        {/* Central Village Wishing Well (at 51.5%, 54%) — Normal Tactile Map-Styled Button */}
-        <div
-          style={{ left: '51.5%', top: '54%' }}
-          className="absolute -translate-x-1/2 -translate-y-1/2 z-25"
-        >
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleMapClaimClick();
-            }}
-            className={`flex items-center gap-1 px-3 py-1 rounded-xl border-[2.5px] border-[#3b1e0a] font-extrabold text-[11px] whitespace-nowrap transition-transform duration-100 active:translate-y-[1.5px] focus:outline-none ${
-              hasClaimable
-                ? 'bg-gradient-to-b from-[#fef08a] via-[#fbbf24] to-[#d97706] text-[#3b1e0a] shadow-[0_2px_0_#3b1e0a,0_5px_12px_rgba(0,0,0,0.45)] active:shadow-[0_0.5px_0_#3b1e0a] hover:brightness-105'
-                : 'bg-gradient-to-b from-[#f5e6c8] to-[#d6b888] text-[#4a2810] shadow-[0_2px_0_#3b1e0a,0_4px_10px_rgba(0,0,0,0.35)] active:shadow-[0_0.5px_0_#3b1e0a] hover:brightness-105'
-            }`}
-            title="点击领取家园累积收益"
-          >
-            <Sparkles
-              className={`w-3.5 h-3.5 shrink-0 ${
-                hasClaimable ? 'text-[#9a3412]' : 'text-[#78350f]'
-              }`}
-            />
-            <span>领取收益</span>
-          </button>
-        </div>
-
-        {/* Deployed NPCs Standing Grounded on Reserved Workstation Pads (Icon-Only Status Marker) */}
-        {workingPlacements.map(({ npcId, cfg, station, xPct, yPct }) => {
-          const lv = save.npcLevels?.[npcId] || 1;
-          const shards = save.npcShards?.[npcId] || 0;
-          const req = getNpcShardsRequired(lv);
-          const canUpgrade = lv < NPC_MAX_LEVEL && shards >= req;
-
-          return (
+        {/* Exploration Landmarks in Outer Corners (hidden during dialogue cutscenes) */}
+        {showMapLabelsAndWell &&
+          EXPLORATION_LANDMARKS.map((lm) => (
             <div
-              key={`work-${npcId}`}
-              style={{ left: `${xPct}%`, top: `${yPct}%` }}
+              key={lm.id}
+              style={{ left: `${lm.xPct}%`, top: `${lm.yPct}%` }}
               className="absolute -translate-x-1/2 -translate-y-1/2 z-20"
             >
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleMapNpcClick(npcId);
+                  handleMapLandmarkClick(lm);
                 }}
-                className="group flex flex-col items-center focus:outline-none active:scale-95 transition-transform duration-100"
-                title={`${cfg.name} (${station.name} · 点击升级或调整)`}
+                className="group flex flex-col items-center focus:outline-none transition-transform duration-100 active:translate-y-[1.5px]"
+                title={`${lm.name} · ${lm.subtitle}`}
               >
-                {/* Icon-Only Deployed Marker (Zero Text) */}
-                <div
-                  className="mb-0.5 w-5 h-5 rounded-full bg-gradient-to-b from-emerald-300 to-emerald-600 border-2 border-[#2b180c] flex items-center justify-center text-slate-950 shadow-md"
-                  aria-label="在岗中"
-                >
-                  <Briefcase className="w-2.5 h-2.5 stroke-[2.7]" />
-                </div>
-
-                <div className="relative flex flex-col items-center">
-                  {/* Ground Contact Shadow anchoring character squarely on the stone/dirt pad */}
-                  <div className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-10 h-2.5 rounded-full bg-[#1a0f07]/45" />
-
-                  <div className="relative animate-npc-work group-hover:scale-105 transition-transform">
-                    <NpcAvatar
-                      npcId={npcId}
-                      size={52}
-                      className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.4)]"
-                    />
-                  </div>
-
-                  {/* Animated Station Work Tool Accent at Hands */}
-                  <span className="pointer-events-none absolute -right-2 bottom-1.5 w-5 h-5 rounded-full bg-[#24140a]/90 border border-amber-300/75 flex items-center justify-center shadow animate-work-tool">
-                    {renderStationWorkTool(station.id)}
+                <div className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-[#2a170b]/92 border-2 border-amber-300/80 shadow-[0_2px_6px_rgba(0,0,0,0.55)] group-hover:brightness-110">
+                  <Compass className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="text-[11px] font-extrabold text-amber-100 whitespace-nowrap">
+                    {lm.name}
                   </span>
-
-                  {canUpgrade && (
-                    <span className="absolute -top-0.5 -right-1 w-4 h-4 rounded-full bg-amber-400 border-2 border-[#3b1e0a] flex items-center justify-center text-[9px] font-black text-slate-950 shadow">
-                      ↑
-                    </span>
-                  )}
                 </div>
-
-                <span className="mt-0.5 px-1.5 py-0.5 rounded-lg bg-[#1c120b]/90 border border-amber-400/70 text-[10px] font-extrabold text-white whitespace-nowrap shadow">
-                  {cfg.name} <span className="text-amber-300 font-num">Lv.{lv}</span>
+                <span className="mt-0.5 px-1.5 py-0.5 rounded-md bg-slate-950/80 border border-cyan-400/45 text-[9px] font-bold text-cyan-200 whitespace-nowrap shadow">
+                  点击探索
                 </span>
               </button>
             </div>
-          );
-        })}
+          ))}
 
-        {/* Free-Roaming Unassigned NPCs Walking Strictly Along Connected Cobblestone Roads */}
-        {roamingNpcs.map((npcId, idx) => {
+        {/* Workstation Building Name Tags (hidden during dialogue cutscenes) */}
+        {showMapLabelsAndWell &&
+          CAMP_STATIONS.map((station) => (
+            <div
+              key={station.id}
+              style={{
+                left: `${station.labelXPct}%`,
+                top: `${station.labelYPct}%`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-10"
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (suppressClickRef.current) return;
+                  soundFX.playClick();
+                  if (save.tutorialStep === 'DONE') {
+                    setFilterMode('all');
+                    setShowRosterModal(true);
+                  } else {
+                    onShowToast?.(`${station.name} · 伙伴们会自动前往劳作`);
+                  }
+                }}
+                className="px-2 py-0.5 rounded-lg bg-[#2b180c]/88 border border-amber-200/55 text-[10px] font-extrabold text-amber-100 whitespace-nowrap shadow-sm hover:brightness-110 active:translate-y-[1px] transition-transform duration-100 focus:outline-none"
+              >
+                {station.name}
+              </button>
+            </div>
+          ))}
+
+        {/* Central Village Wishing Well (at 51.5%, 54%) — Icon-Only Chest Button */}
+        {showMapLabelsAndWell && (
+          <div
+            style={{ left: '51.5%', top: '54%' }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 z-25"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleMapClaimClick();
+              }}
+              aria-label="领取家园累积收益"
+              title="点击领取家园累积收益"
+              className={`relative w-12 h-12 rounded-2xl flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none ${
+                hasClaimable ? 'animate-bounce' : ''
+              }`}
+            >
+              {hasClaimable && (
+                <span className="pointer-events-none absolute inset-1 rounded-full bg-amber-400/55 blur-[6px] animate-pulse" />
+              )}
+              {claimChestUrl ? (
+                <img
+                  src={claimChestUrl}
+                  alt="家园宝箱"
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className={`relative w-11 h-11 object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.65)] ${
+                    hasClaimable ? 'brightness-110' : 'opacity-90 saturate-75'
+                  }`}
+                />
+              ) : (
+                <div className="relative flex items-center justify-center drop-shadow-[0_3px_6px_rgba(0,0,0,0.65)]">
+                  <ChestIcon tier={hasClaimable ? 'gold' : 'wood'} size={40} />
+                </div>
+              )}
+              {hasClaimable && (
+                <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-amber-400 border-2 border-[#3b1e0a] shadow-[0_0_8px_#fde047]" />
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Autonomous Simulated Town Villagers (Work <-> Stroll <-> Rest + Surprise Signals) */}
+        {activeTownNpcs.map((npcId, idx) => {
           const cfg = NPCS[npcId];
           const lv = save.npcLevels?.[npcId] || 1;
           const shards = save.npcShards?.[npcId] || 0;
           const canUpgrade = lv < NPC_MAX_LEVEL && shards >= getNpcShardsRequired(lv);
-          const fallbackId = START_ROAD_NODES[(idx * 3) % START_ROAD_NODES.length];
-          const fallbackNode = CAMP_ROAD_GRAPH[fallbackId];
-          const pos = roamPositions[npcId] || {
-            nodeId: fallbackId,
-            x: fallbackNode.x,
-            y: fallbackNode.y,
-            facingLeft: false,
-            moving: false,
-            moveDurationMs: 1200,
-            nextActionAt: 0,
-            chatter: null,
-          };
+          const pos: SimNpcState =
+            simPositions[npcId] || createInitialSimEntry(npcId, idx, 0, nowMs);
+
+          const isWorking = pos.mode === 'WORKING' && !pos.moving;
+          const isResting = pos.mode === 'RESTING' && !pos.moving;
+          const surprise = pos.surprise;
 
           return (
             <div
-              key={`roam-${npcId}`}
+              key={`sim-${npcId}`}
               style={{
                 left: `${pos.x}%`,
                 top: `${pos.y}%`,
-                transitionProperty: 'left, top',
-                transitionDuration: `${pos.moveDurationMs}ms`,
+                transitionProperty: pos.moving ? 'left, top' : 'none',
+                transitionDuration: pos.moving ? `${pos.moveDurationMs}ms` : '0ms',
                 transitionTimingFunction: 'linear',
               }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 z-15"
+              className={`absolute -translate-x-1/2 -translate-y-1/2 ${
+                surprise ? 'z-30' : isWorking ? 'z-20' : 'z-15'
+              }`}
             >
               <button
                 type="button"
@@ -863,185 +1453,607 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   handleMapNpcClick(npcId);
                 }}
                 className="group flex flex-col items-center focus:outline-none active:scale-95 transition-transform duration-100"
-                title={`${cfg.name} · 广场小道活动 (点击安排上岗/升级)`}
+                title={
+                  surprise
+                    ? `${cfg.name} · 点击领取：${surprise.label}`
+                    : `${cfg.name} · ${isWorking ? cfg.workVerb : isResting ? '小憩中' : '城镇漫步'}`
+                }
               >
-                {pos.chatter && (
+                {/* Overhead Surprise Signal Bubble (Icon Only, No Text) */}
+                {surprise ? (
+                  <div className="relative mb-1 flex flex-col items-center animate-bounce">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#f59e0b] border-2 border-[#3b1e0a] shadow-[0_2px_10px_rgba(250,204,21,0.85)] ring-2 ring-white/80 flex items-center justify-center">
+                      {surprise.type === 'coins' && <ResourceIcon type="coin" size={18} />}
+                      {surprise.type === 'gems' && <ResourceIcon type="gem" size={18} />}
+                      {surprise.type === 'stamina' && <ResourceIcon type="meat" size={18} />}
+                      {surprise.type === 'weaponShard' && <ShardIcon size={18} />}
+                    </div>
+                    <div className="w-2 h-2 rotate-45 bg-[#f59e0b] border-r-2 border-b-2 border-[#3b1e0a] -mt-1" />
+                  </div>
+                ) : pos.chatter ? (
                   <div className="mb-0.5 px-2 py-0.5 rounded-lg bg-white/95 border-[1.5px] border-[#3b1e0a] text-[9px] font-extrabold text-slate-900 whitespace-nowrap shadow-md">
                     {pos.chatter}
                   </div>
-                )}
+                ) : isResting && pos.restEmoji ? (
+                  <div className="mb-0.5 px-1.5 py-0.5 rounded-full bg-[#1e293b]/85 border border-sky-300/60 text-[10px] leading-none shadow">
+                    {pos.restEmoji}
+                  </div>
+                ) : null}
 
                 <div className="relative flex flex-col items-center">
+                  {/* Surprise Glow Ring Under Feet */}
+                  {surprise && (
+                    <div className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 w-12 h-4 rounded-full bg-amber-400/55 blur-[2px] animate-pulse" />
+                  )}
+
                   {/* Ground Contact Shadow */}
                   <div
-                    className={`absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-8 h-2 rounded-full bg-[#1a0f07]/42 ${
+                    className={`absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-9 h-2 rounded-full bg-[#1a0f07]/45 ${
                       pos.moving ? 'animate-npc-walk-shadow' : ''
                     }`}
                   />
 
                   <div
                     className={`relative group-hover:scale-105 transition-transform ${
-                      pos.moving ? 'animate-npc-walk' : 'animate-npc-idle'
+                      pos.moving
+                        ? 'animate-npc-walk'
+                        : isWorking
+                          ? 'animate-npc-work'
+                          : isResting
+                            ? 'animate-npc-rest'
+                            : 'animate-npc-idle'
                     }`}
                   >
-                    <div className={pos.facingLeft ? '-scale-x-100' : ''}>
+                    <div className={pos.facingLeft && pos.moving ? '-scale-x-100' : ''}>
                       <NpcAvatar
                         npcId={npcId}
-                        size={46}
-                        className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.38)]"
+                        size={isWorking ? 50 : 46}
+                        className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.4)]"
                       />
                     </div>
                   </div>
 
-                  {canUpgrade && (
+                  {/* Station Work Tool Accent when actively working */}
+                  {isWorking && (
+                    <span className="pointer-events-none absolute -right-2 bottom-1.5 w-5 h-5 rounded-full bg-[#24140a]/90 border border-amber-300/75 flex items-center justify-center shadow animate-work-tool">
+                      {renderStationWorkTool(cfg.stationId)}
+                    </span>
+                  )}
+
+                  {canUpgrade && !surprise && (
                     <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-amber-400 border-2 border-[#3b1e0a] flex items-center justify-center text-[9px] font-black text-slate-950 shadow">
                       ↑
                     </span>
                   )}
                 </div>
 
-                <span className="mt-0.5 px-1.5 py-0.5 rounded-md bg-slate-950/80 border border-slate-400/60 text-[9px] font-bold text-slate-100 whitespace-nowrap">
+                <span
+                  className={`mt-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-bold whitespace-nowrap shadow ${
+                    surprise
+                      ? 'bg-amber-400 border border-[#3b1e0a] text-[#3b1e0a] font-extrabold'
+                      : isWorking
+                        ? 'bg-[#1c120b]/90 border border-amber-400/70 text-white'
+                        : 'bg-slate-950/80 border border-slate-400/60 text-slate-100'
+                  }`}
+                >
                   {cfg.name}
+                  {isWorking && (
+                    <span className="text-amber-300 font-num ml-1">Lv.{lv}</span>
+                  )}
                 </span>
               </button>
             </div>
           );
         })}
+
+        {/* Floating Surprise Reward Popups */}
+        {floatingPopups.map((pop) => (
+          <div
+            key={pop.id}
+            style={{ left: `${pop.x}%`, top: `${pop.y}%` }}
+            className="pointer-events-none absolute z-40 animate-surprise-float"
+          >
+            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/92 border-2 border-amber-300 text-xs font-extrabold text-amber-200 shadow-lg whitespace-nowrap">
+              {pop.type === 'coins' && <ResourceIcon type="coin" size={14} />}
+              {pop.type === 'gems' && <ResourceIcon type="gem" size={14} />}
+              {pop.type === 'stamina' && <ResourceIcon type="meat" size={14} />}
+              {pop.type === 'weaponShard' && <ShardIcon size={14} />}
+              <span>{pop.text}</span>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Top Canopy Scrim for Overlaid Resource Header & HUD */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-slate-950/70 via-slate-950/25 to-transparent z-20" />
+      {showTopHudBar && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-slate-950/70 via-slate-950/25 to-transparent z-20" />
+      )}
 
-      {/* 2. Floating Top Homeland HUD (positioned cleanly beneath overlaid resource header) */}
-      <div
-        onPointerDown={(e) => e.stopPropagation()}
-        className="absolute top-[66px] inset-x-2.5 z-30 space-y-1.5 pointer-events-none"
-      >
-        <div className="flex items-center justify-between gap-1.5 pointer-events-auto">
-          <div className="flex items-center gap-1.5 bg-slate-950/85 border border-amber-400/55 rounded-xl px-2.5 py-1 backdrop-blur-[2px] shadow">
-            <Clock className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-            <span
-              className={`font-num text-xs font-extrabold tabular-nums ${
-                isFull ? 'text-amber-300' : 'text-emerald-300'
-              }`}
-            >
-              {formatIdleDuration(cappedSec)}
-            </span>
-            <span className="text-[10px] text-slate-400 font-num">/ {MAX_IDLE_HOURS}h</span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <div className="bg-slate-950/85 border border-cyan-400/45 rounded-xl px-2 py-1 backdrop-blur-[2px] shadow flex items-center gap-1 text-[11px] font-extrabold tabular-nums">
-              <span className="text-cyan-300">队效 {Math.round(teamStats.efficiency * 100)}%</span>
-              <span className="text-slate-500">·</span>
-              <span className="text-amber-300">
-                {teamStats.dailyPowerSharePct}%/{maxAllowedSharePct}%
-              </span>
-            </div>
-            {(!save.tutorialStep || save.tutorialStep === 'DONE') && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.playClick();
-                  setShowRulesModal(true);
-                }}
-                className="w-7 h-7 rounded-xl bg-slate-950/85 hover:bg-slate-800 border border-slate-500/70 flex items-center justify-center text-amber-300 transition shadow"
-                aria-label="家园系统规则说明"
-              >
-                <HelpCircle className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Second Row: Icon-only Partner Roster (Left) & Icon-only Auto-Assign (Right) */}
-        {(!save.tutorialStep || save.tutorialStep === 'DONE') && (
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playClick();
-                setShowRosterModal(true);
-              }}
-              aria-label="伙伴名录"
-              title="伙伴名录"
-              className="pointer-events-auto w-9 h-9 rounded-xl bg-[#2a170b]/90 hover:bg-[#3a2110] border-2 border-amber-400/75 flex items-center justify-center text-amber-300 shadow-[0_2px_0_#1e0e04] active:translate-y-0.5 transition"
-            >
-              <Users className="w-4.5 h-4.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={onAutoAssignNpcs}
-              aria-label="一键上岗"
-              title="一键上岗"
-              className="pointer-events-auto w-9 h-9 rounded-xl bg-[#0e2a38]/90 hover:bg-[#133b4e] border-2 border-cyan-400/75 flex items-center justify-center text-cyan-300 shadow-[0_2px_0_#071720] active:translate-y-0.5 transition"
-            >
-              <Wand2 className="w-4.5 h-4.5" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Optional Rescue Callout Banner when 0 NPCs rescued (tucked on bottom-right, hidden during tutorial story bubbles) */}
-      {save.unlockedNpcs.length === 0 &&
-        save.tutorialStep !== 'HOMELAND_1' &&
-        save.tutorialStep !== 'HOMELAND_2' &&
-        save.tutorialStep !== 'HOMELAND_3_ENCOURAGE' && (
+      {/* Post-Unlock Spotlight Backdrop — dims Homeland so player taps the exact unlocked HUD button */}
+      {activeSpotlightTarget && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-2.5 right-2.5 z-30 flex items-center gap-2 rounded-xl bg-[#231409]/90 border-2 border-[#3b1e0a] px-2.5 py-1.5 shadow-lg backdrop-blur-[2px]"
+          onClick={() => {
+            soundFX.playClick();
+            const label =
+              activeSpotlightTarget === 'upgrade'
+                ? '上阵武器'
+                : FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget].title;
+            onShowToast?.(`请点击上方高亮的「${label}」图标前往使用`);
+          }}
+          className="absolute inset-0 z-35 bg-slate-950/60"
+        />
+      )}
+
+      {/* 2. Floating Top Homeland HUD (elevates above spotlight scrim when guiding player to a button) */}
+      {showTopHudBar && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className={`absolute top-[66px] inset-x-2.5 pointer-events-none ${
+            activeSpotlightTarget ? 'z-45' : 'z-30'
+          }`}
         >
-          <span className="text-[10px] font-bold text-amber-100 whitespace-nowrap">
-            暂无获救伙伴
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              soundFX.playClick();
-              onGoToBattle();
-            }}
-            className="px-2 py-1 rounded-lg bg-gradient-to-b from-amber-300 to-amber-500 border border-[#3b1e0a] text-[10px] font-extrabold text-[#3b1e0a] flex items-center gap-1 shrink-0 active:translate-y-0.5 transition"
-          >
-            <Swords className="w-3 h-3" />
-            <span>去营救</span>
-          </button>
+          <div className="flex items-center justify-between">
+            {/* Left HUD Group: Upgrade (FORCE_UPGRADE+) -> Shop (Stage 5) -> Partner Roster */}
+            <div className="flex items-center gap-1.5 pointer-events-auto">
+              {(save.tutorialStep === 'FORCE_UPGRADE' ||
+                save.tutorialStep === 'STAGE_3_REMATCH' ||
+                save.tutorialStep === 'DONE') &&
+                onOpenUpgrade && (() => {
+                  const isGuidedUpgrade = activeSpotlightTarget === 'upgrade';
+                  const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpgrade);
+                  return (
+                    <div className={`relative ${dimmed ? 'opacity-25 pointer-events-none' : ''}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFX.playClick();
+                          onOpenUpgrade();
+                        }}
+                        aria-label="上阵武器"
+                        title="上阵武器"
+                        className={`w-9 h-9 rounded-xl bg-[#2b1b47]/90 hover:bg-[#3b2563] border-2 flex items-center justify-center text-amber-300 shadow-[0_2px_0_#160b29] active:translate-y-0.5 transition ${
+                          isGuidedUpgrade
+                            ? 'border-amber-300 ring-3 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.9)] animate-pulse'
+                            : 'border-violet-300/75'
+                        }`}
+                      >
+                        <Shield className="w-4.5 h-4.5" />
+                      </button>
+                      {isGuidedUpgrade && (
+                        <div className="pointer-events-none absolute left-0 top-full mt-1 z-50 flex flex-col items-start animate-bounce">
+                          <ArrowUp className="w-5 h-5 ml-2 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                            点击进入「上阵强化」
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+              {(hasShopUnlocked || unlockAnim?.featureId === 'shop' || featureCutscene?.featureId === 'shop') && onOpenShop && (() => {
+                const isUnlocking = unlockAnim?.featureId === 'shop';
+                const hideButton = isUnlocking && (unlockAnim.phase === 'POPUP' || unlockAnim.phase === 'FLYING');
+                const isEmerging = isUnlocking && unlockAnim.phase === 'EMERGING';
+                const isPostBubbleGlow = featureCutscene?.stage === 'POST_BUBBLE' && featureCutscene.featureId === 'shop';
+                const isGuided = !isUnlocking && save.guidedFeature === 'shop';
+                const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'shop');
+
+                return (
+                  <div ref={shopIconRef} className={`relative w-9 h-9 ${dimmed ? 'opacity-25 pointer-events-none' : ''}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (hideButton) return;
+                        soundFX.playClick();
+                        if (isGuided) onDismissFeatureGuide('shop');
+                        onOpenShop();
+                      }}
+                      aria-label="珍宝商店"
+                      title="珍宝商店"
+                      className={`w-9 h-9 rounded-xl bg-[#381822]/90 hover:bg-[#4f212f] border-2 flex items-center justify-center text-rose-300 shadow-[0_2px_0_#1f0a11] active:translate-y-0.5 transition ${
+                        hideButton ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                      } ${
+                        isEmerging
+                          ? 'animate-feature-emerge border-amber-300'
+                          : isGuided || isPostBubbleGlow
+                            ? 'border-amber-300 ring-3 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.9)] animate-pulse'
+                            : 'border-rose-300/75'
+                      }`}
+                    >
+                      <ShoppingBag className="w-4.5 h-4.5" />
+                    </button>
+
+                    {isEmerging && (
+                      <div className="pointer-events-none absolute inset-0 overflow-visible">
+                        <span className="absolute left-1/2 top-1/2 w-9 h-9 rounded-full border-2 border-amber-300 animate-feature-ring" />
+                        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                          <span
+                            key={deg}
+                            style={{ '--spark-angle': `${deg}deg` } as React.CSSProperties}
+                            className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_6px_#fde047] animate-feature-spark"
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {isGuided && activeSpotlightTarget === 'shop' && (
+                      <div className="pointer-events-none absolute left-0 top-full mt-1 z-50 flex flex-col items-start animate-bounce">
+                        <ArrowUp className="w-5 h-5 ml-2 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                          {FEATURE_UNLOCK_CONFIGS.shop.guideText}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {save.tutorialStep === 'DONE' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setShowRosterModal(true);
+                  }}
+                  aria-label="伙伴名录"
+                  title="伙伴名录"
+                  className={`w-9 h-9 rounded-xl bg-[#2a170b]/90 hover:bg-[#3a2110] border-2 border-amber-400/75 flex items-center justify-center text-amber-300 shadow-[0_2px_0_#1e0e04] active:translate-y-0.5 transition ${
+                    activeSpotlightTarget ? 'opacity-25 pointer-events-none' : ''
+                  }`}
+                >
+                  <Users className="w-4.5 h-4.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Right HUD Group: Check-in (Stage 4) -> Codex (Stage 7) -> Settings & Rules (Stage 6) */}
+            <div className="flex items-center gap-1.5 pointer-events-auto">
+              {(hasCheckinUnlocked || unlockAnim?.featureId === 'checkin' || featureCutscene?.featureId === 'checkin') && onOpenCheckIn && (() => {
+                const isUnlocking = unlockAnim?.featureId === 'checkin';
+                const hideButton = isUnlocking && (unlockAnim.phase === 'POPUP' || unlockAnim.phase === 'FLYING');
+                const isEmerging = isUnlocking && unlockAnim.phase === 'EMERGING';
+                const isPostBubbleGlow = featureCutscene?.stage === 'POST_BUBBLE' && featureCutscene.featureId === 'checkin';
+                const isGuided = !isUnlocking && save.guidedFeature === 'checkin';
+                const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'checkin');
+
+                return (
+                  <div ref={checkinIconRef} className={`relative w-9 h-9 ${dimmed ? 'opacity-25 pointer-events-none' : ''}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (hideButton) return;
+                        soundFX.playClick();
+                        if (isGuided) onDismissFeatureGuide('checkin');
+                        onOpenCheckIn();
+                      }}
+                      aria-label="七日签到"
+                      title="七日签到"
+                      className={`relative w-9 h-9 rounded-xl bg-slate-950/85 hover:bg-slate-800 border-2 flex items-center justify-center text-rose-300 shadow transition ${
+                        hideButton ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                      } ${
+                        isEmerging
+                          ? 'animate-feature-emerge border-amber-300'
+                          : isGuided || isPostBubbleGlow
+                            ? 'border-amber-300 ring-3 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.9)] animate-pulse'
+                            : 'border-rose-400/65'
+                      }`}
+                    >
+                      <CalendarCheck className="w-4.5 h-4.5" />
+                      {canCheckIn && !hideButton && (
+                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white" />
+                      )}
+                    </button>
+
+                    {isEmerging && (
+                      <div className="pointer-events-none absolute inset-0 overflow-visible">
+                        <span className="absolute left-1/2 top-1/2 w-9 h-9 rounded-full border-2 border-rose-300 animate-feature-ring" />
+                        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                          <span
+                            key={deg}
+                            style={{ '--spark-angle': `${deg}deg` } as React.CSSProperties}
+                            className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full bg-rose-300 shadow-[0_0_6px_#fda4af] animate-feature-spark"
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {isGuided && activeSpotlightTarget === 'checkin' && (
+                      <div className="pointer-events-none absolute right-0 top-full mt-1 z-50 flex flex-col items-end animate-bounce">
+                        <ArrowUp className="w-5 h-5 mr-2 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                          {FEATURE_UNLOCK_CONFIGS.checkin.guideText}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {(hasCodexUnlocked || unlockAnim?.featureId === 'codex' || featureCutscene?.featureId === 'codex') && onOpenCodex && (() => {
+                const isUnlocking = unlockAnim?.featureId === 'codex';
+                const hideButton = isUnlocking && (unlockAnim.phase === 'POPUP' || unlockAnim.phase === 'FLYING');
+                const isEmerging = isUnlocking && unlockAnim.phase === 'EMERGING';
+                const isPostBubbleGlow = featureCutscene?.stage === 'POST_BUBBLE' && featureCutscene.featureId === 'codex';
+                const isGuided = !isUnlocking && save.guidedFeature === 'codex';
+                const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'codex');
+
+                return (
+                  <div ref={codexIconRef} className={`relative w-9 h-9 ${dimmed ? 'opacity-25 pointer-events-none' : ''}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (hideButton) return;
+                        soundFX.playClick();
+                        if (isGuided) onDismissFeatureGuide('codex');
+                        onOpenCodex();
+                      }}
+                      aria-label="武器图鉴"
+                      title="武器图鉴"
+                      className={`w-9 h-9 rounded-xl bg-slate-950/85 hover:bg-slate-800 border-2 flex items-center justify-center text-amber-300 shadow transition ${
+                        hideButton ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                      } ${
+                        isEmerging
+                          ? 'animate-feature-emerge border-amber-300'
+                          : isGuided || isPostBubbleGlow
+                            ? 'border-amber-300 ring-3 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.9)] animate-pulse'
+                            : 'border-amber-400/60'
+                      }`}
+                    >
+                      <BookOpen className="w-4.5 h-4.5" />
+                    </button>
+
+                    {isEmerging && (
+                      <div className="pointer-events-none absolute inset-0 overflow-visible">
+                        <span className="absolute left-1/2 top-1/2 w-9 h-9 rounded-full border-2 border-sky-300 animate-feature-ring" />
+                        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                          <span
+                            key={deg}
+                            style={{ '--spark-angle': `${deg}deg` } as React.CSSProperties}
+                            className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full bg-sky-300 shadow-[0_0_6px_#7dd3fc] animate-feature-spark"
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {isGuided && activeSpotlightTarget === 'codex' && (
+                      <div className="pointer-events-none absolute right-0 top-full mt-1 z-50 flex flex-col items-end animate-bounce">
+                        <ArrowUp className="w-5 h-5 mr-2 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                          {FEATURE_UNLOCK_CONFIGS.codex.guideText}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {(hasRosterUnlocked || unlockAnim?.featureId === 'roster' || featureCutscene?.featureId === 'roster') && onOpenSettings && (() => {
+                const isUnlocking = unlockAnim?.featureId === 'roster';
+                const hideButton = isUnlocking && (unlockAnim.phase === 'POPUP' || unlockAnim.phase === 'FLYING');
+                const isEmerging = isUnlocking && unlockAnim.phase === 'EMERGING';
+                const isPostBubbleGlow = featureCutscene?.stage === 'POST_BUBBLE' && featureCutscene.featureId === 'roster';
+                const isGuided = !isUnlocking && save.guidedFeature === 'roster';
+                const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'roster');
+
+                return (
+                  <div ref={rosterIconRef} className={`relative w-9 h-9 ${dimmed ? 'opacity-25 pointer-events-none' : ''}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (hideButton) return;
+                        soundFX.playClick();
+                        if (isGuided) onDismissFeatureGuide('roster');
+                        onOpenSettings();
+                      }}
+                      aria-label="设置"
+                      title="设置"
+                      className={`w-9 h-9 rounded-xl bg-slate-950/85 hover:bg-slate-800 border-2 flex items-center justify-center text-slate-200 shadow transition ${
+                        hideButton ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                      } ${
+                        isEmerging
+                          ? 'animate-feature-emerge border-sky-300'
+                          : isGuided || isPostBubbleGlow
+                            ? 'border-sky-300 ring-3 ring-sky-300 shadow-[0_0_22px_rgba(56,189,248,0.9)] animate-pulse'
+                            : 'border-slate-500/70'
+                      }`}
+                    >
+                      <Settings className="w-4.5 h-4.5" />
+                    </button>
+
+                    {isEmerging && (
+                      <div className="pointer-events-none absolute inset-0 overflow-visible">
+                        <span className="absolute left-1/2 top-1/2 w-9 h-9 rounded-full border-2 border-sky-300 animate-feature-ring" />
+                        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                          <span
+                            key={deg}
+                            style={{ '--spark-angle': `${deg}deg` } as React.CSSProperties}
+                            className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full bg-sky-300 shadow-[0_0_6px_#7dd3fc] animate-feature-spark"
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {isGuided && activeSpotlightTarget === 'roster' && (
+                      <div className="pointer-events-none absolute right-0 top-full mt-1 z-50 flex flex-col items-end animate-bounce">
+                        <ArrowUp className="w-5 h-5 mr-2 text-sky-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
+                        <span className="px-2.5 py-0.5 rounded-full bg-sky-400 border-2 border-[#082f49] text-[11px] font-extrabold text-[#082f49] shadow-lg whitespace-nowrap">
+                          {FEATURE_UNLOCK_CONFIGS.roster.guideText}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {hasRosterUnlocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setShowRulesModal(true);
+                  }}
+                  className={`w-9 h-9 rounded-xl bg-slate-950/85 hover:bg-slate-800 border-2 border-slate-500/70 flex items-center justify-center text-amber-300 shadow transition ${
+                    activeSpotlightTarget ? 'opacity-25 pointer-events-none' : ''
+                  }`}
+                  aria-label="家园系统规则说明"
+                >
+                  <HelpCircle className="w-4.5 h-4.5" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
-      {/* 3. Compact Vertical Yield Column (Bottom-Left, zero backdrop panel, zero hourly rates) */}
-      <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-30 flex flex-col gap-0.5">
-        <div className="flex items-center gap-1">
-          <ResourceIcon type="coin" size={14} />
-          <span className="font-num text-[11px] font-extrabold text-amber-300 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-            {rewards.coins}
-          </span>
+      {/* Bottom-Center 出击 (Launch Battle) Button & Stage Arrows on Homeland */}
+      {showBottomActionAndYield && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute bottom-3 inset-x-0 z-30 flex items-end justify-center gap-2 px-3 pointer-events-none"
+        >
+          {/* Left Prev Stage Arrow (keeps symmetric w-9 spacer when stage arrows active) */}
+          {save.tutorialStep === 'DONE' && onSelectStage && save.maxUnlockedStage > 1 && (
+            <div className="w-9 h-9 mb-1 flex items-center justify-center shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const prevStage = Math.max(1, save.selectedStage - 1);
+                  onSelectStage(prevStage);
+                }}
+                disabled={save.selectedStage <= 1}
+                aria-label="上一关"
+                className="pointer-events-auto w-9 h-9 rounded-xl bg-amber-400/95 hover:bg-amber-300 disabled:opacity-40 border-[2.5px] border-amber-950 shadow-[0_3px_0_#451a03] flex items-center justify-center text-amber-950 active:translate-y-0.5 transition"
+              >
+                <ChevronLeft className="w-5 h-5 stroke-[3]" />
+              </button>
+            </div>
+          )}
+
+          <div className="relative flex flex-col items-center pointer-events-auto">
+            {(() => {
+              const guideLabel =
+                save.tutorialStep === 'STAGE_1'
+                  ? '点击出击 · 通关第 1 关营救村民'
+                  : save.tutorialStep === 'STAGE_2'
+                    ? '继续引导 · 点击出击第 2 关'
+                    : save.tutorialStep === 'STAGE_3_LOSS'
+                      ? '继续引导 · 点击出击迎战第 3 关'
+                      : save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
+                        ? '战力提升！点击出击第 3 关救回村民'
+                        : save.tutorialStep === 'STAGE_3_REMATCH'
+                          ? '火力已强化！点击出击第 3 关救回村民'
+                          : null;
+
+              return (
+                <>
+                  {guideLabel && (
+                    <div className="pointer-events-none absolute -top-12 z-30 flex flex-col items-center animate-bounce">
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                        {guideLabel}
+                      </span>
+                      <ArrowDown className="w-5 h-5 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] stroke-[3]" />
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={onGoToBattle}
+                    className={`relative min-w-[164px] px-5 py-2 rounded-2xl border-[3px] active:translate-y-1 transition-all flex flex-col items-center justify-center overflow-visible ${
+                      currentStage.isMajorBoss
+                        ? 'bg-gradient-to-b from-orange-400 via-red-600 to-rose-800 hover:brightness-110 border-rose-950 shadow-[0_5px_0_#4c0519,0_0_24px_rgba(239,68,68,0.55)] active:shadow-[0_2px_0_#4c0519]'
+                        : 'bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 hover:brightness-105 border-amber-950 shadow-[0_5px_0_#451a03] active:shadow-[0_2px_0_#451a03]'
+                    } ${guideLabel ? 'ring-4 ring-amber-300/90 animate-pulse' : ''}`}
+                  >
+              {currentStage.isMajorBoss && (
+                <span className="pointer-events-none absolute inset-x-1 top-0.5 h-3 rounded-t-xl bg-gradient-to-b from-white/30 to-transparent" />
+              )}
+
+              <span className="relative flex items-center justify-center gap-1.5 font-display text-xl font-extrabold text-white text-stroke-dark leading-tight">
+                {currentStage.isMajorBoss && (
+                  <Skull className="w-5 h-5 text-amber-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]" />
+                )}
+                <span>出击</span>
+                {currentStage.isMajorBoss && (
+                  <Swords className="w-4 h-4 text-amber-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]" />
+                )}
+              </span>
+
+              <span
+                className={`relative flex items-center gap-1 text-xs font-extrabold mt-0.5 px-2.5 py-0.5 rounded-full ${
+                  currentStage.isMajorBoss
+                    ? 'bg-black/30 text-amber-200 border border-amber-300/30'
+                    : 'bg-amber-950/65 text-amber-100 border border-amber-200/35'
+                }`}
+              >
+                <span>第{currentStage.globalStage}关</span>
+                <span>·</span>
+                <ResourceIcon type="meat" size={13} />
+                <span className="font-num">x3</span>
+              </span>
+                  </button>
+                </>
+              );
+            })()}
+          </div>
+
+          {/* Right Next Stage Arrow — hidden completely when next stage is not yet unlocked */}
+          {save.tutorialStep === 'DONE' && onSelectStage && save.maxUnlockedStage > 1 && (
+            <div className="w-9 h-9 mb-1 flex items-center justify-center shrink-0">
+              {save.selectedStage < save.maxUnlockedStage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextStage = Math.min(save.maxUnlockedStage, save.selectedStage + 1);
+                    onSelectStage(nextStage);
+                  }}
+                  aria-label="下一关"
+                  className="pointer-events-auto w-9 h-9 rounded-xl bg-amber-400/95 hover:bg-amber-300 border-[2.5px] border-amber-950 shadow-[0_3px_0_#451a03] flex items-center justify-center text-amber-950 active:translate-y-0.5 transition"
+                >
+                  <ChevronRight className="w-5 h-5 stroke-[3]" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
-        <div className="flex items-center gap-1">
-          <ResourceIcon type="gem" size={14} />
-          <span className="font-num text-[11px] font-extrabold text-emerald-300 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-            {rewards.gems}
-          </span>
+      )}
+
+      {/* 3. Compact Vertical Yield Column (Bottom-Left, hidden during cutscenes) */}
+      {showBottomActionAndYield && (
+        <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-30 flex flex-col gap-0.5">
+          <div className="flex items-center gap-1">
+            <ResourceIcon type="coin" size={14} />
+            <span className="font-num text-[11px] font-extrabold text-amber-300 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+              {rewards.coins}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <ResourceIcon type="gem" size={14} />
+            <span className="font-num text-[11px] font-extrabold text-emerald-300 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+              {rewards.gems}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <ShardIcon size={14} />
+            <span className="font-num text-[11px] font-extrabold text-cyan-300 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+              {rewards.weaponShards}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <ResourceIcon type="meat" size={14} />
+            <span className="font-num text-[11px] font-extrabold text-orange-300 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+              {rewards.stamina}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <ResourceIcon type="ticket" size={14} />
+            <span className="font-num text-[11px] font-extrabold text-yellow-200 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+              {rewards.tickets}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          <ShardIcon size={14} />
-          <span className="font-num text-[11px] font-extrabold text-cyan-300 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-            {rewards.weaponShards}
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          <ResourceIcon type="meat" size={14} />
-          <span className="font-num text-[11px] font-extrabold text-orange-300 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-            {rewards.stamina}
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          <ResourceIcon type="ticket" size={14} />
-          <span className="font-num text-[11px] font-extrabold text-yellow-200 tabular-nums text-stroke-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-            {rewards.tickets}
-          </span>
-        </div>
-      </div>
+      )}
 
       {/* Partner Roster & Workstation Slots Drawer Modal */}
       {showRosterModal && (
@@ -1070,68 +2082,14 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
               </button>
             </div>
 
-            {/* 6 Workstation Slots */}
-            <div className="rounded-2xl bg-[#252a3a] border border-slate-700 p-2 space-y-1.5 shrink-0">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold text-cyan-200">
-                  在岗编制 ({assignedList.length}/{MAX_IDLE_SLOTS})
-                </span>
-                <button
-                  type="button"
-                  onClick={onAutoAssignNpcs}
-                  className="px-2 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-[10px] font-extrabold flex items-center gap-1"
-                >
-                  <Wand2 className="w-3 h-3" />
-                  <span>一键最优</span>
-                </button>
-              </div>
-              <div className="grid grid-cols-6 gap-1.5">
-                {Array.from({ length: MAX_IDLE_SLOTS }).map((_, slotIdx) => {
-                  const npcId = assignedList[slotIdx];
-                  if (!npcId) {
-                    return (
-                      <div
-                        key={slotIdx}
-                        className="h-[62px] rounded-xl border border-dashed border-slate-600 bg-[#141722] flex flex-col items-center justify-center text-slate-500"
-                      >
-                        <span className="text-xs font-bold">+</span>
-                        <span className="text-[8px]">空岗位</span>
-                      </div>
-                    );
-                  }
-                  const cfg = NPCS[npcId];
-                  const lv = save.npcLevels?.[npcId] || 1;
-                  const st = RARITY_STYLES[cfg.rarity];
-                  return (
-                    <button
-                      key={npcId}
-                      type="button"
-                      onClick={() => onToggleAssignNpc(npcId)}
-                      title={`点击撤回广场：${cfg.name}`}
-                      className={`h-[62px] rounded-xl border ${st.border} ${st.bg} flex flex-col items-center justify-center p-0.5 hover:brightness-110 active:scale-95 transition`}
-                    >
-                      <NpcAvatar npcId={npcId} size={32} />
-                      <span className="text-[9px] font-extrabold text-white leading-none truncate w-full text-center mt-0.5">
-                        {cfg.name}
-                      </span>
-                      <span className="font-num text-[8px] font-bold text-amber-300 leading-none mt-0.5">
-                        Lv.{lv}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Filter Tabs */}
             <div className="flex items-center justify-between gap-2 shrink-0">
-              <span className="text-[11px] font-bold text-slate-300">点击伙伴可查看或调整</span>
+              <span className="text-[11px] font-bold text-slate-300">点击伙伴可查看或升级</span>
               <div className="flex items-center gap-1 p-0.5 bg-[#141722] border border-slate-700/80 rounded-lg">
                 {(
                   [
                     { id: 'all' as const, label: '全部' },
                     { id: 'unlocked' as const, label: '已获救' },
-                    { id: 'assigned' as const, label: '在岗中' },
                     { id: 'locked' as const, label: '待营救' },
                   ] as const
                 ).map((tab) => (
@@ -1164,7 +2122,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 sortedNpcs.map((npcId) => {
                   const cfg = NPCS[npcId];
                   const unlocked = unlockedSet.has(npcId);
-                  const isAssigned = assignedSet.has(npcId);
                   const lv = save.npcLevels?.[npcId] || 1;
                   const shards = save.npcShards?.[npcId] || 0;
                   const isMaxLv = lv >= NPC_MAX_LEVEL;
@@ -1214,8 +2171,8 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                         </div>
                         {unlocked ? (
                           <div className="text-[10px] font-bold mt-0.5 flex items-center gap-2 tabular-nums">
-                            <span className={isAssigned ? 'text-emerald-300' : 'text-sky-300'}>
-                              {isAssigned ? `在岗 · ${cfg.workVerb}` : '广场自由活动'}
+                            <span className="text-emerald-300">
+                              城镇生活劳作中 ({cfg.workVerb})
                             </span>
                             <span className="text-slate-500">·</span>
                             <span className="font-num text-amber-200">
@@ -1229,44 +2186,23 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                         )}
                       </div>
 
-                      {unlocked && (
+                      {unlocked && !isMaxLv && (
                         <div
                           className="flex flex-col gap-1 shrink-0"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
                             type="button"
-                            onClick={() => onToggleAssignNpc(npcId)}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 border transition whitespace-nowrap ${
-                              isAssigned
-                                ? 'bg-emerald-500 text-slate-950 border-emerald-300'
-                                : 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border-sky-400/50'
+                            onClick={() => onUpgradeNpc(npcId)}
+                            className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 border transition whitespace-nowrap ${
+                              canUpgrade
+                                ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-200'
+                                : 'bg-slate-800 text-slate-400 border-slate-700'
                             }`}
                           >
-                            {isAssigned ? (
-                              <>
-                                <Check className="w-3 h-3 stroke-[3]" />
-                                <span>在岗</span>
-                              </>
-                            ) : (
-                              <span>上岗</span>
-                            )}
+                            <ArrowUpCircle className="w-3 h-3" />
+                            <span>升级</span>
                           </button>
-
-                          {!isMaxLv && (
-                            <button
-                              type="button"
-                              onClick={() => onUpgradeNpc(npcId)}
-                              className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 border transition whitespace-nowrap ${
-                                canUpgrade
-                                  ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-200'
-                                  : 'bg-slate-800 text-slate-400 border-slate-700'
-                              }`}
-                            >
-                              <ArrowUpCircle className="w-3 h-3" />
-                              <span>升级</span>
-                            </button>
-                          )}
                         </div>
                       )}
                     </div>
@@ -1278,7 +2214,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         </div>
       )}
 
-      {/* Inspect Partner Modal (Direct Map Click Interaction: 上岗/下岗 & 升级) */}
+      {/* Inspect Partner Modal (Details & Shard Upgrade Only) */}
       {inspectNpc && inspectedCfg && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
@@ -1306,17 +2242,12 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                     </span>
                   </div>
                   <div className="text-[11px] text-emerald-300 font-bold mt-0.5">
-                    {getNpcRarityLabel(inspectedCfg.rarity)} · {inspectedCfg.roleCategory} · 岗位「
+                    {getNpcRarityLabel(inspectedCfg.rarity)} · {inspectedCfg.roleCategory} · 「
                     {getStationName(inspectedCfg.stationId)}」
                   </div>
                   {inspectedUnlocked ? (
                     <div className="font-num text-[11px] text-cyan-300 font-extrabold mt-0.5">
-                      Lv.{inspectedLv}/{NPC_MAX_LEVEL} ·{' '}
-                      {inspectedAssigned
-                        ? `在岗 · ${inspectedCfg.workVerb} (100%产出)`
-                        : assignedList.length < MAX_IDLE_SLOTS
-                          ? '自由活动中 (空位50%产出)'
-                          : '广场自由活动'}
+                      Lv.{inspectedLv}/{NPC_MAX_LEVEL} · 已驻留城镇自动产出
                     </div>
                   ) : (
                     <div className="text-[11px] text-amber-200 font-bold mt-0.5">
@@ -1348,35 +2279,20 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
             </div>
 
             {inspectedUnlocked ? (
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onToggleAssignNpc(inspectNpc);
-                  }}
-                  className={`py-2 rounded-xl text-xs font-extrabold border-2 transition ${
-                    inspectedAssigned
-                      ? 'bg-slate-700 hover:bg-slate-600 border-slate-500 text-white'
-                      : 'bg-gradient-to-b from-emerald-400 to-teal-600 border-[#0b0d14] text-slate-950'
-                  }`}
-                >
-                  {inspectedAssigned ? '撤回广场休息' : '派遣到岗工作'}
-                </button>
-                <button
-                  type="button"
-                  disabled={inspectedLv >= NPC_MAX_LEVEL}
-                  onClick={() => onUpgradeNpc(inspectNpc)}
-                  className={`py-2 rounded-xl text-xs font-extrabold border-2 transition ${
-                    inspectedLv >= NPC_MAX_LEVEL
-                      ? 'bg-slate-800 border-slate-700 text-slate-500'
-                      : inspectedShards >= inspectedReq
-                        ? 'bg-gradient-to-b from-amber-300 to-amber-500 border-[#0b0d14] text-slate-950'
-                        : 'bg-slate-800 border-slate-700 text-slate-400'
-                  }`}
-                >
-                  {inspectedLv >= NPC_MAX_LEVEL ? '已满级' : '碎片升级'}
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={inspectedLv >= NPC_MAX_LEVEL}
+                onClick={() => onUpgradeNpc(inspectNpc)}
+                className={`w-full py-2.5 rounded-xl text-xs font-extrabold border-2 transition ${
+                  inspectedLv >= NPC_MAX_LEVEL
+                    ? 'bg-slate-800 border-slate-700 text-slate-500'
+                    : inspectedShards >= inspectedReq
+                      ? 'bg-gradient-to-b from-amber-300 to-amber-500 border-[#0b0d14] text-slate-950 shadow-[0_3px_0_#78350f] active:translate-y-0.5'
+                      : 'bg-slate-800 border-slate-700 text-slate-400'
+                }`}
+              >
+                {inspectedLv >= NPC_MAX_LEVEL ? '已满级' : `消耗 ${inspectedReq} 碎片升级`}
+              </button>
             ) : (
               <button
                 type="button"
@@ -1484,7 +2400,10 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 • 自由拖动宽幅家园地图可查看 6 处职业工作台与 4 处探索秘境（废弃矿洞、迷雾深林、古老祭坛、隐秘码头）。
               </p>
               <p>
-                • 直接点击地图上的伙伴即可升级、上岗或撤回休息；已上岗的伙伴将在建筑前专属工位站立劳作并显示工作图标标记，享有 100% 产出。若仍有空余岗位，石道上漫步的空闲伙伴也会自动补位并产生 50% 减半收益！
+                • 只要在关卡中救出伙伴并带回城镇，大家就会自动在工坊劳作、在石道散步与歇息，无需手动上岗即可 100% 产生收益！
+              </p>
+              <p>
+                • 城镇伙伴在生活劳作时还会偶尔发现「意外收获」并在头顶冒出提示信号，点击即可直接领取金币、钻石、烤肉或碎片奖励。
               </p>
               <p>
                 • 当前阶段最高可产出「{getNpcRarityLabel(teamStats.maxAttainableRarity)}」品质伙伴，最多累计 {MAX_IDLE_HOURS} 小时，24h 满配产出不超过免费玩家日产的 40%。
@@ -1494,13 +2413,88 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         </div>
       )}
 
-      {/* Story-Driven Rescued Villager Speech Bubble Tutorial Overlay */}
-      {(save.tutorialStep === 'HOMELAND_1' ||
-        save.tutorialStep === 'HOMELAND_2' ||
-        save.tutorialStep === 'HOMELAND_3_ENCOURAGE') &&
+      {/* Progressive Feature Unlock Popup & Fly-to-Icon Animation Overlay */}
+      {unlockAnim && unlockAnim.phase !== 'EMERGING' && (() => {
+        const meta = FEATURE_UNLOCK_CONFIGS[unlockAnim.featureId];
+        const FeatureIcon =
+          unlockAnim.featureId === 'shop'
+            ? ShoppingBag
+            : unlockAnim.featureId === 'checkin'
+              ? CalendarCheck
+              : unlockAnim.featureId === 'roster'
+                ? Settings
+                : BookOpen;
+
+        if (unlockAnim.phase === 'POPUP') {
+          return (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute inset-0 z-50 bg-slate-950/38 flex flex-col items-center justify-center px-6"
+            >
+              <div className="relative flex flex-col items-center text-center max-w-[310px] animate-comic-bubble">
+                <div className="pointer-events-none absolute top-10 left-1/2 -translate-x-1/2 w-60 h-60 rounded-full bg-[radial-gradient(circle,rgba(253,224,71,0.36)_0%,rgba(251,191,36,0.1)_52%,transparent_74%)]" />
+
+                <span className="relative text-xs font-extrabold text-amber-200 text-stroke-sm drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] tracking-wide">
+                  解锁新功能
+                </span>
+
+                <div className="relative mt-3 flex items-center justify-center animate-float-slow">
+                  <div className="w-22 h-22 rounded-3xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 border-[3px] border-[#3b1e0a] shadow-[0_6px_0_#78350f,0_0_32px_rgba(251,191,36,0.75)] flex items-center justify-center">
+                    <FeatureIcon className="w-11 h-11 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]" />
+                  </div>
+                  <div className="absolute -bottom-2 -right-4 w-11 h-11 rounded-2xl bg-[#fef3c7] border-[2.5px] border-[#3b1e0a] flex items-center justify-center shadow-lg">
+                    <NpcAvatar npcId={meta.npcId} size={36} />
+                  </div>
+                </div>
+
+                <h3 className="relative font-display text-2xl font-extrabold text-amber-300 text-stroke-dark drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)] mt-4">
+                  {meta.title}
+                </h3>
+                <p className="relative text-xs font-extrabold text-cyan-200 text-stroke-sm drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] mt-1">
+                  {meta.subtitle}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={handleConfirmUnlockPopup}
+                  className="relative mt-5 px-8 py-2.5 rounded-2xl bg-gradient-to-b from-[#4ade80] via-[#22c55e] to-[#16a34a] hover:brightness-105 border-[2.5px] border-[#0b0d14] shadow-[0_4px_0_#14532d,0_8px_20px_rgba(0,0,0,0.5)] active:translate-y-0.5 font-display text-base font-extrabold text-white text-stroke-dark transition"
+                >
+                  开启并安放入口
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        // Phase: FLYING -> flies directly to HUD icon coordinates and vanishes into it
+        return (
+          <div className="pointer-events-none absolute inset-0 z-50 overflow-hidden">
+            <div
+              style={{
+                left: '50%',
+                top: '50%',
+                transform: unlockAnim.flyActive
+                  ? `translate(calc(-50% + ${unlockAnim.dx}px), calc(-50% + ${unlockAnim.dy}px)) scale(0.26)`
+                  : 'translate(-50%, -50%) scale(1.25)',
+                opacity: unlockAnim.flyActive ? 0.05 : 1,
+                transition:
+                  'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 480ms ease-in',
+              }}
+              className="absolute w-16 h-16 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 border-[3px] border-[#3b1e0a] shadow-[0_0_28px_rgba(251,191,36,0.9)] flex items-center justify-center"
+            >
+              <FeatureIcon className="w-8 h-8 text-white drop-shadow" />
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Tutorial Rescued Villager Multi-Turn Comic Speech Bubbles + Reward Showcase */}
+      {isTutorialHomeland &&
+        !awaitingTutorialReward &&
         onTutorialHomelandAction && (() => {
-          const isH1 = save.tutorialStep === 'HOMELAND_1';
-          const isH2 = save.tutorialStep === 'HOMELAND_2';
+          const phase = save.tutorialStep as 'HOMELAND_1' | 'HOMELAND_2' | 'HOMELAND_3_ENCOURAGE';
+          const isH1 = phase === 'HOMELAND_1';
+          const isH2 = phase === 'HOMELAND_2';
           const rescuedPrimaryNpc: NpcId =
             isH1
               ? save.unlockedNpcs[0] || 'npc_scout'
@@ -1508,115 +2502,424 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 ? save.unlockedNpcs[save.unlockedNpcs.length - 1] || 'npc_forager'
                 : save.unlockedNpcs[0] || 'npc_scout';
           const speakerCfg = NPCS[rescuedPrimaryNpc] || NPCS.npc_scout;
-          const giftHeroId = isH1 ? 'needle' : isH2 ? 'pea' : null;
-          const giftHero = giftHeroId ? HEROES[giftHeroId] : null;
+          const playerStarterId = save.equippedSlots[0] || 'bullet';
+
+          const dialogueBeats: Array<{
+            speaker: 'npc' | 'player';
+            text: string;
+            btnLabel: string;
+          }> = isH1
+            ? [
+                {
+                  speaker: 'npc',
+                  text: '恩人！终于平安回到小镇了……刚刚森林里的虫群差点把我吓坏了！以后我会在哨塔和石道上帮您盯着家园，产出金币和资源等您回来拿！',
+                  btnLabel: '点击继续',
+                },
+                {
+                  speaker: 'player',
+                  text: '大家都平平安安就好！前面镇里肯定还有乡亲被困着，我这就整顿战车再出发！',
+                  btnLabel: '点击继续',
+                },
+                {
+                  speaker: 'npc',
+                  text: '那请您务必带上这件谢礼！我把藏在哨塔暗格里的「红线银针」和新攒的金币整理好了，请恩人收下！',
+                  btnLabel: '打开谢礼',
+                },
+                {
+                  speaker: 'npc',
+                  text: '这枚银针能连环穿透一整排怪物！有它装在战车上，第 2 关一定顺风顺水，快出发救回更多伙伴吧！',
+                  btnLabel: '立即出击 · 第 2 关',
+                },
+              ]
+            : isH2
+              ? [
+                  {
+                    speaker: 'npc',
+                    text: '风车街口又听见乡亲的笑声啦！大家已经把街边的摊位和炉灶点亮了，都会乖乖替战车攒补给呢！',
+                    btnLabel: '点击继续',
+                  },
+                  {
+                    speaker: 'player',
+                    text: '太好了！听说前面第 3 关出现了一个身披重甲的怪头领，我得抓紧前去迎战！',
+                    btnLabel: '点击继续',
+                  },
+                  {
+                    speaker: 'npc',
+                    text: '您快等等！这是大伙凑出来的压箱底谢礼——「连发豌豆炮」和巡逻攒下的金币，赶紧收好！',
+                    btnLabel: '打开谢礼',
+                  },
+                  {
+                    speaker: 'npc',
+                    text: '豌豆炮可以双发并射压制怪群！先收下上阵，我们就在镇口等您凯旋！',
+                    btnLabel: '立即迎战 · 第 3 关',
+                  },
+                ]
+              : [
+                  {
+                    speaker: 'npc',
+                    text: '快扶住！刚才第 3 关那头领主的硬甲太邪门了，连突击冲撞都这么猛……您没受伤吧？',
+                    btnLabel: '点击继续',
+                  },
+                  {
+                    speaker: 'player',
+                    text: '战车挡板被撞碎了，现在的火力还穿不透它的重甲……得想办法强化武器！',
+                    btnLabel: '点击继续',
+                  },
+                  {
+                    speaker: 'npc',
+                    text: '别灰心！刚刚我和街坊们连夜把镇东的「上阵武器工坊」修通了，还从废墟翻出整套子弹碎片与金币！',
+                    btnLabel: '收下强化补给',
+                  },
+                  {
+                    speaker: 'npc',
+                    text: '材料全齐啦！快跟我打开刚刚开放的「上阵武器」面板，把武器升一级再去杀回第 3 关！',
+                    btnLabel: '打开「上阵武器」',
+                  },
+                ];
+
+          const beat = dialogueBeats[tutorialBubbleStep] || dialogueBeats[0];
+          const isPlayerBeat = beat.speaker === 'player';
+
+          const handleAdvanceTutorialBeat = () => {
+            if (tutorialBubbleStep === 0 || tutorialBubbleStep === 1) {
+              soundFX.playClick();
+              const nextStep = (tutorialBubbleStep + 1) as 0 | 1 | 2 | 3;
+              setTutorialBubbleStep(nextStep);
+              onTutorialSubStepChange?.(nextStep);
+              return;
+            }
+            if (tutorialBubbleStep === 2) {
+              soundFX.playChestUnlock();
+              if (onTriggerTutorialRewardShowcase) {
+                setAwaitingTutorialReward(true);
+                onTriggerTutorialRewardShowcase(phase, () => {
+                  setAwaitingTutorialReward(false);
+                  setTutorialBubbleStep(3);
+                  onTutorialSubStepChange?.(3);
+                });
+              } else {
+                setTutorialBubbleStep(3);
+                onTutorialSubStepChange?.(3);
+              }
+              return;
+            }
+            soundFX.playChestUnlock();
+            onTutorialHomelandAction(phase);
+          };
 
           return (
             <div
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute inset-x-0 bottom-2.5 z-40 px-3 flex justify-center pointer-events-auto"
+              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/35 flex items-end justify-center px-3 pb-4"
             >
-              <div className="relative w-full max-w-[392px] rounded-[24px] bg-[#fff7e2] border-[3px] border-[#3b1e0a] shadow-[0_10px_28px_rgba(0,0,0,0.55)] p-3.5 text-[#3b1e0a]">
-                {/* Comic Bubble Tail */}
-                <div className="flex items-start gap-3">
+              <div className="w-full max-w-[392px] flex flex-col gap-2.5 animate-comic-bubble">
+                <div
+                  className={`flex items-end gap-2.5 ${
+                    isPlayerBeat ? 'flex-row-reverse' : 'flex-row'
+                  }`}
+                >
+                  {/* Speaker Portrait Card */}
                   <div className="flex flex-col items-center shrink-0">
-                    <div className="w-16 h-16 rounded-2xl bg-[#fef0c7] border-[2.5px] border-[#3b1e0a] flex items-center justify-center shadow-inner">
-                      <NpcAvatar npcId={rescuedPrimaryNpc} size={52} />
+                    <div
+                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] ${
+                        isPlayerBeat
+                          ? 'bg-gradient-to-b from-sky-200 to-cyan-300'
+                          : 'bg-gradient-to-b from-[#fef3c7] to-[#fde68a]'
+                      }`}
+                    >
+                      {isPlayerBeat ? (
+                        <HeroAvatar heroId={playerStarterId} size={48} />
+                      ) : (
+                        <NpcAvatar npcId={rescuedPrimaryNpc} size={52} />
+                      )}
                     </div>
-                    <span className="mt-1 px-2 py-0.5 rounded-full bg-[#3b1e0a] text-[#fde047] text-[10px] font-extrabold leading-none">
-                      {speakerCfg.name}
+                    <span
+                      className={`mt-1 px-2 py-0.5 rounded-full border-[1.5px] border-[#3b1e0a] text-[10px] font-extrabold leading-none shadow ${
+                        isPlayerBeat
+                          ? 'bg-sky-700 text-white'
+                          : 'bg-[#3b1e0a] text-[#fde047]'
+                      }`}
+                    >
+                      {isPlayerBeat ? '战车指挥官' : speakerCfg.name}
                     </span>
                   </div>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-200/80 border border-amber-700/25 text-[10px] font-extrabold text-amber-900 mb-1">
-                      <Sparkles className="w-3 h-3 text-amber-700" />
-                      <span>
-                        {isH1
-                          ? '劫后重逢 · 小镇守望'
-                          : isH2
-                            ? '老街回暖 · 新的援手'
-                            : '别气馁 · 工坊点火'}
+                  {/* Comic Speech Bubble with Side Pointer Tail */}
+                  <div
+                    onClick={handleAdvanceTutorialBeat}
+                    className={`relative flex-1 rounded-[22px] border-[3px] border-[#3b1e0a] p-3.5 shadow-[0_8px_22px_rgba(0,0,0,0.5)] cursor-pointer ${
+                      isPlayerBeat
+                        ? 'bg-[#e0f2fe] text-[#0c4a6e]'
+                        : 'bg-[#fffbeb] text-[#3b1e0a]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute bottom-5 w-3.5 h-3.5 rotate-45 border-[#3b1e0a] ${
+                        isPlayerBeat
+                          ? '-right-2 bg-[#e0f2fe] border-t-[3px] border-r-[3px]'
+                          : '-left-2 bg-[#fffbeb] border-b-[3px] border-l-[3px]'
+                      }`}
+                    />
+                    <p className="relative text-[12.5px] font-extrabold leading-relaxed">
+                      「{beat.text}」
+                    </p>
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold opacity-60">
+                        {tutorialBubbleStep + 1} / {dialogueBeats.length}
                       </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAdvanceTutorialBeat();
+                        }}
+                        className={`px-3.5 py-1.5 rounded-xl border-2 border-[#3b1e0a] font-display text-xs font-extrabold shadow-[0_2px_0_#3b1e0a] active:translate-y-0.5 transition ${
+                          tutorialBubbleStep >= 2
+                            ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] text-white text-stroke-sm'
+                            : 'bg-gradient-to-b from-amber-300 to-amber-400 text-[#3b1e0a]'
+                        }`}
+                      >
+                        {beat.btnLabel}
+                      </button>
                     </div>
-
-                    {isH1 && (
-                      <p className="text-[12px] font-bold leading-relaxed text-[#3b1e0a]">
-                        「恩人，总算活着回到镇口了！以后我就在哨塔和石道边帮您看着镇子——哪怕您出门清剿怪物或歇息时，我们获救的街坊也会默默守望、烧火攒补给，把攒下的金币、宝石、武器碎片与体力打包好等您来取！
-                        可前边镇里还有好几位老邻居被怪物抓着，您能继续去救救大家吗？临行前请收下我藏在塔楼里的第二枚<span className="text-sky-700 font-extrabold">「红线银针」</span>子弹！」
-                      </p>
-                    )}
-
-                    {isH2 && (
-                      <p className="text-[12px] font-bold leading-relaxed text-[#3b1e0a]">
-                        「风车街口又听见大家的笑声啦！多亏您一路杀穿林道，我们刚凑回来的伙伴已经在镇上生火铺摊子、替战车打磨补给了。
-                        听逃出来的猎户说，前面关卡的领主披了厚甲，把另一位村民困在法阵里！这枚压箱底的第三种<span className="text-emerald-700 font-extrabold">「连发豌豆炮」</span>请您带上，快去迎战第 3 关吧！」
-                      </p>
-                    )}
-
-                    {!isH1 && !isH2 && (
-                      <p className="text-[12px] font-bold leading-relaxed text-[#3b1e0a]">
-                        「快扶住！刚才第 3 关那头领主的硬甲太邪门，差点把战车撞散……但千万别放弃！
-                        您护住镇子的恩情我们都记在心里——刚才我和街坊们连夜把镇东的<span className="text-amber-700 font-extrabold">「武器强化与上阵台」</span>修通了，还从废墟里翻出了够升级这三种子弹的全部碎片和金币，快跟我去把子弹强化起来再杀回去救人！」
-                      </p>
-                    )}
                   </div>
                 </div>
+              </div>
+            </div>
+          );
+        })()}
 
-                {/* Gift Showcase Strip */}
-                {giftHero ? (
-                  <div className="mt-2.5 flex items-center gap-2.5 px-2.5 py-2 rounded-2xl bg-[#fde68a]/55 border-2 border-[#b45309]/40">
-                    <div className="w-11 h-11 rounded-xl bg-slate-900 border-2 border-[#3b1e0a] flex items-center justify-center shrink-0">
-                      <HeroAvatar heroId={giftHero.id} size={34} />
+      {/* Post-Tutorial NPC Rescue Feature-Unlock Speech Bubbles (Pre-Unlock -> Unlock Anim -> Post-Unlock) */}
+      {featureCutscene &&
+        featureCutscene.stage !== 'UNLOCK_ANIM' &&
+        !unlockAnim && (() => {
+          const fid = featureCutscene.featureId;
+          const meta = FEATURE_UNLOCK_CONFIGS[fid];
+          const npcCfg = NPCS[meta.npcId] || NPCS.npc_scout;
+          const playerStarterId = save.equippedSlots[0] || 'bullet';
+
+          const FEATURE_SCRIPTS: Record<
+            UnlockableFeatureId,
+            {
+              pre: Array<{ speaker: 'npc' | 'player'; text: string }>;
+              post: Array<{ speaker: 'npc' | 'player'; text: string }>;
+              unlockBtn: string;
+              finishBtn: string;
+            }
+          > = {
+            checkin: {
+              pre: [
+                {
+                  speaker: 'npc',
+                  text: '多亏您把大伙从森林救回营地！我刚清点完医疗站和粮仓，每天都能稳定拨出一份补给呢！',
+                },
+                {
+                  speaker: 'player',
+                  text: '辛苦你啦「雪梨」！有固定补给，后续推关会踏实很多。',
+                },
+                {
+                  speaker: 'npc',
+                  text: '嘻嘻，我把物资都记在了「七日签到」本上，这就把入口交给您开启！',
+                },
+              ],
+              post: [
+                {
+                  speaker: 'npc',
+                  text: '诺，「七日签到」图标已经挂到右上角啦！每天点开都能白领金币、钻石和体力，记得常来哦！',
+                },
+              ],
+              unlockBtn: '开启「七日签到」',
+              finishBtn: '去看看签到礼！',
+            },
+            shop: {
+              pre: [
+                {
+                  speaker: 'npc',
+                  text: '哇，镇上总算恢复生气了！我一路把抢救出来的宝箱、宝石和货架都擦得亮晶晶的！',
+                },
+                {
+                  speaker: 'player',
+                  text: '太及时了「贝拉」！大家正好急需武器碎片和额外补给呢！',
+                },
+                {
+                  speaker: 'npc',
+                  text: '本姑娘的「珍宝商店」正式开张！快点下面让我把商铺招牌挂起来吧！',
+                },
+              ],
+              post: [
+                {
+                  speaker: 'npc',
+                  text: '商铺图标已在左上角亮起啦！里面有普通宝箱、史诗宝箱和每日特惠，快去逛逛挑好货吧！',
+                },
+              ],
+              unlockBtn: '开张「珍宝商店」',
+              finishBtn: '逛逛珍宝商店！',
+            },
+            roster: {
+              pre: [
+                {
+                  speaker: 'npc',
+                  text: '指挥官！回镇以后我潜进湖底把旧广播和营地总控台重新接通啦！',
+                },
+                {
+                  speaker: 'player',
+                  text: '干得漂亮「阿浪」！这样音效调节和云存档都方便多了。',
+                },
+                {
+                  speaker: 'npc',
+                  text: '没错！我现在就把「系统设置与百科」接入营地控制台！',
+                },
+              ],
+              post: [
+                {
+                  speaker: 'npc',
+                  text: '「系统设置」和「家园百科」已经就位在右上角，随时可以调音或查看小镇规则哦！',
+                },
+              ],
+              unlockBtn: '接入「系统设置与百科」',
+              finishBtn: '明白啦！',
+            },
+            codex: {
+              pre: [
+                {
+                  speaker: 'npc',
+                  text: '报告指挥官！我在哨塔执勤时顺便把所有武器的射速、穿透和联动资料都整理成册了！',
+                },
+                {
+                  speaker: 'player',
+                  text: '不愧是「夜鹰」，这本全套图鉴正适合搭配后续新武器！',
+                },
+                {
+                  speaker: 'npc',
+                  text: '请收下这本「全武器图鉴」档案，以后配阵随时可查！',
+                },
+              ],
+              post: [
+                {
+                  speaker: 'npc',
+                  text: '「武器图鉴」书本图标已挂在右上角！想看 19 款武器的秘密特性时点它就对了！',
+                },
+              ],
+              unlockBtn: '收录「武器图鉴」',
+              finishBtn: '收下档案！',
+            },
+          };
+
+          const script = FEATURE_SCRIPTS[fid];
+          const isPre = featureCutscene.stage === 'PRE_BUBBLE';
+          const list = isPre ? script.pre : script.post;
+          const idx = Math.min(featureCutscene.bubbleIdx, list.length - 1);
+          const beat = list[idx];
+          const isLast = idx >= list.length - 1;
+          const isPlayerBeat = beat.speaker === 'player';
+
+          const handleAdvanceFeatureDialogue = () => {
+            if (!isLast) {
+              soundFX.playClick();
+              setFeatureCutscene({
+                featureId: fid,
+                stage: featureCutscene.stage,
+                bubbleIdx: idx + 1,
+              });
+              return;
+            }
+            if (isPre) {
+              soundFX.playChestUnlock();
+              setFeatureCutscene({
+                featureId: fid,
+                stage: 'UNLOCK_ANIM',
+                bubbleIdx: 0,
+              });
+              setUnlockAnim({
+                featureId: fid,
+                phase: 'POPUP',
+                dx: 0,
+                dy: 0,
+                flyActive: false,
+              });
+              return;
+            }
+            // Post-unlock dialogue finished -> hand control back with HUD guide arrow active
+            soundFX.playClick();
+            setFeatureCutscene(null);
+            onCompleteFeatureUnlock(fid);
+          };
+
+          return (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/35 flex items-end justify-center px-3 pb-4"
+            >
+              <div className="w-full max-w-[392px] flex flex-col gap-2.5 animate-comic-bubble">
+                <div
+                  className={`flex items-end gap-2.5 ${
+                    isPlayerBeat ? 'flex-row-reverse' : 'flex-row'
+                  }`}
+                >
+                  <div className="flex flex-col items-center shrink-0">
+                    <div
+                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] ${
+                        isPlayerBeat
+                          ? 'bg-gradient-to-b from-sky-200 to-cyan-300'
+                          : 'bg-gradient-to-b from-[#fef3c7] to-[#fde68a]'
+                      }`}
+                    >
+                      {isPlayerBeat ? (
+                        <HeroAvatar heroId={playerStarterId} size={48} />
+                      ) : (
+                        <NpcAvatar npcId={meta.npcId} size={52} />
+                      )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[11px] font-extrabold text-[#78350f]">
-                        获赠新子弹：{giftHero.name}（自动上阵）
-                      </div>
-                      <div className="text-[10px] font-bold text-[#92400e] truncate">
-                        {giftHero.attackSummary}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-2.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-2xl bg-[#fde68a]/55 border-2 border-[#b45309]/40">
-                    <div className="flex items-center gap-1.5">
-                      {(['bullet', 'needle', 'pea'] as const).map((hid) => (
-                        <div
-                          key={hid}
-                          className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-slate-900 border border-[#3b1e0a]"
-                        >
-                          <HeroAvatar heroId={hid} size={20} />
-                          <span className="text-[10px] font-extrabold text-amber-200">碎片足额</span>
-                        </div>
-                      ))}
-                    </div>
-                    <span className="text-[10px] font-extrabold text-[#78350f] shrink-0">
-                      解锁「上阵强化」
+                    <span
+                      className={`mt-1 px-2 py-0.5 rounded-full border-[1.5px] border-[#3b1e0a] text-[10px] font-extrabold leading-none shadow ${
+                        isPlayerBeat
+                          ? 'bg-sky-700 text-white'
+                          : 'bg-[#3b1e0a] text-[#fde047]'
+                      }`}
+                    >
+                      {isPlayerBeat ? '战车指挥官' : npcCfg.name}
                     </span>
                   </div>
-                )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playChestUnlock();
-                    onTutorialHomelandAction(
-                      isH1
-                        ? 'HOMELAND_1'
-                        : isH2
-                          ? 'HOMELAND_2'
-                          : 'HOMELAND_3_ENCOURAGE'
-                    );
-                  }}
-                  className="mt-3 w-full py-2.5 rounded-2xl bg-gradient-to-b from-[#4ade80] via-[#22c55e] to-[#15803d] hover:brightness-105 border-[2.5px] border-[#3b1e0a] shadow-[0_3px_0_#14532d] active:translate-y-0.5 text-white font-display font-extrabold text-sm text-stroke-dark transition"
-                >
-                  {isH1
-                    ? '收下「红线银针」· 前往第 2 关'
-                    : isH2
-                      ? '收下「连发豌豆炮」· 迎战第 3 关'
-                      : '打开「上阵强化」升级子弹'}
-                </button>
+                  <div
+                    onClick={handleAdvanceFeatureDialogue}
+                    className={`relative flex-1 rounded-[22px] border-[3px] border-[#3b1e0a] p-3.5 shadow-[0_8px_22px_rgba(0,0,0,0.5)] cursor-pointer ${
+                      isPlayerBeat
+                        ? 'bg-[#e0f2fe] text-[#0c4a6e]'
+                        : 'bg-[#fffbeb] text-[#3b1e0a]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute bottom-5 w-3.5 h-3.5 rotate-45 border-[#3b1e0a] ${
+                        isPlayerBeat
+                          ? '-right-2 bg-[#e0f2fe] border-t-[3px] border-r-[3px]'
+                          : '-left-2 bg-[#fffbeb] border-b-[3px] border-l-[3px]'
+                      }`}
+                    />
+                    <p className="relative text-[12.5px] font-extrabold leading-relaxed">
+                      「{beat.text}」
+                    </p>
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold opacity-60">
+                        {isPre ? '归乡对话' : '指引说明'} · {idx + 1}/{list.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAdvanceFeatureDialogue();
+                        }}
+                        className={`px-3.5 py-1.5 rounded-xl border-2 border-[#3b1e0a] font-display text-xs font-extrabold shadow-[0_2px_0_#3b1e0a] active:translate-y-0.5 transition ${
+                          isLast
+                            ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] text-white text-stroke-sm'
+                            : 'bg-gradient-to-b from-amber-300 to-amber-400 text-[#3b1e0a]'
+                        }`}
+                      >
+                        {isLast ? (isPre ? script.unlockBtn : script.finishBtn) : '点击继续'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           );

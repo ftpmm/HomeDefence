@@ -8,18 +8,25 @@ import {
   ADS_ENABLED,
   BATTLE_STAMINA_COST,
   DEFAULT_SAVE,
+  FEATURE_UNLOCK_ORDER,
   GAME_IMAGES,
   getWeaponShardsRequired,
   HERO_ORDER,
   HEROES,
   MAPS,
   MAX_DAILY_QUICK_IDLE,
-  MAX_IDLE_SLOTS,
   NPC_MAX_LEVEL,
   NPCS,
   STAGES,
 } from './data/gameData';
-import { HeroId, NpcId, PlayerSaveData, ScreenState } from './types/game';
+import {
+  HeroId,
+  NpcId,
+  PlayerSaveData,
+  ScreenState,
+  TutorialStep,
+  UnlockableFeatureId,
+} from './types/game';
 import { soundFX } from './utils/sound';
 import {
   loadComicCtaButtonUrl,
@@ -110,6 +117,188 @@ function sanitizeNpcId(id: string): NpcId | null {
   return id in NPCS ? (id as NpcId) : null;
 }
 
+function sanitizeFeatureId(id: string): UnlockableFeatureId | null {
+  return (FEATURE_UNLOCK_ORDER as string[]).includes(id)
+    ? (id as UnlockableFeatureId)
+    : null;
+}
+
+function checkFeatureQualified(
+  featureId: UnlockableFeatureId,
+  clearedStages: number[],
+  unlockedNpcs: NpcId[]
+): boolean {
+  const maxCleared = clearedStages.length > 0 ? Math.max(...clearedStages) : 0;
+  switch (featureId) {
+    case 'checkin':
+      return clearedStages.includes(4) || maxCleared >= 4 || unlockedNpcs.includes('npc_medic');
+    case 'shop':
+      return clearedStages.includes(5) || maxCleared >= 5 || unlockedNpcs.includes('npc_pearl');
+    case 'roster':
+      return clearedStages.includes(6) || maxCleared >= 6 || unlockedNpcs.includes('npc_diver');
+    case 'codex':
+      return clearedStages.includes(7) || maxCleared >= 7 || unlockedNpcs.includes('npc_sentry');
+    default:
+      return false;
+  }
+}
+
+const VALID_TUTORIAL_STEPS: TutorialStep[] = [
+  'INTRO_COMIC',
+  'STAGE_1',
+  'POST_1_RESCUE_COMIC',
+  'HOMELAND_1',
+  'STAGE_2',
+  'HOMELAND_2',
+  'STAGE_3_LOSS',
+  'HOMELAND_3_ENCOURAGE',
+  'FORCE_UPGRADE',
+  'STAGE_3_REMATCH',
+  'DONE',
+];
+
+function sanitizeTutorialStep(raw: unknown, clearedStages: number[], unlockedHeroes: HeroId[]): TutorialStep {
+  if (typeof raw === 'string' && (VALID_TUTORIAL_STEPS as string[]).includes(raw)) {
+    return raw as TutorialStep;
+  }
+  return clearedStages.length > 0 || unlockedHeroes.length > 1 ? 'DONE' : 'INTRO_COMIC';
+}
+
+function repairTutorialProgress(save: PlayerSaveData): PlayerSaveData {
+  const step = save.tutorialStep || 'DONE';
+  const tutorialSubStep =
+    typeof save.tutorialSubStep === 'number'
+      ? Math.max(0, Math.min(3, Math.floor(save.tutorialSubStep)))
+      : 0;
+  const tutorialComicPage =
+    typeof save.tutorialComicPage === 'number'
+      ? Math.max(0, Math.floor(save.tutorialComicPage))
+      : 0;
+  const tutorialRewardClaimedSteps = Array.isArray(save.tutorialRewardClaimedSteps)
+    ? Array.from(new Set(save.tutorialRewardClaimedSteps.map(String)))
+    : [];
+
+  if (step === 'DONE') {
+    return {
+      ...save,
+      tutorialSubStep,
+      tutorialComicPage,
+      tutorialRewardClaimedSteps,
+    };
+  }
+
+  const unlockedHeroes = [...save.unlockedHeroes];
+  const heroLevels: Partial<Record<HeroId, number>> = { ...save.heroLevels };
+  const weaponShards: Partial<Record<HeroId, number>> = { ...(save.weaponShards || {}) };
+  const equippedSlots = [...save.equippedSlots];
+  const unlockedNpcs = [...(save.unlockedNpcs || [])];
+  const npcLevels: Partial<Record<NpcId, number>> = { ...(save.npcLevels || {}) };
+
+  const ensureHero = (hid: HeroId, equip: boolean) => {
+    if (!unlockedHeroes.includes(hid)) unlockedHeroes.push(hid);
+    heroLevels[hid] = heroLevels[hid] || 1;
+    if (equip && !equippedSlots.includes(hid) && equippedSlots.length < 4) {
+      equippedSlots.push(hid);
+    }
+  };
+  const ensureNpc = (nid: NpcId) => {
+    if (!unlockedNpcs.includes(nid)) unlockedNpcs.push(nid);
+    npcLevels[nid] = npcLevels[nid] || 1;
+  };
+
+  let selectedStage = save.selectedStage;
+  let maxUnlockedStage = Math.max(1, save.maxUnlockedStage);
+  let coins = save.coins;
+  let tutorialUpgradedInForce = Boolean(save.tutorialUpgradedInForce);
+
+  if (step === 'INTRO_COMIC') {
+    selectedStage = 1;
+    ensureHero('bullet', true);
+  } else if (step === 'STAGE_1') {
+    selectedStage = 1;
+    ensureHero('bullet', true);
+  } else if (step === 'POST_1_RESCUE_COMIC' || step === 'HOMELAND_1') {
+    selectedStage = 2;
+    maxUnlockedStage = Math.max(2, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureNpc('npc_scout');
+    if (step === 'HOMELAND_1' && tutorialRewardClaimedSteps.includes('HOMELAND_1')) {
+      ensureHero('needle', true);
+    }
+  } else if (step === 'STAGE_2') {
+    selectedStage = 2;
+    maxUnlockedStage = Math.max(2, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureNpc('npc_scout');
+  } else if (step === 'HOMELAND_2') {
+    selectedStage = 3;
+    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+    if (tutorialRewardClaimedSteps.includes('HOMELAND_2')) {
+      ensureHero('pea', true);
+    }
+  } else if (step === 'STAGE_3_LOSS' || step === 'HOMELAND_3_ENCOURAGE') {
+    selectedStage = 3;
+    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureHero('pea', true);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+  } else if (step === 'FORCE_UPGRADE') {
+    selectedStage = 3;
+    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureHero('pea', true);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+    if (!tutorialUpgradedInForce) {
+      (['bullet', 'needle', 'pea'] as HeroId[]).forEach((hid) => {
+        const lv = heroLevels[hid] || 1;
+        const req = getWeaponShardsRequired(lv);
+        weaponShards[hid] = Math.max(weaponShards[hid] || 0, req, 6);
+      });
+      coins = Math.max(coins, 260);
+    }
+  } else if (step === 'STAGE_3_REMATCH') {
+    selectedStage = 3;
+    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    tutorialUpgradedInForce = true;
+    ensureHero('bullet', true);
+    ensureHero('needle', true);
+    ensureHero('pea', true);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+  }
+
+  return {
+    ...save,
+    selectedStage,
+    maxUnlockedStage,
+    coins,
+    unlockedHeroes,
+    heroLevels,
+    weaponShards,
+    equippedSlots:
+      step === 'INTRO_COMIC' || step === 'STAGE_1'
+        ? ['bullet']
+        : normalizeEquippedSlots(equippedSlots, unlockedHeroes),
+    unlockedNpcs,
+    npcLevels,
+    idleAssignedNpcs: [...unlockedNpcs],
+    tutorialStep: step,
+    tutorialUpgradedInForce,
+    tutorialSubStep,
+    tutorialComicPage,
+    tutorialRewardClaimedSteps,
+  };
+}
+
 function loadSaveData(): PlayerSaveData {
   try {
     if (!localStorage.getItem(SAVE_RESET_TOKEN)) {
@@ -191,15 +380,7 @@ function loadSaveData(): PlayerSaveData {
       }
     });
 
-    const idleAssignedNpcs = Array.from(
-      new Set<NpcId>(
-        Array.isArray(parsed.idleAssignedNpcs)
-          ? parsed.idleAssignedNpcs
-              .map((id) => sanitizeNpcId(String(id)))
-              .filter((id): id is NpcId => id !== null && unlockedNpcs.includes(id))
-          : []
-      )
-    ).slice(0, MAX_IDLE_SLOTS);
+    const idleAssignedNpcs = [...unlockedNpcs];
 
     const idleLastClaimAt =
       typeof parsed.idleLastClaimAt === 'number' && parsed.idleLastClaimAt > 0
@@ -210,40 +391,76 @@ function loadSaveData(): PlayerSaveData {
         ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday))
         : 0;
 
-    const migratedTutorialStep =
-      parsed.tutorialStep ||
-      ((Array.isArray(parsed.clearedStages) && parsed.clearedStages.length > 0) ||
-      unlockedHeroes.length > 1
-        ? 'DONE'
-        : 'INTRO_COMIC');
+    const clearedList = Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [];
+    const migratedTutorialStep = sanitizeTutorialStep(
+      parsed.tutorialStep,
+      clearedList,
+      unlockedHeroes
+    );
+    const unlockedFeatures: UnlockableFeatureId[] = Array.isArray(parsed.unlockedFeatures)
+      ? Array.from(
+          new Set(
+            parsed.unlockedFeatures
+              .map((id) => sanitizeFeatureId(String(id)))
+              .filter((id): id is UnlockableFeatureId => id !== null)
+          )
+        )
+      : FEATURE_UNLOCK_ORDER.filter((fid) =>
+          checkFeatureQualified(fid, clearedList, unlockedNpcs)
+        );
+
+    const pendingFeatureUnlocks: UnlockableFeatureId[] = Array.isArray(
+      parsed.pendingFeatureUnlocks
+    )
+      ? Array.from(
+          new Set(
+            parsed.pendingFeatureUnlocks
+              .map((id) => sanitizeFeatureId(String(id)))
+              .filter(
+                (id): id is UnlockableFeatureId =>
+                  id !== null && unlockedFeatures.includes(id)
+              )
+          )
+        )
+      : [];
+
+    const guidedFeature =
+      parsed.guidedFeature && sanitizeFeatureId(String(parsed.guidedFeature))
+        ? sanitizeFeatureId(String(parsed.guidedFeature))
+        : null;
 
     return applyTimedStaminaRegen(
-      applyShardUnlocks({
-        ...DEFAULT_SAVE,
-        ...parsed,
-        tutorialStep: migratedTutorialStep,
-        tutorialUpgradedInForce: Boolean(parsed.tutorialUpgradedInForce),
-        heroLevels,
-        weaponShards,
-        unlockedHeroes,
-        equippedSlots,
-        unlockedNpcs,
-        npcLevels,
-        npcShards,
-        idleAssignedNpcs,
-        staminaLastRegenAt:
-          typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
-            ? parsed.staminaLastRegenAt
-            : 0,
-        idleLastClaimAt,
-        idleQuickUsedToday,
-        claimedMapMilestones: {
-          ...DEFAULT_SAVE.claimedMapMilestones,
-          ...(parsed.claimedMapMilestones || {}),
-        },
-        dailyShopBought: parsed.dailyShopBought || {},
-        firstRechargeClaimed: parsed.firstRechargeClaimed || {},
-      })
+      repairTutorialProgress(
+        applyShardUnlocks({
+          ...DEFAULT_SAVE,
+          ...parsed,
+          tutorialStep: migratedTutorialStep,
+          tutorialUpgradedInForce: Boolean(parsed.tutorialUpgradedInForce),
+          heroLevels,
+          weaponShards,
+          unlockedHeroes,
+          equippedSlots,
+          unlockedNpcs,
+          npcLevels,
+          npcShards,
+          idleAssignedNpcs,
+          unlockedFeatures,
+          pendingFeatureUnlocks,
+          guidedFeature,
+          staminaLastRegenAt:
+            typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
+              ? parsed.staminaLastRegenAt
+              : 0,
+          idleLastClaimAt,
+          idleQuickUsedToday,
+          claimedMapMilestones: {
+            ...DEFAULT_SAVE.claimedMapMilestones,
+            ...(parsed.claimedMapMilestones || {}),
+          },
+          dailyShopBought: parsed.dailyShopBought || {},
+          firstRechargeClaimed: parsed.firstRechargeClaimed || {},
+        })
+      )
     );
   } catch {
     return {
@@ -326,28 +543,24 @@ export default function App() {
   );
 
   const handleSplashContinue = useCallback(() => {
-    if (save.tutorialStep === 'INTRO_COMIC') {
+    if (save.tutorialStep === 'INTRO_COMIC' || save.tutorialStep === 'POST_1_RESCUE_COMIC') {
       setScreen('COMIC');
       return;
     }
-    if (save.tutorialStep === 'POST_1_RESCUE_COMIC') {
-      setScreen('COMIC');
+    if (save.tutorialStep === 'STAGE_1') {
+      setBattleMode('normal');
+      setLoadingTarget('BATTLE');
+      setScreen('LOADING');
       return;
     }
-    if (
-      save.tutorialStep === 'HOMELAND_1' ||
-      save.tutorialStep === 'HOMELAND_2' ||
-      save.tutorialStep === 'HOMELAND_3_ENCOURAGE'
-    ) {
+    if (save.tutorialStep !== 'DONE') {
       setLobbyForcedTab('IDLE');
-    } else if (save.tutorialStep === 'FORCE_UPGRADE') {
-      setLobbyForcedTab('UPGRADE');
     } else {
       setLobbyForcedTab(undefined);
     }
     setLoadingTarget('LOBBY');
     setScreen('LOADING');
-  }, [save.tutorialStep]);
+  }, [save.tutorialStep, save.tutorialUpgradedInForce]);
 
   const handleLoadingComplete = useCallback(() => {
     setScreen(loadingTarget);
@@ -377,6 +590,8 @@ export default function App() {
       setSave((prev) => ({
         ...prev,
         tutorialStep: 'HOMELAND_1',
+        tutorialSubStep: 0,
+        tutorialComicPage: 0,
       }));
       setLobbyForcedTab('IDLE');
       setScreen('LOBBY');
@@ -386,6 +601,8 @@ export default function App() {
     setSave((prev) => ({
       ...prev,
       tutorialStep: 'STAGE_1',
+      tutorialSubStep: 0,
+      tutorialComicPage: 0,
       selectedStage: 1,
       maxUnlockedStage: Math.max(1, prev.maxUnlockedStage),
       unlockedHeroes: ['bullet'],
@@ -451,15 +668,11 @@ export default function App() {
 
         const nextUnlockedNpcs = [...(prev.unlockedNpcs || [])];
         const nextNpcLevels: Partial<Record<NpcId, number>> = { ...(prev.npcLevels || {}) };
-        const nextAssignedNpcs = [...(prev.idleAssignedNpcs || [])];
         if (result.rescuedNpcs) {
           result.rescuedNpcs.forEach((npcId) => {
             if (npcId in NPCS && !nextUnlockedNpcs.includes(npcId)) {
               nextUnlockedNpcs.push(npcId);
               nextNpcLevels[npcId] = nextNpcLevels[npcId] || 1;
-              if (nextAssignedNpcs.length < MAX_IDLE_SLOTS && !nextAssignedNpcs.includes(npcId)) {
-                nextAssignedNpcs.push(npcId);
-              }
             }
           });
         }
@@ -484,6 +697,23 @@ export default function App() {
           nextTutorialStep = 'DONE';
         }
 
+        const nextUnlockedFeatures: UnlockableFeatureId[] = [...(prev.unlockedFeatures || [])];
+        const nextPendingUnlocks: UnlockableFeatureId[] = [...(prev.pendingFeatureUnlocks || [])];
+        if (nextTutorialStep === 'DONE') {
+          FEATURE_UNLOCK_ORDER.forEach((fid) => {
+            if (
+              !nextUnlockedFeatures.includes(fid) &&
+              checkFeatureQualified(fid, cleared, nextUnlockedNpcs)
+            ) {
+              nextUnlockedFeatures.push(fid);
+              if (!nextPendingUnlocks.includes(fid)) {
+                nextPendingUnlocks.push(fid);
+              }
+            }
+          });
+        }
+
+        const tutorialStepChanged = nextTutorialStep !== (prev.tutorialStep || 'DONE');
         const tutorialSelectedStage =
           nextTutorialStep === 'HOMELAND_3_ENCOURAGE'
             ? 3
@@ -502,9 +732,13 @@ export default function App() {
             unlockedNpcs: nextUnlockedNpcs,
             npcLevels: nextNpcLevels,
             npcShards: nextNpcShards,
-            idleAssignedNpcs: nextAssignedNpcs.slice(0, MAX_IDLE_SLOTS),
+            idleAssignedNpcs: nextUnlockedNpcs,
             idleLastClaimAt: prev.idleLastClaimAt > 0 ? prev.idleLastClaimAt : Date.now(),
             tutorialStep: nextTutorialStep,
+            tutorialSubStep: tutorialStepChanged ? 0 : prev.tutorialSubStep,
+            tutorialComicPage: tutorialStepChanged ? 0 : prev.tutorialComicPage,
+            unlockedFeatures: nextUnlockedFeatures,
+            pendingFeatureUnlocks: nextPendingUnlocks,
           })
         );
       });
@@ -517,16 +751,7 @@ export default function App() {
       setScreen('COMIC');
       return;
     }
-    if (
-      save.tutorialStep === 'HOMELAND_1' ||
-      save.tutorialStep === 'HOMELAND_2' ||
-      save.tutorialStep === 'HOMELAND_3_ENCOURAGE'
-    ) {
-      setLobbyForcedTab('IDLE');
-      setScreen('LOBBY');
-      return;
-    }
-    setLobbyForcedTab('BATTLE');
+    setLobbyForcedTab('IDLE');
     setScreen('LOBBY');
   }, [save.tutorialStep]);
 
@@ -641,7 +866,7 @@ export default function App() {
               }
               durationMs={loadingTarget === 'BATTLE' ? 950 : 1100}
               preloadUrls={
-                loadingTarget === 'BATTLE' ? [targetMap.battleBg] : [targetMap.lobbyBg]
+                loadingTarget === 'BATTLE' ? [targetMap.battleBg] : [GAME_IMAGES.campWorldMap]
               }
               biomeType={loadingTarget === 'BATTLE' ? targetMap.bossType : undefined}
               onComplete={handleLoadingComplete}
@@ -652,6 +877,13 @@ export default function App() {
         {screen === 'COMIC' && (
           <ComicStoryModal
             storyId={save.tutorialStep === 'POST_1_RESCUE_COMIC' ? 'rescue' : 'intro'}
+            initialPage={save.tutorialComicPage || 0}
+            onPageChange={(page) =>
+              setSave((prev) => ({
+                ...prev,
+                tutorialComicPage: page,
+              }))
+            }
             onComplete={handleComicComplete}
           />
         )}

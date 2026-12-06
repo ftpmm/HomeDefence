@@ -8,20 +8,20 @@ const {
   HEROES,
   HERO_ORDER,
   MAPS,
-  MAX_IDLE_SLOTS,
   NPCS,
   NPC_MAX_LEVEL,
   STAGES,
   STAMINA_REGEN_MINUTES,
   getNpcShardsRequired,
+  getTutorialUiFlags,
   getWeaponShardsRequired,
+  getWeaponUpgradeCoins,
 } = require('../data/gameData');
 const { getTodayKey } = require('../utils/adapter');
 const { soundFX } = require('../utils/sound');
 const cloudSave = require('../utils/cloudSave');
 const {
   calculateAccumulatedIdleRewards,
-  pickBestIdleLineup,
   rollWeaponShardDistribution,
 } = require('../utils/idleSystem');
 const {
@@ -33,7 +33,6 @@ const {
   FONT_NUM,
   FONT_STACK,
   draw3DButton,
-  drawChestGraphic,
   drawCoverImage,
   drawHeroIcon,
   drawLockBadgeIcon,
@@ -41,6 +40,7 @@ const {
   drawPlusBadge,
   drawResourceIcon,
   drawShardIcon,
+  drawTutorialGuideArrow,
   drawVectorIcon,
   getRarityColors,
   makeLinearGradient,
@@ -49,22 +49,23 @@ const { renderLobbyModals } = require('./lobbyModals');
 const { renderHomelandTab, updateHomelandState } = require('./idleModal');
 
 class LobbyScreen {
-  constructor(save, onUpdateSave, onStartBattle, onResetSave, onReplaceSave) {
+  constructor(save, onUpdateSave, onStartBattle, onResetSave, onReplaceSave, options = {}) {
     this.save = save;
     this.onUpdateSave = onUpdateSave;
     this.onStartBattle = onStartBattle;
     this.onResetSave = onResetSave;
     this.onReplaceSave = onReplaceSave;
+    this.onLaunchTutorialStage = options.onLaunchTutorialStage || null;
 
-    this.activeTab = 'BATTLE';
-    this.leftRailOpen = true;
-    this.rightRailOpen = true;
+    const forcedTab = options.forcedTab;
+    this.activeTab = forcedTab === 'UPGRADE' || forcedTab === 'SHOP' ? forcedTab : 'IDLE';
     this.modal = 'NONE';
     this.selectedHeroInspect = null;
     this.pendingAdAction = null;
     this.pendingDiamondPack = null;
     this.rewardShowcase = null;
     this.showStaminaCountdown = false;
+    this.showShopGuideHint = false;
     this.toastMsg = null;
     this.toastTimer = 0;
     this.animTime = 0;
@@ -87,7 +88,12 @@ class LobbyScreen {
 
     this.homelandState = {
       pan: { x: 0, y: 0, initialized: false, minX: 0, maxX: 0, minY: 0, maxY: 0 },
-      roamPositions: {},
+      simPositions: {},
+      simClockMs: 0,
+      nextSurpriseRollMs: 30000 + Math.floor(Math.random() * 20000),
+      floatingPopups: [],
+      unlockAnim: null,
+      hudAnchors: {},
       filterMode: 'all',
       inspectNpc: null,
       inspectLandmark: null,
@@ -108,16 +114,57 @@ class LobbyScreen {
         this.rewardShowcase ||
         (this.activeTab === 'IDLE' &&
           hs &&
-          (hs.showRosterModal || hs.inspectNpc || hs.inspectLandmark || hs.showRulesModal))
+          (hs.showRosterModal ||
+            hs.inspectNpc ||
+            hs.inspectLandmark ||
+            hs.showRulesModal ||
+            (hs.unlockAnim &&
+              (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING'))))
     );
   }
 
   setSave(nextSave) {
     this.save = nextSave;
+    if (
+      nextSave &&
+      (nextSave.tutorialStep === 'HOMELAND_1' ||
+        nextSave.tutorialStep === 'HOMELAND_2' ||
+        nextSave.tutorialStep === 'HOMELAND_3_ENCOURAGE')
+    ) {
+      this.activeTab = 'IDLE';
+    }
   }
 
   get todayKey() {
     return getTodayKey();
+  }
+
+  get uiFlags() {
+    return getTutorialUiFlags(this.save.tutorialStep);
+  }
+
+  get isTutorialDone() {
+    return this.save.tutorialStep === 'DONE';
+  }
+
+  get hasShopUnlocked() {
+    return this.isTutorialDone && (this.save.unlockedFeatures || []).includes('shop');
+  }
+
+  get hasCheckinUnlocked() {
+    return this.isTutorialDone && (this.save.unlockedFeatures || []).includes('checkin');
+  }
+
+  get hasRosterUnlocked() {
+    return this.isTutorialDone && (this.save.unlockedFeatures || []).includes('roster');
+  }
+
+  get hasCodexUnlocked() {
+    return this.isTutorialDone && (this.save.unlockedFeatures || []).includes('codex');
+  }
+
+  get canSpawnSurprise() {
+    return (this.dailyBought.town_surprise || 0) < 6;
   }
 
   get currentStage() {
@@ -241,18 +288,6 @@ class LobbyScreen {
     }
   }
 
-  handleSwitchMap(dir) {
-    soundFX.playClick();
-    const nextMapId = ((this.viewingMapId - 1 + dir + MAPS.length) % MAPS.length) + 1;
-    this.viewingMapId = nextMapId;
-    const stagesInNext = STAGES.filter((s) => s.mapId === nextMapId);
-    const unlockedInNext = stagesInNext.filter((s) => s.globalStage <= this.save.maxUnlockedStage);
-    if (unlockedInNext.length > 0) {
-      const pick = unlockedInNext[unlockedInNext.length - 1];
-      this.onUpdateSave((prev) => ({ ...prev, selectedStage: pick.globalStage }));
-    }
-  }
-
   handleSelectStage(globalStage) {
     if (globalStage > this.save.maxUnlockedStage) {
       soundFX.playDamage();
@@ -261,46 +296,6 @@ class LobbyScreen {
     }
     soundFX.playClick();
     this.onUpdateSave((prev) => ({ ...prev, selectedStage: globalStage }));
-  }
-
-  handleClaimMilestone(pct) {
-    const claimedList = (this.save.claimedMapMilestones || {})[this.mapCfg.id] || [];
-    if (this.mapProgressPct < pct) {
-      soundFX.playClick();
-      this.showToast(`通关本地图更多关卡至 ${pct}% 即可领取`);
-      return;
-    }
-    if (claimedList.includes(pct)) {
-      soundFX.playClick();
-      this.showToast('该地图宝箱已领取');
-      return;
-    }
-    soundFX.playChestUnlock();
-    const coinBonus = pct === 40 ? 120 : pct === 60 ? 220 : 450;
-    const gemBonus = pct === 40 ? 8 : pct === 60 ? 15 : 35;
-    const chestTier = pct === 40 ? 'wood' : pct === 60 ? 'gold' : 'diamond';
-    const chestName = pct === 40 ? '青铜木箱' : pct === 60 ? '黄金宝箱' : '钻石秘宝';
-    const mapId = this.mapCfg.id;
-
-    this.onUpdateSave((prev) => ({
-      ...prev,
-      coins: prev.coins + coinBonus,
-      gems: prev.gems + gemBonus,
-      claimedMapMilestones: {
-        ...(prev.claimedMapMilestones || {}),
-        [mapId]: [...((prev.claimedMapMilestones || {})[mapId] || []), pct],
-      },
-    }));
-
-    this.rewardShowcase = {
-      title: '开启地图宝箱',
-      subtitle: `${this.mapCfg.name} · 进度 ${pct}% ${chestName}`,
-      chestTier,
-      items: [
-        { type: 'coin', label: '金币', amountText: `+${coinBonus}` },
-        { type: 'gem', label: '钻石', amountText: `+${gemBonus}` },
-      ],
-    };
   }
 
   handleCheckIn() {
@@ -386,11 +381,11 @@ class LobbyScreen {
   handleClaimIdle() {
     const now = Date.now();
     const summary = calculateAccumulatedIdleRewards(this.save, now);
-    const { rewards, rates } = summary;
-    const { assignedCount, halfDutyCount } = rates.teamStats;
+    const { rewards } = summary;
+    const activeCount = (this.save.unlockedNpcs || []).length;
     const totalRes =
       rewards.coins + rewards.gems + rewards.weaponShards + rewards.stamina + rewards.tickets;
-    if (assignedCount === 0 && halfDutyCount === 0) {
+    if (activeCount === 0) {
       soundFX.playDamage();
       this.showToast('营地暂无获救伙伴，请先前往关卡营救！');
       return;
@@ -400,60 +395,144 @@ class LobbyScreen {
       this.showToast('家园积累时间较短，暂未产出整份资源');
       return;
     }
-    const sub =
-      halfDutyCount > 0
-        ? `在岗 ${assignedCount}/${MAX_IDLE_SLOTS} · ${halfDutyCount} 名空闲减半产出`
-        : `已有 ${assignedCount}/${MAX_IDLE_SLOTS} 名伙伴在岗产出`;
     this._applyIdleRewardBundle(
       rewards,
       '家园收益已到账',
-      sub,
+      `已有 ${activeCount} 名城镇伙伴自动产出`,
       () => ({ idleLastClaimAt: now })
     );
   }
 
-  handleToggleAssignNpc(npcId) {
-    if (!(this.save.unlockedNpcs || []).includes(npcId)) {
-      soundFX.playDamage();
-      this.showToast(`请先在第 ${NPCS[npcId].unlockStage} 关起击碎囚笼营救该伙伴`);
-      return;
-    }
-    const cur = this.save.idleAssignedNpcs || [];
-    if (cur.includes(npcId)) {
-      soundFX.playClick();
-      this.onUpdateSave((prev) => ({
-        ...prev,
-        idleAssignedNpcs: (prev.idleAssignedNpcs || []).filter((id) => id !== npcId),
-      }));
-      this.showToast(`已让「${NPCS[npcId].name}」回广场自由活动`);
-    } else {
-      if (cur.length >= MAX_IDLE_SLOTS) {
-        soundFX.playDamage();
-        this.showToast(`岗位编制已满 (${MAX_IDLE_SLOTS}/${MAX_IDLE_SLOTS})，请先撤回一名伙伴`);
-        return;
+  handleClaimSurpriseBonus(npcId, bonus) {
+    soundFX.playChestUnlock();
+    const today = this.todayKey;
+    this.onUpdateSave((prev) => {
+      const prevBought = prev.dailyDate === today ? prev.dailyShopBought || {} : {};
+      const nextShards = { ...(prev.weaponShards || {}) };
+      if (bonus.type === 'weaponShard' && bonus.heroId) {
+        nextShards[bonus.heroId] = (nextShards[bonus.heroId] || 0) + bonus.amount;
       }
-      soundFX.playPop();
-      this.onUpdateSave((prev) => ({
+      return {
         ...prev,
-        idleAssignedNpcs: [...(prev.idleAssignedNpcs || []), npcId].slice(0, MAX_IDLE_SLOTS),
-      }));
-      this.showToast(`已安排「${NPCS[npcId].name}」到岗工作`);
-    }
+        dailyDate: today,
+        dailyShopBought: {
+          ...prevBought,
+          town_surprise: (prevBought.town_surprise || 0) + 1,
+        },
+        coins: bonus.type === 'coins' ? prev.coins + bonus.amount : prev.coins,
+        gems: bonus.type === 'gems' ? prev.gems + bonus.amount : prev.gems,
+        stamina:
+          bonus.type === 'stamina'
+            ? Math.min(prev.maxStamina + 50, prev.stamina + bonus.amount)
+            : prev.stamina,
+        weaponShards: nextShards,
+      };
+    });
+    this.showToast(`「${NPCS[npcId].name}」带来惊喜：${bonus.label}`);
   }
 
-  handleAutoAssignNpcs() {
-    const best = pickBestIdleLineup(this.save);
-    if (best.length === 0) {
-      soundFX.playDamage();
-      this.showToast('暂未营救任何伙伴，请在战斗关卡击碎绿色囚笼营救！');
-      return;
-    }
-    soundFX.playGateBuff();
+  handleCompleteFeatureUnlock(featureId) {
     this.onUpdateSave((prev) => ({
       ...prev,
-      idleAssignedNpcs: pickBestIdleLineup(prev),
+      pendingFeatureUnlocks: (prev.pendingFeatureUnlocks || []).filter((id) => id !== featureId),
+      guidedFeature: featureId,
     }));
-    this.showToast(`已自动配置最优 ${best.length} 名在岗伙伴！`);
+  }
+
+  handleDismissFeatureGuide(featureId) {
+    if (featureId === 'shop') {
+      this.showShopGuideHint = true;
+    }
+    this.onUpdateSave((prev) =>
+      prev.guidedFeature === featureId ? { ...prev, guidedFeature: null } : prev
+    );
+  }
+
+  handleTutorialHomelandAction(phase) {
+    if (phase === 'HOMELAND_1') {
+      this.onUpdateSave((prev) => {
+        const unlocked = prev.unlockedHeroes.includes('needle')
+          ? prev.unlockedHeroes
+          : [...prev.unlockedHeroes, 'needle'];
+        const equipped = prev.equippedSlots.includes('needle')
+          ? prev.equippedSlots
+          : [...prev.equippedSlots, 'needle'].slice(0, 4);
+        return {
+          ...prev,
+          tutorialStep: 'STAGE_2',
+          selectedStage: 2,
+          maxUnlockedStage: Math.max(2, prev.maxUnlockedStage),
+          unlockedHeroes: unlocked,
+          equippedSlots: equipped,
+          heroLevels: { ...prev.heroLevels, needle: prev.heroLevels.needle || 1 },
+        };
+      });
+      if (this.onLaunchTutorialStage) {
+        this.onLaunchTutorialStage(2);
+      } else {
+        this.onStartBattle('normal');
+      }
+      return;
+    }
+
+    if (phase === 'HOMELAND_2') {
+      this.onUpdateSave((prev) => {
+        const unlocked = prev.unlockedHeroes.includes('pea')
+          ? prev.unlockedHeroes
+          : [...prev.unlockedHeroes, 'pea'];
+        const equipped = prev.equippedSlots.includes('pea')
+          ? prev.equippedSlots
+          : [...prev.equippedSlots, 'pea'].slice(0, 4);
+        return {
+          ...prev,
+          tutorialStep: 'STAGE_3_LOSS',
+          selectedStage: 3,
+          maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
+          unlockedHeroes: unlocked,
+          equippedSlots: equipped,
+          heroLevels: { ...prev.heroLevels, pea: prev.heroLevels.pea || 1 },
+        };
+      });
+      if (this.onLaunchTutorialStage) {
+        this.onLaunchTutorialStage(3);
+      } else {
+        this.onStartBattle('normal');
+      }
+      return;
+    }
+
+    // HOMELAND_3_ENCOURAGE -> unlock UPGRADE, guarantee shards & coins for 3 starter bullets
+    this.onUpdateSave((prev) => {
+      const trio = ['bullet', 'needle', 'pea'];
+      const unlocked = [...prev.unlockedHeroes];
+      const levels = { ...prev.heroLevels };
+      const shards = { ...(prev.weaponShards || {}) };
+      const equipped = [...prev.equippedSlots];
+      trio.forEach((hid) => {
+        if (!unlocked.includes(hid)) unlocked.push(hid);
+        const lv = levels[hid] || 1;
+        levels[hid] = lv;
+        const req = getWeaponShardsRequired(lv);
+        shards[hid] = Math.max(shards[hid] || 0, req, 6);
+        if (!equipped.includes(hid) && equipped.length < 4) {
+          equipped.push(hid);
+        }
+      });
+      return {
+        ...prev,
+        unlockedHeroes: unlocked,
+        heroLevels: levels,
+        weaponShards: shards,
+        equippedSlots: equipped.slice(0, 4),
+        coins: Math.max(prev.coins, 260),
+        selectedStage: 3,
+        maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
+        tutorialStep: 'FORCE_UPGRADE',
+        tutorialUpgradedInForce: false,
+      };
+    });
+    this.activeTab = 'UPGRADE';
+    this.showToast('「上阵武器」已开放！请按箭头指引升级子弹');
   }
 
   handleUpgradeNpc(npcId) {
@@ -488,7 +567,7 @@ class LobbyScreen {
         npcShards: { ...(prev.npcShards || {}), [npcId]: prevShards - need },
       };
     });
-    this.showToast(`「${cfg.name}」升至 Lv.${lv + 1}，挂机效率提升！`);
+    this.showToast(`「${cfg.name}」升至 Lv.${lv + 1}，家园产出效率提升！`);
   }
 
   handleUpgradeHero(heroId) {
@@ -501,7 +580,7 @@ class LobbyScreen {
     const lv = this.save.heroLevels[heroId] || 1;
     const reqShards = getWeaponShardsRequired(lv);
     const curShards = (this.save.weaponShards && this.save.weaponShards[heroId]) || 0;
-    const cost = Math.round((hero.upgradeBaseCoins || 50) * (1 + (lv - 1) * 0.65));
+    const cost = getWeaponUpgradeCoins(heroId, lv);
 
     if (curShards < reqShards) {
       soundFX.playDamage();
@@ -525,6 +604,8 @@ class LobbyScreen {
         ...prev.heroLevels,
         [heroId]: lv + 1,
       },
+      tutorialUpgradedInForce:
+        prev.tutorialStep === 'FORCE_UPGRADE' ? true : prev.tutorialUpgradedInForce,
     }));
     this.showToast(`${hero.name} 升至 Lv.${lv + 1}！`);
   }
@@ -712,6 +793,7 @@ class LobbyScreen {
   }
 
   handleBuyDailyItem(item) {
+    this.showShopGuideHint = false;
     const bought = this.dailyBought[item.id] || 0;
     if (bought >= item.dailyLimit) {
       soundFX.playDamage();
@@ -848,6 +930,7 @@ class LobbyScreen {
   }
 
   handleOpenChest(variant, viaAd) {
+    this.showShopGuideHint = false;
     const adKey = variant === 'normal' ? 'chest_normal_ad' : 'chest_epic_ad';
     const adLimit = variant === 'normal' ? 3 : 2;
     const gemCost = variant === 'normal' ? 100 : 300;
@@ -881,6 +964,7 @@ class LobbyScreen {
   }
 
   handleConfirmDiamondPack(pack) {
+    this.showShopGuideHint = false;
     const isFirstBonus = !((this.save.firstRechargeClaimed || {})[pack.id]);
     const totalGems = pack.amount + (isFirstBonus ? pack.bonusAmount : 0);
     soundFX.playChestUnlock();
@@ -903,6 +987,7 @@ class LobbyScreen {
   }
 
   handleBuyCoinPack(pack) {
+    this.showShopGuideHint = false;
     const today = this.todayKey;
     if (pack.currency === 'ad') {
       if (!ADS_ENABLED) return;
@@ -957,15 +1042,21 @@ class LobbyScreen {
     };
   }
 
-  handleLaunchGame(mode) {
+  handleLaunchGame(mode = 'normal') {
     this.showStaminaCountdown = false;
     if (mode === 'normal') {
+      if (this.save.tutorialStep === 'FORCE_UPGRADE' && !this.save.tutorialUpgradedInForce) {
+        soundFX.playDamage();
+        this.showToast('请先前往「上阵」升级子弹后再出战！');
+        this.activeTab = 'UPGRADE';
+        return;
+      }
       if (this.save.selectedStage > this.save.maxUnlockedStage) {
         soundFX.playDamage();
         this.showToast(`请先通关前置关卡解锁第 ${this.save.selectedStage} 关`);
         return;
       }
-      if (this.save.stamina < BATTLE_STAMINA_COST) {
+      if (this.save.stamina < BATTLE_STAMINA_COST && this.save.tutorialStep === 'DONE') {
         soundFX.playDamage();
         const regen = getStaminaRegenStatus(this.save, Date.now());
         this.showToast(
@@ -976,9 +1067,19 @@ class LobbyScreen {
         return;
       }
       soundFX.playClick();
-      this.onUpdateSave((prev) => spendBattleStamina(prev, BATTLE_STAMINA_COST));
+      this.onUpdateSave((prev) => ({
+        ...spendBattleStamina(
+          prev,
+          prev.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0
+        ),
+        tutorialStep:
+          prev.tutorialStep === 'FORCE_UPGRADE' && prev.tutorialUpgradedInForce
+            ? 'STAGE_3_REMATCH'
+            : prev.tutorialStep,
+      }));
       this.onStartBattle('normal');
     } else {
+      if (!this.uiFlags.allowDungeonTab) return;
       if (this.save.tickets < 1) {
         soundFX.playDamage();
         this.showToast('入场券不足，可在每日商店购买');
@@ -1001,9 +1102,11 @@ class LobbyScreen {
     }
 
     const mapCfg = this.mapCfg;
-    const navH = 66 + safeBottom;
+    const isUpgrade = this.activeTab === 'UPGRADE';
+    const isShop = this.activeTab === 'SHOP';
+    const navH = isUpgrade ? 54 + safeBottom : 0;
     const topBarY = 10 + safeTop;
-    const topHeaderH = this.activeTab === 'SHOP' ? topBarY + 34 : topBarY + 56;
+    const topHeaderH = isShop ? topBarY + 42 : topBarY + 56;
     this._layoutBounds = {
       safeTop,
       safeBottom,
@@ -1011,13 +1114,13 @@ class LobbyScreen {
       topHeaderH,
       navH,
       modalMinTop: topHeaderH + 8,
-      modalMaxBot: H - navH - 12,
+      modalMaxBot: H - (navH > 0 ? navH + 8 : 12 + safeBottom),
     };
 
-    // 1. Background image + biome scale & scrim (Battle & Upgrade only)
-    ctx.fillStyle = this.activeTab === 'IDLE' ? '#1e311c' : '#0f172a';
+    // 1. Background image + biome scale & scrim (Upgrade only; IDLE & SHOP are full-bleed)
+    ctx.fillStyle = isUpgrade ? '#1e212d' : isShop ? '#222531' : '#1e311c';
     ctx.fillRect(0, 0, W, H);
-    if (this.activeTab !== 'IDLE' && this.activeTab !== 'SHOP') {
+    if (isUpgrade) {
       const bgImg = getImage(mapCfg.lobbyBg);
       if (bgImg) {
         const zoom = mapCfg.bossType === 'bee' ? 1.25 : mapCfg.bossType === 'pharaoh' ? 1.16 : 1.1;
@@ -1032,24 +1135,24 @@ class LobbyScreen {
     }
 
     // 2. Main Tab Content (SHOP & IDLE render underneath transparent top resource pills)
-    const contentTop = this.activeTab === 'SHOP' || this.activeTab === 'IDLE' ? 0 : topHeaderH;
+    const contentTop = isUpgrade ? topHeaderH : 0;
     const contentH = H - navH - contentTop;
 
-    if (this.activeTab === 'BATTLE') {
-      this._renderBattleTab(ctx, W, contentTop, contentH, hits);
-    } else if (this.activeTab === 'UPGRADE') {
+    if (isUpgrade) {
       this._renderUpgradeTab(ctx, W, contentTop, contentH, hits);
-    } else if (this.activeTab === 'SHOP') {
-      this._renderShopTab(ctx, W, H - navH, safeTop, hits);
-    } else if (this.activeTab === 'IDLE') {
-      renderHomelandTab(ctx, W, H - navH, safeTop, hits, this);
+    } else if (isShop) {
+      this._renderShopTab(ctx, W, H - safeBottom, safeTop, hits);
+    } else {
+      renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, this);
     }
 
-    // 3. Top Header Resource & Avatar Bar
+    // 3. Top Header Resource & Avatar / Back-to-Homeland Bar
     this._renderTopBar(ctx, W, topBarY, hits);
 
-    // 4. Bottom 4-Tab Dock
-    this._renderBottomNav(ctx, W, H, navH, safeBottom, hits);
+    // 4. Upgrade Bottom Return-to-Homeland Bar (only on Upgrade tab)
+    if (isUpgrade) {
+      this._renderUpgradeReturnBar(ctx, W, H, navH, safeBottom, hits);
+    }
 
     // 5. Modals & Toasts
     renderLobbyModals(ctx, W, H, hits, this);
@@ -1057,8 +1160,35 @@ class LobbyScreen {
 
   _renderTopBar(ctx, W, topBarY, hits) {
     const isShop = this.activeTab === 'SHOP';
+    const uiFlags = this.uiFlags;
     let pillsX = 12;
-    if (!isShop) {
+
+    if (isShop) {
+      // Top-left "← 家园" back button
+      const backW = 72;
+      const backH = 38;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(12, topBarY, backW, backH, 11);
+      ctx.fill();
+      ctx.stroke();
+
+      drawVectorIcon(ctx, 'arrowLeft', 26, topBarY + backH / 2, 16, '#fde68a', 2.4);
+      ctx.font = `800 12px ${FONT_STACK}`;
+      ctx.fillStyle = '#fde68a';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('家园', 39, topBarY + backH / 2 + 0.5);
+
+      hits.add(12, topBarY, backW, backH, () => {
+        soundFX.playClick();
+        this.showStaminaCountdown = false;
+        this.activeTab = 'IDLE';
+      });
+      pillsX = 90;
+    } else {
       // Avatar square button (48x48)
       ctx.fillStyle = '#e2e8f0';
       ctx.strokeStyle = '#334155';
@@ -1069,6 +1199,7 @@ class LobbyScreen {
       ctx.stroke();
       drawHeroIcon(ctx, this.save.equippedSlots[0] || 'bullet', 36, topBarY + 24, 36);
       hits.add(12, topBarY, 48, 48, () => {
+        if (!uiFlags.showSideRails) return;
         soundFX.playClick();
         this.showStaminaCountdown = false;
         this.modal = 'PROFILE';
@@ -1077,26 +1208,41 @@ class LobbyScreen {
     }
 
     const pillsW = W - pillsX - 12;
-    const gap = 6;
+    const gap = 5;
     const pillW = (pillsW - gap * 3) / 4;
-    const pillY = isShop ? topBarY : topBarY + 10;
+    const pillY = isShop ? topBarY + 5 : topBarY + 10;
     const pillH = 28;
     const staminaRegenStatus = getStaminaRegenStatus(this.save, Date.now());
+    const showPlusShop = uiFlags.showTopResourceAddBtns && this.hasShopUnlocked;
 
     const defs = [
       {
         type: 'meat',
         text: `${this.save.stamina}/${this.save.maxStamina}`,
-        plus: true,
+        plus: showPlusShop,
         isStamina: true,
         onTapIcon: () => {
+          if (!uiFlags.showTopResourceAddBtns) return;
           soundFX.playClick();
           this.showStaminaCountdown = false;
           if (this.activeTab === 'SHOP') {
-            if (ADS_ENABLED) this.openAdShopItem(DAILY_SHOP_ITEMS[1]);
-            else this.showToast('体力不足时可通过定时回复、签到或补给恢复');
-          } else {
+            if (ADS_ENABLED) {
+              this.openAdShopItem(DAILY_SHOP_ITEMS[1]);
+            } else if (staminaRegenStatus.isFullOrOver) {
+              this.showToast(`体力已满（${this.save.stamina}/${this.save.maxStamina}），定时回复已暂停`);
+            } else {
+              this.showToast(
+                `每 ${STAMINA_REGEN_MINUTES} 分钟回复 1 点体力（${staminaRegenStatus.nextLabel} 后 +1）`
+              );
+            }
+          } else if (this.hasShopUnlocked) {
             this.activeTab = 'SHOP';
+          } else if (staminaRegenStatus.isFullOrOver) {
+            this.showToast(`体力已满（${this.save.stamina}/${this.save.maxStamina}）`);
+          } else {
+            this.showToast(
+              `每 ${STAMINA_REGEN_MINUTES} 分钟回复 1 点体力（${staminaRegenStatus.nextLabel} 后 +1）`
+            );
           }
         },
         onTapText: () => {
@@ -1107,20 +1253,30 @@ class LobbyScreen {
       {
         type: 'coin',
         text: `${this.save.coins}`,
-        plus: true,
+        plus: showPlusShop,
         onTap: () => {
+          if (!uiFlags.showShopTab) return;
           soundFX.playClick();
           this.showStaminaCountdown = false;
+          if (!this.hasShopUnlocked) {
+            this.showToast('通关第 5 关解锁珍宝商店后可兑换金币');
+            return;
+          }
           this.activeTab = 'SHOP';
         },
       },
       {
         type: 'gem',
         text: `${this.save.gems}`,
-        plus: true,
+        plus: showPlusShop,
         onTap: () => {
+          if (!uiFlags.showShopTab) return;
           soundFX.playClick();
           this.showStaminaCountdown = false;
+          if (!this.hasShopUnlocked) {
+            this.showToast('通关第 5 关解锁珍宝商店后可使用钻石');
+            return;
+          }
           if (ADS_ENABLED) this.openAdShopItem(DAILY_SHOP_ITEMS[0]);
           else this.activeTab = 'SHOP';
         },
@@ -1130,6 +1286,7 @@ class LobbyScreen {
         text: `${this.save.tickets}`,
         plus: false,
         onTap: () => {
+          if (!uiFlags.showIdleTab) return;
           soundFX.playClick();
           this.showStaminaCountdown = false;
           this.activeTab = 'IDLE';
@@ -1148,29 +1305,26 @@ class LobbyScreen {
       ctx.fill();
       ctx.stroke();
 
-      drawResourceIcon(ctx, p.type, px + 15, pillY + 14, 18);
-      if (p.plus) drawPlusBadge(ctx, px + 21, pillY + 21, 5.2);
+      drawResourceIcon(ctx, p.type, px + 14, pillY + 14, 18);
+      if (p.plus) drawPlusBadge(ctx, px + 20, pillY + 21, 5);
 
-      drawOutlinedText(ctx, p.text, px + 30, pillY + 14.5, {
-        font: `800 11px ${FONT_NUM}`,
+      drawOutlinedText(ctx, p.text, px + 27, pillY + 14.5, {
+        font: `800 10.5px ${FONT_NUM}`,
         fill: '#ffffff',
         stroke: '#0f172a',
         lineWidth: 2.2,
         align: 'left',
-        maxWidth: pillW - 34,
+        maxWidth: pillW - 31,
       });
 
       if (p.isStamina) {
-        // Left icon hitbox: original stamina add / Shop logic
-        hits.add(px, pillY, 27, pillH, p.onTapIcon);
-        // Right text hitbox: toggles countdown popover directly under stamina pill
-        hits.add(px + 27, pillY, Math.max(18, pillW - 27), pillH, p.onTapText);
+        hits.add(px, pillY, 26, pillH, p.onTapIcon);
+        hits.add(px + 26, pillY, Math.max(18, pillW - 26), pillH, p.onTapText);
       } else {
         hits.add(px, pillY, pillW, pillH, p.onTap);
       }
     });
 
-    // Countdown Popover directly underneath stamina pill when right text tapped
     if (this.showStaminaCountdown && !this.hasBlockingModal()) {
       const popText = staminaRegenStatus.isFullOrOver
         ? '体力已满 · 暂停回复'
@@ -1218,406 +1372,6 @@ class LobbyScreen {
         this.showStaminaCountdown = false;
       });
     }
-  }
-
-  _renderBattleTab(ctx, W, topY, H, hits) {
-    const mapCfg = this.mapCfg;
-    const currentStage = this.currentStage;
-    const mapStages = this.mapStages;
-    const mapProgressPct = this.mapProgressPct;
-    const claimedList = (this.save.claimedMapMilestones || {})[mapCfg.id] || [];
-
-    // Left Floating Dock
-    const dockY = topY + 8;
-    const leftItemsH = this.leftRailOpen ? 106 : 0;
-    const leftDockH = 30 + leftItemsH;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
-    ctx.strokeStyle = 'rgba(71, 85, 105, 0.65)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(10, dockY, 54, leftDockH, 12);
-    ctx.fill();
-    ctx.stroke();
-
-    if (this.leftRailOpen) {
-      drawVectorIcon(ctx, 'settings', 37, dockY + 22, 22, '#e2e8f0', 2);
-      ctx.font = `700 10px ${FONT_STACK}`;
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.fillText('设置', 37, dockY + 42);
-      hits.add(10, dockY + 4, 54, 46, () => {
-        soundFX.playClick();
-        this.modal = 'SETTINGS';
-        this.refreshCloudMeta();
-      });
-
-      drawVectorIcon(ctx, 'book', 37, dockY + 70, 22, '#fcd34d', 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('图鉴', 37, dockY + 90);
-      hits.add(10, dockY + 52, 54, 46, () => {
-        soundFX.playClick();
-        this.modal = 'CODEX';
-      });
-    }
-    const lToggleY = dockY + leftDockH - 25;
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
-    ctx.strokeStyle = 'rgba(100, 116, 139, 0.65)';
-    ctx.beginPath();
-    ctx.roundRect(16, lToggleY, 42, 19, 5);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, this.leftRailOpen ? 'chevronUp' : 'chevronDown', 37, lToggleY + 9.5, 14, '#a3e635', 2.5);
-    hits.add(12, lToggleY - 4, 50, 26, () => {
-      soundFX.playClick();
-      this.leftRailOpen = !this.leftRailOpen;
-    });
-
-    // Right Floating Dock (Check-in + optional Watch Ad for Gems; Idle is now Homeland bottom tab)
-    const rightItemsH = this.rightRailOpen ? (ADS_ENABLED ? 106 : 56) : 0;
-    const rightDockH = 30 + rightItemsH;
-    const rDockX = W - 64;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
-    ctx.strokeStyle = 'rgba(71, 85, 105, 0.65)';
-    ctx.beginPath();
-    ctx.roundRect(rDockX, dockY, 54, rightDockH, 12);
-    ctx.fill();
-    ctx.stroke();
-
-    if (this.rightRailOpen) {
-      drawVectorIcon(ctx, 'calendar', rDockX + 27, dockY + 22, 22, '#fda4af', 2);
-      if (this.canCheckIn) {
-        ctx.fillStyle = '#ef4444';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(rDockX + 41, dockY + 12, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.font = `700 10px ${FONT_STACK}`;
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.fillText('签到', rDockX + 27, dockY + 42);
-      hits.add(rDockX, dockY + 4, 54, 46, () => {
-        soundFX.playClick();
-        this.modal = 'CHECKIN';
-      });
-
-      if (ADS_ENABLED) {
-        drawVectorIcon(ctx, 'playCircle', rDockX + 27, dockY + 70, 22, '#6ee7b7', 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText('领钻石', rDockX + 27, dockY + 90);
-        hits.add(rDockX, dockY + 52, 54, 46, () => {
-          soundFX.playClick();
-          this.openAdShopItem(DAILY_SHOP_ITEMS[0]);
-        });
-      }
-    }
-    const rToggleY = dockY + rightDockH - 25;
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
-    ctx.strokeStyle = 'rgba(100, 116, 139, 0.65)';
-    ctx.beginPath();
-    ctx.roundRect(rDockX + 6, rToggleY, 42, 19, 5);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, this.rightRailOpen ? 'chevronUp' : 'chevronDown', rDockX + 27, rToggleY + 9.5, 14, '#a3e635', 2.5);
-    hits.add(rDockX + 2, rToggleY - 4, 50, 26, () => {
-      soundFX.playClick();
-      this.rightRailOpen = !this.rightRailOpen;
-    });
-
-    // Map Banner + Crown Notch + Lime Stage Pill
-    ctx.fillStyle = '#fbbf24';
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(W / 2 - 16, topY + 2, 32, 16, [6, 6, 0, 0]);
-    ctx.fill();
-    ctx.stroke();
-    ctx.save();
-    ctx.translate(W / 2, topY + 9);
-    ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(-4, -4, 8, 8);
-    ctx.restore();
-
-    const bannerW = 166;
-    const bannerH = 40;
-    const bannerX = (W - bannerW) / 2;
-    const bannerY = topY + 14;
-    ctx.fillStyle = '#1e293b';
-    ctx.beginPath();
-    ctx.roundRect(bannerX, bannerY + 4, bannerW, bannerH, 16);
-    ctx.fill();
-    ctx.fillStyle = '#344966';
-    ctx.strokeStyle = '#eab308';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 16);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = `800 18px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(mapCfg.name, W / 2, bannerY + 20);
-
-    // Lime Chapter Info Pill
-    const chipW = 112;
-    const chipH = 22;
-    const chipX = (W - chipW) / 2;
-    const chipY = bannerY + bannerH - 5;
-    ctx.fillStyle = '#84cc16';
-    ctx.strokeStyle = '#365314';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(chipX, chipY, chipW, chipH, 8);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = '#020617';
-    ctx.textAlign = 'center';
-    ctx.fillText(`第 ${currentStage.globalStage}/30 关`, W / 2 - 8, chipY + 11.5);
-    drawVectorIcon(ctx, 'info', chipX + chipW - 14, chipY + 11, 13, '#020617', 2.2);
-    hits.add(chipX, chipY, chipW, chipH, () => {
-      soundFX.playClick();
-      this.modal = 'CHAPTER_INFO';
-    });
-
-    // 5 Stage Selector Pills
-    const stageBarY = chipY + chipH + 10;
-    const stageBarW = 224;
-    const stageBarX = (W - stageBarW) / 2;
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(stageBarX, stageBarY, stageBarW, 34, 12);
-    ctx.fill();
-    ctx.stroke();
-
-    const sBtnW = (stageBarW - 8 - 24) / 5;
-    mapStages.forEach((st, idx) => {
-      const unlocked = st.globalStage <= this.save.maxUnlockedStage;
-      const cleared = this.save.clearedStages.includes(st.globalStage);
-      const selected = this.save.selectedStage === st.globalStage;
-      const sx = stageBarX + 4 + idx * (sBtnW + 6);
-      const sy = stageBarY + 4;
-      ctx.fillStyle = selected
-        ? '#fbbf24'
-        : cleared
-          ? 'rgba(5, 150, 105, 0.85)'
-          : unlocked
-            ? '#1e293b'
-            : 'rgba(15, 23, 42, 0.7)';
-      ctx.beginPath();
-      ctx.roundRect(sx, sy, sBtnW, 26, 8);
-      ctx.fill();
-
-      const labelColor = selected ? '#020617' : cleared ? '#ffffff' : unlocked ? '#e2e8f0' : '#64748b';
-      ctx.font = `800 12px ${FONT_NUM}`;
-      ctx.fillStyle = labelColor;
-      ctx.textAlign = 'center';
-      if (!unlocked || st.isMajorBoss) {
-        if (!unlocked) drawVectorIcon(ctx, 'lock', sx + sBtnW / 2 - 7, sy + 13, 12, labelColor, 2.2);
-        else drawVectorIcon(ctx, 'crown', sx + sBtnW / 2 - 7, sy + 13, 13, '#f43f5e', 2.2);
-        ctx.fillText(`${st.stageInMap}`, sx + sBtnW / 2 + 6, sy + 13.5);
-      } else {
-        ctx.fillText(`${st.stageInMap}`, sx + sBtnW / 2, sy + 13.5);
-      }
-      hits.add(sx, sy, sBtnW, 26, () => this.handleSelectStage(st.globalStage));
-    });
-
-    // Bottom Action Zone positions
-    const startBtnW = 232;
-    const startBtnH = currentStage.isMajorBoss ? 68 : 66;
-    const startBtnX = (W - startBtnW) / 2;
-    const startBtnY = topY + H - startBtnH - 14;
-    const switcherY = startBtnY - 56;
-
-    // Stone Pedestal + 4 Floating Equipped Heroes centered vertically between stage bar and switcher
-    const pedCenterY = Math.round((stageBarY + 44 + switcherY) / 2) + 22;
-    const pedW = 256;
-    const pedH = 32;
-    const pedX = (W - pedW) / 2;
-    const pedY = pedCenterY;
-
-    // Pedestal drop shadow
-    ctx.fillStyle = 'rgba(30, 58, 138, 0.45)';
-    ctx.beginPath();
-    ctx.roundRect(pedX, pedY + 6, pedW, pedH, 12);
-    ctx.fill();
-
-    // Stone Pedestal body
-    ctx.fillStyle = makeLinearGradient(ctx, pedX, pedY, pedX, pedY + pedH, [
-      [0, '#e0f2fe'],
-      [0.5, '#bae6fd'],
-      [1, '#38bdf8'],
-    ]);
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(pedX, pedY, pedW, pedH, 12);
-    ctx.fill();
-    ctx.stroke();
-
-    const equipped = this.save.equippedSlots.slice(0, 4);
-    const totalHeroesW = equipped.length * 62 - 8;
-    const hStartX = (W - totalHeroesW) / 2;
-    equipped.forEach((heroId, idx) => {
-      const floatY = Math.sin(this.animTime * 2.5 + idx * 0.65) * 4;
-      const hx = hStartX + idx * 62 + 27;
-      const hy = pedY - 14 + floatY;
-      ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-      ctx.beginPath();
-      ctx.ellipse(hx, pedY + 3, 20, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      drawHeroIcon(ctx, heroId, hx, hy, 54);
-      hits.add(hx - 27, hy - 27, 54, 54, () => {
-        soundFX.playClick();
-        this.selectedHeroInspect = heroId;
-      });
-    });
-
-    // Map Switcher (< / Progress Bar + 3 Milestone Chests / >)
-    draw3DButton(ctx, 16, switcherY + 4, 40, 40, {
-      radius: 12,
-      topColor: '#fbbf24',
-      bottomColor: '#f59e0b',
-      borderColor: '#451a03',
-      borderWidth: 2.5,
-      lipColor: '#451a03',
-      lipDepth: 3,
-    });
-    drawVectorIcon(ctx, 'chevronLeft', 36, switcherY + 24, 22, '#451a03', 3);
-    hits.add(16, switcherY + 4, 40, 40, () => this.handleSwitchMap(-1));
-
-    draw3DButton(ctx, W - 56, switcherY + 4, 40, 40, {
-      radius: 12,
-      topColor: '#fbbf24',
-      bottomColor: '#f59e0b',
-      borderColor: '#451a03',
-      borderWidth: 2.5,
-      lipColor: '#451a03',
-      lipDepth: 3,
-    });
-    drawVectorIcon(ctx, 'chevronRight', W - 36, switcherY + 24, 22, '#451a03', 3);
-    hits.add(W - 56, switcherY + 4, 40, 40, () => this.handleSwitchMap(1));
-
-    const trackX = 76;
-    const trackW = W - 152;
-    const trackY = switcherY + 18;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(trackX, trackY, trackW, 14, 7);
-    ctx.fill();
-    ctx.stroke();
-
-    if (mapProgressPct > 0) {
-      ctx.fillStyle = makeLinearGradient(ctx, trackX, trackY, trackX + trackW, trackY, [
-        [0, '#fbbf24'],
-        [1, '#fde047'],
-      ]);
-      ctx.beginPath();
-      ctx.roundRect(trackX + 2, trackY + 2, ((trackW - 4) * mapProgressPct) / 100, 10, 5);
-      ctx.fill();
-    }
-
-    const milestones = [
-      { pct: 40, tier: 'wood' },
-      { pct: 60, tier: 'gold' },
-      { pct: 100, tier: 'diamond' },
-    ];
-    milestones.forEach((m) => {
-      const mx = trackX + (trackW * m.pct) / 100;
-      const my = trackY + 1;
-      const unlocked = mapProgressPct >= m.pct;
-      const claimed = claimedList.includes(m.pct);
-      const pulseScale = unlocked && !claimed ? 1 + Math.sin(this.animTime * 5) * 0.08 : 1;
-
-      ctx.save();
-      ctx.translate(mx, my);
-      ctx.scale(pulseScale, pulseScale);
-      drawChestGraphic(ctx, m.tier, 0, 0, 32);
-      ctx.restore();
-
-      if (claimed) {
-        ctx.fillStyle = '#10b981';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(mx + 12, my - 10, 6.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        drawVectorIcon(ctx, 'check', mx + 12, my - 10, 10, '#020617', 2.8);
-      }
-
-      drawOutlinedText(ctx, claimed ? '已领' : `${m.pct}%`, mx, my + 21, {
-        font: `800 11px ${FONT_NUM}`,
-        fill: claimed ? '#6ee7b7' : unlocked ? '#fcd34d' : '#ffffff',
-        stroke: '#0f172a',
-        lineWidth: 2.5,
-      });
-
-      hits.add(mx - 20, my - 20, 40, 48, () => this.handleClaimMilestone(m.pct));
-    });
-
-    // Main Start / Boss Battle Button
-    const isBossStage = currentStage.isMajorBoss;
-    if (isBossStage) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
-      ctx.beginPath();
-      ctx.roundRect(startBtnX - 5, startBtnY - 3, startBtnW + 10, startBtnH + 10, 20);
-      ctx.fill();
-      ctx.restore();
-    }
-    const py = draw3DButton(ctx, startBtnX, startBtnY, startBtnW, startBtnH, {
-      radius: 16,
-      topColor: isBossStage ? '#fb923c' : '#fcd34d',
-      midColor: isBossStage ? '#dc2626' : '#fbbf24',
-      bottomColor: isBossStage ? '#9f1239' : '#f59e0b',
-      borderColor: isBossStage ? '#4c0519' : '#451a03',
-      borderWidth: 3,
-      lipColor: isBossStage ? '#4c0519' : '#451a03',
-      lipDepth: 5,
-      gloss: isBossStage,
-    });
-
-    if (isBossStage) {
-      drawVectorIcon(ctx, 'skull', W / 2 - 64, py + 23, 18, '#fde68a', 2);
-      drawVectorIcon(ctx, 'swords', W / 2 + 64, py + 23, 17, '#fde68a', 2);
-    }
-    drawOutlinedText(ctx, isBossStage ? '挑战Boss关' : '开始游戏', W / 2, py + 24, {
-      font: `800 20px ${FONT_STACK}`,
-      fill: '#ffffff',
-      stroke: '#0b0d14',
-      lineWidth: 4,
-    });
-
-    // Bottom pill: 第X关 · meat x3
-    ctx.fillStyle = isBossStage ? 'rgba(0, 0, 0, 0.32)' : 'rgba(69, 26, 3, 0.65)';
-    ctx.strokeStyle = isBossStage ? 'rgba(252, 211, 77, 0.35)' : 'rgba(253, 230, 138, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(W / 2 - 54, py + 41, 108, 20, 10);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = `800 11px ${FONT_STACK}`;
-    ctx.fillStyle = isBossStage ? '#fde68a' : '#fef3c7';
-    ctx.textAlign = 'center';
-    ctx.fillText(`第${currentStage.globalStage}关 ·`, W / 2 - 14, py + 51.5);
-    drawResourceIcon(ctx, 'meat', W / 2 + 22, py + 51, 14);
-    ctx.font = `800 11px ${FONT_NUM}`;
-    ctx.fillText('x3', W / 2 + 37, py + 51.5);
-
-    hits.add(startBtnX, startBtnY, startBtnW, startBtnH + 5, () => this.handleLaunchGame('normal'));
   }
 
   _renderUpgradeTab(ctx, W, topY, H, hits) {
@@ -1723,6 +1477,7 @@ class LobbyScreen {
     const slotH = 114;
     const slotY = panelY + 55;
 
+    let bulletTutorialAnchor = null;
     for (let slotIdx = 0; slotIdx < 4; slotIdx++) {
       const sx = panelX + 8 + slotIdx * (slotW + slotGap);
       const heroId = this.save.equippedSlots[slotIdx];
@@ -1742,7 +1497,21 @@ class LobbyScreen {
         ctx.textAlign = 'center';
         ctx.fillText('空位', sx + slotW / 2, slotY + slotH / 2);
       } else {
+        const highlightBullet =
+          this.save.tutorialStep === 'FORCE_UPGRADE' &&
+          !this.save.tutorialUpgradedInForce &&
+          heroId === 'bullet';
         this._drawWeaponCard(ctx, sx, slotY, slotW, slotH, heroId, true, slotIdx === 0);
+        if (highlightBullet) {
+          ctx.save();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(sx - 2, slotY - 2, slotW + 4, slotH + 4, 13);
+          ctx.stroke();
+          ctx.restore();
+          bulletTutorialAnchor = { cx: sx + slotW / 2, tipY: slotY - 2 };
+        }
         hits.add(sx, slotY, slotW, slotH, () => {
           soundFX.playClick();
           this.selectedHeroInspect = heroId;
@@ -1752,6 +1521,17 @@ class LobbyScreen {
       ctx.fillStyle = '#3c2d6e';
       ctx.textAlign = 'center';
       ctx.fillText(`${slotIdx + 1}`, sx + slotW / 2, slotY + slotH + 14);
+    }
+
+    if (bulletTutorialAnchor && !this.selectedHeroInspect) {
+      drawTutorialGuideArrow(
+        ctx,
+        bulletTutorialAnchor.cx,
+        bulletTutorialAnchor.tipY,
+        '点此升级子弹',
+        this.animTime,
+        { maxW: W }
+      );
     }
 
     // Lower Scrollable 4-Column Arsenal Grid
@@ -1985,6 +1765,56 @@ class LobbyScreen {
       if (b > t) hits.add(hx, t, hw, b - t, fn);
     };
 
+    // Post-unlock Shop Usage Guide banner
+    if (this.showShopGuideHint) {
+      const cardX = 12;
+      const cardW = W - 24;
+      const cardH = 66;
+      ctx.save();
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+      ctx.strokeStyle = '#fcd34d';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(cardX, y, cardW, cardH, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      drawVectorIcon(ctx, 'sparkles', cardX + 20, y + 19, 14, '#fde047', 2);
+      ctx.font = `800 12px ${FONT_STACK}`;
+      ctx.fillStyle = '#fde68a';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('珍宝商铺初次开张！', cardX + 32, y + 19);
+
+      ctx.font = `600 10.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText('点击下方「普通宝箱」可用钻石抽取武器碎片与金币', cardX + 14, y + 38, cardW - 90);
+      ctx.fillText('或前往每日特惠兑换补给。', cardX + 14, y + 53, cardW - 90);
+
+      const okX = cardX + cardW - 68;
+      const okY = y + 20;
+      draw3DButton(ctx, okX, okY, 56, 26, {
+        radius: 10,
+        topColor: '#fde047',
+        bottomColor: '#f59e0b',
+        borderColor: '#451a03',
+        borderWidth: 1.5,
+        lipColor: '#78350f',
+        lipDepth: 2,
+      });
+      ctx.font = `800 11px ${FONT_STACK}`;
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.fillText('知道了', okX + 28, okY + 13);
+      ctx.restore();
+
+      hitIfVisible(okX, okY, 56, 26, () => {
+        soundFX.playClick();
+        this.showShopGuideHint = false;
+      });
+      y += cardH + 10;
+    }
+
     // 宝箱商店 Section
     addSectionHeader('宝箱商店');
 
@@ -2118,6 +1948,30 @@ class LobbyScreen {
         font: `800 16px ${FONT_STACK}`,
         lineWidth: 3.5,
       });
+
+      if (this.showShopGuideHint && c.variant === 'normal') {
+        const pulse = 0.75 + Math.sin(this.animTime * 6) * 0.25;
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${pulse})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(cx - 2, y - 2, chestCardW + 4, chestCardH + 4, 15);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(cx + chestCardW - 56, y + 4, 52, 17, 8.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = `800 9px ${FONT_STACK}`;
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('推荐尝试', cx + chestCardW - 30, y + 12.5);
+        ctx.restore();
+      }
 
       // Speech tag
       ctx.fillStyle = c.tagBg;
@@ -2449,217 +2303,51 @@ class LobbyScreen {
     hits.addScroll(0, viewY, W, viewH, this.shopScroll, totalContentH - viewH);
   }
 
-  _renderDungeonTab(ctx, W, topY, H, hits) {
-    const px = 12;
-    const py = topY + 8;
-    const pw = W - 24;
-    const ph = H - 16;
+  _renderUpgradeReturnBar(ctx, W, H, navH, safeBottom, hits) {
+    const barY = H - navH;
+    ctx.fillStyle = '#161923';
+    ctx.fillRect(0, barY, W, navH);
+    ctx.fillStyle = '#0b0d14';
+    ctx.fillRect(0, barY, W, 2);
 
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-    ctx.strokeStyle = 'rgba(251, 113, 133, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(px, py, pw, ph, 18);
-    ctx.fill();
-    ctx.stroke();
+    const isReadyRematch =
+      this.save.tutorialStep === 'FORCE_UPGRADE' && Boolean(this.save.tutorialUpgradedInForce);
+    const btnX = 10;
+    const btnY = barY + 8;
+    const btnW = W - 20;
+    const btnH = 38;
 
-    // Header
-    ctx.fillStyle = 'rgba(244, 63, 94, 0.2)';
-    ctx.strokeStyle = 'rgba(251, 113, 133, 0.4)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(px + 16, py + 16, 28, 28, 8);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, 'swords', px + 30, py + 30, 16, '#fda4af', 2);
+    const py = draw3DButton(ctx, btnX, btnY, btnW, btnH, {
+      radius: 12,
+      topColor: isReadyRematch ? '#fde047' : '#334155',
+      midColor: isReadyRematch ? '#fbbf24' : null,
+      bottomColor: isReadyRematch ? '#f59e0b' : '#1e293b',
+      borderColor: isReadyRematch ? '#451a03' : '#475569',
+      borderWidth: 2,
+      lipColor: isReadyRematch ? '#451a03' : '#0b0d14',
+      lipDepth: 3,
+      gloss: isReadyRematch,
+    });
 
-    ctx.font = `800 16px ${FONT_STACK}`;
-    ctx.fillStyle = '#fda4af';
-    ctx.textAlign = 'left';
-    ctx.fillText('首领悬赏试炼', px + 52, py + 30.5);
-
-    ctx.fillStyle = '#1e293b';
-    ctx.strokeStyle = '#334155';
-    ctx.beginPath();
-    ctx.roundRect(px + pw - 74, py + 17, 58, 26, 13);
-    ctx.fill();
-    ctx.stroke();
-    drawResourceIcon(ctx, 'ticket', px + pw - 57, py + 30, 15);
-    ctx.font = `800 12px ${FONT_NUM}`;
-    ctx.fillStyle = '#fcd34d';
-    ctx.textAlign = 'center';
-    ctx.fillText(`${this.save.tickets}`, px + pw - 34, py + 30.5);
-
-    ctx.fillStyle = 'rgba(51, 65, 85, 0.8)';
-    ctx.fillRect(px + 16, py + 54, pw - 32, 1);
-
-    // Info Card
-    const cardY = py + 70;
-    ctx.fillStyle = makeLinearGradient(ctx, px + 16, cardY, px + 16, cardY + 176, [
-      [0, 'rgba(30, 41, 59, 0.95)'],
-      [1, 'rgba(15, 23, 42, 0.92)'],
-    ]);
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.9)';
-    ctx.beginPath();
-    ctx.roundRect(px + 16, cardY, pw - 32, 176, 16);
-    ctx.fill();
-    ctx.stroke();
-
-    const st = this.currentStage;
+    const label = isReadyRematch ? '强化完成 · 返回家园去出击 →' : '返回家园';
+    drawVectorIcon(
+      ctx,
+      'arrowLeft',
+      W / 2 - (isReadyRematch ? 104 : 38),
+      py + btnH / 2,
+      16,
+      isReadyRematch ? '#0f172a' : '#fde68a',
+      2.5
+    );
     ctx.font = `800 14px ${FONT_STACK}`;
-    ctx.fillStyle = '#fcd34d';
-    ctx.textAlign = 'left';
-    ctx.fillText(`第 ${st.globalStage} 关试炼 · ${st.bossName}`, px + 30, cardY + 26, pw - 135);
-
-    ctx.fillStyle = 'rgba(244, 63, 94, 0.2)';
-    ctx.strokeStyle = 'rgba(251, 113, 133, 0.4)';
-    ctx.beginPath();
-    ctx.roundRect(px + pw - 96, cardY + 15, 64, 20, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `700 10px ${FONT_STACK}`;
-    ctx.fillStyle = '#fda4af';
+    ctx.fillStyle = isReadyRematch ? '#0f172a' : '#fde68a';
     ctx.textAlign = 'center';
-    ctx.fillText('高收益模式', px + pw - 64, cardY + 25.5);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, W / 2 + 10, py + btnH / 2 + 0.5);
 
-    ctx.font = `500 12px ${FONT_STACK}`;
-    ctx.fillStyle = '#cbd5e1';
-    ctx.textAlign = 'left';
-    ctx.fillText('挑战模式将以更快节奏刷新黄金宝箱与精英敌潮，', px + 30, cardY + 58);
-    ctx.fillText('击破关底首领可获得丰厚额外赏金。', px + 30, cardY + 78);
-
-    const bGap = 8;
-    const bw = (pw - 60 - bGap * 2) / 3;
-    const by = cardY + 106;
-    [
-      { icon: 'coin', label: '1.6x', c: '#fcd34d', b: 'rgba(245, 158, 11, 0.3)', isChest: false },
-      { icon: 'gem', label: '1.4x', c: '#6ee7b7', b: 'rgba(16, 185, 129, 0.3)', isChest: false },
-      { icon: 'gold', label: '高频宝箱', c: '#67e8f9', b: 'rgba(6, 182, 212, 0.3)', isChest: true },
-    ].forEach((b, idx) => {
-      const bx = px + 30 + idx * (bw + bGap);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-      ctx.strokeStyle = b.b;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, 46, 12);
-      ctx.fill();
-      ctx.stroke();
-      if (b.isChest) drawChestGraphic(ctx, 'gold', bx + bw / 2 - 22, by + 23, 20);
-      else drawResourceIcon(ctx, b.icon, bx + bw / 2 - 16, by + 23, 17);
-      ctx.font = `800 12px ${FONT_NUM}`;
-      ctx.fillStyle = b.c;
-      ctx.textAlign = 'left';
-      ctx.fillText(b.label, bx + bw / 2 - (b.isChest ? 8 : 2), by + 23.5);
-    });
-
-    // Launch Trial Button
-    const btnX = px + 16;
-    const btnW = pw - 32;
-    const btnH = 52;
-    const btnY = py + ph - btnH - 18;
-    const pY = draw3DButton(ctx, btnX, btnY, btnW, btnH, {
-      radius: 16,
-      topColor: '#f43f5e',
-      bottomColor: '#be123c',
-      borderColor: '#4c0519',
-      borderWidth: 3,
-      lipColor: '#4c0519',
-      lipDepth: 4,
-    });
-    drawVectorIcon(ctx, 'zap', W / 2 - 64, pY + 26, 20, '#ffffff', 2.2);
-    ctx.font = `800 18px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.fillText('开启试炼', W / 2 - 6, pY + 26.5);
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-    ctx.beginPath();
-    ctx.roundRect(W / 2 + 42, pY + 14, 48, 24, 8);
-    ctx.fill();
-    drawResourceIcon(ctx, 'ticket', W / 2 + 54, pY + 26, 14);
-    ctx.font = `800 12px ${FONT_NUM}`;
-    ctx.fillStyle = '#fde68a';
-    ctx.fillText('×1', W / 2 + 74, pY + 26.5);
-
-    hits.add(btnX, btnY, btnW, btnH, () => this.handleLaunchGame('dungeon'));
-  }
-
-  _renderBottomNav(ctx, W, H, navH, safeBottom, hits) {
-    const navY = H - navH;
-
-    // Translucent dark navy bar matching screenshot over background pebbles
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
-    ctx.fillRect(0, navY, W, navH);
-
-    // Subtle slate top divider line
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.42)';
-    ctx.fillRect(0, navY, W, 1.5);
-
-    const tabs = [
-      { id: 'SHOP', label: '商店', icon: 'shop', color: '#fb7185' },
-      { id: 'UPGRADE', label: '上阵', icon: 'shield', color: '#fbbf24' },
-      { id: 'BATTLE', label: '战斗', icon: 'swords', color: '#67e8f9' },
-      { id: 'IDLE', label: '家园', icon: 'home', color: '#34d399' },
-    ];
-    const padX = 6;
-    const tabW = (W - padX * 2) / 4;
-
-    tabs.forEach((t, idx) => {
-      const active = this.activeTab === t.id;
-      const colX = padX + idx * tabW;
-      const cx = colX + tabW / 2;
-
-      if (active) {
-        const cardX = colX + 2;
-        const cardW = tabW - 4;
-        const cardY = navY - 8;
-        const cardH = 67;
-        const radius = 16;
-
-        ctx.save();
-        // Translucent deep teal-cyan gradient fill
-        ctx.fillStyle = makeLinearGradient(ctx, cardX, cardY, cardX, cardY + cardH, [
-          [0, 'rgba(14, 116, 144, 0.74)'],
-          [1, 'rgba(11, 79, 108, 0.84)'],
-        ]);
-        ctx.beginPath();
-        ctx.roundRect(cardX, cardY, cardW, cardH, radius);
-        ctx.fill();
-
-        // Outer dark hairline for crisp separation
-        ctx.strokeStyle = 'rgba(11, 13, 20, 0.9)';
-        ctx.lineWidth = 3.8;
-        ctx.beginPath();
-        ctx.roundRect(cardX, cardY, cardW, cardH, radius);
-        ctx.stroke();
-
-        // Crisp pure white border matching screenshot
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.roundRect(cardX, cardY, cardW, cardH, radius);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      const iconY = active ? navY + 14 : navY + 21;
-      const labelY = active ? navY + 43 : navY + 48;
-      const iconSize = active ? 26 : 25;
-
-      drawVectorIcon(ctx, t.icon, cx, iconY, iconSize, active ? '#67e8f9' : t.color, 2.3);
-
-      ctx.save();
-      ctx.font = `800 13px ${FONT_STACK}`;
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(t.label, cx, labelY);
-      ctx.restore();
-
-      hits.add(colX, navY - 8, tabW, navH + 8, () => {
-        soundFX.playClick();
-        this.showStaminaCountdown = false;
-        this.activeTab = t.id;
-      });
+    hits.add(btnX, btnY, btnW, btnH + 4, () => {
+      soundFX.playClick();
+      this.activeTab = 'IDLE';
     });
   }
 }

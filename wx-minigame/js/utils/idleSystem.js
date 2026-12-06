@@ -120,72 +120,46 @@ function calculateIdleTeamStats(save) {
   const maxAttainableRarity = getMaxAttainableNpcRarity(maxUnlockedStage);
   const maxAttainableQualityWeight = NPC_RARITY_WEIGHTS[maxAttainableRarity] || 1;
 
-  const unlockedSet = new Set(save.unlockedNpcs || []);
-  const assigned = [];
-  (save.idleAssignedNpcs || []).forEach((id) => {
-    if (unlockedSet.has(id) && NPCS[id] && !assigned.includes(id) && assigned.length < MAX_IDLE_SLOTS) {
-      assigned.push(id);
-    }
-  });
-  const assignedSet = new Set(assigned);
+  const activeNpcs = Array.from(new Set(save.unlockedNpcs || [])).filter((id) => Boolean(NPCS[id]));
 
-  const openSlotCount = Math.max(0, MAX_IDLE_SLOTS - assigned.length);
-  const idlePool = Array.from(unlockedSet)
-    .filter((id) => NPCS[id] && !assignedSet.has(id))
-    .sort((a, b) => {
-      const wa = NPC_RARITY_WEIGHTS[NPCS[a].rarity] || 1;
-      const wb = NPC_RARITY_WEIGHTS[NPCS[b].rarity] || 1;
-      if (wb !== wa) return wb - wa;
-      const la = (save.npcLevels && save.npcLevels[a]) || 1;
-      const lb = (save.npcLevels && save.npcLevels[b]) || 1;
-      if (lb !== la) return lb - la;
-      return NPCS[b].unlockStage - NPCS[a].unlockStage;
-    });
-  const halfDutyNpcs = idlePool.slice(0, openSlotCount);
-
+  // Optimal attainable quality weight sum at the player's current stage progress
   const attainableWeights = NPC_ORDER.filter((id) => NPCS[id] && NPCS[id].unlockStage <= maxUnlockedStage)
-    .map((id) => NPC_RARITY_WEIGHTS[NPCS[id].rarity] || 1)
-    .sort((a, b) => b - a)
-    .slice(0, MAX_IDLE_SLOTS);
-  let optimalQualitySum = attainableWeights.reduce((acc, w) => acc + w, 0);
-  for (let i = attainableWeights.length; i < MAX_IDLE_SLOTS; i++) {
-    optimalQualitySum += NPC_RARITY_WEIGHTS.common || 1;
-  }
-  const safeOptimalQualitySum = Math.max(MAX_IDLE_SLOTS, optimalQualitySum);
+    .map((id) => NPC_RARITY_WEIGHTS[NPCS[id].rarity] || 1);
+  const optimalQualitySum = Math.max(
+    2,
+    attainableWeights.reduce((acc, w) => acc + w, 0)
+  );
 
-  const maxLevelFactor = 0.55 + 0.05 * NPC_MAX_LEVEL;
+  const maxLevelFactor = 0.72 + 0.028 * NPC_MAX_LEVEL; // 1.0 at Lv.10
   const slotScores = [];
   let sumWeightedScore = 0;
 
-  for (let i = 0; i < MAX_IDLE_SLOTS; i++) {
-    const isFullDuty = i < assigned.length;
-    const npcId = isFullDuty ? assigned[i] : halfDutyNpcs[i - assigned.length];
-    if (!npcId) {
-      slotScores.push(0);
-      continue;
-    }
+  for (let i = 0; i < activeNpcs.length; i++) {
+    const npcId = activeNpcs[i];
     const cfg = NPCS[npcId];
     const lv = Math.max(1, Math.min(NPC_MAX_LEVEL, (save.npcLevels && save.npcLevels[npcId]) || 1));
     const qualityWeight = NPC_RARITY_WEIGHTS[cfg.rarity] || 1;
-    const levelRatio = Math.min(1, (0.55 + 0.05 * lv) / maxLevelFactor);
-    const dutyFactor = isFullDuty ? 1 : 0.5;
+    const levelRatio = Math.min(1, (0.72 + 0.028 * lv) / maxLevelFactor);
     const slotVisualScore = Math.max(
       0,
-      Math.min(1, (qualityWeight / maxAttainableQualityWeight) * levelRatio * dutyFactor)
+      Math.min(1, (qualityWeight / maxAttainableQualityWeight) * levelRatio)
     );
     slotScores.push(slotVisualScore);
-    sumWeightedScore += qualityWeight * levelRatio * dutyFactor;
+    sumWeightedScore += qualityWeight * levelRatio;
   }
 
-  const efficiency = Math.max(0, Math.min(1, sumWeightedScore / safeOptimalQualitySum));
+  const efficiency =
+    activeNpcs.length === 0
+      ? 0
+      : Math.max(0.18, Math.min(1, sumWeightedScore / optimalQualitySum));
   const dailyPowerSharePct = Number(
     (efficiency * chapter1Coeff * MAX_IDLE_FREE_CAP_RATIO * 100).toFixed(1)
   );
 
   return {
-    assignedCount: assigned.length,
-    halfDutyCount: halfDutyNpcs.length,
-    maxSlots: MAX_IDLE_SLOTS,
+    assignedCount: activeNpcs.length,
+    halfDutyCount: 0,
+    maxSlots: NPC_ORDER.length,
     efficiency,
     maxAttainableRarity,
     maxAttainableQualityWeight,

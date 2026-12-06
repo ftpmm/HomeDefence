@@ -12,6 +12,8 @@ import {
 
 interface ComicStoryModalProps {
   storyId: 'intro' | 'rescue';
+  initialPage?: number;
+  onPageChange?: (pageIdx: number) => void;
   onComplete: () => void;
 }
 
@@ -130,10 +132,15 @@ const ComicSpeechBubble: React.FC<{
 
 export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   storyId,
+  initialPage = 0,
+  onPageChange,
   onComplete,
 }) => {
   const story: ComicStoryConfig = COMIC_STORIES[storyId];
-  const [pageIdx, setPageIdx] = useState(0);
+  const clampPage = (idx: number | undefined) =>
+    Math.max(0, Math.min(story.pages.length - 1, Math.floor(idx || 0)));
+
+  const [pageIdx, setPageIdx] = useState(() => clampPage(initialPage));
   const [revealedPanels, setRevealedPanels] = useState(1);
   const [revealedBubbles, setRevealedBubbles] = useState(0);
   const [loadedPages, setLoadedPages] = useState<Record<string, boolean>>({});
@@ -141,6 +148,7 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   const [ctaBtnUrl, setCtaBtnUrl] = useState<string | null>(() =>
     getCachedComicCtaButtonUrl()
   );
+  const prevStoryIdRef = React.useRef(storyId);
 
   const currentPage = story.pages[pageIdx] || story.pages[0];
   const totalPanels = currentPage.panels.length;
@@ -150,12 +158,15 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
   const isImageLoaded = Boolean(loadedPages[currentPage.id]);
   const isImageFailed = Boolean(failedPages[currentPage.id]);
 
-  // Reset state if storyId switches
+  // Reset state only when storyId actually switches
   useEffect(() => {
-    setPageIdx(0);
-    setRevealedPanels(1);
-    setRevealedBubbles(0);
-  }, [storyId]);
+    if (prevStoryIdRef.current !== storyId) {
+      prevStoryIdRef.current = storyId;
+      setPageIdx(clampPage(initialPage));
+      setRevealedPanels(1);
+      setRevealedBubbles(0);
+    }
+  }, [storyId, initialPage]);
 
   // Ensure transparent irregular comic CTA button artwork is loaded
   useEffect(() => {
@@ -204,9 +215,11 @@ export const ComicStoryModal: React.FC<ComicStoryModalProps> = ({
     }
     if (!isLastPage) {
       soundFX.playClick();
-      setPageIdx((prev) => prev + 1);
+      const nextPage = pageIdx + 1;
+      setPageIdx(nextPage);
       setRevealedPanels(1);
       setRevealedBubbles(0);
+      onPageChange?.(nextPage);
       return;
     }
     soundFX.playChestUnlock();

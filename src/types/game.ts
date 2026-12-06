@@ -245,6 +245,16 @@ export interface IdleRewardBundle {
   tickets: number;
 }
 
+export type UnlockableFeatureId = 'checkin' | 'shop' | 'roster' | 'codex';
+
+export interface NpcSurpriseBonus {
+  type: 'coins' | 'gems' | 'stamina' | 'weaponShard';
+  amount: number;
+  label: string;
+  heroId?: HeroId;
+  createdAt: number;
+}
+
 export interface PlayerSaveData {
   stamina: number;
   maxStamina: number;
@@ -281,6 +291,12 @@ export interface PlayerSaveData {
   firstRechargeClaimed: Record<string, boolean>;
   tutorialStep: TutorialStep;
   tutorialUpgradedInForce?: boolean;
+  tutorialSubStep?: number;
+  tutorialComicPage?: number;
+  tutorialRewardClaimedSteps?: string[];
+  unlockedFeatures?: UnlockableFeatureId[];
+  pendingFeatureUnlocks?: UnlockableFeatureId[];
+  guidedFeature?: UnlockableFeatureId | null;
 }
 
 export interface HeroDamageStat {

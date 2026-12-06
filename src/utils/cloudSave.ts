@@ -1,5 +1,13 @@
-import { DEFAULT_SAVE, HEROES, MAX_DAILY_QUICK_IDLE, MAX_IDLE_SLOTS, NPC_MAX_LEVEL, NPCS } from '../data/gameData';
-import { HeroId, NpcId, PlayerSaveData } from '../types/game';
+import {
+  DEFAULT_SAVE,
+  FEATURE_UNLOCK_CONFIGS,
+  FEATURE_UNLOCK_ORDER,
+  HEROES,
+  MAX_DAILY_QUICK_IDLE,
+  NPC_MAX_LEVEL,
+  NPCS,
+} from '../data/gameData';
+import { HeroId, NpcId, PlayerSaveData, UnlockableFeatureId } from '../types/game';
 import { applyTimedStaminaRegen } from './staminaSystem';
 
 export interface CloudSavePayload {
@@ -43,6 +51,10 @@ function sanitizeHeroId(id: string): HeroId | null {
 
 function sanitizeNpcId(id: string): NpcId | null {
   return id in NPCS ? (id as NpcId) : null;
+}
+
+function sanitizeFeatureId(id: string): UnlockableFeatureId | null {
+  return id in FEATURE_UNLOCK_CONFIGS ? (id as UnlockableFeatureId) : null;
 }
 
 export function normalizeCloudSaveData(
@@ -125,19 +137,63 @@ export function normalizeCloudSaveData(
     }
   });
 
-  const idleAssignedNpcs = Array.from(
-    new Set<NpcId>(
-      Array.isArray(parsed.idleAssignedNpcs)
-        ? parsed.idleAssignedNpcs
-            .map((id) => sanitizeNpcId(String(id)))
-            .filter((id): id is NpcId => id !== null && unlockedNpcs.includes(id))
-        : []
-    )
-  ).slice(0, MAX_IDLE_SLOTS);
+  const idleAssignedNpcs = [...unlockedNpcs];
+
+  const clearedList = Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [];
+  const maxCleared = clearedList.length > 0 ? Math.max(...clearedList) : 0;
+  const unlockedFeatures: UnlockableFeatureId[] = Array.isArray(parsed.unlockedFeatures)
+    ? Array.from(
+        new Set(
+          parsed.unlockedFeatures
+            .map((id) => sanitizeFeatureId(String(id)))
+            .filter((id): id is UnlockableFeatureId => id !== null)
+        )
+      )
+    : FEATURE_UNLOCK_ORDER.filter((fid) => {
+        const cfg = FEATURE_UNLOCK_CONFIGS[fid];
+        return (
+          clearedList.includes(cfg.unlockStage) ||
+          maxCleared >= cfg.unlockStage ||
+          unlockedNpcs.includes(cfg.npcId)
+        );
+      });
+
+  const pendingFeatureUnlocks: UnlockableFeatureId[] = Array.isArray(
+    parsed.pendingFeatureUnlocks
+  )
+    ? Array.from(
+        new Set(
+          parsed.pendingFeatureUnlocks
+            .map((id) => sanitizeFeatureId(String(id)))
+            .filter(
+              (id): id is UnlockableFeatureId =>
+                id !== null && unlockedFeatures.includes(id)
+            )
+        )
+      )
+    : [];
+
+  const guidedFeature =
+    parsed.guidedFeature && sanitizeFeatureId(String(parsed.guidedFeature))
+      ? sanitizeFeatureId(String(parsed.guidedFeature))
+      : null;
 
   return applyTimedStaminaRegen({
     ...DEFAULT_SAVE,
     ...parsed,
+    tutorialStep: (parsed.tutorialStep as PlayerSaveData['tutorialStep']) || DEFAULT_SAVE.tutorialStep,
+    tutorialUpgradedInForce: Boolean(parsed.tutorialUpgradedInForce),
+    tutorialSubStep:
+      typeof parsed.tutorialSubStep === 'number'
+        ? Math.max(0, Math.min(3, Math.floor(parsed.tutorialSubStep)))
+        : 0,
+    tutorialComicPage:
+      typeof parsed.tutorialComicPage === 'number'
+        ? Math.max(0, Math.floor(parsed.tutorialComicPage))
+        : 0,
+    tutorialRewardClaimedSteps: Array.isArray(parsed.tutorialRewardClaimedSteps)
+      ? Array.from(new Set(parsed.tutorialRewardClaimedSteps.map(String)))
+      : [],
     heroLevels,
     weaponShards,
     unlockedHeroes,
@@ -146,6 +202,9 @@ export function normalizeCloudSaveData(
     npcLevels,
     npcShards,
     idleAssignedNpcs,
+    unlockedFeatures,
+    pendingFeatureUnlocks,
+    guidedFeature,
     staminaLastRegenAt:
       typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
         ? parsed.staminaLastRegenAt

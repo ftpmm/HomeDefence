@@ -1,11 +1,12 @@
 const {
   BATTLE_STAMINA_COST,
   DEFAULT_SAVE,
+  FEATURE_UNLOCK_ORDER,
+  GAME_IMAGES,
   HEROES,
   HERO_ORDER,
   MAPS,
   MAX_DAILY_QUICK_IDLE,
-  MAX_IDLE_SLOTS,
   NPCS,
   NPC_MAX_LEVEL,
   STAGES,
@@ -26,6 +27,7 @@ const {
 } = require('./js/utils/staminaSystem');
 const { SplashScreen } = require('./js/screens/splashScreen');
 const { LoadingScreen } = require('./js/screens/loadingScreen');
+const { ComicScreen } = require('./js/screens/comicScreen');
 const { LobbyScreen } = require('./js/screens/lobbyScreen');
 const { BattleArena } = require('./js/screens/battleArena');
 
@@ -64,7 +66,38 @@ function normalizeEquippedSlots(slots, unlockedHeroes) {
   return unique.slice(0, 4);
 }
 
+function sanitizeFeatureId(id) {
+  return FEATURE_UNLOCK_ORDER.includes(id) ? id : null;
+}
+
+function checkFeatureQualified(featureId, clearedStages, unlockedNpcs) {
+  const cleared = Array.isArray(clearedStages) ? clearedStages : [];
+  const npcs = Array.isArray(unlockedNpcs) ? unlockedNpcs : [];
+  const maxCleared = cleared.length > 0 ? Math.max(...cleared) : 0;
+  switch (featureId) {
+    case 'checkin':
+      return cleared.includes(4) || maxCleared >= 4 || npcs.includes('npc_medic');
+    case 'shop':
+      return cleared.includes(5) || maxCleared >= 5 || npcs.includes('npc_pearl');
+    case 'roster':
+      return cleared.includes(6) || maxCleared >= 6 || npcs.includes('npc_diver');
+    case 'codex':
+      return cleared.includes(7) || maxCleared >= 7 || npcs.includes('npc_sentry');
+    default:
+      return false;
+  }
+}
+
 function applyShardUnlocks(save) {
+  // During the story tutorial, weapon unlocks are strictly scripted (bullet -> needle -> pea).
+  if (save.tutorialStep && save.tutorialStep !== 'DONE') {
+    const normalizedSlots = normalizeEquippedSlots(save.equippedSlots, save.unlockedHeroes);
+    const slotsChanged =
+      normalizedSlots.length !== (save.equippedSlots || []).length ||
+      normalizedSlots.some((id, idx) => save.equippedSlots[idx] !== id);
+    return slotsChanged ? { ...save, equippedSlots: normalizedSlots } : save;
+  }
+
   const unlockReq = getWeaponShardsRequired(1);
   let changed = false;
   const unlockedHeroes = [...(save.unlockedHeroes || [])];
@@ -173,17 +206,48 @@ function sanitizeSaveObject(parsed) {
     }
   });
 
-  const idleAssignedNpcs = Array.from(
-    new Set(
-      (Array.isArray(parsed.idleAssignedNpcs) ? parsed.idleAssignedNpcs : [])
-        .map((id) => sanitizeNpcId(String(id)))
-        .filter((id) => id && unlockedNpcs.includes(id))
-    )
-  ).slice(0, MAX_IDLE_SLOTS);
+  const idleAssignedNpcs = [...unlockedNpcs];
+
+  const migratedTutorialStep =
+    parsed.tutorialStep ||
+    ((Array.isArray(parsed.clearedStages) && parsed.clearedStages.length > 0) ||
+    unlockedHeroes.length > 1
+      ? 'DONE'
+      : 'INTRO_COMIC');
+
+  const clearedList = Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [];
+  const unlockedFeatures = Array.isArray(parsed.unlockedFeatures)
+    ? Array.from(
+        new Set(
+          parsed.unlockedFeatures
+            .map((id) => sanitizeFeatureId(String(id)))
+            .filter(Boolean)
+        )
+      )
+    : FEATURE_UNLOCK_ORDER.filter((fid) =>
+        checkFeatureQualified(fid, clearedList, unlockedNpcs)
+      );
+
+  const pendingFeatureUnlocks = Array.isArray(parsed.pendingFeatureUnlocks)
+    ? Array.from(
+        new Set(
+          parsed.pendingFeatureUnlocks
+            .map((id) => sanitizeFeatureId(String(id)))
+            .filter((id) => id && unlockedFeatures.includes(id))
+        )
+      )
+    : [];
+
+  const guidedFeature =
+    parsed.guidedFeature && sanitizeFeatureId(String(parsed.guidedFeature))
+      ? sanitizeFeatureId(String(parsed.guidedFeature))
+      : null;
 
   return applyTimedStaminaRegen(applyShardUnlocks({
     ...cloneObj(DEFAULT_SAVE),
     ...parsed,
+    tutorialStep: migratedTutorialStep,
+    tutorialUpgradedInForce: Boolean(parsed.tutorialUpgradedInForce),
     heroLevels,
     weaponShards,
     unlockedHeroes,
@@ -192,6 +256,9 @@ function sanitizeSaveObject(parsed) {
     npcLevels,
     npcShards,
     idleAssignedNpcs,
+    unlockedFeatures,
+    pendingFeatureUnlocks,
+    guidedFeature,
     idleLastClaimAt:
       typeof parsed.idleLastClaimAt === 'number' && parsed.idleLastClaimAt > 0
         ? parsed.idleLastClaimAt
@@ -269,6 +336,7 @@ soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume :
 
 let screenState = 'SPLASH';
 let loadingTarget = 'LOBBY';
+let lobbyForcedTab = null;
 let battleMode = 'normal';
 let activeScreen = null;
 const hits = makeHitRegistry();
@@ -296,13 +364,33 @@ function updateSave(updater) {
 
 function resetSave() {
   removeStorage(SAVE_KEY);
-  persistSave(cloneObj(DEFAULT_SAVE));
+  const fresh = cloneObj(DEFAULT_SAVE);
+  fresh.idleLastClaimAt = Date.now();
+  lobbyForcedTab = null;
+  persistSave(fresh);
+  enterScreen('SPLASH');
 }
 
 function replaceSaveFromCloud(rawCloudSave) {
   const sanitized = sanitizeSaveObject(rawCloudSave);
   persistSave(sanitized);
   return sanitized;
+}
+
+function launchTutorialStage(stageNum) {
+  const clampedStage = Math.min(30, Math.max(1, stageNum));
+  updateSave((prev) => ({
+    ...prev,
+    selectedStage: clampedStage,
+    maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage),
+    stamina:
+      prev.stamina >= BATTLE_STAMINA_COST
+        ? prev.stamina - BATTLE_STAMINA_COST
+        : prev.stamina,
+  }));
+  battleMode = 'normal';
+  loadingTarget = 'BATTLE';
+  enterScreen('LOADING');
 }
 
 function enterScreen(nextState) {
@@ -314,6 +402,24 @@ function enterScreen(nextState) {
     soundFX.playBgm('lobby');
     activeScreen = new SplashScreen(
       () => {
+        if (
+          save.tutorialStep === 'INTRO_COMIC' ||
+          save.tutorialStep === 'POST_1_RESCUE_COMIC'
+        ) {
+          enterScreen('COMIC');
+          return;
+        }
+        if (
+          save.tutorialStep === 'HOMELAND_1' ||
+          save.tutorialStep === 'HOMELAND_2' ||
+          save.tutorialStep === 'HOMELAND_3_ENCOURAGE'
+        ) {
+          lobbyForcedTab = 'IDLE';
+        } else if (save.tutorialStep === 'FORCE_UPGRADE') {
+          lobbyForcedTab = 'UPGRADE';
+        } else {
+          lobbyForcedTab = null;
+        }
         loadingTarget = 'LOBBY';
         enterScreen('LOADING');
       },
@@ -333,7 +439,9 @@ function enterScreen(nextState) {
           ? `正在部署第 ${save.selectedStage} 关战车与怪潮`
           : '正在进入游戏主界面',
       durationMs: loadingTarget === 'BATTLE' ? 950 : 1100,
-      preloadUrls: [loadingTarget === 'BATTLE' ? targetMap.battleBg : targetMap.lobbyBg],
+      preloadUrls: [
+        loadingTarget === 'BATTLE' ? targetMap.battleBg : GAME_IMAGES.campWorldMap,
+      ],
       biomeType: loadingTarget === 'BATTLE' ? targetMap.bossType : undefined,
       onComplete: () => {
         enterScreen(loadingTarget);
@@ -342,9 +450,43 @@ function enterScreen(nextState) {
     return;
   }
 
+  if (nextState === 'COMIC') {
+    soundFX.setBgmDucked(false);
+    soundFX.playBgm('lobby');
+    const storyId = save.tutorialStep === 'POST_1_RESCUE_COMIC' ? 'rescue' : 'intro';
+    activeScreen = new ComicScreen(storyId, () => {
+      if (save.tutorialStep === 'POST_1_RESCUE_COMIC') {
+        updateSave((prev) => ({
+          ...prev,
+          tutorialStep: 'HOMELAND_1',
+        }));
+        lobbyForcedTab = 'IDLE';
+        enterScreen('LOBBY');
+        return;
+      }
+      // INTRO_COMIC -> launch Stage 1 directly with only starter bullet
+      updateSave((prev) => ({
+        ...prev,
+        tutorialStep: 'STAGE_1',
+        selectedStage: 1,
+        maxUnlockedStage: Math.max(1, prev.maxUnlockedStage),
+        unlockedHeroes: ['bullet'],
+        equippedSlots: ['bullet'],
+        heroLevels: { ...prev.heroLevels, bullet: (prev.heroLevels && prev.heroLevels.bullet) || 1 },
+        stamina: Math.max(BATTLE_STAMINA_COST, prev.stamina) - BATTLE_STAMINA_COST,
+      }));
+      battleMode = 'normal';
+      loadingTarget = 'BATTLE';
+      enterScreen('LOADING');
+    });
+    return;
+  }
+
   if (nextState === 'LOBBY') {
     soundFX.setBgmDucked(false);
     soundFX.playBgm('lobby');
+    const initialTab = lobbyForcedTab || 'IDLE';
+    lobbyForcedTab = null;
     activeScreen = new LobbyScreen(
       save,
       updateSave,
@@ -354,7 +496,11 @@ function enterScreen(nextState) {
         enterScreen('LOADING');
       },
       resetSave,
-      replaceSaveFromCloud
+      replaceSaveFromCloud,
+      {
+        forcedTab: initialTab,
+        onLaunchTutorialStage: launchTutorialStage,
+      }
     );
     return;
   }
@@ -390,15 +536,11 @@ function enterScreen(nextState) {
 
           const nextUnlockedNpcs = [...(prev.unlockedNpcs || [])];
           const nextNpcLevels = { ...(prev.npcLevels || {}) };
-          const nextAssignedNpcs = [...(prev.idleAssignedNpcs || [])];
           if (result.rescuedNpcs) {
             result.rescuedNpcs.forEach((npcId) => {
               if (NPCS[npcId] && !nextUnlockedNpcs.includes(npcId)) {
                 nextUnlockedNpcs.push(npcId);
                 nextNpcLevels[npcId] = nextNpcLevels[npcId] || 1;
-                if (nextAssignedNpcs.length < MAX_IDLE_SLOTS && !nextAssignedNpcs.includes(npcId)) {
-                  nextAssignedNpcs.push(npcId);
-                }
               }
             });
           }
@@ -412,6 +554,38 @@ function enterScreen(nextState) {
             });
           }
 
+          let nextTutorialStep = prev.tutorialStep || 'DONE';
+          if (nextTutorialStep === 'STAGE_1' && result.victory && result.globalStage === 1) {
+            nextTutorialStep = 'POST_1_RESCUE_COMIC';
+          } else if (nextTutorialStep === 'STAGE_2' && result.victory && result.globalStage === 2) {
+            nextTutorialStep = 'HOMELAND_2';
+          } else if (nextTutorialStep === 'STAGE_3_LOSS' && !result.victory && result.globalStage === 3) {
+            nextTutorialStep = 'HOMELAND_3_ENCOURAGE';
+          } else if (nextTutorialStep === 'STAGE_3_REMATCH' && result.victory && result.globalStage === 3) {
+            nextTutorialStep = 'DONE';
+          }
+
+          const nextUnlockedFeatures = [...(prev.unlockedFeatures || [])];
+          const nextPendingUnlocks = [...(prev.pendingFeatureUnlocks || [])];
+          if (nextTutorialStep === 'DONE') {
+            FEATURE_UNLOCK_ORDER.forEach((fid) => {
+              if (
+                !nextUnlockedFeatures.includes(fid) &&
+                checkFeatureQualified(fid, cleared, nextUnlockedNpcs)
+              ) {
+                nextUnlockedFeatures.push(fid);
+                if (!nextPendingUnlocks.includes(fid)) {
+                  nextPendingUnlocks.push(fid);
+                }
+              }
+            });
+          }
+
+          const tutorialSelectedStage =
+            nextTutorialStep === 'HOMELAND_3_ENCOURAGE'
+              ? 3
+              : nextSelected;
+
           return {
             ...prev,
             coins: prev.coins + result.coinsEarned,
@@ -419,13 +593,16 @@ function enterScreen(nextState) {
             totalKills: prev.totalKills + result.kills,
             clearedStages: cleared,
             maxUnlockedStage: nextUnlock,
-            selectedStage: nextSelected,
+            selectedStage: tutorialSelectedStage,
             weaponShards: nextShards,
             unlockedNpcs: nextUnlockedNpcs,
             npcLevels: nextNpcLevels,
             npcShards: nextNpcShards,
-            idleAssignedNpcs: nextAssignedNpcs.slice(0, MAX_IDLE_SLOTS),
+            idleAssignedNpcs: nextUnlockedNpcs,
             idleLastClaimAt: prev.idleLastClaimAt > 0 ? prev.idleLastClaimAt : Date.now(),
+            tutorialStep: nextTutorialStep,
+            unlockedFeatures: nextUnlockedFeatures,
+            pendingFeatureUnlocks: nextPendingUnlocks,
           };
         });
       },
@@ -441,6 +618,11 @@ function enterScreen(nextState) {
         enterScreen('LOADING');
       },
       () => {
+        if (save.tutorialStep === 'POST_1_RESCUE_COMIC') {
+          enterScreen('COMIC');
+          return;
+        }
+        lobbyForcedTab = 'IDLE';
         enterScreen('LOBBY');
       }
     );

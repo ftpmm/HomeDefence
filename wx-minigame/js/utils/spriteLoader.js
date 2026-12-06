@@ -60,12 +60,10 @@ const TEXTURE_FILES = [
 ];
 
 const COMIC_FILES = [
-  'assets/comics/comic_intro_p1.jpg',
-  'assets/comics/comic_intro_p2.jpg',
-  'assets/comics/comic_intro_p3.jpg',
-  'assets/comics/comic_rescue_p1.jpg',
-  'assets/comics/comic_rescue_p2.jpg',
-  'assets/comics/comic_rescue_p3.jpg',
+  'assets/comics/comic_intro_full_1.jpg',
+  'assets/comics/comic_intro_full_2.jpg',
+  'assets/comics/comic_rescue_full_1.jpg',
+  'assets/comics/comic_cta_button.jpg',
 ];
 
 const WHITE_KEY_SPRITES = new Set(['rescue_cage', 'boss_warning_art']);
@@ -357,6 +355,11 @@ function loadNpcSheet(sheetUrl) {
   return p;
 }
 
+function processComicCtaButton(img) {
+  if (!img || processedSpriteCache.has('comic_cta_button')) return;
+  processedSpriteCache.set('comic_cta_button', buildWhiteKeyCanvas(img, 768, 432));
+}
+
 function processSpriteKey(key, img) {
   let baseImg = img;
   if (WHITE_KEY_SPRITES.has(key)) {
@@ -416,8 +419,24 @@ function getShopGraphic(key) {
   return src ? getImage(src) : null;
 }
 
+function getComicCtaButton() {
+  if (processedSpriteCache.has('comic_cta_button')) {
+    return processedSpriteCache.get('comic_cta_button') || null;
+  }
+  const raw = getImage('assets/comics/comic_cta_button.jpg');
+  if (raw) {
+    processComicCtaButton(raw);
+    return processedSpriteCache.get('comic_cta_button') || raw;
+  }
+  return null;
+}
+
 function preloadAsset(src) {
-  return loadImage(src);
+  const key = normalizeRelPath(src);
+  if (key === 'assets/comics/comic_cta_button.jpg') {
+    return loadImage(key, processComicCtaButton);
+  }
+  return loadImage(key);
 }
 
 function getBiomeSpriteKeys(bossType) {
@@ -454,7 +473,13 @@ function getAllImageTaskEntries(options = {}) {
   });
   addTask('assets/textures/loading_forest_bee.jpg');
   addTask('assets/textures/homeland_village_map.jpg');
-  COMIC_FILES.forEach((src) => addTask(src));
+  COMIC_FILES.forEach((src) => {
+    if (normalizeRelPath(src) === 'assets/comics/comic_cta_button.jpg') {
+      addTask(src, () => loadImage(src, processComicCtaButton));
+    } else {
+      addTask(src);
+    }
+  });
 
   if (preloadAll) {
     // Priority: current stage map & biome sprites first, then remaining assets
@@ -601,6 +626,7 @@ module.exports = {
   getNpcIcon,
   getUiIcon,
   getShopGraphic,
+  getComicCtaButton,
   preloadAsset,
   preloadCoreAssets,
   preloadBiomeSprites,

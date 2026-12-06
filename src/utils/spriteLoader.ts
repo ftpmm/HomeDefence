@@ -25,7 +25,8 @@ export type SpriteKey =
   | 'chariot_vehicle'
   | 'chest_wood'
   | 'chest_gold'
-  | 'rescue_cage';
+  | 'rescue_cage'
+  | 'magic_trap_cage';
 
 const SPRITE_URLS: Record<SpriteKey, string> = {
   monster_forest: GAME_IMAGES.monsterForestSprite,
@@ -44,6 +45,7 @@ const SPRITE_URLS: Record<SpriteKey, string> = {
   chest_wood: GAME_IMAGES.chestSupplyWood,
   chest_gold: GAME_IMAGES.chestSupplyGold,
   rescue_cage: GAME_IMAGES.rescueCageSprite,
+  magic_trap_cage: GAME_IMAGES.magicTrapCageSprite,
 };
 
 const spriteCache: Partial<Record<SpriteKey, HTMLCanvasElement>> = {};
@@ -253,8 +255,7 @@ export function loadSprite(key: SpriteKey): Promise<HTMLCanvasElement | null> {
   if (spriteCache[key]) return Promise.resolve(spriteCache[key]!);
   if (loadingPromises[key]) return loadingPromises[key]!;
 
-  const isVectorQSprite =
-    key === 'chariot_vehicle' || key === 'chest_wood' || key === 'chest_gold';
+  const isVectorQSprite = key === 'chest_wood' || key === 'chest_gold';
 
   const promise = new Promise<HTMLCanvasElement | null>((resolve) => {
     const img = new Image();
@@ -287,11 +288,9 @@ export function loadSprite(key: SpriteKey): Promise<HTMLCanvasElement | null> {
 
     if (isVectorQSprite) {
       const element =
-        key === 'chariot_vehicle'
-          ? React.createElement(QStyleChariotSvg)
-          : key === 'chest_gold'
-            ? React.createElement(QStyleGoldChestSvg)
-            : React.createElement(QStyleWoodChestSvg);
+        key === 'chest_gold'
+          ? React.createElement(QStyleGoldChestSvg)
+          : React.createElement(QStyleWoodChestSvg);
       let markup = renderToStaticMarkup(element);
       if (!markup.includes('xmlns="http://www.w3.org/2000/svg"')) {
         markup = markup.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
@@ -474,6 +473,40 @@ export function getCachedComicCtaButtonUrl(): string | null {
   return null;
 }
 
+let claimChestIconUrlCache: string | null = null;
+let claimChestIconPromise: Promise<string | null> | null = null;
+
+export function loadClaimChestIconUrl(): Promise<string | null> {
+  if (claimChestIconUrlCache) return Promise.resolve(claimChestIconUrlCache);
+  if (claimChestIconPromise) return claimChestIconPromise;
+
+  claimChestIconPromise = new Promise<string | null>((resolve) => {
+    const rawImg = new Image();
+    rawImg.crossOrigin = 'anonymous';
+    rawImg.referrerPolicy = 'no-referrer';
+    rawImg.onload = () => {
+      try {
+        const processed = removeOuterWhiteBackground(rawImg, 256, 256);
+        const pngDataUrl = processed.toDataURL('image/png');
+        claimChestIconUrlCache = pngDataUrl;
+        resolve(pngDataUrl);
+      } catch {
+        resolve(GAME_IMAGES.claimChestIcon);
+      }
+    };
+    rawImg.onerror = () => resolve(null);
+    rawImg.src = GAME_IMAGES.claimChestIcon;
+  });
+
+  return claimChestIconPromise;
+}
+
+export function getCachedClaimChestIconUrl(): string | null {
+  if (claimChestIconUrlCache) return claimChestIconUrlCache;
+  void loadClaimChestIconUrl();
+  return null;
+}
+
 const decodedImageCache = new Map<string, HTMLImageElement>();
 const imagePreloadPromises = new Map<string, Promise<void>>();
 
@@ -526,10 +559,10 @@ export function isImageDecoded(url: string): boolean {
 export function preloadBiomeSprites(bossType: 'bee' | 'puffer' | 'pharaoh'): Promise<void> {
   const keys: SpriteKey[] =
     bossType === 'bee'
-      ? ['monster_forest', 'monster_forest_wasp', 'monster_forest_beetle', 'boss_forest', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage']
+      ? ['monster_forest', 'monster_forest_wasp', 'monster_forest_beetle', 'boss_forest', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage', 'magic_trap_cage']
       : bossType === 'pharaoh'
-        ? ['monster_desert', 'monster_desert_scarab', 'monster_desert_scorpion', 'boss_desert', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage']
-        : ['monster_ocean', 'monster_ocean_crab', 'monster_ocean_jelly', 'boss_ocean', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage'];
+        ? ['monster_desert', 'monster_desert_scarab', 'monster_desert_scorpion', 'boss_desert', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage', 'magic_trap_cage']
+        : ['monster_ocean', 'monster_ocean_crab', 'monster_ocean_jelly', 'boss_ocean', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage', 'magic_trap_cage'];
   return Promise.all([
     ...keys.map((k) => loadSprite(k)),
     preloadHeroIcons(),

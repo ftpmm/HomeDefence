@@ -310,28 +310,43 @@ class SplashScreen {
       const startX = (W - (btnW * 2 + gap)) / 2;
       const btnY = H - 52 - botOffset;
 
-      draw3DButton(ctx, startX, btnY, btnW, btnH, '重试加载', {
-        top: '#fbbf24',
-        bot: '#d97706',
-        border: '#451a03',
-        textColor: '#451a03',
-        fontSize: 12,
+      const pyRetry = draw3DButton(ctx, startX, btnY, btnW, btnH, {
         radius: 10,
+        topColor: '#fbbf24',
+        midColor: null,
+        bottomColor: '#d97706',
+        borderColor: '#451a03',
+        borderWidth: 2,
+        lipColor: '#451a03',
+        lipDepth: 2,
       });
+      ctx.font = `800 12px ${FONT_STACK}`;
+      ctx.fillStyle = '#451a03';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('重试加载', startX + btnW / 2, pyRetry + btnH / 2 + 0.5);
       hits.add(startX, btnY, btnW, btnH, () => {
         soundFX.playClick();
         this._startResourceLoad(this.failedPaths);
       });
 
-      draw3DButton(ctx, startX + btnW + gap, btnY, btnW, btnH, '直接进入', {
-        top: '#475569',
-        bot: '#1e293b',
-        border: '#020617',
-        textColor: '#f8fafc',
-        fontSize: 12,
+      const enterX = startX + btnW + gap;
+      const pyEnter = draw3DButton(ctx, enterX, btnY, btnW, btnH, {
         radius: 10,
+        topColor: '#475569',
+        midColor: null,
+        bottomColor: '#1e293b',
+        borderColor: '#020617',
+        borderWidth: 2,
+        lipColor: '#020617',
+        lipDepth: 2,
       });
-      hits.add(startX + btnW + gap, btnY, btnW, btnH, () => this._triggerContinue());
+      ctx.font = `800 12px ${FONT_STACK}`;
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('直接进入', enterX + btnW / 2, pyEnter + btnH / 2 + 0.5);
+      hits.add(enterX, btnY, btnW, btnH, () => this._triggerContinue());
       return;
     }
 

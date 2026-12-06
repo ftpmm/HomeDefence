@@ -12,6 +12,7 @@ wx-minigame/
 ├── project.config.json        # 微信开发者工具工程配置（已配置打包忽略远端资源）
 ├── assets/                    # 待上传至 CDN 的原始资源目录（打包时自动忽略除启动图外的资源）
 │   ├── audio/                 # 16 组战斗/背景音乐与 UI 音效
+│   ├── comics/                # 剧情三格漫画与漫画风格不规则按钮美术图
 │   ├── heroes/                # 35 位武器英雄图标
 │   ├── icons/                 # 资源图标、宝箱、碎片与锁图标
 │   ├── shop/                  # 商店 Banner、宝箱与礼包美术图
@@ -29,9 +30,10 @@ wx-minigame/
     └── screens/
         ├── splashScreen.js    # 启动封面页（负责从 CDN 下载并缓存全部所需资源，显示真实进度）
         ├── loadingScreen.js   # 章节资源切换加载页
-        ├── lobbyScreen.js     # 主界面（商店 / 上阵 / 战斗 / 副本 / 家园）
+        ├── comicScreen.js     # 满屏渐进式三格故事漫画（点击/自动对话+不规则美术按钮）
+        ├── lobbyScreen.js     # 主界面（唯一家园 / 商店 / 武器上阵）
         ├── lobbyModals.js     # 英雄详情、图鉴、签到、设置、体力详情等弹窗
-        ├── idleModal.js       # 家园挂机村庄地图与 NPC 驻扎交互
+        ├── idleModal.js       # 家园小镇自主漫步模拟、意外收获与渐进功能解锁
         ├── battleWeapons.js   # 35 种武器弹道与特效计算
         ├── battleRenderer.js  # 战斗场景渲染与战斗 HUD/暂停/结算弹窗
         └── battleArena.js     # 波次自适应、Boss AI、宝箱与胜负演出

@@ -27,6 +27,11 @@ import comicIntroPage from '../assets/images/comic_intro_full_1_1796487478137.jp
 import comicIntroPage2 from '../assets/images/comic_intro_full_2_1796487479761.jpg';
 import comicRescuePage from '../assets/images/comic_rescue_full_1_1796487480957.jpg';
 import comicCtaButton from '../assets/images/comic_cta_button_1796487479527.jpg';
+import chariotBattleVehicle from '../assets/images/chariot_battle_q_1796546480175.jpg';
+import magicTrapCageSprite from '../assets/images/magic_trap_cage_q_1796546479150.jpg';
+import claimChestIcon from '../assets/images/claim_chest_icon_q_1796546480304.jpg';
+import shopHeaderBanner from '../assets/images/shop_banner_cartoon_q_1796546481921.jpg';
+import upgradeHeaderBanner from '../assets/images/upgrade_banner_cartoon_q_1796546483426.jpg';
 import {
   CampLandmarkConfig,
   CampStationConfig,
@@ -44,9 +49,9 @@ import {
   StageConfig,
   TutorialStep,
   TutorialUiFlags,
+  UnlockableFeatureId,
 } from '../types/game';
 
-const chariotBattleVehicle = '';
 const chestSupplyGold = '';
 const chestSupplyWood = '';
 
@@ -76,6 +81,10 @@ export const GAME_IMAGES = {
   chestSupplyWood,
   chestSupplyGold,
   rescueCageSprite,
+  magicTrapCageSprite,
+  claimChestIcon,
+  shopHeaderBanner,
+  upgradeHeaderBanner,
   bossWarningArt,
   campWorldMap,
   comicIntroPage,
@@ -1315,6 +1324,77 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   firstRechargeClaimed: {},
   tutorialStep: 'INTRO_COMIC',
   tutorialUpgradedInForce: false,
+  tutorialSubStep: 0,
+  tutorialComicPage: 0,
+  tutorialRewardClaimedSteps: [],
+  unlockedFeatures: [],
+  pendingFeatureUnlocks: [],
+  guidedFeature: null,
+};
+
+export interface FeatureUnlockConfig {
+  id: UnlockableFeatureId;
+  title: string;
+  subtitle: string;
+  description: string;
+  npcId: NpcId;
+  unlockStage: number;
+  guideText: string;
+  accentColor: string;
+}
+
+export const FEATURE_UNLOCK_ORDER: UnlockableFeatureId[] = [
+  'checkin',
+  'shop',
+  'roster',
+  'codex',
+];
+
+export const FEATURE_UNLOCK_CONFIGS: Record<UnlockableFeatureId, FeatureUnlockConfig> = {
+  checkin: {
+    id: 'checkin',
+    title: '七日签到',
+    subtitle: '营地每日补给表开放',
+    description:
+      '战地医护「雪梨」回到城镇后整理好了每日补给签到表，每天登录都能领取金币、钻石与体力！',
+    npcId: 'npc_medic',
+    unlockStage: 4,
+    guideText: '点此每日签到领好礼！',
+    accentColor: '#fb7185',
+  },
+  shop: {
+    id: 'shop',
+    title: '珍宝商店',
+    subtitle: '宝箱抽卡与每日特惠开张',
+    description:
+      '珍珠商贩「贝拉」获救归来，把镇上的珍宝商铺重新开张！现在可以开启宝箱抽武器碎片并购买每日特惠补给。',
+    npcId: 'npc_pearl',
+    unlockStage: 5,
+    guideText: '点此进入商店抽卡补给！',
+    accentColor: '#f43f5e',
+  },
+  roster: {
+    id: 'roster',
+    title: '系统设置与百科',
+    subtitle: '营地音量设置与家园规则百科开放',
+    description:
+      '珊瑚潜手「阿浪」帮小镇搭好了营地总控台！现在可以在右上角调整音效音乐、管理云存档并查看家园规则百科。',
+    npcId: 'npc_diver',
+    unlockStage: 6,
+    guideText: '点此查看营地设置！',
+    accentColor: '#38bdf8',
+  },
+  codex: {
+    id: 'codex',
+    title: '武器图鉴',
+    subtitle: '全19款武器图鉴档案开放',
+    description:
+      '哨塔狙击手「夜鹰」汇总了全套武器图鉴档案！点击右上角图鉴即可查阅全部武器的机制、定位与解锁路径。',
+    npcId: 'npc_sentry',
+    unlockStage: 7,
+    guideText: '点此查看全武器图鉴！',
+    accentColor: '#fbbf24',
+  },
 };
 
 export function getTutorialUiFlags(step?: TutorialStep): TutorialUiFlags {
@@ -1534,7 +1614,7 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     stationId: 'alchemy',
     roleCategory: '学徒',
     workVerb: '照料草药',
-    idleChatter: ['新草药长高啦!', '阳光好舒服呀', '随时准备上岗~'],
+    idleChatter: ['新草药长高啦!', '阳光好舒服呀', '今天也元气满满~'],
     accentColor: '#84cc16',
     hairColor: '#92400e',
     outfitColor: '#3f6212',
@@ -1604,19 +1684,19 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     name: '夜鹰',
     title: '哨塔狙击手',
     rarity: 'uncommon',
-    unlockStage: 5,
+    unlockStage: 7,
     specialty: '悬赏整备',
     specialtyResource: 'tickets',
     stationId: 'watchtower',
     roleCategory: '哨兵',
     workVerb: '高塔警戒',
-    idleChatter: ['视野一切正常', '擦拭瞄准镜中', '随时听候调遣'],
+    idleChatter: ['视野一切正常', '擦拭瞄准镜中', '随时准备侦察'],
     accentColor: '#0ea5e9',
     hairColor: '#0f172a',
     outfitColor: '#1e3a8a',
     skinColor: '#fed7aa',
     accessory: 'visor',
-    description: '守护第一章边境的老练哨兵，善于追踪首领行踪并筹集悬赏资源。',
+    description: '经验丰富的老练哨兵，熟知各类怪物与武装情报，回镇后负责整理图鉴与悬赏资源。',
   },
   npc_diver: {
     id: 'npc_diver',
@@ -1642,19 +1722,19 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     name: '贝拉',
     title: '珍珠商贩',
     rarity: 'epic',
-    unlockStage: 8,
+    unlockStage: 5,
     specialty: '宝石提纯',
     specialtyResource: 'gems',
     stationId: 'market',
     roleCategory: '商贩',
     workVerb: '鉴宝交易',
-    idleChatter: ['亮晶晶的珍珠!', '欢迎光临小摊~', '今天行情真好'],
+    idleChatter: ['珍宝商铺开张啦!', '欢迎光临小摊~', '今天行情真好'],
     accentColor: '#c084fc',
     hairColor: '#f472b6',
     outfitColor: '#7e22ce',
     skinColor: '#ffedd5',
     accessory: 'pearl',
-    description: '精明又热心的珊瑚商队老板，擅长将海贝炼化为亮晶晶的钻石。',
+    description: '精明又热心的珍珠商贩，获救回到城镇后重新开张「珍宝商铺」，为防线供应宝箱与每日特惠补给。',
   },
   npc_archaeologist: {
     id: 'npc_archaeologist',
@@ -1778,9 +1858,9 @@ export const NPC_ORDER: NpcId[] = [
   'npc_cook',
   'npc_tinker',
   'npc_medic',
-  'npc_sentry',
-  'npc_diver',
   'npc_pearl',
+  'npc_diver',
+  'npc_sentry',
   'npc_archaeologist',
   'npc_guardian',
   'npc_alchemist',

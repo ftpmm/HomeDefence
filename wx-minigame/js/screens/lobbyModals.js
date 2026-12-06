@@ -400,11 +400,11 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
       ctx.font = `900 12px ${FONT_STACK}`;
       ctx.fillStyle = '#0b0d14';
       ctx.textAlign = 'center';
-      ctx.fillText('强化成功！点此前往「战斗」再战第 3 关 →', btnX + btnW / 2, ctaPy + ctaH / 2, btnW - 14);
+      ctx.fillText('强化成功！返回「家园」去出击 →', btnX + btnW / 2, ctaPy + ctaH / 2, btnW - 14);
       hitIfBodyVisible(btnX, y, btnW, ctaH, () => {
         soundFX.playClick();
         lobby.selectedHeroInspect = null;
-        lobby.activeTab = 'BATTLE';
+        lobby.activeTab = 'IDLE';
       });
     }
   } else {
@@ -443,15 +443,24 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
       });
       drawOutlinedText(
         ctx,
-        hero.unlockStage ? `前往挑战第 ${hero.unlockStage} 关` : '前往宝箱商店抽卡解锁',
+        hero.unlockStage
+          ? `返回家园出击第 ${hero.unlockStage} 关`
+          : lobby.hasShopUnlocked
+            ? '前往宝箱商店抽卡解锁'
+            : '通关第 5 关解锁珍宝商店抽卡',
         btnX + btnW / 2,
         py + btnH / 2,
-        { font: `800 14px ${FONT_STACK}` }
+        { font: `800 13px ${FONT_STACK}` }
       );
       hitIfBodyVisible(btnX, y, btnW, btnH, () => {
+        if (!hero.unlockStage && !lobby.hasShopUnlocked) {
+          soundFX.playDamage();
+          lobby.showToast('通关第 5 关解锁珍宝商店后即可抽卡获取');
+          return;
+        }
         soundFX.playClick();
         lobby.selectedHeroInspect = null;
-        lobby.activeTab = hero.unlockStage ? 'BATTLE' : 'SHOP';
+        lobby.activeTab = hero.unlockStage ? 'IDLE' : 'SHOP';
       });
     }
   }
@@ -483,7 +492,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
   if (modal === 'SETTINGS') desiredH = 434;
   else if (modal === 'CHECKIN') desiredH = 445;
   else if (modal === 'CODEX') desiredH = Math.max(260, Math.round(availH * 0.94));
-  else if (modal === 'PROFILE') desiredH = 340;
+  else if (modal === 'PROFILE') desiredH = 392;
   else if (modal === 'CHAPTER_INFO') {
     ctx.font = `600 12px ${FONT_STACK}`;
     chapterLines = wrapLines(ctx, mapCfg.description, preBw - 24);
@@ -1283,6 +1292,27 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     ctx.fillStyle = '#e2e8f0';
     ctx.textAlign = 'right';
     ctx.fillText('手指拖拽滑动战车位置', bx + bw - 14, by + 21);
+
+    by += 52;
+    const setPy = draw3DButton(ctx, bx, by, bw, 36, {
+      radius: 12,
+      topColor: '#334155',
+      bottomColor: '#1e293b',
+      borderColor: '#475569',
+      borderWidth: 1.5,
+      lipColor: '#0f172a',
+      lipDepth: 2,
+    });
+    drawVectorIcon(ctx, 'settings', bx + bw / 2 - 54, setPy + 18, 16, '#fcd34d', 2);
+    ctx.font = `800 12px ${FONT_STACK}`;
+    ctx.fillStyle = '#e2e8f0';
+    ctx.textAlign = 'center';
+    ctx.fillText('音频与存档设置', bx + bw / 2 + 10, setPy + 18.5);
+    hits.add(bx, by, bw, 38, () => {
+      soundFX.playClick();
+      lobby.modal = 'SETTINGS';
+      lobby.refreshCloudMeta();
+    });
   } else if ((modal === 'SHOP_HELP' || modal === 'WEAPON_HELP') && helpBlocksMeasured) {
     const viewY = by - 2;
     const viewH = Math.max(80, my + mh - by - 12);

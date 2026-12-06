@@ -347,6 +347,8 @@ interface BossVillagerState {
   targetY: number;
   age: number;
   spellProgress: number;
+  slamProgress: number;
+  dustTimer: number;
   shatterProgress: number;
   rescueGranted: boolean;
   scriptedLossTriggered?: boolean;
@@ -388,7 +390,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [paused, setPaused] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [barricadeHp, setBarricadeHp] = useState(maxBarricadeHp);
-  const [bossHud, setBossHud] = useState<{ hp: number; maxHp: number; name: string } | null>(null);
   const [progressPct, setProgressPct] = useState(0);
   const [coinsEarned, setCoinsEarned] = useState(0);
   const [activeSquad, setActiveSquad] = useState<HeroId[]>([save.equippedSlots[0] || 'bullet']);
@@ -468,6 +469,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     ended: boolean;
     endingAnim: EndingAnimState | null;
     bossVillager: BossVillagerState | null;
+    scriptedLossPhase: number;
+    scriptedLossTimer: number;
+    scriptedLossSlamIndex: number;
+    scriptedLossImmuneHintAt: number;
   } | null>(null);
 
   const initSimulation = useCallback(() => {
@@ -544,6 +549,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       ended: false,
       endingAnim: null,
       bossVillager: null,
+      scriptedLossPhase: 0,
+      scriptedLossTimer: 0,
+      scriptedLossSlamIndex: 0,
+      scriptedLossImmuneHintAt: 0,
     };
 
     const s = simRef.current;
@@ -632,7 +641,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
 
     setBarricadeHp(maxBarricadeHp);
-    setBossHud(null);
     setProgressPct(0);
     setCoinsEarned(0);
     setActiveSquad([startHero]);
@@ -1393,12 +1401,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
             setProgressPct(pct);
             setBarricadeHp(Math.max(0, Math.round(s.barricadeHp)));
-            const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
-            setBossHud(
-              activeBoss
-                ? { hp: Math.max(0, Math.ceil(activeBoss.hp)), maxHp: activeBoss.maxHp, name: stage.bossName }
-                : null
-            );
             setCoinsEarned(s.coins);
             setOverdriveSec(Math.max(0, Math.ceil((s.overdriveUntil - now) / 1000)));
 
@@ -1625,6 +1627,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         if (!e) return { killed: false, bossDefeated: false };
         const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
         if (isBoss && e.y < 36) return { killed: false, bossDefeated: false };
+
+        if (isBoss && s.scriptedLossPhase >= 1) {
+          e.hitFlash = 0.65;
+          spawnParticles(s, e.x + (Math.random() - 0.5) * 28, e.y + 12, '#fde047', 3);
+          if (now - s.scriptedLossImmuneHintAt > 650) {
+            s.scriptedLossImmuneHintAt = now;
+            addFloatingText(s, e.x, e.y - 36, '狂暴铁甲 · 免疫！', '#fde047', 1.05);
+          }
+          return { killed: false, bossDefeated: false };
+        }
 
         e.hp -= damage;
         e.hitFlash = 1;
@@ -2529,15 +2541,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           s.bossVillager = {
             npcId: pickedNpc,
             phase: 'running',
-            x: LOGICAL_W * 0.5,
-            y: -28,
+            x: LOGICAL_W * 0.52,
+            y: -24,
             targetX: ROAD_RIGHT - 48,
-            targetY: 118,
+            targetY: 138,
             age: 0,
             spellProgress: 0,
+            slamProgress: 0,
+            dustTimer: 0.08,
             shatterProgress: 0,
             rescueGranted: false,
           };
+          addFloatingText(s, LOGICAL_W * 0.52, 46, '⚠ 发现受困村民！', '#fef08a', 1.15);
         }
       }
       if (s.bossWarningUntil > 0 && s.battleActiveSec >= s.bossWarningUntil) {
@@ -2586,21 +2601,99 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         // Instead, the Boss periodically summons the OTHER monster species of this map
         // (pauses while sieging the barricade, resumes as soon as Boss begins returning upward).
         const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
-        // Stage 3 Scripted Tutorial Loss: Boss unleashes crushing armor slam shortly after arrival
+        // Stage 3 Scripted Tutorial Loss: multi-beat armor shield + crimson charge + 3 heavy barricade slams
         if (
           activeBoss &&
           saveRef.current.tutorialStep === 'STAGE_3_LOSS' &&
           stage.globalStage === 3 &&
-          activeBoss.age >= 2.2 &&
-          !s.bossVillager?.scriptedLossTriggered
+          activeBoss.y >= 36
         ) {
-          if (s.bossVillager) s.bossVillager.scriptedLossTriggered = true;
-          addFloatingText(s, activeBoss.x, activeBoss.y - 36, '狂暴铁甲碾压！', '#ef4444', 1.35);
-          s.barricadeHp = 0;
-          startPlayerDeathAnimation(s);
-          return;
+          if (s.scriptedLossPhase === 0) {
+            s.scriptedLossPhase = 1;
+            s.scriptedLossTimer = 0;
+            s.scriptedLossSlamIndex = 0;
+            soundFX.playBossWarning();
+            setBannerNotice('⚠ 领主开启狂暴铁甲！武器火力无法击穿！');
+            addFloatingText(s, activeBoss.x, activeBoss.y - 44, '狂暴铁甲启动！', '#fde047', 1.3);
+            spawnParticles(s, activeBoss.x, activeBoss.y, '#fbbf24', 20);
+          } else {
+            s.scriptedLossTimer += dt;
+            const st = s.scriptedLossTimer;
+
+            if (s.scriptedLossPhase === 1) {
+              // Phase 1 (0 -> 1.75s): Boss hovers imperviously while bullets bounce off iron armor
+              activeBoss.x += (LOGICAL_W / 2 - activeBoss.x) * Math.min(1, dt * 4);
+              activeBoss.y += (156 - activeBoss.y) * Math.min(1, dt * 4);
+              if (st >= 1.75) {
+                s.scriptedLossPhase = 2;
+                activeBoss.bossState = 'sieging';
+                soundFX.playBossWarning();
+                s.screenShake = 6;
+                setBannerNotice('⚠ 领主进入狂暴碾压冲锋！');
+                addFloatingText(s, activeBoss.x, activeBoss.y - 44, '狂暴碾压姿态！', '#fb7185', 1.35);
+                spawnParticles(s, activeBoss.x, activeBoss.y, '#ef4444', 22);
+              }
+            } else if (s.scriptedLossPhase === 2) {
+              // Phase 2 (1.75 -> 2.65s): Crimson charge down to barricade
+              const chargeAnchorY = BARRICADE_Y - activeBoss.radius - 14;
+              activeBoss.x += (s.vehicleX - activeBoss.x) * Math.min(1, dt * 4.5);
+              activeBoss.y += (chargeAnchorY - activeBoss.y) * Math.min(1, dt * 5.2);
+              if (Math.random() < 0.7) {
+                s.particles.push({
+                  x: activeBoss.x + (Math.random() - 0.5) * 44,
+                  y: activeBoss.y - 12,
+                  vx: (Math.random() - 0.5) * 40,
+                  vy: -75 - Math.random() * 60,
+                  life: 0.4,
+                  maxLife: 0.4,
+                  color: Math.random() < 0.5 ? '#ef4444' : '#fde047',
+                  size: 4.5,
+                });
+              }
+              if (st >= 2.65) {
+                s.scriptedLossPhase = 3;
+              }
+            } else if (s.scriptedLossPhase === 3) {
+              // Phase 3 (2.65 -> 4.4s): 3 unmistakable heavy slams that visibly shatter the barricade
+              const chargeAnchorY = BARRICADE_Y - activeBoss.radius - 14;
+              const localT = st - 2.65;
+              const slamOffset =
+                Math.sin((localT / 0.55) * Math.PI * 2) * (localT < 1.6 ? 12 : 0);
+              activeBoss.y = chargeAnchorY + Math.max(-18, slamOffset);
+              activeBoss.x += (s.vehicleX - activeBoss.x) * Math.min(1, dt * 3);
+
+              if (s.scriptedLossSlamIndex === 0 && st >= 2.8) {
+                s.scriptedLossSlamIndex = 1;
+                s.barricadeHp = Math.round(s.maxBarricadeHp * 0.62);
+                setBarricadeHp(s.barricadeHp);
+                s.screenShake = 11;
+                soundFX.playDamage();
+                spawnParticles(s, activeBoss.x, BARRICADE_Y, '#ef4444', 20);
+                addFloatingText(s, activeBoss.x, BARRICADE_Y - 34, '重甲猛击！-380', '#fca5a5', 1.3);
+              } else if (s.scriptedLossSlamIndex === 1 && st >= 3.55) {
+                s.scriptedLossSlamIndex = 2;
+                s.barricadeHp = Math.round(s.maxBarricadeHp * 0.24);
+                setBarricadeHp(s.barricadeHp);
+                s.screenShake = 13;
+                soundFX.playDamage();
+                spawnParticles(s, activeBoss.x, BARRICADE_Y, '#f97316', 24);
+                addFloatingText(s, activeBoss.x, BARRICADE_Y - 34, '火力不足以抵挡！-380', '#fda4af', 1.3);
+              } else if (s.scriptedLossSlamIndex === 2 && st >= 4.25) {
+                s.scriptedLossSlamIndex = 3;
+                setBannerNotice(null);
+                addFloatingText(s, activeBoss.x, activeBoss.y - 40, '狂暴铁甲碾压！', '#ef4444', 1.4);
+                s.barricadeHp = 0;
+                startPlayerDeathAnimation(s);
+                return;
+              }
+            }
+          }
         }
-        const bossCanSummon = Boolean(activeBoss && (activeBoss.bossState ?? 'patrol') !== 'sieging');
+        const bossCanSummon = Boolean(
+          activeBoss &&
+            s.scriptedLossPhase === 0 &&
+            (activeBoss.bossState ?? 'patrol') !== 'sieging'
+        );
         if (bossCanSummon) {
           s.bossSummonTimer -= dt;
         }
@@ -2813,23 +2906,55 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
-      // Advance Boss-phase villager abduction sequence (runs from top -> Boss casts seal -> trapped until Boss falls)
+      // Advance Boss-phase villager abduction sequence (runs from top -> Boss casts magic cage -> trapped until Boss falls)
       if (s.bossVillager) {
         const bv = s.bossVillager;
         bv.age += dt;
         if (bv.phase === 'running') {
-          bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 2.6);
-          bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 2.8);
+          bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 2.5);
+          bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 2.7);
+          bv.dustTimer -= dt;
+          if (bv.dustTimer <= 0) {
+            bv.dustTimer = 0.09;
+            s.particles.push({
+              x: bv.x - 10 + (Math.random() - 0.5) * 10,
+              y: bv.y + 18,
+              vx: -24 - Math.random() * 18,
+              vy: -14 - Math.random() * 12,
+              life: 0.34,
+              maxLife: 0.34,
+              color: 'rgba(255, 251, 235, 0.8)',
+              size: 4.2,
+            });
+          }
         } else if (bv.phase === 'casting') {
           bv.x += (bv.targetX - bv.x) * Math.min(1, dt * 5);
           bv.y += (bv.targetY - bv.y) * Math.min(1, dt * 5);
-          bv.spellProgress = Math.min(1, bv.spellProgress + dt * 1.15);
+          bv.spellProgress = Math.min(1, bv.spellProgress + dt * 0.92);
+          if (Math.random() < 0.45) {
+            const ang = Math.random() * Math.PI * 2;
+            s.particles.push({
+              x: bv.x + Math.cos(ang) * 30,
+              y: bv.y + Math.sin(ang) * 24,
+              vx: -Math.cos(ang) * 26,
+              vy: -Math.sin(ang) * 26 - 18,
+              life: 0.38,
+              maxLife: 0.38,
+              color: Math.random() < 0.5 ? '#c084fc' : '#fde047',
+              size: 3.4,
+            });
+          }
           if (bv.spellProgress >= 1) {
             bv.phase = 'trapped';
+            bv.slamProgress = 0;
+            s.screenShake = Math.max(s.screenShake, 6);
             soundFX.playBossWarning();
-            spawnParticles(s, bv.x, bv.y, '#c084fc', 16);
-            addFloatingText(s, bv.x, bv.y - 38, '法阵封印！击败首领营救', '#e9d5ff', 1.05);
+            spawnParticles(s, bv.x, bv.y + 14, '#c084fc', 22);
+            spawnParticles(s, bv.x, bv.y, '#fde047', 10);
+            addFloatingText(s, bv.x - 16, bv.y - 44, '法阵封印！击败首领营救', '#e9d5ff', 1.05);
           }
+        } else if (bv.phase === 'trapped') {
+          bv.slamProgress = Math.min(1, bv.slamProgress + dt * 3.8);
         }
       }
 
@@ -3297,6 +3422,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const slowFactor = e.slowUntil && e.slowUntil > now ? e.slowMult || 0.62 : 1;
 
         if (isBossUnit) {
+          if (s.scriptedLossPhase >= 1) {
+            e.vx = 0;
+            if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
+            continue;
+          }
           const prevX = e.x;
           const bossState = e.bossState ?? 'patrol';
           const trailColor =
@@ -3930,121 +4060,210 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         ctx.restore();
       }
 
-      // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence
+      // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence (Upgraded with AI Magic Trap Cage)
       if (s.bossVillager) {
         const bv = s.bossVillager;
         const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
+        const magicCageSprite = getCachedSprite('magic_trap_cage') || getCachedSprite('rescue_cage');
         ctx.save();
 
-        // Purple magic casting tether from Boss to villager
+        // Glowing Arcane Tether Beam from Boss to Villager during Casting
         if (bv.phase === 'casting' && activeBoss) {
-          const pulse = 0.6 + Math.sin(now * 0.025) * 0.4;
-          ctx.strokeStyle = `rgba(192, 132, 252, ${pulse})`;
-          ctx.lineWidth = 4.5;
+          const pulse = 0.65 + Math.sin(now * 0.028) * 0.35;
+          const midX = (activeBoss.x + bv.x) * 0.5 + Math.sin(now * 0.032) * 16;
+          const midY = (activeBoss.y + bv.y) * 0.5 - 16;
+
+          ctx.strokeStyle = `rgba(168, 85, 247, ${pulse * 0.45})`;
+          ctx.lineWidth = 10;
+          ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(activeBoss.x, activeBoss.y);
-          const midX = (activeBoss.x + bv.x) * 0.5 + Math.sin(now * 0.03) * 14;
-          const midY = (activeBoss.y + bv.y) * 0.5 - 12;
           ctx.quadraticCurveTo(midX, midY, bv.x, bv.y);
           ctx.stroke();
 
+          ctx.strokeStyle = `rgba(216, 180, 254, ${pulse})`;
+          ctx.lineWidth = 4.2;
+          ctx.stroke();
+
           ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 1.8;
+          ctx.lineWidth = 1.6;
           ctx.stroke();
         }
 
         if (bv.phase === 'running') {
-          const hop = -Math.abs(Math.sin(bv.age * 14)) * 5;
+          const hop = -Math.abs(Math.sin(bv.age * 16)) * 6.5;
+          const panicTilt = Math.sin(bv.age * 20) * 0.14;
           ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
           ctx.beginPath();
-          ctx.ellipse(bv.x, bv.y + 20, 16, 6, 0, 0, Math.PI * 2);
+          ctx.ellipse(bv.x, bv.y + 21, 16, 5.5, 0, 0, Math.PI * 2);
           ctx.fill();
-          drawNpcCanvasIcon(ctx, bv.npcId, bv.x, bv.y + hop, 42);
 
-          // Speech bubble: 救救我！
-          const bx = bv.x;
+          ctx.save();
+          ctx.translate(bv.x, bv.y + hop);
+          ctx.rotate(panicTilt);
+          drawNpcCanvasIcon(ctx, bv.npcId, 0, 0, 44);
+          ctx.restore();
+
+          // Cartoon sweat droplets popping from head
+          for (const dropSide of [-1, 1]) {
+            const dOff = ((bv.age * 3 + (dropSide > 0 ? 0.5 : 0)) % 1);
+            ctx.save();
+            ctx.globalAlpha = 1 - dOff;
+            ctx.fillStyle = '#38bdf8';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(bv.x + dropSide * (18 + dOff * 9), bv.y + hop - 14 - dOff * 8, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Comic exclamation bubble: 救命啊！
+          const bx = bv.x - 4;
           const by = bv.y + hop - 38;
           ctx.fillStyle = '#fffbeb';
           ctx.strokeStyle = '#3b1e0a';
-          ctx.lineWidth = 2.2;
+          ctx.lineWidth = 2.4;
           ctx.beginPath();
-          ctx.roundRect(bx - 36, by - 12, 72, 24, 10);
+          ctx.roundRect(bx - 36, by - 13, 72, 24, 10);
+          ctx.fill();
+          ctx.stroke();
+          // Speech tail
+          ctx.beginPath();
+          ctx.moveTo(bx - 4, by + 11);
+          ctx.lineTo(bx + 2, by + 17);
+          ctx.lineTo(bx + 6, by + 11);
+          ctx.closePath();
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = '#dc2626';
           ctx.font = '800 12px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('救救我！', bx, by + 0.5);
+          ctx.fillText('救命啊！', bx, by - 0.5);
         } else if (bv.phase === 'casting' || bv.phase === 'trapped') {
-          const trembleX = bv.phase === 'casting' ? Math.sin(now * 0.06) * 2.5 : 0;
+          const trembleX = bv.phase === 'casting' ? Math.sin(now * 0.065) * 2.8 : 0;
           const vx = bv.x + trembleX;
           const vy = bv.y;
-          const cageSprite = getCachedSprite('rescue_cage');
-          const cageSize = 84;
+          const sp = bv.phase === 'casting' ? bv.spellProgress : 1;
 
-          // Purple arcane magic seal dome
-          const auraR = 46 + Math.sin(now * 0.009) * 3;
-          const auraGrad = ctx.createRadialGradient(vx, vy, 8, vx, vy, auraR);
-          auraGrad.addColorStop(0, 'rgba(168, 85, 247, 0.12)');
-          auraGrad.addColorStop(0.7, 'rgba(168, 85, 247, 0.36)');
+          // Rotating arcane rune circle under the cage
+          ctx.save();
+          ctx.translate(vx, vy + 22);
+          ctx.scale(1, 0.42);
+          ctx.rotate(now * 0.0022);
+          const ringR = bv.phase === 'casting' ? 14 + sp * 28 : 42;
+          ctx.strokeStyle = 'rgba(216, 180, 254, 0.9)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+          ctx.lineWidth = 2;
+          for (let ri = 0; ri < 6; ri++) {
+            const ang = (ri / 6) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ang) * (ringR - 7), Math.sin(ang) * (ringR - 7));
+            ctx.lineTo(Math.cos(ang) * (ringR + 4), Math.sin(ang) * (ringR + 4));
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // Soft violet energy aura around cage
+          const auraR = 48 + Math.sin(now * 0.008) * 3;
+          const auraGrad = ctx.createRadialGradient(vx, vy, 10, vx, vy, auraR);
+          auraGrad.addColorStop(0, 'rgba(192, 132, 252, 0.14)');
+          auraGrad.addColorStop(0.68, 'rgba(168, 85, 247, 0.34)');
           auraGrad.addColorStop(1, 'rgba(147, 51, 234, 0)');
           ctx.fillStyle = auraGrad;
           ctx.beginPath();
           ctx.arc(vx, vy, auraR, 0, Math.PI * 2);
           ctx.fill();
 
-          if (cageSprite) {
-            ctx.drawImage(cageSprite, vx - cageSize / 2, vy - cageSize / 2, cageSize, cageSize);
+          // Trapped villager bobbing inside the crystal cage window
+          const bob = Math.sin(now * 0.0075) * 1.8;
+          drawNpcCanvasIcon(ctx, bv.npcId, vx, vy + 8 + bob, 40);
+
+          // AI-Generated Violet Crystal & Thorny Magic Cage descending + bouncing on slam
+          const dropY =
+            bv.phase === 'casting'
+              ? -68 * Math.pow(1 - sp, 2.2)
+              : 0;
+          const bounceY =
+            bv.phase === 'trapped' && bv.slamProgress < 1
+              ? -Math.sin(bv.slamProgress * Math.PI) * 7
+              : 0;
+          const scaleX =
+            bv.phase === 'trapped' && bv.slamProgress < 1
+              ? 1 + Math.sin(bv.slamProgress * Math.PI) * 0.1
+              : bv.phase === 'casting'
+                ? 0.55 + sp * 0.45
+                : 1;
+          const scaleY =
+            bv.phase === 'trapped' && bv.slamProgress < 1
+              ? 1 - Math.sin(bv.slamProgress * Math.PI) * 0.09
+              : bv.phase === 'casting'
+                ? 0.55 + sp * 0.45
+                : 1;
+
+          const cageSize = 94;
+          ctx.save();
+          ctx.translate(vx, vy + dropY + bounceY);
+          ctx.scale(scaleX, scaleY);
+          ctx.globalAlpha = bv.phase === 'casting' ? Math.min(1, 0.35 + sp * 0.75) : 1;
+          if (magicCageSprite) {
+            ctx.drawImage(magicCageSprite, -cageSize / 2, -cageSize / 2, cageSize, cageSize);
+          } else {
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(-34, -36, 68, 72, 22);
+            ctx.stroke();
           }
-          const bob = Math.sin(now * 0.007) * 1.5;
-          drawNpcCanvasIcon(ctx, bv.npcId, vx, vy + 10 + bob, 38);
+          ctx.restore();
 
-          // Swirling purple barrier ring
-          ctx.strokeStyle = '#d8b4fe';
-          ctx.lineWidth = 2.6;
-          ctx.setLineDash([8, 5]);
-          ctx.lineDashOffset = -now * 0.04;
-          ctx.beginPath();
-          ctx.arc(vx, vy + 2, 34, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          // Lock status pill above cage
+          // Compact status badge cleanly below the top bar
+          const badgeY = vy - 50;
           ctx.fillStyle = '#3b0764';
-          ctx.strokeStyle = '#d8b4fe';
-          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = '#e9d5ff';
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.roundRect(vx - 46, vy - 48, 92, 19, 8);
+          ctx.roundRect(vx - 46, badgeY - 10, 92, 20, 9);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#f3e8ff';
-          ctx.font = '800 9.5px "Plus Jakarta Sans", sans-serif';
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(
-            bv.phase === 'casting' ? '首领施法困住中!' : '首领护盾 · 无法营救',
+            bv.phase === 'casting' ? '魔法囚笼降临!' : '击退首领营救',
             vx,
-            vy - 38
+            badgeY + 0.5
           );
         } else if (bv.phase === 'rescued') {
-          const jumpY = -Math.abs(Math.sin(now * 0.011)) * 10;
-          // Emerald liberation halo
+          const jumpY = -Math.abs(Math.sin(now * 0.012)) * 12;
           if (bv.shatterProgress < 1) {
             ctx.strokeStyle = `rgba(74, 222, 128, ${1 - bv.shatterProgress})`;
-            ctx.lineWidth = 3.5;
+            ctx.lineWidth = 4;
             ctx.beginPath();
-            ctx.arc(bv.x, bv.y, 26 + bv.shatterProgress * 46, 0, Math.PI * 2);
+            ctx.arc(bv.x, bv.y, 26 + bv.shatterProgress * 54, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = `rgba(192, 132, 252, ${1 - bv.shatterProgress})`;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(bv.x, bv.y, 16 + bv.shatterProgress * 42, 0, Math.PI * 2);
             ctx.stroke();
           }
           ctx.fillStyle = 'rgba(15, 23, 42, 0.3)';
           ctx.beginPath();
           ctx.ellipse(bv.x, bv.y + 22, 18, 6, 0, 0, Math.PI * 2);
           ctx.fill();
-          drawNpcCanvasIcon(ctx, bv.npcId, bv.x, bv.y + jumpY, 44);
+          drawNpcCanvasIcon(ctx, bv.npcId, bv.x, bv.y + jumpY, 46);
 
-          const bx = bv.x;
-          const by = bv.y + jumpY - 38;
+          const bx = bv.x - 6;
+          const by = bv.y + jumpY - 40;
           ctx.fillStyle = '#ecfdf5';
           ctx.strokeStyle = '#065f46';
           ctx.lineWidth = 2.2;
@@ -4329,42 +4548,95 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           }
           ctx.restore();
 
-          // Mini-Boss / Major Boss Tag & On-Unit HP Bar
+          // Stage 3 Scripted Enraged Iron-Armor Shield Aura
+          if (s.scriptedLossPhase >= 1) {
+            const shieldPulse = 0.72 + Math.sin(now * 0.018) * 0.25;
+            ctx.save();
+            ctx.strokeStyle = s.scriptedLossPhase >= 2 ? '#ef4444' : '#facc15';
+            ctx.lineWidth = 4.5;
+            ctx.globalAlpha = shieldPulse;
+            ctx.beginPath();
+            ctx.arc(0, 0, drawSize * 0.48, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.rotate(now * 0.004);
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 2.4;
+            ctx.setLineDash([12, 8]);
+            ctx.beginPath();
+            ctx.arc(0, 0, drawSize * 0.54, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          }
+
+          // Following Boss HP bar + Role Tag directly above the Boss unit (top HUD overlay stays removed)
+          const bossBarW = isMajor ? 76 : 64;
+          const bossBarH = 7;
+          const bossBarY = Math.max(-e.y + 18, -drawSize / 2 - 11);
+          const hpRatio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-bossBarW / 2, bossBarY, bossBarW, bossBarH, 3.5);
+          ctx.fill();
+          ctx.stroke();
+
+          if (hpRatio > 0) {
+            const fillW = Math.max(3, (bossBarW - 2) * hpRatio);
+            const barGrad = ctx.createLinearGradient(-bossBarW / 2, 0, bossBarW / 2, 0);
+            if (s.scriptedLossPhase >= 1) {
+              barGrad.addColorStop(0, '#f59e0b');
+              barGrad.addColorStop(1, '#fef08a');
+            } else if (isMajor) {
+              barGrad.addColorStop(0, '#ef4444');
+              barGrad.addColorStop(0.55, '#f97316');
+              barGrad.addColorStop(1, '#facc15');
+            } else {
+              barGrad.addColorStop(0, '#0284c7');
+              barGrad.addColorStop(1, '#38bdf8');
+            }
+            ctx.fillStyle = barGrad;
+            ctx.beginPath();
+            ctx.roundRect(-bossBarW / 2 + 1, bossBarY + 1, fillW, bossBarH - 2, 2.5);
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+            ctx.fillRect(-bossBarW / 2 + 2, bossBarY + 1.2, Math.max(0, fillW - 2), 1.6);
+          }
+
           ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.lineWidth = 3;
           ctx.strokeStyle = '#0f172a';
           ctx.fillStyle =
-            bossState === 'sieging'
-              ? '#fb923c'
-              : bossState === 'returning'
-                ? '#7dd3fc'
-                : isMajor
-                  ? '#fde047'
-                  : '#7dd3fc';
-          const roleTag =
-            e.y < 36
-              ? '登场护盾'
+            s.scriptedLossPhase >= 1
+              ? '#fda4af'
               : bossState === 'sieging'
-                ? '强攻防线'
+                ? '#fb923c'
                 : bossState === 'returning'
-                  ? '升空归位'
+                  ? '#7dd3fc'
                   : isMajor
-                    ? '大Boss'
-                    : '小Boss';
-          ctx.strokeText(roleTag, 0, -drawSize / 2 - 4);
-          ctx.fillText(roleTag, 0, -drawSize / 2 - 4);
-
-          const bw = isMajor ? 114 : 84;
-          const barY = drawSize / 2 + 4;
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.roundRect(-bw / 2, barY, bw, 9, 4.5);
-          ctx.fill();
-          ctx.fillStyle = isMajor ? '#ef4444' : '#f59e0b';
-          ctx.beginPath();
-          ctx.roundRect(-bw / 2 + 1, barY + 1, Math.max(0, (bw - 2) * Math.max(0, e.hp / e.maxHp)), 7, 3.5);
-          ctx.fill();
+                    ? '#fde047'
+                    : '#7dd3fc';
+          const roleTag =
+            s.scriptedLossPhase >= 2
+              ? '狂暴碾压'
+              : s.scriptedLossPhase === 1
+                ? '狂暴护甲 · 免疫'
+                : e.y < 36
+                  ? '登场护盾'
+                  : bossState === 'sieging'
+                    ? '强攻防线'
+                    : bossState === 'returning'
+                      ? '升空归位'
+                      : isMajor
+                        ? '大Boss'
+                        : '小Boss';
+          ctx.strokeText(roleTag, 0, bossBarY - 4);
+          ctx.fillText(roleTag, 0, bossBarY - 4);
         } else {
           const species: 'primary' | 'agile' | 'armored' =
             e.species || (e.kind === 'crab' ? 'armored' : 'primary');
@@ -5188,54 +5460,54 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       ctx.ellipse(0, 20, 48, 34, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dynamic twin cyan exhaust thruster flames behind rear pipes
+      // Dynamic twin cyan exhaust thruster flames behind AI chariot rear jets
       if (!playerAnim || playerAnim.elapsed < 1.15) {
         const flicker = 0.8 + Math.sin(now * 0.035) * 0.22;
-        const flameLen = 17 * flicker;
-        [-13, 13].forEach((ex) => {
+        const flameLen = 16 * flicker;
+        [-8.5, 8.5].forEach((ex) => {
           ctx.fillStyle = playerAnim
             ? 'rgba(249, 115, 22, 0.72)'
             : 'rgba(34, 211, 238, 0.72)';
           ctx.beginPath();
-          ctx.moveTo(ex - 5, 45);
-          ctx.lineTo(ex, 45 + flameLen);
-          ctx.lineTo(ex + 5, 45);
+          ctx.moveTo(ex - 4.5, 53);
+          ctx.lineTo(ex, 53 + flameLen);
+          ctx.lineTo(ex + 4.5, 53);
           ctx.closePath();
           ctx.fill();
 
           ctx.fillStyle = '#e0f2fe';
           ctx.beginPath();
-          ctx.moveTo(ex - 2.4, 45);
-          ctx.lineTo(ex, 45 + flameLen * 0.58);
-          ctx.lineTo(ex + 2.4, 45);
+          ctx.moveTo(ex - 2.2, 53);
+          ctx.lineTo(ex, 53 + flameLen * 0.58);
+          ctx.lineTo(ex + 2.2, 53);
           ctx.closePath();
           ctx.fill();
         });
       }
 
-      // Twin muzzle flash above chariot front barrels
+      // Twin muzzle flash above AI chariot twin front blaster barrels
       if (s.muzzleFlash > 0 && !playerAnim) {
-        [-6, 6].forEach((mx) => {
+        [-8.5, 8.5].forEach((mx) => {
           ctx.fillStyle = '#fde047';
           ctx.beginPath();
-          ctx.moveTo(mx, -66);
-          ctx.lineTo(mx + 6, -47);
-          ctx.lineTo(mx - 6, -47);
+          ctx.moveTo(mx, -70);
+          ctx.lineTo(mx + 6, -52);
+          ctx.lineTo(mx - 6, -52);
           ctx.closePath();
           ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
-          ctx.moveTo(mx, -60);
-          ctx.lineTo(mx + 3, -48);
-          ctx.lineTo(mx - 3, -48);
+          ctx.moveTo(mx, -64);
+          ctx.lineTo(mx + 3, -53);
+          ctx.lineTo(mx - 3, -53);
           ctx.closePath();
           ctx.fill();
         });
       }
 
-      // High-craft Chariot Sprite (falls back cleanly if still decoding)
+      // AI-Generated Q-Cute Armored Chariot Sprite (falls back cleanly if still decoding)
       const chariotSprite = getCachedSprite('chariot_vehicle');
-      const chariotDrawSize = 108;
+      const chariotDrawSize = 122;
       if (chariotSprite) {
         ctx.save();
         if (playerAnim && playerAnim.elapsed >= 1.15) {
@@ -5262,12 +5534,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         ctx.stroke();
       }
 
-      // 4 Bullet/Weapon Slots on the Chariot Deck displaying actual acquired weapon icons
+      // 4 Weapon Turret Pods aligned neatly into the 4 recessed bays on the AI chariot roof
       const slots: [number, number][] = [
-        [-15, -13],
-        [15, -13],
-        [-15, 13],
-        [15, 13],
+        [-11.5, -7],
+        [11.5, -7],
+        [-11.5, 14],
+        [11.5, 14],
       ];
       slots.forEach(([sx, sy], idx) => {
         const seatedHero = s.squad[idx];
@@ -5292,44 +5564,42 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
 
         if (seatedCfg && !(playerAnim && playerAnim.elapsed >= 1.15)) {
-          // Occupied weapon pod with rarity bezel
           ctx.fillStyle = '#0f172a';
           ctx.strokeStyle = '#0b0d14';
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.roundRect(-12, -12, 24, 24, 6);
+          ctx.roundRect(-10, -10, 20, 20, 5);
           ctx.fill();
           ctx.stroke();
 
           ctx.strokeStyle = firedRecently ? '#ffffff' : rarityBorder;
-          ctx.lineWidth = 1.7;
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.roundRect(-10.5, -10.5, 21, 21, 5);
+          ctx.roundRect(-8.8, -8.8, 17.6, 17.6, 4);
           ctx.stroke();
 
           const heroIcon = getCachedHeroIcon(seatedHero);
           if (heroIcon) {
-            ctx.drawImage(heroIcon, -9.5, -9.5, 19, 19);
+            ctx.drawImage(heroIcon, -8, -8, 16, 16);
           } else {
             ctx.fillStyle = seatedCfg.accentColor;
             ctx.beginPath();
-            ctx.arc(0, 0, 7, 0, Math.PI * 2);
+            ctx.arc(0, 0, 6, 0, Math.PI * 2);
             ctx.fill();
           }
         } else {
-          // Empty uncollected weapon bay
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-          ctx.strokeStyle = '#475569';
-          ctx.lineWidth = 1.4;
-          ctx.setLineDash([3, 2]);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([2.5, 2]);
           ctx.beginPath();
-          ctx.roundRect(-10.5, -10.5, 21, 21, 5);
+          ctx.roundRect(-8.5, -8.5, 17, 17, 4);
           ctx.fill();
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
           ctx.beginPath();
-          ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+          ctx.arc(0, 0, 2, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -5708,7 +5978,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         </div>
       </div>
 
-      {/* Top Center Stage + Coins HUD + Boss HP Bar */}
+      {/* Top Center Stage + Coins HUD */}
       <div className="absolute top-3 inset-x-0 z-20 flex flex-col items-center gap-1.5 pointer-events-none px-14">
         <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-slate-950/75 border border-slate-700 text-white">
           <span className="text-xs font-extrabold text-cyan-300">
@@ -5724,25 +5994,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             </span>
           )}
         </div>
-
-        {bossHud && (
-          <div className="w-full max-w-[230px] px-2.5 py-1.5 rounded-xl bg-slate-950/85 border border-rose-500/75 shadow-lg">
-            <div className="flex items-center justify-between text-[11px] font-extrabold text-rose-200 mb-1">
-              <span className="truncate">{bossHud.name}</span>
-              <span className="font-num text-amber-300">
-                {bossHud.hp}/{bossHud.maxHp}
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-rose-600 to-amber-400 transition-all duration-100"
-                style={{
-                  width: `${Math.max(0, Math.min(100, (bossHud.hp / bossHud.maxHp) * 100))}%`,
-                }}
-              />
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Bottom-Left Barricade Hearts & Numeric HP Bar */}

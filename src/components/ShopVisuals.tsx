@@ -1,125 +1,102 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { GAME_IMAGES } from '../data/gameData';
 
-export const ShopSunsetBanner: React.FC<{ title?: string }> = ({ title = '普通商店' }) => (
-  <div className="relative w-full h-[146px] shrink-0 overflow-hidden border-b-[3px] border-[#0b0d14] select-none">
-    <svg
-      viewBox="0 0 420 146"
-      className="absolute inset-0 w-full h-full"
-      preserveAspectRatio="xMidYMid slice"
-      fill="none"
-    >
-      <defs>
-        <linearGradient id="shopSunsetSky" x1="210" y1="0" x2="210" y2="128" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#c05060" />
-          <stop offset="0.45" stopColor="#ef7e4d" />
-          <stop offset="0.85" stopColor="#fbbf24" />
-          <stop offset="1" stopColor="#fef08a" />
-        </linearGradient>
-        <radialGradient id="shopSunGlow" cx="0.5" cy="0.82" r="0.55">
-          <stop offset="0" stopColor="#fffbeb" stopOpacity="0.95" />
-          <stop offset="0.4" stopColor="#fde047" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#fb923c" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="shopCounterWood" x1="210" y1="120" x2="210" y2="146" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#fef3c7" />
-          <stop offset="0.55" stopColor="#eab308" />
-          <stop offset="1" stopColor="#b45309" />
-        </linearGradient>
-      </defs>
+export const ShopSunsetBanner: React.FC<{
+  title?: string;
+  onClose?: () => void;
+}> = ({ title = '珍宝商店', onClose }) => {
+  const [imgErr, setImgErr] = useState(false);
 
-      {/* Sunset Sky & Sunburst */}
-      <rect width="420" height="146" fill="url(#shopSunsetSky)" />
-      <rect width="420" height="130" fill="url(#shopSunGlow)" />
-      <circle cx="210" cy="108" r="44" fill="#fffbeb" opacity="0.7" />
+  return (
+    <div className="relative w-full h-[116px] shrink-0 overflow-hidden border-b-[3px] border-[#2b180c] bg-[#ef7e4d] select-none">
+      {!imgErr ? (
+        <img
+          src={GAME_IMAGES.shopHeaderBanner}
+          alt={title}
+          referrerPolicy="no-referrer"
+          onError={() => setImgErr(true)}
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
+      ) : (
+        <div className="absolute inset-0 bg-gradient-to-b from-[#ef7e4d] via-[#fbbf24] to-[#b45309]" />
+      )}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1f1209]/85 via-[#1f1209]/15 to-black/25" />
 
-      {/* Distant Hills & Sea Horizon */}
-      <path d="M0 102 Q70 86 140 98 T280 96 T420 92 V126 H0 Z" fill="#d97757" opacity="0.45" />
-      <rect x="0" y="108" width="420" height="16" fill="#f59e0b" opacity="0.45" />
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="关闭商店"
+          className="absolute top-2.5 right-2.5 z-20 w-8 h-8 rounded-full bg-[#3b1e0a]/90 hover:bg-[#522a0f] border-2 border-amber-300 shadow-[0_2px_0_#1a0d04] flex items-center justify-center text-amber-100 font-extrabold text-sm active:scale-95 transition"
+        >
+          ✕
+        </button>
+      )}
 
-      {/* Left Palm Tree Silhouette */}
-      <g opacity="0.32" fill="#7c2d12">
-        <path d="M36 122 Q45 78 55 46 L63 48 Q53 80 46 122 Z" />
-        <path d="M56 48 Q24 28 2 44 Q28 42 54 53 Z" />
-        <path d="M58 46 Q36 14 14 16 Q38 26 56 49 Z" />
-        <path d="M60 47 Q84 18 108 26 Q82 32 60 51 Z" />
-        <path d="M60 50 Q92 42 114 60 Q86 52 58 54 Z" />
-        <circle cx="52" cy="54" r="5" />
-        <circle cx="61" cy="55" r="5" />
-      </g>
-
-      {/* Right Torii / Island Arch Silhouette */}
-      <g opacity="0.28" fill="#7c2d12">
-        <rect x="332" y="64" width="6" height="58" />
-        <rect x="372" y="64" width="6" height="58" />
-        <path d="M320 62 Q355 56 390 62 L386 69 Q355 64 324 69 Z" />
-        <rect x="328" y="74" width="54" height="5" />
-      </g>
-
-      {/* Left Wooden Fence Posts */}
-      <g stroke="#451a03" strokeWidth="2.2">
-        <rect x="0" y="96" width="12" height="28" fill="#b45309" />
-        <rect x="14" y="92" width="12" height="32" fill="#92400e" />
-        <rect x="28" y="98" width="12" height="26" fill="#b45309" />
-      </g>
-
-      {/* Wooden Market Countertop */}
-      <path d="M0 122 H420 V146 H0 Z" fill="url(#shopCounterWood)" />
-      <line x1="0" y1="122" x2="420" y2="122" stroke="#451a03" strokeWidth="3" />
-      <line x1="0" y1="138" x2="420" y2="138" stroke="#78350f" strokeWidth="2" />
-      {/* Table Runner Cloth */}
-      <path d="M98 122 L318 122 L334 146 L82 146 Z" fill="#fef3c7" stroke="#78350f" strokeWidth="2" />
-      <path d="M106 122 L310 122 L318 134 L98 134 Z" fill="#e2e8f0" opacity="0.5" />
-
-      {/* Left Adventurer Satchel + Coins & Diamond */}
-      <g transform="translate(18, 86)">
-        <rect x="8" y="14" width="44" height="32" rx="8" fill="#3b82f6" stroke="#1e293b" strokeWidth="2.5" />
-        <path d="M6 16 Q30 6 54 16 L50 28 Q30 22 10 28 Z" fill="#d97706" stroke="#1e293b" strokeWidth="2.5" />
-        <rect x="24" y="21" width="12" height="10" rx="2" fill="#facc15" stroke="#1e293b" strokeWidth="2" />
-        {/* Scattered Coins & Gem */}
-        <ellipse cx="64" cy="40" rx="9" ry="5" fill="#facc15" stroke="#78350f" strokeWidth="2" />
-        <ellipse cx="82" cy="43" rx="8" ry="4.5" fill="#fde047" stroke="#78350f" strokeWidth="2" />
-        <path d="M52 38 L58 32 L64 38 L58 46 Z" fill="#38bdf8" stroke="#0c4a6e" strokeWidth="2" />
-      </g>
-
-      {/* Center Counter Coins */}
-      <g>
-        <ellipse cx="122" cy="127" rx="9" ry="4" fill="#facc15" stroke="#78350f" strokeWidth="1.8" />
-        <ellipse cx="222" cy="133" rx="9" ry="4" fill="#fde047" stroke="#78350f" strokeWidth="1.8" />
-        <ellipse cx="242" cy="131" rx="8" ry="3.5" fill="#facc15" stroke="#78350f" strokeWidth="1.8" />
-      </g>
-
-      {/* Right Open Treasure Chest Overflowing with Gold & Diamonds */}
-      <g transform="translate(302, 64)">
-        {/* Open Lid */}
-        <path d="M24 14 C28 0 88 0 92 14 L88 30 L26 30 Z" fill="#dc2626" stroke="#451a03" strokeWidth="2.5" />
-        <path d="M32 10 Q58 2 84 10" stroke="#facc15" strokeWidth="4" strokeLinecap="round" />
-        {/* Chest Body */}
-        <rect x="24" y="28" width="68" height="38" rx="5" fill="#b45309" stroke="#451a03" strokeWidth="2.5" />
-        <rect x="34" y="28" width="8" height="38" fill="#facc15" stroke="#451a03" strokeWidth="2" />
-        <rect x="74" y="28" width="8" height="38" fill="#facc15" stroke="#451a03" strokeWidth="2" />
-        {/* Gold Pile inside chest */}
-        <circle cx="42" cy="28" r="7" fill="#fde047" stroke="#78350f" strokeWidth="1.8" />
-        <circle cx="56" cy="25" r="8" fill="#facc15" stroke="#78350f" strokeWidth="1.8" />
-        <circle cx="70" cy="28" r="7" fill="#fde047" stroke="#78350f" strokeWidth="1.8" />
-        {/* Left Coin Stacks */}
-        <ellipse cx="14" cy="64" rx="10" ry="4.5" fill="#eab308" stroke="#78350f" strokeWidth="1.8" />
-        <ellipse cx="14" cy="59" rx="10" ry="4.5" fill="#facc15" stroke="#78350f" strokeWidth="1.8" />
-        <ellipse cx="14" cy="54" rx="10" ry="4.5" fill="#fde047" stroke="#78350f" strokeWidth="1.8" />
-        <ellipse cx="0" cy="66" rx="9" ry="4" fill="#facc15" stroke="#78350f" strokeWidth="1.8" />
-        <ellipse cx="0" cy="61" rx="9" ry="4" fill="#fde047" stroke="#78350f" strokeWidth="1.8" />
-        {/* Blue Gem */}
-        <path d="M26 60 L33 52 L40 60 L33 70 Z" fill="#38bdf8" stroke="#0c4a6e" strokeWidth="2" />
-      </g>
-    </svg>
-
-    {/* Centered Bold Outlined Title matching Reference Screenshot */}
-    <div className="relative z-10 h-full flex items-end justify-center pb-5 pointer-events-none">
-      <h1 className="font-display text-[28px] font-extrabold text-white tracking-wider text-stroke-dark drop-shadow-[0_3px_0_rgba(15,23,42,0.85)]">
-        {title}
-      </h1>
+      {/* Centered Bold Outlined Title Badge */}
+      <div className="relative z-10 h-full flex items-end justify-center pb-2.5 pointer-events-none">
+        <div className="px-5 py-0.5 rounded-full bg-[#2b180c]/75 border-2 border-amber-300/80 shadow-md">
+          <h1 className="font-display text-xl font-extrabold text-white tracking-wider text-stroke-dark">
+            {title}
+          </h1>
+        </div>
+      </div>
     </div>
-  </div>
-);
+  );
+};
+
+export const UpgradeWorkshopBanner: React.FC<{
+  title?: string;
+  onClose?: () => void;
+  pulseClose?: boolean;
+}> = ({ title = '上阵武器', onClose, pulseClose = false }) => {
+  const [imgErr, setImgErr] = useState(false);
+
+  return (
+    <div className="relative w-full h-[106px] shrink-0 overflow-hidden border-b-[3px] border-[#2b180c] bg-[#362357] select-none">
+      {!imgErr ? (
+        <img
+          src={GAME_IMAGES.upgradeHeaderBanner}
+          alt={title}
+          referrerPolicy="no-referrer"
+          onError={() => setImgErr(true)}
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
+      ) : (
+        <div className="absolute inset-0 bg-gradient-to-b from-[#5b3fa3] via-[#362357] to-[#1e1433]" />
+      )}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1a102b]/88 via-[#1a102b]/18 to-black/25" />
+
+      {onClose && (
+        <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
+          {pulseClose && (
+            <span className="pointer-events-none px-2 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-extrabold text-[#3b1e0a] shadow-lg animate-bounce whitespace-nowrap">
+              返回家园出击 →
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭上阵"
+            className={`w-8 h-8 rounded-full bg-[#3b1e0a]/90 hover:bg-[#522a0f] border-2 shadow-[0_2px_0_#1a0d04] flex items-center justify-center text-amber-100 font-extrabold text-sm active:scale-95 transition ${
+              pulseClose ? 'border-amber-300 ring-3 ring-amber-300 animate-pulse' : 'border-amber-300'
+            }`}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <div className="relative z-10 h-full flex items-end justify-center pb-2.5 pointer-events-none">
+        <div className="px-5 py-0.5 rounded-full bg-gradient-to-b from-[#fde047] via-[#fbbf24] to-[#f59e0b] border-[2.5px] border-[#2b180c] shadow-[0_2px_0_#2b180c]">
+          <h1 className="font-display text-lg font-extrabold text-white tracking-wider text-stroke-dark">
+            {title}
+          </h1>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const ShopChestGraphic: React.FC<{ variant: 'normal' | 'epic'; size?: number }> = ({
   variant,

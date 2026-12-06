@@ -12,6 +12,10 @@
       },
       {
         "type": "folder",
+        "value": "assets/comics"
+      },
+      {
+        "type": "folder",
         "value": "assets/heroes"
       },
       {
