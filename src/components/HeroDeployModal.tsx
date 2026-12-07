@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpCircle,
   ChevronLeft,
@@ -21,10 +21,14 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  canHeroClassUpgradeOrBreakthrough,
+  canWeaponUpgradeOrBreakthrough,
+  EQUIPPABLE_WEAPON_ORDER,
   GAME_IMAGES,
   getHeroActiveLoadout,
   getHeroBreakthroughCost,
   getHeroCombatStats,
+  getHeroDefaultWeapon,
   getHeroMaxLevelForBreakthrough,
   getHeroMaxSlotCount,
   getHeroUpgradeCost,
@@ -32,10 +36,11 @@ import {
   getWeaponDamageAtLevel,
   getWeaponMaxLevelForBreakthrough,
   getWeaponUpgradeCost,
+  hasAnyWeaponUpgradeAvailable,
   HERO_CLASS_ORDER,
   HERO_CLASSES,
-  HERO_ORDER,
   HEROES,
+  isDefaultHeroWeapon,
   MATERIAL_TIER_ORDER,
   MATERIAL_TIERS,
   MAX_HERO_LEVEL,
@@ -146,13 +151,23 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
   const [activeTab, setActiveTab] = useState<SideTab>(
     isForceUpgradeTutorial ? 'ENHANCE' : 'EQUIP'
   );
+  const modalRef = useRef<HTMLDivElement>(null);
   const [portraitOnly, setPortraitOnly] = useState(false);
   const [pickingSlotIdx, setPickingSlotIdx] = useState<number | null>(null);
   const [focusedAffixIdx, setFocusedAffixIdx] = useState<number | null>(null);
+  const [affixTipAnchor, setAffixTipAnchor] = useState<{
+    iconCenterX: number;
+    iconTop: number;
+    iconBottom: number;
+    modalWidth: number;
+  } | null>(null);
   const [weaponFilter, setWeaponFilter] = useState<'all' | 'owned' | 'equipped'>('all');
-  const [selectedWeaponId, setSelectedWeaponId] = useState<HeroId>(
-    () => save.equippedSlots?.[0] || 'bullet'
-  );
+  const [selectedWeaponId, setSelectedWeaponId] = useState<HeroId>(() => {
+    const firstEquipped = (save.equippedSlots || []).find((id) => !isDefaultHeroWeapon(id));
+    if (firstEquipped) return firstEquipped;
+    const firstOwned = (save.unlockedHeroes || []).find((id) => !isDefaultHeroWeapon(id));
+    return firstOwned || EQUIPPABLE_WEAPON_ORDER[0] || 'wukong';
+  });
   const [heroPoseUrls, setHeroPoseUrls] = useState<Partial<Record<HeroClassId, string>>>(() => {
     const init: Partial<Record<HeroClassId, string>> = {};
     HERO_CLASS_ORDER.forEach((cid) => {
@@ -182,6 +197,18 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
     const t = window.setTimeout(() => setToastMsg(null), 2200);
     return () => window.clearTimeout(t);
   }, [toastMsg]);
+
+  useEffect(() => {
+    if (focusedAffixIdx === null) {
+      setAffixTipAnchor(null);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setFocusedAffixIdx(null);
+      setAffixTipAnchor(null);
+    }, 6000);
+    return () => window.clearTimeout(t);
+  }, [focusedAffixIdx, viewingClass]);
 
   const classConfig = HERO_CLASSES[viewingClass];
   const isViewingClassUnlocked = (save.unlockedHeroClasses || ['gun']).includes(viewingClass);
@@ -253,9 +280,17 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
     (save.materials?.[btCost.tier] || 0) >= btCost.amount &&
     save.coins >= btCost.coins;
 
+  const anyWeaponCanUpgrade = hasAnyWeaponUpgradeAvailable(save);
+  const otherHeroCanUpgrade = (save.unlockedHeroClasses || ['gun']).some(
+    (cid) => cid !== viewingClass && canHeroClassUpgradeOrBreakthrough(save, cid)
+  );
+  const heroCanUpgradeOrBt = canAffordHeroUp || canAffordHeroBt;
+
   const filteredWeapons = useMemo(() => {
-    const unlockedSet = new Set(save.unlockedHeroes || []);
-    const all = HERO_ORDER.map((id) => HEROES[id]).filter((w) => {
+    const unlockedSet = new Set(
+      (save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id))
+    );
+    const all = EQUIPPABLE_WEAPON_ORDER.map((id) => HEROES[id]).filter((w) => {
       if (weaponFilter === 'owned') return unlockedSet.has(w.id);
       if (weaponFilter === 'equipped') return loadout.includes(w.id);
       return true;
@@ -338,6 +373,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
     }
 
     soundFX.playGateBuff();
+    const defaultWepId = getHeroDefaultWeapon(viewingClass);
     onUpdateSave((prev) => {
       const curLv = prev.heroCharacterLevels?.[viewingClass] || 1;
       const curMats = prev.materials?.[heroUpCost.tier] || 0;
@@ -353,9 +389,15 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
           ...(prev.heroCharacterLevels || {}),
           [viewingClass]: curLv + 1,
         },
+        heroLevels: {
+          ...prev.heroLevels,
+          [defaultWepId]: curLv + 1,
+        },
       };
     });
-    setToastMsg(`${classConfig.name} 升至 Lv.${heroLevel + 1}！词条加成同步增强`);
+    setToastMsg(
+      `${classConfig.name} 升至 Lv.${heroLevel + 1}！默认武器「${HEROES[defaultWepId].name}」与词条同步增强`
+    );
   };
 
   const handleBreakthroughHero = () => {
@@ -378,6 +420,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
 
     soundFX.playChestUnlock();
     const nextRank = heroBt + 1;
+    const defaultWepId = getHeroDefaultWeapon(viewingClass);
     onUpdateSave((prev) => {
       const curMats = prev.materials?.[heroBtCost.tier] || 0;
       if (curMats < heroBtCost.amount || prev.coins < heroBtCost.coins) return prev;
@@ -391,6 +434,10 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
         heroCharacterBreakthroughs: {
           ...(prev.heroCharacterBreakthroughs || {}),
           [viewingClass]: nextRank,
+        },
+        weaponBreakthroughs: {
+          ...(prev.weaponBreakthroughs || {}),
+          [defaultWepId]: nextRank,
         },
       };
     });
@@ -481,6 +528,10 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
   };
 
   const handleEquipWeaponToSlot = (weaponId: HeroId, slotIdx: number) => {
+    if (isDefaultHeroWeapon(weaponId)) {
+      setToastMsg(`「${HEROES[weaponId].name}」为英雄默认武器，无需占用装备格`);
+      return;
+    }
     if (slotIdx >= maxSlotCount) {
       setToastMsg(
         slotIdx === 2
@@ -517,7 +568,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
 
       const deduped: HeroId[] = [];
       for (const id of cur) {
-        if (HEROES[id] && !deduped.includes(id)) {
+        if (HEROES[id] && !isDefaultHeroWeapon(id) && !deduped.includes(id)) {
           deduped.push(id);
         }
       }
@@ -531,15 +582,11 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
   };
 
   const handleUnequipSlot = (slotIdx: number) => {
-    if (loadout.length <= 1) {
-      setToastMsg('至少保留 1 把出战武器！');
-      return;
-    }
     soundFX.playClick();
     const removed = loadout[slotIdx];
+    if (!removed) return;
     onUpdateSave((prev) => {
       const cur = [...getHeroActiveLoadout(prev)];
-      if (cur.length <= 1) return prev;
       cur.splice(slotIdx, 1);
       return {
         ...prev,
@@ -547,17 +594,19 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
       };
     });
     setPickingSlotIdx(null);
-    if (removed) setToastMsg(`已卸下「${HEROES[removed].name}」`);
+    setToastMsg(`已卸下「${HEROES[removed].name}」`);
   };
 
   const heroUiImg = heroPoseUrls[viewingClass];
   const heroRankRoman = ROMAN_RANK[Math.min(3, Math.max(0, heroBt))];
-  const viewingHeroIndex = HERO_CLASS_ORDER.indexOf(viewingClass);
   const focusedAffix =
     focusedAffixIdx !== null ? classConfig.affixes[focusedAffixIdx] : null;
 
   return (
-    <div className="absolute inset-0 z-[55] flex flex-col bg-[#24150c] text-[#2b180c] overflow-hidden select-none">
+    <div
+      ref={modalRef}
+      className="absolute inset-0 z-[55] flex flex-col bg-[#24150c] text-[#2b180c] overflow-hidden select-none"
+    >
       {/* Rich Warm Anime Guild Armory Backdrop (Zero White Haze) */}
       <div
         className="absolute inset-0 bg-cover bg-bottom pointer-events-none"
@@ -577,6 +626,86 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
           {toastMsg}
         </div>
       )}
+
+      {/* Standalone Floating Affix Tip Anchored Above/Below Clicked Icon (6s Auto-Dismiss or Click Again to Close) */}
+      {focusedAffix && focusedAffixIdx !== null && (() => {
+        const tipWidth = affixTipAnchor
+          ? Math.min(248, Math.max(196, affixTipAnchor.modalWidth - 24))
+          : 248;
+        const clampedLeft = affixTipAnchor
+          ? Math.min(
+              Math.max(12, affixTipAnchor.iconCenterX - tipWidth / 2),
+              affixTipAnchor.modalWidth - tipWidth - 12
+            )
+          : 0;
+        const arrowOffset = affixTipAnchor
+          ? Math.min(Math.max(18, affixTipAnchor.iconCenterX - clampedLeft), tipWidth - 18)
+          : tipWidth / 2;
+        const placeBelow = affixTipAnchor ? affixTipAnchor.iconTop < 120 : false;
+
+        return (
+          <div
+            className={`absolute z-[85] ${
+              affixTipAnchor
+                ? placeBelow
+                  ? ''
+                  : '-translate-y-full'
+                : 'top-13 left-1/2 -translate-x-1/2 w-[88%] max-w-[330px]'
+            }`}
+            style={
+              affixTipAnchor
+                ? {
+                    left: `${clampedLeft}px`,
+                    top: `${placeBelow ? affixTipAnchor.iconBottom + 8 : affixTipAnchor.iconTop - 8}px`,
+                    width: `${tipWidth}px`,
+                  }
+                : undefined
+            }
+          >
+            <div
+              onClick={() => {
+                soundFX.playClick();
+                setFocusedAffixIdx(null);
+              }}
+              className="relative p-2.5 rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#4a2b13] text-[11px] text-[#4a2b13] leading-snug shadow-[0_10px_28px_rgba(0,0,0,0.5)] animate-comic-bubble cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-1.5 mb-1">
+                <span className="font-black text-xs text-[#2b180c] flex items-center gap-1.5">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: focusedAffix.color }}
+                  />
+                  {focusedAffix.name}
+                </span>
+                <span
+                  className={`text-[10px] font-black shrink-0 ${
+                    heroBt >= focusedAffix.unlockBreakthrough
+                      ? 'text-emerald-700'
+                      : 'text-amber-700'
+                  }`}
+                >
+                  {heroBt >= focusedAffix.unlockBreakthrough
+                    ? focusedAffix.effectTag(heroLevel, heroBt)
+                    : `突破 ${ROMAN_RANK[focusedAffix.unlockBreakthrough]} 解锁`}
+                </span>
+              </div>
+              <div className="font-bold text-[#4a2b13]">
+                {focusedAffix.describe(heroLevel, heroBt)}
+              </div>
+              {affixTipAnchor && (
+                <span
+                  className={`absolute w-3 h-3 bg-[#fff8ea] border-[#4a2b13] rotate-45 -translate-x-1/2 pointer-events-none ${
+                    placeBelow
+                      ? '-top-[7px] border-t-2 border-l-2'
+                      : '-bottom-[7px] border-b-2 border-r-2'
+                  }`}
+                  style={{ left: `${arrowOffset}px` }}
+                />
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Single Clean Cartoon Top Bar */}
       <header className="relative z-30 flex items-center justify-between gap-2 px-3 pt-2.5 pb-1.5 shrink-0">
@@ -605,10 +734,6 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
           <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#3d2312]/90 border-[1.5px] border-[#8b5a2b] text-white text-[11px] font-black font-num tabular-nums shrink-0 shadow-sm">
             <ResourceIcon type="coin" size={14} />
             <span className="text-amber-300">{save.coins}</span>
-          </div>
-          <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#3d2312]/90 border-[1.5px] border-[#8b5a2b] text-white text-[11px] font-black font-num tabular-nums shrink-0 shadow-sm">
-            <MaterialIcon tier="green" size={14} />
-            <span className="text-lime-300">{save.materials?.green || 0}</span>
           </div>
         </div>
 
@@ -690,6 +815,9 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
               className="absolute right-1.5 top-1/2 -translate-y-1/2 z-40 w-8 h-12 rounded-xl bg-[#4a2b13]/85 hover:bg-[#5e381b] border-2 border-amber-300/80 text-amber-100 flex items-center justify-center shadow-[0_3px_0_#2b180c] active:scale-95 transition cursor-pointer"
             >
               <ChevronRight className="w-5 h-5 stroke-[2.8]" />
+              {otherHeroCanUpgrade && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
+              )}
             </button>
           </>
         )}
@@ -704,48 +832,20 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
           </div>
         )}
 
-        {/* Right HUD Stack — Anchored to Lower-Right So Upper Character & Scene Stay Open */}
+        {/* Right HUD Stack — Vertically Centered So Upper & Lower Margins Stay Balanced */}
         {!portraitOnly && (
-          <div className="relative z-20 h-full flex flex-col items-end justify-end pl-[136px] pr-10 pt-1 pb-3 pointer-events-none">
-            {/* Upper-Right Cartoon Hero Identity & Combat Power Block */}
+          <div className="relative z-20 h-full flex flex-col items-end justify-center pl-[136px] pr-10 py-2 pointer-events-none">
+            {/* Upper-Right Cartoon Hero Combat Power Block */}
             <div className="w-full max-w-[244px] pointer-events-auto space-y-1 shrink-0">
-              <div className="flex items-end justify-between gap-1.5">
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-1">
-                    <span className="text-base font-black italic tracking-tight bg-gradient-to-b from-amber-300 via-orange-400 to-rose-500 bg-clip-text text-transparent drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-                      {classConfig.rarityLabel}
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded-md bg-[#2b180c]/75 text-[10px] font-black text-amber-100">
-                      ({viewingHeroIndex + 1}/{HERO_CLASS_ORDER.length})
-                    </span>
-                  </div>
-                  <div className="px-2 py-0.5 rounded-lg bg-[#4a2b13] border border-amber-300/70 text-amber-100 text-[11px] font-black font-num tabular-nums shadow-sm">
-                    LV.{heroLevel}/{heroCap}
-                  </div>
-                </div>
-
-                <div className="flex-1 min-w-0 text-right">
-                  <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#4a2b13] border border-amber-300/70 text-white shadow-sm">
-                    <span className="text-sm font-black tracking-wide truncate">
-                      {classConfig.name}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 inline-flex items-center justify-end gap-1 px-1.5 py-0.5 rounded-md bg-[#2b180c]/75 text-[10px] font-black">
-                    <span className="text-rose-300">RANK</span>
-                    <span className="font-num text-amber-300">
-                      {'★'.repeat(Math.max(1, heroBt))}
-                      {'☆'.repeat(Math.max(0, 3 - heroBt))}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
               {/* Semi-Transparent Cartoon Combat Power Card */}
-              <div className="flex items-center justify-between gap-1.5 bg-[#fff8ea]/74 backdrop-blur-md rounded-2xl border-2 border-[#5c3618] px-2.5 py-1.5 shadow-[0_3px_0_rgba(74,43,19,0.65)]">
+              <div className="flex items-center justify-between gap-1.5 bg-[#fff8ea]/70 backdrop-blur-md rounded-2xl border-2 border-[#5c3618] px-2.5 py-1.5 shadow-[0_3px_0_rgba(74,43,19,0.65)]">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <div className="w-7 h-7 rounded-xl bg-gradient-to-b from-[#6b4423] to-[#3d2312] border-2 border-amber-300 flex items-center justify-center text-amber-200 font-black text-xs shadow-inner shrink-0">
                     {heroRankRoman}
                   </div>
+                  <span className="text-[15px] font-black text-[#2b180c] tracking-wide whitespace-nowrap shrink-0">
+                    {classConfig.name}
+                  </span>
                   <div className="min-w-0">
                     <div className="text-[9px] font-extrabold text-[#7c4d25] leading-none">
                       战斗力
@@ -777,9 +877,9 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
             </div>
 
             {/* Semi-Transparent Cartoon Main Panel WITH Vertical Lower-Left Tabs (装备 / 强化) */}
-            <div className="relative w-full max-w-[244px] max-h-[calc(100%-86px)] min-h-0 mt-1.5 pointer-events-auto flex flex-col">
+            <div className="relative w-full max-w-[244px] h-[376px] max-h-[calc(100%-54px)] min-h-0 mt-1.5 pointer-events-auto flex flex-col">
               {/* Vertical 2-Tab Bar Attached to Lower-Left Edge of Main Panel */}
-              <div className="absolute -left-[44px] bottom-4 z-30 flex flex-col gap-1.5">
+              <div className="absolute right-full -mr-[2px] bottom-4 z-30 flex flex-col items-end gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -788,14 +888,17 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                     setPickingSlotIdx(null);
                     setFocusedAffixIdx(null);
                   }}
-                  className={`w-[44px] py-2.5 px-1 rounded-l-xl border-y-2 border-l-2 border-[#4a2b13] flex flex-col items-center justify-center gap-0.5 shadow-[0_3px_0_rgba(43,24,12,0.7)] transition cursor-pointer ${
+                  className={`relative py-2.5 pl-1.5 pr-[3px] rounded-l-xl border-y-2 border-l-2 border-[#5c3618] flex flex-col items-center justify-center gap-0.5 shadow-[0_3px_0_rgba(43,24,12,0.7)] transition-all cursor-pointer ${
                     activeTab === 'EQUIP'
-                      ? 'bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c] -translate-x-0.5'
-                      : 'bg-[#4a2b13]/92 text-amber-100/85 hover:bg-[#5e381b]'
+                      ? 'w-[46px] bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c]'
+                      : 'w-[41px] bg-[#4a2b13] text-amber-100 hover:bg-[#5e381b]'
                   }`}
                 >
                   <Shield className="w-4 h-4" />
                   <span className="text-[10px] font-black leading-none whitespace-nowrap">装备</span>
+                  {heroCanUpgradeOrBt && (
+                    <span className="absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
+                  )}
                 </button>
 
                 <button
@@ -806,44 +909,46 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                     setPickingSlotIdx(null);
                     setFocusedAffixIdx(null);
                   }}
-                  className={`w-[44px] py-2.5 px-1 rounded-l-xl border-y-2 border-l-2 border-[#4a2b13] flex flex-col items-center justify-center gap-0.5 shadow-[0_3px_0_rgba(43,24,12,0.7)] transition cursor-pointer ${
+                  className={`relative py-2.5 pl-1.5 pr-[3px] rounded-l-xl border-y-2 border-l-2 border-[#5c3618] flex flex-col items-center justify-center gap-0.5 shadow-[0_3px_0_rgba(43,24,12,0.7)] transition-all cursor-pointer ${
                     activeTab === 'ENHANCE'
-                      ? 'bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c] -translate-x-0.5'
-                      : 'bg-[#4a2b13]/92 text-amber-100/85 hover:bg-[#5e381b]'
+                      ? 'w-[46px] bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c]'
+                      : 'w-[41px] bg-[#4a2b13] text-amber-100 hover:bg-[#5e381b]'
                   }`}
                 >
                   <Hammer className="w-4 h-4" />
                   <span className="text-[10px] font-black leading-none whitespace-nowrap">强化</span>
+                  {anyWeaponCanUpgrade && (
+                    <span className="absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
+                  )}
                 </button>
               </div>
 
               {/* Panel Body */}
-              <div className="relative min-h-0 max-h-full rounded-2xl bg-[#fff8ea]/70 backdrop-blur-md border-2 border-[#5c3618] shadow-[0_5px_0_rgba(74,43,19,0.5)] p-2 flex flex-col overflow-hidden">
+              <div className="relative flex-1 min-h-0 h-full w-full rounded-2xl bg-[#fff8ea]/70 backdrop-blur-md border-2 border-[#5c3618] shadow-[0_5px_0_rgba(74,43,19,0.5)] p-2 flex flex-col overflow-hidden">
                 {/* TAB 1: ROLE EQUIPMENT UI (装备) */}
                 {activeTab === 'EQUIP' && (
-                  <div className="overflow-y-auto max-h-full pr-0.5 space-y-1.5 game-scroll">
+                  <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-1.5 game-scroll">
                     {/* STATUS Block */}
-                    <div className="rounded-xl bg-[#fffdf7]/82 border-[1.5px] border-[#b78958] p-1.5">
+                    <div className="rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] p-1.5">
                       <div className="flex items-center justify-between border-b border-[#e5cfa9] pb-0.5 mb-1">
-                        <span className="text-[9px] font-black tracking-wider text-[#7c4d25]">
-                          STATUS · 英雄面板
+                        <span className="text-[10px] font-black tracking-wider text-[#7c4d25] font-num tabular-nums">
+                          LV.{heroLevel}/{heroCap}
                         </span>
-                        <span className="text-[8px] font-extrabold text-[#c2410c]">词条全武器通用</span>
                       </div>
                       <div className="grid grid-cols-3 gap-1 text-center">
-                        <div className="rounded-lg bg-[#faeed6]/85 py-1 px-0.5">
+                        <div className="rounded-lg bg-[#faeed6] py-1 px-0.5">
                           <div className="text-[8px] font-bold text-[#7c4d25]">攻击</div>
                           <div className="text-[11px] font-black text-[#2b180c] font-num tabular-nums">
                             {heroCombat.atk.toLocaleString()}
                           </div>
                         </div>
-                        <div className="rounded-lg bg-[#faeed6]/85 py-1 px-0.5">
+                        <div className="rounded-lg bg-[#faeed6] py-1 px-0.5">
                           <div className="text-[8px] font-bold text-[#7c4d25]">防线</div>
                           <div className="text-[11px] font-black text-[#2b180c] font-num tabular-nums">
                             {heroCombat.hp.toLocaleString()}
                           </div>
                         </div>
-                        <div className="rounded-lg bg-[#faeed6]/85 py-1 px-0.5">
+                        <div className="rounded-lg bg-[#faeed6] py-1 px-0.5">
                           <div className="text-[8px] font-bold text-[#7c4d25]">暴击</div>
                           <div className="text-[11px] font-black text-[#2b180c] font-num tabular-nums">
                             {heroCombat.critPct}%
@@ -856,7 +961,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                     <button
                       type="button"
                       onClick={heroAtBtWall ? handleBreakthroughHero : handleUpgradeHero}
-                      className={`w-full py-1.5 px-2.5 rounded-xl border-2 border-[#3d2312] font-black text-[11px] flex items-center justify-between gap-2 shadow-[0_2px_0_#3d2312] active:translate-y-0.5 transition cursor-pointer ${
+                      className={`relative w-full py-1.5 px-2.5 rounded-xl border-2 border-[#3d2312] font-black text-[11px] flex items-center justify-between gap-2 shadow-[0_2px_0_#3d2312] active:translate-y-0.5 transition cursor-pointer ${
                         heroMaxed
                           ? 'bg-[#8d7964] text-amber-100'
                           : heroAtBtWall
@@ -865,7 +970,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                               : 'bg-gradient-to-r from-[#6366f1] to-[#4f46e5] text-white'
                             : canAffordHeroUp
                               ? 'bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c]'
-                              : 'bg-[#6b523e] text-amber-100/95'
+                              : 'bg-[#6b523e] text-amber-100'
                       }`}
                     >
                       <span className="flex items-center gap-1 whitespace-nowrap">
@@ -892,12 +997,15 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                           <span>· 💰{heroAtBtWall ? heroBtCost.coins : heroUpCost.coins}</span>
                         </span>
                       )}
+
+                      {heroCanUpgradeOrBt && (
+                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
+                      )}
                     </button>
 
                     {/* SQUAD Bar + 3 Affix Icons (Tap Icon to Reveal Description!) */}
-                    <div className="rounded-xl border-[1.5px] border-[#b78958] bg-[#fffdf7]/82 overflow-hidden">
-                      <div className="bg-[#4a2b13] text-amber-100 px-2 py-1 flex items-center justify-between text-[9px] font-black">
-                        <span className="truncate">SQUAD | {classConfig.squadName}</span>
+                    <div className="rounded-xl border-[1.5px] border-[#b78958] bg-[#fffdf7] overflow-hidden">
+                      <div className="bg-[#4a2b13] text-amber-100 px-2 py-1 flex items-center justify-center text-[9px] font-black">
                         <span className="text-amber-300 shrink-0">点击词条图标</span>
                       </div>
 
@@ -910,16 +1018,31 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                               key={affix.id}
                               type="button"
                               aria-label={affix.name}
-                              onClick={() => {
+                              onClick={(e) => {
                                 soundFX.playClick();
-                                setFocusedAffixIdx((prev) => (prev === idx ? null : idx));
+                                if (focusedAffixIdx === idx) {
+                                  setFocusedAffixIdx(null);
+                                  setAffixTipAnchor(null);
+                                  return;
+                                }
+                                const btnRect = e.currentTarget.getBoundingClientRect();
+                                const modalRect = modalRef.current?.getBoundingClientRect();
+                                if (modalRect) {
+                                  setAffixTipAnchor({
+                                    iconCenterX: btnRect.left - modalRect.left + btnRect.width / 2,
+                                    iconTop: btnRect.top - modalRect.top,
+                                    iconBottom: btnRect.bottom - modalRect.top,
+                                    modalWidth: modalRect.width,
+                                  });
+                                }
+                                setFocusedAffixIdx(idx);
                               }}
                               className={`relative w-11 h-11 rounded-xl border-2 flex items-center justify-center transition cursor-pointer active:scale-95 ${
                                 isFocused
                                   ? 'ring-2 ring-amber-400 border-[#2b180c] scale-105 shadow-md'
                                   : unlocked
                                     ? 'border-[#3d2312] shadow-[0_2px_0_#3d2312]'
-                                    : 'bg-[#e6d5bc] border-[#a88e6d] opacity-80'
+                                    : 'bg-[#e6d5bc] border-[#a88e6d]'
                               }`}
                               style={
                                 unlocked
@@ -943,46 +1066,10 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                           );
                         })}
                       </div>
-
-                      {/* Only shown when an Affix icon is tapped */}
-                      {focusedAffix && focusedAffixIdx !== null && (
-                        <div className="mx-1.5 mb-1.5 p-2 rounded-xl bg-[#faeed6] border-[1.5px] border-[#b78958] text-[10px] text-[#4a2b13] leading-snug shadow-sm animate-comic-bubble">
-                          <div className="flex items-center justify-between gap-1 mb-0.5">
-                            <span className="font-black text-[#2b180c] flex items-center gap-1">
-                              <span
-                                className="inline-block w-2 h-2 rounded-full"
-                                style={{ backgroundColor: focusedAffix.color }}
-                              />
-                              {focusedAffix.name}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <span
-                                className={`text-[9px] font-black ${
-                                  heroBt >= focusedAffix.unlockBreakthrough
-                                    ? 'text-emerald-700'
-                                    : 'text-amber-700'
-                                }`}
-                              >
-                                {heroBt >= focusedAffix.unlockBreakthrough
-                                  ? focusedAffix.effectTag(heroLevel, heroBt)
-                                  : `突破 ${ROMAN_RANK[focusedAffix.unlockBreakthrough]} 解锁`}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setFocusedAffixIdx(null)}
-                                className="w-4 h-4 rounded bg-[#e6d5bc] text-[#4a2b13] flex items-center justify-center cursor-pointer"
-                              >
-                                <X className="w-2.5 h-2.5" />
-                              </button>
-                            </div>
-                          </div>
-                          <div>{focusedAffix.describe(heroLevel, heroBt)}</div>
-                        </div>
-                      )}
                     </div>
 
                     {/* EQUIP 2x2 4-Slot Weapon Grid */}
-                    <div className="rounded-xl border-[1.5px] border-[#b78958] bg-[#fffdf7]/82 p-1.5">
+                    <div className="rounded-xl border-[1.5px] border-[#b78958] bg-[#fffdf7] p-1.5">
                       <div className="flex items-center justify-between mb-1 px-0.5">
                         <span className="text-[10px] font-black text-[#4a2b13]">
                           EQUIP · 武器 ({loadout.length}/{maxSlotCount})
@@ -1016,10 +1103,10 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                               }}
                               className={`relative h-[56px] rounded-xl border-2 px-1.5 py-1 flex items-center gap-1.5 transition cursor-pointer text-left ${
                                 isLocked
-                                  ? 'bg-[#e6d5bc]/80 border-[#b99c74] text-[#7c5e3c]'
+                                  ? 'bg-[#e6d5bc] border-[#b99c74] text-[#7c5e3c]'
                                   : weaponCfg
-                                    ? 'bg-white/95 border-[#d97706] hover:border-[#b45309] shadow-sm'
-                                    : 'bg-[#f8ebd5]/85 border-dashed border-[#b78958] hover:border-[#d97706]'
+                                    ? 'bg-white border-[#d97706] hover:border-[#b45309] shadow-sm'
+                                    : 'bg-[#f8ebd5] border-dashed border-[#b78958] hover:border-[#d97706]'
                               }`}
                             >
                               <span className="absolute top-0.5 right-1 px-1 rounded bg-[#f5e3c3] text-[7px] font-black text-[#7c4d25]">
@@ -1062,19 +1149,19 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
 
                 {/* TAB 2: EQUIPMENT ENHANCE UI (强化) */}
                 {activeTab === 'ENHANCE' && (
-                  <div className="flex flex-col min-h-0 space-y-1.5">
+                  <div className="flex-1 flex flex-col min-h-0 space-y-1.5">
                     {/* Material Pouch Strip */}
-                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
                       {MATERIAL_TIER_ORDER.map((tier) => {
                         const cfg = MATERIAL_TIERS[tier];
                         return (
                           <div
                             key={tier}
-                            title={cfg.dropDesc}
-                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#3d2312] border border-[#7c4d25] text-white text-[9px] font-black font-num shrink-0"
+                            title={`${cfg.name}：${cfg.dropDesc}`}
+                            aria-label={`${cfg.name} ${save.materials?.[tier] || 0}`}
+                            className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#3d2312] border border-[#7c4d25] text-white text-[10px] font-black font-num tabular-nums shrink-0"
                           >
-                            <MaterialIcon tier={tier} size={11} />
-                            <span style={{ color: cfg.color }}>{cfg.shortName}</span>
+                            <MaterialIcon tier={tier} size={13} />
                             <span>{save.materials?.[tier] || 0}</span>
                           </div>
                         );
@@ -1082,7 +1169,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                     </div>
 
                     {/* Selected Weapon Upgrade / Breakthrough Card */}
-                    <div className="rounded-xl bg-[#3d2312]/92 border-2 border-[#8b5a2b] text-white p-2 space-y-1.5 shrink-0 shadow">
+                    <div className="rounded-xl bg-[#3d2312] border-2 border-[#8b5a2b] text-white p-2 space-y-1.5 shrink-0 shadow">
                       <div className="flex items-center gap-2">
                         <div
                           className={`w-10 h-10 rounded-xl border-2 ${
@@ -1138,7 +1225,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                             <button
                               type="button"
                               onClick={handleBreakthroughWeapon}
-                              className={`flex-1 py-1.5 px-2 rounded-lg text-[10px] font-black flex items-center justify-center gap-1 transition cursor-pointer ${
+                              className={`relative flex-1 py-1.5 px-2 rounded-lg text-[10px] font-black flex items-center justify-center gap-1 transition cursor-pointer ${
                                 canAffordBreakthrough
                                   ? 'bg-gradient-to-b from-amber-300 to-orange-500 text-[#2b180c] border border-[#2b180c]'
                                   : 'bg-[#6b4423] text-amber-100'
@@ -1150,12 +1237,15 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                                 {btCost.amount}
                               </span>
                               <span>💰{btCost.coins}</span>
+                              {canAffordBreakthrough && (
+                                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
+                              )}
                             </button>
                           ) : (
                             <button
                               type="button"
                               onClick={handleUpgradeWeapon}
-                              className={`flex-1 py-1.5 px-2 rounded-lg text-[10px] font-black flex items-center justify-center gap-1 transition cursor-pointer ${
+                              className={`relative flex-1 py-1.5 px-2 rounded-lg text-[10px] font-black flex items-center justify-center gap-1 transition cursor-pointer ${
                                 isForceUpgradeTutorial
                                   ? 'bg-gradient-to-b from-emerald-400 to-green-500 text-slate-950 animate-pulse ring-2 ring-white'
                                   : canAffordUpgrade
@@ -1169,6 +1259,9 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                                 {save.materials?.[upgradeCost.tier] || 0}/{upgradeCost.amount}
                               </span>
                               <span className="font-num">💰{upgradeCost.coins}</span>
+                              {canAffordUpgrade && (
+                                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
+                              )}
                             </button>
                           )}
 
@@ -1213,64 +1306,76 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                           className={`flex-1 py-1 rounded-lg text-[9px] font-black transition cursor-pointer whitespace-nowrap border ${
                             weaponFilter === f
                               ? 'bg-[#4a2b13] border-[#4a2b13] text-amber-200'
-                              : 'bg-[#fffdf7]/80 border-[#cfa97c] text-[#6b4423] hover:bg-amber-50'
+                              : 'bg-[#fffdf7] border-[#cfa97c] text-[#6b4423] hover:bg-amber-50'
                           }`}
                         >
-                          {f === 'all' ? `全部 (${HERO_ORDER.length})` : f === 'owned' ? '已拥有' : '已装备'}
+                          {f === 'all' ? `全部 (${EQUIPPABLE_WEAPON_ORDER.length})` : f === 'owned' ? '已拥有' : '已装备'}
                         </button>
                       ))}
                     </div>
 
-                    {/* Scrollable All-Weapons Grid (Compact 2-Row Height) */}
-                    <div className="h-[158px] max-h-[158px] overflow-y-auto pr-0.5 game-scroll shrink-0">
-                      <div className="grid grid-cols-3 gap-1">
-                        {filteredWeapons.map((w) => {
-                          const unlocked = (save.unlockedHeroes || []).includes(w.id);
-                          const lv = save.heroLevels[w.id] || 1;
-                          const bt = save.weaponBreakthroughs?.[w.id] || 0;
-                          const slotIdx = loadout.indexOf(w.id);
-                          const isSelected = selectedWeapon.id === w.id;
-                          const meta = WEAPON_RARITY_META[w.rarity];
+                    {/* Scrollable All-Weapons Grid */}
+                    <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 game-scroll">
+                      {filteredWeapons.length === 0 ? (
+                        <div className="h-full min-h-[110px] flex items-center justify-center text-center px-3 text-[11px] font-bold text-[#7c4d25]">
+                          {weaponFilter === 'equipped'
+                            ? '暂未装备额外武器，请在左侧装备栏装配已解锁武器'
+                            : '暂未解锁额外武器，推进关卡或开启宝箱即可解锁'}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-1">
+                          {filteredWeapons.map((w) => {
+                            const unlocked = (save.unlockedHeroes || []).includes(w.id);
+                            const lv = save.heroLevels[w.id] || 1;
+                            const bt = save.weaponBreakthroughs?.[w.id] || 0;
+                            const slotIdx = loadout.indexOf(w.id);
+                            const isSelected = selectedWeapon.id === w.id;
+                            const meta = WEAPON_RARITY_META[w.rarity];
+                            const weaponCanUp = canWeaponUpgradeOrBreakthrough(save, w.id);
 
-                          return (
-                            <button
-                              key={w.id}
-                              type="button"
-                              onClick={() => {
-                                soundFX.playClick();
-                                setSelectedWeaponId(w.id);
-                              }}
-                              className={`relative rounded-xl p-1 border-2 flex flex-col items-center transition cursor-pointer ${
-                                isSelected
-                                  ? 'bg-amber-100 border-[#d97706] ring-1 ring-amber-400'
-                                  : unlocked
-                                    ? `bg-white/90 ${meta.border} hover:bg-amber-50`
-                                    : 'bg-[#e6d5bc]/80 border-[#b99c74] opacity-75'
-                              }`}
-                            >
-                              {slotIdx >= 0 && (
-                                <span className="absolute top-0.5 left-0.5 px-1 rounded bg-emerald-600 text-white text-[7px] font-black">
-                                  {slotIdx + 1}
-                                </span>
-                              )}
-                              <span
-                                className={`absolute top-0.5 right-0.5 px-1 rounded text-[7px] font-black ${meta.badgeBg}`}
+                            return (
+                              <button
+                                key={w.id}
+                                type="button"
+                                onClick={() => {
+                                  soundFX.playClick();
+                                  setSelectedWeaponId(w.id);
+                                }}
+                                className={`relative rounded-xl p-1 border-2 flex flex-col items-center transition cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-amber-100 border-[#d97706] ring-1 ring-amber-400'
+                                    : unlocked
+                                      ? `bg-white ${meta.border} hover:bg-amber-50`
+                                      : 'bg-[#e6d5bc] border-[#b99c74]'
+                                }`}
                               >
-                                {meta.label}
-                              </span>
-                              <div className="mt-2.5">
-                                <HeroAvatar heroId={w.id} size={26} />
-                              </div>
-                              <div className="text-[9px] font-black text-[#2b180c] truncate max-w-full mt-0.5">
-                                {w.name}
-                              </div>
-                              <div className="text-[8px] font-extrabold text-[#7c4d25] font-num">
-                                {unlocked ? `Lv.${lv}${bt > 0 ? `·破${bt}` : ''}` : '未解锁'}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                                {slotIdx >= 0 && (
+                                  <span className="absolute top-0.5 left-0.5 px-1 rounded bg-emerald-600 text-white text-[7px] font-black">
+                                    {slotIdx + 1}
+                                  </span>
+                                )}
+                                <span
+                                  className={`absolute top-0.5 right-0.5 px-1 rounded text-[7px] font-black ${meta.badgeBg}`}
+                                >
+                                  {meta.label}
+                                </span>
+                                {weaponCanUp && (
+                                  <span className="absolute bottom-1 right-1 w-2 h-2 rounded-full bg-red-500 border border-white pointer-events-none" />
+                                )}
+                                <div className="mt-2.5">
+                                  <HeroAvatar heroId={w.id} size={26} />
+                                </div>
+                                <div className="text-[9px] font-black text-[#2b180c] truncate max-w-full mt-0.5">
+                                  {w.name}
+                                </div>
+                                <div className="text-[8px] font-extrabold text-[#7c4d25] font-num">
+                                  {unlocked ? `Lv.${lv}${bt > 0 ? `·破${bt}` : ''}` : '未解锁'}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1300,7 +1405,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
-                {loadout[pickingSlotIdx] && loadout.length > 1 && (
+                {loadout[pickingSlotIdx] && (
                   <button
                     type="button"
                     onClick={() => handleUnequipSlot(pickingSlotIdx)}
@@ -1320,7 +1425,18 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto pt-2 grid grid-cols-3 gap-2 game-scroll">
-              {HERO_ORDER.filter((id) => (save.unlockedHeroes || []).includes(id)).map((id) => {
+              {(() => {
+                const ownedExtraWeapons = EQUIPPABLE_WEAPON_ORDER.filter((id) =>
+                  (save.unlockedHeroes || []).includes(id)
+                );
+                if (ownedExtraWeapons.length === 0) {
+                  return (
+                    <div className="col-span-3 py-8 text-center text-xs font-bold text-[#7c4d25]">
+                      暂无可装配的额外武器，推进关卡或开启宝箱即可解锁更多武器！
+                    </div>
+                  );
+                }
+                return ownedExtraWeapons.map((id) => {
                 const w = HEROES[id];
                 const lv = save.heroLevels[id] || 1;
                 const bt = save.weaponBreakthroughs?.[id] || 0;
@@ -1357,9 +1473,10 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                       Lv.{lv}
                       {bt > 0 ? ` · 破${bt}` : ''}
                     </div>
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                });
+              })()}
             </div>
           </div>
         </div>

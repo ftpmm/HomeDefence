@@ -30,6 +30,7 @@ import {
   COIN_PACKS,
   DAILY_SHOP_ITEMS,
   DIAMOND_PACKS,
+  EQUIPPABLE_WEAPON_ORDER,
   GAME_IMAGES,
   HEROES,
   HERO_CLASSES,
@@ -41,9 +42,11 @@ import {
   NPC_ORDER,
   STAGES,
   STAMINA_REGEN_MINUTES,
+  getHeroDefaultWeapon,
   getNpcShardsRequired,
   getTutorialUiFlags,
   getWeaponShardsRequired,
+  isDefaultHeroWeapon,
 } from '../data/gameData';
 import {
   CoinPack,
@@ -85,7 +88,7 @@ import { AdModal } from './AdModal';
 import { ChestIcon, HeroAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
 import { HeroDeployModal } from './HeroDeployModal';
 import { IdleCampView } from './IdleCampView';
-import { NpcAvatar } from './NpcAvatar';
+import { NpcAvatar, NpcHeadAvatar } from './NpcAvatar';
 import {
   ShopChestGraphic,
   ShopPackCoinGraphic,
@@ -565,7 +568,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         const unlocked: HeroId[] = prev.unlockedHeroes.includes('flashlight')
           ? prev.unlockedHeroes
           : [...prev.unlockedHeroes, 'flashlight'];
-        const nextLoadout: HeroId[] = ['bullet', 'flashlight'];
+        const nextLoadout: HeroId[] = ['flashlight'];
         return {
           ...prev,
           coins: alreadyClaimed ? prev.coins : prev.coins + 120,
@@ -578,13 +581,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       });
       setRewardShowcase({
         title: '获得家园谢礼',
-        subtitle: '阿木递上第二把副武器「强光手电」与巡逻金币',
+        subtitle: '阿木递上副武器「强光手电」与巡逻金币',
         giverNpcId: save.unlockedNpcs[0] || 'npc_scout',
         items: [
           {
             type: 'hero',
             heroId: 'flashlight',
-            label: `${HEROES.flashlight.name}（2号槽）`,
+            label: `${HEROES.flashlight.name}（1号槽）`,
             amountText: '副武器解锁',
           },
           { type: 'coin', label: '金币', amountText: '+120' },
@@ -671,7 +674,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         const unlocked: HeroId[] = prev.unlockedHeroes.includes('flashlight')
           ? prev.unlockedHeroes
           : [...prev.unlockedHeroes, 'flashlight'];
-        const nextLoadout: HeroId[] = ['bullet', 'flashlight'];
+        const nextLoadout: HeroId[] = ['flashlight'];
         return {
           ...prev,
           tutorialStep: 'STAGE_2',
@@ -733,8 +736,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   };
 
   const applyShopReward = (item: DailyShopItem) => {
+    const equippableUnlocked = save.unlockedHeroes.filter((id) => !isDefaultHeroWeapon(id));
     const pickedHero: HeroId =
-      save.unlockedHeroes[Math.floor(Math.random() * save.unlockedHeroes.length)] || 'bullet';
+      equippableUnlocked[Math.floor(Math.random() * equippableUnlocked.length)] || 'flashlight';
     const alreadyHasCaishen = save.unlockedHeroes.includes('caishen');
     const alreadyHasIcetea = save.unlockedHeroes.includes('icetea');
 
@@ -898,7 +902,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       variant === 'normal' ? 220 + shopLevel * 40 : 520 + shopLevel * 80;
     const ticketBonus = variant === 'normal' ? 1 : 3;
 
-    const lockedPool = HERO_ORDER.filter((id) => !save.unlockedHeroes.includes(id));
+    const lockedPool = EQUIPPABLE_WEAPON_ORDER.filter((id) => !save.unlockedHeroes.includes(id));
     const lockedBluePurplePool = lockedPool.filter(
       (id) => HEROES[id].rarity === 'uncommon' || HEROES[id].rarity === 'epic'
     );
@@ -927,10 +931,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       }
     }
 
-    const shardPool = save.unlockedHeroes.length > 0 ? save.unlockedHeroes : (['bullet'] as HeroId[]);
+    const equippableUnlockedShards = save.unlockedHeroes.filter((id) => !isDefaultHeroWeapon(id));
+    const shardPool =
+      equippableUnlockedShards.length > 0
+        ? equippableUnlockedShards
+        : (['flashlight', 'sausage', 'wukong', 'pea'] as HeroId[]);
     const shardPick1 = shardPool[Math.floor(Math.random() * shardPool.length)];
     const shardAmt1 = variant === 'epic' ? 12 + Math.floor(Math.random() * 8) : 5 + Math.floor(Math.random() * 5);
-    const shardPick2Pool = HERO_ORDER.filter((id) =>
+    const shardPick2Pool = EQUIPPABLE_WEAPON_ORDER.filter((id) =>
       variant === 'epic' ? HEROES[id].rarity !== 'common' : HEROES[id].rarity !== 'mythic'
     );
     const shardPick2 =
@@ -1208,7 +1216,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               className="w-11 h-11 object-contain"
             />
           ) : (
-            <HeroAvatar heroId={save.equippedSlots[0] || 'bullet'} size={36} />
+            <HeroAvatar
+              heroId={save.equippedSlots[0] || getHeroDefaultWeapon(save.activeHeroClass || 'gun')}
+              size={36}
+            />
           )}
         </button>
 
@@ -1270,7 +1281,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </button>
 
             {showStaminaPopover && (
-              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-50 px-2.5 py-1 rounded-xl bg-[#1f130d]/95 border border-amber-400/75 shadow-lg whitespace-nowrap flex items-center gap-1.5 pointer-events-auto">
+              <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-50 px-2.5 py-1 rounded-xl bg-[#3d2312]/95 border-2 border-[#8b5a2b] shadow-[0_4px_12px_rgba(0,0,0,0.45)] whitespace-nowrap flex items-center gap-1.5 pointer-events-auto">
                 {staminaRegenStatus.isFullOrOver ? (
                   <span className="text-[10px] font-extrabold text-emerald-300">
                     体力已满 · 暂停回复
@@ -1418,11 +1429,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               soundFX.playClick();
               setActivePopup('NONE');
             }}
-            className="absolute inset-0 z-40 pt-[62px] pb-3 px-2.5 bg-slate-950/72 backdrop-blur-[3px] flex items-center justify-center"
+            className="absolute inset-0 z-40 pt-[62px] pb-3 px-2.5 bg-[#24150c]/70 backdrop-blur-[2px] flex items-center justify-center"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[410px] max-h-full rounded-[26px] border-[3px] border-[#2b180c] bg-[#222531] text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden animate-comic-bubble"
+              className="w-full max-w-[410px] max-h-full rounded-2xl border-2 border-[#5c3618] bg-[#fff8ea]/95 backdrop-blur-md text-[#2b180c] shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_50px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden animate-comic-bubble"
             >
               {/* Illustrated Sunset Beach & Treasure Counter Top Header Banner */}
               <ShopSunsetBanner
@@ -1437,13 +1448,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               <div className="flex-1 overflow-y-auto game-scroll pb-5">
               {/* Post-Unlock Shop Usage Guide */}
               {showShopGuideHint && (
-                <div className="mx-3 mt-2.5 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-amber-500/20 px-3 py-2.5 shadow-[0_0_20px_rgba(251,191,36,0.2)] flex items-center justify-between gap-2.5">
+                <div className="mx-3 mt-2.5 rounded-xl border-2 border-[#b78958] bg-[#faeed6] px-3 py-2.5 shadow-sm flex items-center justify-between gap-2.5">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-amber-200 font-extrabold text-xs">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-[#9a3412] font-black text-xs">
+                      <Sparkles className="w-3.5 h-3.5 text-[#c2410c] shrink-0" />
                       <span>珍宝商铺初次开张！</span>
                     </div>
-                    <p className="text-[11px] text-amber-100/90 mt-0.5 leading-snug">
+                    <p className="text-[11px] font-semibold text-[#5c3618] mt-0.5 leading-snug">
                       点击下方「普通宝箱」可用钻石抽取武器碎片与金币，还可前往每日特惠兑换补给。
                     </p>
                   </div>
@@ -1453,7 +1464,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       soundFX.playClick();
                       setShowShopGuideHint(false);
                     }}
-                    className="shrink-0 px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px] border border-amber-950 shadow-sm active:scale-95 transition"
+                    className="shrink-0 px-2.5 py-1 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] font-black text-[11px] border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312] active:translate-y-0.5 transition cursor-pointer"
                   >
                     知道了
                   </button>
@@ -1461,28 +1472,28 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               )}
 
               {/* 宝箱商店 Section */}
-              <div className="mt-2.5 mb-2 py-1.5 bg-[#313646] border-y-2 border-[#0b0d14] text-center shadow-sm">
-                <h2 className="font-display text-sm font-extrabold text-white tracking-wider text-stroke-dark">
+              <div className="mt-2.5 mb-2 py-1.5 bg-[#3d2312] border-y-2 border-[#5c3618] text-center shadow-sm">
+                <h2 className="font-display text-sm font-black text-amber-200 tracking-wider">
                   宝箱商店
                 </h2>
               </div>
 
               {/* Shop Level Progress Row */}
               <div className="flex items-center gap-2 px-3 pt-1 pb-2.5">
-                <div className="px-2.5 py-0.5 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] border-2 border-[#0b0d14] shadow-sm shrink-0">
-                  <span className="font-num text-xs font-extrabold text-white text-stroke-dark">
+                <div className="px-2.5 py-0.5 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] border-2 border-[#3d2312] shadow-sm shrink-0">
+                  <span className="font-num text-xs font-extrabold text-white text-stroke-dark tabular-nums">
                     Lv.{shopLevel}
                   </span>
                 </div>
 
-                <div className="flex-1 h-4 rounded-full bg-[#12141c] border-2 border-[#0b0d14] relative overflow-hidden">
+                <div className="flex-1 h-4 rounded-full bg-[#faeed6] border-2 border-[#5c3618] relative overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-[#22c55e] to-[#4ade80] transition-all duration-300"
                     style={{
                       width: `${Math.min(100, Math.round((shopExp / shopExpMax) * 100))}%`,
                     }}
                   />
-                  <span className="absolute inset-0 flex items-center justify-center font-num text-[11px] font-extrabold text-white text-stroke-sm">
+                  <span className="absolute inset-0 flex items-center justify-center font-num text-[11px] font-extrabold text-white text-stroke-sm tabular-nums">
                     {shopExp}/{shopExpMax}
                   </span>
                 </div>
@@ -1493,10 +1504,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     soundFX.playClick();
                     setModal('SHOP_HELP');
                   }}
-                  className="w-6 h-6 rounded-full bg-slate-400 hover:bg-slate-300 border-2 border-[#0b0d14] flex items-center justify-center text-white shadow-sm shrink-0 transition"
+                  className="w-6 h-6 rounded-full bg-[#faeed6] hover:bg-[#f2dfb8] border-2 border-[#5c3618] flex items-center justify-center text-[#4a2b13] shadow-sm shrink-0 transition cursor-pointer"
                   aria-label="商店等级说明"
                 >
-                  <HelpCircle className="w-4 h-4 text-slate-900 stroke-[2.5]" />
+                  <HelpCircle className="w-4 h-4 text-[#4a2b13] stroke-[2.5]" />
                 </button>
               </div>
 
@@ -1504,12 +1515,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               <div className="grid grid-cols-2 gap-2.5 px-3">
                 {/* Normal Chest */}
                 <div
-                  className={`relative rounded-xl border-[2.5px] border-[#0b0d14] bg-gradient-to-b from-[#0ea5e9] via-[#0284c7] to-[#0369a1] p-2.5 flex flex-col items-center shadow-[0_4px_0_#0b0d14] overflow-hidden ${
+                  className={`relative rounded-xl border-2 border-[#3d2312] bg-gradient-to-b from-[#0ea5e9] via-[#0284c7] to-[#0369a1] p-2.5 flex flex-col items-center shadow-[0_4px_0_#3d2312] overflow-hidden ${
                     showShopGuideHint ? 'ring-3 ring-amber-300 animate-pulse' : ''
                   }`}
                 >
                   {showShopGuideHint && (
-                    <div className="absolute top-1 right-1 z-20 px-1.5 py-0.5 rounded-full bg-amber-400 border border-amber-950 text-[9px] font-extrabold text-slate-950 shadow">
+                    <div className="absolute top-1 right-1 z-20 px-1.5 py-0.5 rounded-full bg-amber-400 border border-[#3d2312] text-[9px] font-extrabold text-[#2b180c] shadow">
                       推荐尝试
                     </div>
                   )}
@@ -1540,7 +1551,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => handleOpenChest('normal', false)}
-                      className="flex-1 h-9 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] hover:brightness-105 border-2 border-[#0b0d14] shadow-[0_3px_0_#78350f] active:translate-y-0.5 flex items-center justify-center gap-1 transition"
+                      className="flex-1 h-9 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] hover:brightness-105 border-2 border-[#3d2312] shadow-[0_3px_0_#78350f] active:translate-y-0.5 flex items-center justify-center gap-1 transition cursor-pointer"
                     >
                       <ResourceIcon type="gem" size={18} />
                       <span className="font-num text-sm font-extrabold text-white text-stroke-dark">
@@ -1553,7 +1564,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         onClick={() => handleOpenChest('normal', true)}
                         disabled={(dailyBought['chest_normal_ad'] || 0) >= 3}
                         title="看广告免费开启"
-                        className="w-11 h-9 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 disabled:from-slate-600 disabled:to-slate-700 border-2 border-[#0b0d14] shadow-[0_3px_0_#14532d] active:translate-y-0.5 flex items-center justify-center transition shrink-0"
+                        className="w-11 h-9 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 disabled:from-stone-400 disabled:to-stone-500 border-2 border-[#3d2312] shadow-[0_3px_0_#14532d] active:translate-y-0.5 flex items-center justify-center transition shrink-0 cursor-pointer"
                       >
                         <Video className="w-5 h-5 text-white fill-white" />
                       </button>
@@ -1562,7 +1573,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 </div>
 
                 {/* Epic Chest */}
-                <div className="relative rounded-xl border-[2.5px] border-[#0b0d14] bg-gradient-to-b from-[#a855f7] via-[#9333ea] to-[#6b21a8] p-2.5 flex flex-col items-center shadow-[0_4px_0_#0b0d14] overflow-hidden">
+                <div className="relative rounded-xl border-2 border-[#3d2312] bg-gradient-to-b from-[#a855f7] via-[#9333ea] to-[#6b21a8] p-2.5 flex flex-col items-center shadow-[0_4px_0_#3d2312] overflow-hidden">
                   <div
                     className="pointer-events-none absolute inset-0 opacity-20"
                     style={{
@@ -1589,7 +1600,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => handleOpenChest('epic', false)}
-                      className="flex-1 h-9 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] hover:brightness-105 border-2 border-[#0b0d14] shadow-[0_3px_0_#78350f] active:translate-y-0.5 flex items-center justify-center gap-1 transition"
+                      className="flex-1 h-9 rounded-lg bg-gradient-to-b from-[#fde047] to-[#eab308] hover:brightness-105 border-2 border-[#3d2312] shadow-[0_3px_0_#78350f] active:translate-y-0.5 flex items-center justify-center gap-1 transition cursor-pointer"
                     >
                       <ResourceIcon type="gem" size={18} />
                       <span className="font-num text-sm font-extrabold text-white text-stroke-dark">
@@ -1602,7 +1613,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         onClick={() => handleOpenChest('epic', true)}
                         disabled={(dailyBought['chest_epic_ad'] || 0) >= 2}
                         title="看广告免费开启"
-                        className="w-11 h-9 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 disabled:from-slate-600 disabled:to-slate-700 border-2 border-[#0b0d14] shadow-[0_3px_0_#14532d] active:translate-y-0.5 flex items-center justify-center transition shrink-0"
+                        className="w-11 h-9 rounded-lg bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 disabled:from-stone-400 disabled:to-stone-500 border-2 border-[#3d2312] shadow-[0_3px_0_#14532d] active:translate-y-0.5 flex items-center justify-center transition shrink-0 cursor-pointer"
                       >
                         <Video className="w-5 h-5 text-white fill-white" />
                       </button>
@@ -1612,8 +1623,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
 
               {/* 钻石商店 Section */}
-              <div className="mt-4 mb-3 py-1.5 bg-[#313646] border-y-2 border-[#0b0d14] text-center shadow-sm">
-                <h2 className="font-display text-sm font-extrabold text-white tracking-wider text-stroke-dark">
+              <div className="mt-4 mb-3 py-1.5 bg-[#3d2312] border-y-2 border-[#5c3618] text-center shadow-sm">
+                <h2 className="font-display text-sm font-black text-amber-200 tracking-wider">
                   钻石商店
                 </h2>
               </div>
@@ -1629,10 +1640,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         soundFX.playClick();
                         setPendingDiamondPack(pack);
                       }}
-                      className="relative rounded-xl border-[2.5px] border-[#0b0d14] bg-[#4cd964] hover:brightness-105 pt-1.5 flex flex-col items-center shadow-[0_4px_0_#0b0d14] active:translate-y-0.5 transition text-left"
+                      className="relative rounded-xl border-2 border-[#3d2312] bg-[#4cd964] hover:brightness-105 pt-1.5 flex flex-col items-center shadow-[0_4px_0_#3d2312] active:translate-y-0.5 transition text-left cursor-pointer"
                     >
                       {hasFirstBonus && (
-                        <div className="absolute -top-2.5 -right-1.5 z-10 px-1.5 py-0.5 rounded-full bg-rose-500 border-2 border-[#0b0d14] shadow-sm flex flex-col items-center leading-none">
+                        <div className="absolute -top-2.5 -right-1.5 z-10 px-1.5 py-0.5 rounded-full bg-rose-500 border-2 border-[#3d2312] shadow-sm flex flex-col items-center leading-none">
                           <span className="text-[9px] font-extrabold text-white text-stroke-sm">
                             再送
                           </span>
@@ -1647,14 +1658,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         钻石
                       </span>
 
-                      <div className="relative w-16 h-16 my-1.5 rounded-xl bg-gradient-to-br from-[#c084fc] via-[#a855f7] to-[#7e22ce] border-[2.5px] border-[#0b0d14] flex items-center justify-center shadow-inner">
+                      <div className="relative w-16 h-16 my-1.5 rounded-xl bg-gradient-to-br from-[#c084fc] via-[#a855f7] to-[#7e22ce] border-2 border-[#3d2312] flex items-center justify-center shadow-inner">
                         <ShopPackGemGraphic size={44} />
                         <span className="font-num absolute bottom-0.5 right-1 text-xs font-extrabold text-white text-stroke-dark">
                           {pack.amountLabel}
                         </span>
                       </div>
 
-                      <div className="w-full py-1 bg-[#1e8e4e] border-t-2 border-[#0b0d14] rounded-b-[9px] text-center font-num text-sm font-extrabold text-white text-stroke-dark">
+                      <div className="w-full py-1 bg-[#1e8e4e] border-t-2 border-[#3d2312] rounded-b-[9px] text-center font-num text-sm font-extrabold text-white text-stroke-dark">
                         {pack.priceYuan}元
                       </div>
                     </button>
@@ -1663,8 +1674,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
 
               {/* 金币商店 Section */}
-              <div className="mt-4 mb-3 py-1.5 bg-[#313646] border-y-2 border-[#0b0d14] text-center shadow-sm">
-                <h2 className="font-display text-sm font-extrabold text-white tracking-wider text-stroke-dark">
+              <div className="mt-4 mb-3 py-1.5 bg-[#3d2312] border-y-2 border-[#5c3618] text-center shadow-sm">
+                <h2 className="font-display text-sm font-black text-amber-200 tracking-wider">
                   金币商店
                 </h2>
               </div>
@@ -1679,20 +1690,20 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       type="button"
                       disabled={adExhausted}
                       onClick={() => handleBuyCoinPack(pack)}
-                      className="relative rounded-xl border-[2.5px] border-[#0b0d14] bg-[#f5b041] hover:brightness-105 disabled:opacity-60 pt-1.5 flex flex-col items-center shadow-[0_4px_0_#0b0d14] active:translate-y-0.5 transition"
+                      className="relative rounded-xl border-2 border-[#3d2312] bg-[#f5b041] hover:brightness-105 disabled:opacity-60 pt-1.5 flex flex-col items-center shadow-[0_4px_0_#3d2312] active:translate-y-0.5 transition cursor-pointer"
                     >
                       <span className="text-xs font-extrabold text-white text-stroke-dark">
                         金币
                       </span>
 
-                      <div className="relative w-16 h-16 my-1.5 rounded-xl bg-gradient-to-br from-[#38bdf8] to-[#0284c7] border-[2.5px] border-[#0b0d14] flex items-center justify-center shadow-inner">
+                      <div className="relative w-16 h-16 my-1.5 rounded-xl bg-gradient-to-br from-[#38bdf8] to-[#0284c7] border-2 border-[#3d2312] flex items-center justify-center shadow-inner">
                         <ShopPackCoinGraphic size={44} />
                         <span className="font-num absolute bottom-0.5 right-1 text-xs font-extrabold text-white text-stroke-dark">
                           {pack.amountLabel}
                         </span>
                       </div>
 
-                      <div className="w-full py-1 bg-[#c27803] border-t-2 border-[#0b0d14] rounded-b-[9px] flex items-center justify-center gap-1 font-num text-xs font-extrabold text-white text-stroke-dark">
+                      <div className="w-full py-1 bg-[#c27803] border-t-2 border-[#3d2312] rounded-b-[9px] flex items-center justify-center gap-1 font-num text-xs font-extrabold text-white text-stroke-dark">
                         {pack.currency === 'ad' ? (
                           <>
                             <Video className="w-3.5 h-3.5 text-lime-300 fill-lime-300" />
@@ -1711,8 +1722,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
 
               {/* 每日特惠 Section (Keeps Stamina, Tickets, Hero XP & Caishen Weapon) */}
-              <div className="mt-4 mb-3 py-1.5 bg-[#313646] border-y-2 border-[#0b0d14] text-center shadow-sm">
-                <h2 className="font-display text-sm font-extrabold text-white tracking-wider text-stroke-dark">
+              <div className="mt-4 mb-3 py-1.5 bg-[#3d2312] border-y-2 border-[#5c3618] text-center shadow-sm">
+                <h2 className="font-display text-sm font-black text-amber-200 tracking-wider">
                   每日特惠
                 </h2>
               </div>
@@ -1734,14 +1745,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       type="button"
                       disabled={soldOut}
                       onClick={() => handleBuyDailyItem(item)}
-                      className={`relative rounded-xl border-[2.5px] border-[#0b0d14] pt-1.5 flex flex-col items-center shadow-[0_4px_0_#0b0d14] active:translate-y-0.5 transition ${
+                      className={`relative rounded-xl border-2 border-[#3d2312] pt-1.5 flex flex-col items-center shadow-[0_4px_0_#3d2312] active:translate-y-0.5 transition ${
                         soldOut
-                          ? 'bg-slate-600 opacity-70'
+                          ? 'bg-[#e6d5bc] opacity-75 cursor-not-allowed'
                           : item.currency === 'ad'
-                            ? 'bg-emerald-500 hover:brightness-105'
+                            ? 'bg-emerald-500 hover:brightness-105 cursor-pointer'
                             : item.currency === 'gems'
-                              ? 'bg-sky-500 hover:brightness-105'
-                              : 'bg-amber-400 hover:brightness-105'
+                              ? 'bg-sky-500 hover:brightness-105 cursor-pointer'
+                              : 'bg-amber-400 hover:brightness-105 cursor-pointer'
                       }`}
                     >
                       <span className="text-[11px] font-extrabold text-white text-stroke-dark px-1 truncate max-w-full">
@@ -1756,7 +1767,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 : '体力补给'}
                       </span>
 
-                      <div className="relative w-16 h-16 my-1.5 rounded-xl bg-slate-900/75 border-[2px] border-[#0b0d14] flex items-center justify-center shadow-inner">
+                      <div className="relative w-16 h-16 my-1.5 rounded-xl bg-[#3d2312]/90 border-2 border-[#3d2312] flex items-center justify-center shadow-inner">
                         {item.rewardType === 'icetea_hero' ? (
                           <HeroAvatar heroId="icetea" size={44} />
                         ) : item.rewardType === 'caishen_hero' ? (
@@ -1781,9 +1792,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         </span>
                       </div>
 
-                      <div className="w-full py-1 bg-slate-950/65 border-t-2 border-[#0b0d14] rounded-b-[9px] flex items-center justify-center gap-1 font-num text-xs font-extrabold text-white">
+                      <div
+                        className={`w-full py-1 border-t-2 border-[#3d2312] rounded-b-[9px] flex items-center justify-center gap-1 font-num text-xs font-extrabold ${
+                          soldOut
+                            ? 'bg-[#cbb38e] text-[#5c3618]'
+                            : 'bg-[#3d2312]/90 text-white'
+                        }`}
+                      >
                         {soldOut ? (
-                          <span className="text-slate-300">已售罄</span>
+                          <span>已售罄</span>
                         ) : item.currency === 'ad' ? (
                           <>
                             <Video className="w-3.5 h-3.5 text-lime-300 fill-lime-300" />
@@ -1852,27 +1869,27 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       {pendingDiamondPack && (
         <div
           onClick={() => setPendingDiamondPack(null)}
-          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
+          className="absolute inset-0 z-50 bg-[#24150c]/70 backdrop-blur-[2px] flex items-center justify-center px-4 pt-[70px] pb-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-3xl bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-emerald-400/75 p-5 text-white text-center shadow-2xl"
+            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-5 text-[#2b180c] text-center shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_50px_rgba(0,0,0,0.55)]"
           >
-            <h3 className="font-display text-lg font-extrabold text-emerald-300">
+            <h3 className="font-display text-lg font-black text-[#4a2b13]">
               钻石商店补给确认
             </h3>
-            <p className="text-xs text-slate-300 mt-1">
+            <p className="text-xs font-semibold text-[#7c4d25] mt-1">
               单机体验版可直接领取对应钻石礼包
             </p>
-            <div className="my-4 p-4 rounded-2xl bg-slate-900/90 border border-emerald-500/40 flex flex-col items-center gap-2">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#c084fc] to-[#7e22ce] border-2 border-[#0b0d14] flex items-center justify-center">
+            <div className="my-4 p-4 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] flex flex-col items-center gap-2">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#c084fc] to-[#7e22ce] border-2 border-[#3d2312] flex items-center justify-center shadow-sm">
                 <ShopPackGemGraphic size={44} />
               </div>
-              <div className="font-num text-xl font-extrabold text-emerald-300">
+              <div className="font-num text-xl font-black text-emerald-700">
                 {pendingDiamondPack.amountLabel} 钻石
               </div>
               {!(save.firstRechargeClaimed || {})[pendingDiamondPack.id] && (
-                <div className="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/45 text-xs font-extrabold text-rose-200">
+                <div className="px-2.5 py-1 rounded-full bg-rose-100 border border-rose-300 text-xs font-extrabold text-rose-700">
                   首充特惠 · 额外赠送 {pendingDiamondPack.bonusLabel} 钻石
                 </div>
               )}
@@ -1881,14 +1898,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setPendingDiamondPack(null)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-extrabold text-slate-200 transition"
+                className="flex-1 py-2.5 rounded-xl bg-[#4a2b13] hover:bg-[#5e381b] border-2 border-[#3d2312] shadow-[0_3px_0_#2b180c] active:translate-y-0.5 text-xs font-black text-amber-100 transition cursor-pointer"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={() => handleConfirmDiamondPack(pendingDiamondPack)}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 border-2 border-[#0b0d14] shadow-[0_3px_0_#14532d] text-xs font-extrabold text-white text-stroke-dark transition"
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 text-xs font-black text-white transition cursor-pointer"
               >
                 {pendingDiamondPack.priceYuan}元 · 立即领取
               </button>
@@ -1901,12 +1918,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
       {/* Utility Modals */}
       {modal !== 'NONE' && (
-        <div className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4">
-          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-slate-600/80 p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)] max-h-full flex flex-col relative overflow-hidden">
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-yellow-300 to-cyan-400" />
-            <div className="flex items-center justify-between pb-3 border-b border-slate-700/80">
+        <div className="absolute inset-0 z-50 bg-[#24150c]/70 backdrop-blur-[2px] flex items-center justify-center px-4 pt-[70px] pb-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-4 text-[#2b180c] shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_50px_rgba(0,0,0,0.55)] max-h-full flex flex-col relative overflow-hidden">
+            <div className="flex items-center justify-between pb-3 border-b-2 border-[#dfc39b]">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[#3d2312] border-2 border-[#8b5a2b] flex items-center justify-center text-amber-300 shrink-0 shadow-sm">
                   {modal === 'SETTINGS' && <Settings className="w-4 h-4" />}
                   {modal === 'CHECKIN' && <Gift className="w-4 h-4" />}
                   {modal === 'CHAPTER_INFO' && <Info className="w-4 h-4" />}
@@ -1917,7 +1933,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   )}
                 </div>
                 <div>
-                  <h3 className="font-display font-extrabold text-base text-amber-300 leading-tight">
+                  <h3 className="font-display font-black text-base text-[#4a2b13] leading-tight">
                     {modal === 'SETTINGS' && '游戏设置'}
                     {modal === 'CHECKIN' && '七日签到好礼'}
                     {modal === 'CHAPTER_INFO' && `${mapCfg.name} · 第 ${currentStage.globalStage} 关`}
@@ -1927,9 +1943,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     {modal === 'WEAPON_HELP' && '出阵英雄与武装突破说明'}
                   </h3>
                   {modal === 'CHECKIN' && (
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] font-semibold text-[#7c4d25]">
                       每日登录领补给 · 已累计签到{' '}
-                      <span className="font-num font-bold text-amber-300">
+                      <span className="font-num font-black text-[#c2410c]">
                         {save.checkInCount % 7 === 0 && !canCheckIn ? 7 : save.checkInCount % 7}/7
                       </span>{' '}
                       天
@@ -1943,9 +1959,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   setLockedAvatarHint(null);
                   setModal('NONE');
                 }}
-                className="w-8 h-8 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition"
+                className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 border-2 border-[#4a2b13] text-white flex items-center justify-center shadow-[0_2px_0_#4a2b13] active:translate-y-0.5 transition cursor-pointer shrink-0"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 stroke-[2.6]" />
               </button>
             </div>
 
@@ -1959,16 +1975,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 const musicPct = Math.round((save.musicEnabled !== false ? musicVol : 0) * 100);
                 return (
                   <>
-                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2.5">
+                    <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] space-y-2.5">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
                           {soundActive ? (
-                            <Volume2 className="w-5 h-5 text-cyan-400" />
+                            <Volume2 className="w-5 h-5 text-[#c2410c]" />
                           ) : (
-                            <VolumeX className="w-5 h-5 text-slate-400" />
+                            <VolumeX className="w-5 h-5 text-[#9c7b56]" />
                           )}
-                          <span className="text-sm font-bold">战斗音效</span>
-                          <span className="text-xs font-extrabold text-cyan-300 tabular-nums">
+                          <span className="text-sm font-black text-[#2b180c]">战斗音效</span>
+                          <span className="text-xs font-extrabold text-[#c2410c] tabular-nums">
                             {soundPct}%
                           </span>
                         </div>
@@ -1986,10 +2002,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               soundVolume: nextVol,
                             }));
                           }}
-                          className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-black border-2 transition cursor-pointer ${
                             soundActive
-                              ? 'bg-emerald-500 text-slate-950 shadow-[0_2px_0_#065f46]'
-                              : 'bg-slate-700 text-slate-300'
+                              ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] text-white border-[#3d2312] shadow-[0_2px_0_#3d2312]'
+                              : 'bg-[#e6d5bc] text-[#7c5e3c] border-[#b99c74]'
                           }`}
                         >
                           {soundActive ? '开启' : '关闭'}
@@ -2015,21 +2031,21 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               soundEnabled: enabled,
                             }));
                           }}
-                          className="w-full h-2 rounded-lg bg-slate-700 appearance-none cursor-pointer accent-cyan-400"
+                          className="w-full h-2 rounded-lg bg-[#faeed6] border border-[#dfc39b] appearance-none cursor-pointer accent-[#d97706]"
                         />
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2.5">
+                    <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] space-y-2.5">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
                           <Music
                             className={`w-5 h-5 ${
-                              musicActive ? 'text-emerald-400' : 'text-slate-400'
+                              musicActive ? 'text-emerald-700' : 'text-[#9c7b56]'
                             }`}
                           />
-                          <span className="text-sm font-bold">背景音乐</span>
-                          <span className="text-xs font-extrabold text-emerald-300 tabular-nums">
+                          <span className="text-sm font-black text-[#2b180c]">背景音乐</span>
+                          <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
                             {musicPct}%
                           </span>
                         </div>
@@ -2047,10 +2063,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               musicVolume: nextVol,
                             }));
                           }}
-                          className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition ${
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-black border-2 transition cursor-pointer ${
                             musicActive
-                              ? 'bg-emerald-500 text-slate-950 shadow-[0_2px_0_#065f46]'
-                              : 'bg-slate-700 text-slate-300'
+                              ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] text-white border-[#3d2312] shadow-[0_2px_0_#3d2312]'
+                              : 'bg-[#e6d5bc] text-[#7c5e3c] border-[#b99c74]'
                           }`}
                         >
                           {musicActive ? '开启' : '关闭'}
@@ -2076,18 +2092,18 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               musicEnabled: enabled,
                             }));
                           }}
-                          className="w-full h-2 rounded-lg bg-slate-700 appearance-none cursor-pointer accent-emerald-400"
+                          className="w-full h-2 rounded-lg bg-[#faeed6] border border-[#dfc39b] appearance-none cursor-pointer accent-emerald-600"
                         />
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2.5">
+                    <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Cloud className="w-5 h-5 text-sky-400 shrink-0" />
-                          <span className="text-sm font-bold">云端存档同步</span>
+                          <Cloud className="w-5 h-5 text-sky-700 shrink-0" />
+                          <span className="text-sm font-black text-[#2b180c]">云端存档同步</span>
                         </div>
-                        <span className="text-[11px] font-semibold text-slate-400 truncate">
+                        <span className="text-[11px] font-bold text-[#7c4d25] truncate">
                           {cloudMeta?.exists
                             ? `第${cloudMeta.stage || 1}关 · ${formatCloudSyncTime(cloudMeta.updatedAt)}`
                             : '接口已预留'}
@@ -2113,7 +2129,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             }
                             showToast(res.message);
                           }}
-                          className="py-2 px-2.5 rounded-xl bg-gradient-to-b from-sky-400 to-cyan-600 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-[0_2px_0_#0e7490] active:translate-y-0.5 disabled:opacity-60 transition"
+                          className="py-2 px-2.5 rounded-xl bg-[#4a2b13] hover:bg-[#5e381b] text-amber-100 border-2 border-[#3d2312] shadow-[0_3px_0_#2b180c] active:translate-y-0.5 font-black text-xs flex items-center justify-center gap-1.5 disabled:opacity-60 transition cursor-pointer"
                         >
                           {cloudBusy === 'upload' ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2144,7 +2160,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             }
                             showToast(res.message);
                           }}
-                          className="py-2 px-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-[0_2px_0_#b45309] active:translate-y-0.5 disabled:opacity-60 transition"
+                          className="py-2 px-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-xs flex items-center justify-center gap-1.5 disabled:opacity-60 transition cursor-pointer"
                         >
                           {cloudBusy === 'download' ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2155,7 +2171,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         </button>
                       </div>
                       {cloudNotice && (
-                        <p className="text-[11px] text-slate-300/90 leading-snug">
+                        <p className="text-[11px] font-semibold text-[#7c4d25] leading-snug">
                           {cloudNotice}
                         </p>
                       )}
@@ -2167,7 +2183,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         localStorage.removeItem('home_defense_save_v2');
                         window.location.reload();
                       }}
-                      className="w-full py-2.5 rounded-2xl bg-rose-900/60 hover:bg-rose-800 border border-rose-500/50 text-rose-200 text-xs font-bold flex items-center justify-center gap-2 transition"
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 border-2 border-[#4a2b13] shadow-[0_3px_0_#4a2b13] active:translate-y-0.5 text-white text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer"
                     >
                       <RotateCcw className="w-4 h-4" />
                       <span>重置本地存档进度</span>
@@ -2179,7 +2195,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               {modal === 'CHECKIN' && (
                 <>
                   {/* 7-day cycle progress dots */}
-                  <div className="px-2 py-2 rounded-2xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-1.5">
+                  <div className="px-2.5 py-2 rounded-xl bg-[#faeed6] border border-[#dfc39b] flex items-center justify-between gap-1.5">
                     {CHECK_IN_REWARDS.map((item, idx) => {
                       const cycleCount =
                         save.checkInCount > 0 && save.checkInCount % 7 === 0 && !canCheckIn
@@ -2192,10 +2208,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           <div
                             className={`h-1.5 w-full rounded-full transition-all ${
                               done
-                                ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
+                                ? 'bg-emerald-600'
                                 : active
-                                  ? 'bg-amber-400 animate-pulse'
-                                  : 'bg-slate-800'
+                                  ? 'bg-[#f59e0b] animate-pulse'
+                                  : 'bg-[#dfc39b]'
                             }`}
                           />
                         </div>
@@ -2204,7 +2220,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   </div>
 
                   {/* Reward Grid: Days 1-6 (3x2) + Day 7 Grand Prize Banner (col-span-3) */}
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-3 gap-2">
                     {CHECK_IN_REWARDS.map((item, idx) => {
                       const cycleCount =
                         save.checkInCount > 0 && save.checkInCount % 7 === 0 && !canCheckIn
@@ -2232,69 +2248,87 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               : '入场券';
                       const accentColor =
                         item.type === 'coins'
-                          ? 'text-amber-300'
+                          ? 'text-[#c2410c]'
                           : item.type === 'stamina'
-                            ? 'text-orange-300'
+                            ? 'text-orange-700'
                             : item.type === 'gems'
-                              ? 'text-emerald-300'
-                              : 'text-yellow-200';
+                              ? 'text-emerald-700'
+                              : 'text-amber-700';
                       const glowBg =
                         item.type === 'coins'
-                          ? 'bg-amber-400/15 border-amber-400/30'
+                          ? 'bg-amber-100 border-amber-300'
                           : item.type === 'stamina'
-                            ? 'bg-orange-400/15 border-orange-400/30'
+                            ? 'bg-orange-100 border-orange-300'
                             : item.type === 'gems'
-                              ? 'bg-emerald-400/15 border-emerald-400/30'
-                              : 'bg-yellow-300/15 border-yellow-300/30';
+                              ? 'bg-emerald-100 border-emerald-300'
+                              : 'bg-yellow-100 border-yellow-300';
 
                       if (isDay7) {
                         return (
                           <div
                             key={item.day}
                             onClick={isToday ? handleCheckIn : undefined}
-                            className={`col-span-3 relative overflow-hidden rounded-2xl border-2 p-3 flex items-center justify-between gap-3 transition ${
+                            className={`col-span-3 relative overflow-hidden rounded-xl border-2 p-3 flex items-center justify-between gap-3 transition ${
                               isToday
-                                ? 'bg-gradient-to-r from-amber-500/30 via-yellow-500/20 to-orange-500/30 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.28)] cursor-pointer hover:brightness-110'
+                                ? 'bg-[#3d2312] border-[#f59e0b] text-white shadow-[0_3px_0_#2b180c] cursor-pointer hover:brightness-105'
                                 : claimed
-                                  ? 'bg-emerald-950/35 border-emerald-500/45'
-                                  : 'bg-gradient-to-r from-slate-800/95 via-amber-950/25 to-slate-800/95 border-amber-500/40'
+                                  ? 'bg-[#e8f5e9] border-emerald-500/60 text-[#2b180c]'
+                                  : 'bg-[#fffdf7] border-[#b78958] text-[#2b180c]'
                             }`}
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="relative w-12 h-12 rounded-2xl bg-gradient-to-b from-amber-300/25 to-amber-500/10 border border-amber-400/50 flex items-center justify-center shrink-0">
+                              <div
+                                className={`relative w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 ${
+                                  isToday
+                                    ? 'bg-amber-400/20 border-amber-400/60'
+                                    : 'bg-[#faeed6] border-[#dfc39b]'
+                                }`}
+                              >
                                 <ResourceIcon type={iconType} size={34} />
-                                <Sparkles className="w-3.5 h-3.5 text-yellow-200 absolute -top-1 -right-1" />
+                                <Sparkles className="w-3.5 h-3.5 text-amber-400 absolute -top-1 -right-1" />
                               </div>
                               <div className="text-left">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-extrabold text-amber-200">
+                                  <span
+                                    className={`text-xs font-black ${
+                                      isToday ? 'text-amber-300' : 'text-[#4a2b13]'
+                                    }`}
+                                  >
                                     第 7 天
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-orange-400 text-[10px] font-extrabold text-slate-950">
+                                  <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#fbbf24] to-[#f59e0b] text-[10px] font-black text-[#2b180c]">
                                     终极大奖
                                   </span>
                                 </div>
-                                <div className="text-[11px] text-slate-300 mt-0.5">
+                                <div
+                                  className={`text-[11px] mt-0.5 font-semibold ${
+                                    isToday ? 'text-amber-100/85' : 'text-[#7c4d25]'
+                                  }`}
+                                >
                                   海量{typeName}补给 · 助战冲关
                                 </div>
                               </div>
                             </div>
 
                             <div className="flex flex-col items-end shrink-0">
-                              <span className="font-num text-lg font-extrabold text-amber-300 leading-none">
+                              <span
+                                className={`font-num text-lg font-black leading-none tabular-nums ${
+                                  isToday ? 'text-amber-300' : 'text-[#c2410c]'
+                                }`}
+                              >
                                 ×{item.amount}
                               </span>
                               {claimed ? (
-                                <span className="mt-1 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold text-emerald-300">
+                                <span className="mt-1 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-400 text-[10px] font-bold text-emerald-700">
                                   <Check className="w-3 h-3" />
                                   已领取
                                 </span>
                               ) : isToday ? (
-                                <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-[10px] font-extrabold text-slate-950 animate-pulse">
+                                <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-[10px] font-black text-[#2b180c] animate-pulse">
                                   今日可领
                                 </span>
                               ) : (
-                                <span className="mt-1 text-[10px] font-bold text-slate-400">
+                                <span className="mt-1 text-[10px] font-bold text-[#7c4d25]">
                                   {typeName}
                                 </span>
                               )}
@@ -2307,29 +2341,29 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         <div
                           key={item.day}
                           onClick={isToday ? handleCheckIn : undefined}
-                          className={`relative rounded-2xl border-2 p-2.5 flex flex-col items-center justify-between transition ${
+                          className={`relative rounded-xl border-[1.5px] p-2.5 flex flex-col items-center justify-between transition ${
                             isToday
-                              ? 'bg-gradient-to-b from-amber-500/25 to-amber-600/15 border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.28)] cursor-pointer hover:brightness-110'
+                              ? 'bg-[#3d2312] border-[#f59e0b] text-white shadow-[0_3px_0_#2b180c] cursor-pointer hover:brightness-105'
                               : claimed
-                                ? 'bg-emerald-950/30 border-emerald-500/45'
-                                : 'bg-slate-800/85 border-slate-700/80'
+                                ? 'bg-[#e8f5e9] border-emerald-500/60 text-[#2b180c]'
+                                : 'bg-[#fffdf7] border-[#b78958] text-[#2b180c]'
                           }`}
                         >
                           {/* Top Day Tag or Today Badge */}
                           <div className="w-full flex items-center justify-between">
                             <span
-                              className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${
+                              className={`text-[10px] font-black px-1.5 py-0.5 rounded ${
                                 isToday
-                                  ? 'bg-amber-400 text-slate-950'
+                                  ? 'bg-amber-400 text-[#2b180c]'
                                   : claimed
-                                    ? 'bg-emerald-500/20 text-emerald-300'
-                                    : 'bg-slate-900/80 text-slate-400'
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-[#faeed6] text-[#7c4d25]'
                               }`}
                             >
                               {isToday ? '今日' : `第${item.day}天`}
                             </span>
                             {claimed && (
-                              <span className="w-4 h-4 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center">
+                              <span className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center">
                                 <Check className="w-3 h-3 stroke-[3]" />
                               </span>
                             )}
@@ -2337,9 +2371,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
                           {/* Resource Icon Pedestal */}
                           <div
-                            className={`my-2 w-12 h-12 rounded-2xl border flex items-center justify-center ${
-                              claimed ? 'opacity-65 grayscale-[20%]' : ''
-                            } ${glowBg}`}
+                            className={`my-2 w-12 h-12 rounded-xl border flex items-center justify-center ${
+                              claimed ? 'opacity-70 grayscale-[15%]' : ''
+                            } ${isToday ? 'bg-amber-400/20 border-amber-400/60' : glowBg}`}
                           >
                             <ResourceIcon type={iconType} size={32} />
                           </div>
@@ -2347,13 +2381,21 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           {/* Amount + Unit */}
                           <div className="text-center leading-tight">
                             <div
-                              className={`font-num text-sm font-extrabold ${
-                                claimed ? 'text-slate-300' : accentColor
+                              className={`font-num text-sm font-black tabular-nums ${
+                                isToday
+                                  ? 'text-amber-300'
+                                  : claimed
+                                    ? 'text-[#7c5e3c]'
+                                    : accentColor
                               }`}
                             >
                               ×{item.amount}
                             </div>
-                            <div className="text-[10px] font-bold text-slate-400 mt-0.5">
+                            <div
+                              className={`text-[10px] font-bold mt-0.5 ${
+                                isToday ? 'text-amber-100/80' : 'text-[#7c4d25]'
+                              }`}
+                            >
                               {claimed ? '已领取' : typeName}
                             </div>
                           </div>
@@ -2366,10 +2408,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     type="button"
                     onClick={handleCheckIn}
                     disabled={!canCheckIn}
-                    className={`w-full py-3 rounded-2xl font-display font-extrabold text-sm flex items-center justify-center gap-2 transition ${
+                    className={`w-full py-2.5 rounded-xl border-2 font-display font-black text-sm flex items-center justify-center gap-2 transition ${
                       canCheckIn
-                        ? 'bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 hover:brightness-105 text-slate-950 border-2 border-amber-950 shadow-[0_4px_0_#78350f] active:translate-y-0.5'
-                        : 'bg-slate-800/90 border border-slate-700 text-slate-400 cursor-default'
+                        ? 'bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 cursor-pointer'
+                        : 'bg-[#e6d5bc] border-[#b99c74] text-[#7c5e3c] cursor-default'
                     }`}
                   >
                     {canCheckIn ? (
@@ -2379,7 +2421,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       </>
                     ) : (
                       <>
-                        <Check className="w-4 h-4 text-emerald-400" />
+                        <Check className="w-4 h-4 text-emerald-700" />
                         <span>今日已签到 · 明日可领下一档奖励</span>
                       </>
                     )}
@@ -2389,19 +2431,19 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
               {modal === 'CHAPTER_INFO' && (
                 <div className="space-y-3 text-xs">
-                  <p className="text-slate-300 leading-relaxed bg-slate-800/60 p-3 rounded-2xl border border-slate-700/70">
+                  <p className="text-[#4a2b13] font-semibold leading-relaxed bg-[#faeed6] p-3 rounded-xl border border-[#dfc39b]">
                     {mapCfg.description}
                   </p>
-                  <div className="p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2.5">
+                  <div className="p-3.5 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">本关首领</span>
+                      <span className="font-bold text-[#7c4d25]">本关首领</span>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-rose-300">{currentStage.bossName}</span>
+                        <span className="font-black text-[#2b180c]">{currentStage.bossName}</span>
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
                             currentStage.isMajorBoss
-                              ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40'
-                              : 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
+                              ? 'bg-rose-100 text-rose-700 border border-rose-300'
+                              : 'bg-amber-100 text-amber-800 border border-amber-300'
                           }`}
                         >
                           {currentStage.isMajorBoss ? '大Boss' : '小Boss'}
@@ -2410,26 +2452,26 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     </div>
                     <div className="space-y-1">
                       <div className="flex justify-between">
-                        <span className="text-slate-400">地图进度</span>
-                        <span className="font-num font-bold text-amber-300">
+                        <span className="font-bold text-[#7c4d25]">地图进度</span>
+                        <span className="font-num font-black text-[#c2410c] tabular-nums">
                           {mapClearedCount}/5 关 ({mapProgressPct}%)
                         </span>
                       </div>
-                      <div className="h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-700">
+                      <div className="h-2 rounded-full bg-[#faeed6] overflow-hidden border border-[#dfc39b]">
                         <div
-                          className="h-full bg-gradient-to-r from-amber-400 to-yellow-300"
+                          className="h-full bg-gradient-to-r from-[#fbbf24] to-[#d97706]"
                           style={{ width: `${mapProgressPct}%` }}
                         />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-700/70">
-                      <span className="text-slate-400">通关奖励</span>
+                    <div className="flex items-center justify-between pt-2 border-t border-[#dfc39b]">
+                      <span className="font-bold text-[#7c4d25]">通关奖励</span>
                       <div className="flex items-center gap-2.5">
-                        <span className="flex items-center gap-1 font-num font-extrabold text-amber-300">
+                        <span className="flex items-center gap-1 font-num font-black text-[#c2410c] tabular-nums">
                           <ResourceIcon type="coin" size={16} />
                           {currentStage.rewardCoins}
                         </span>
-                        <span className="flex items-center gap-1 font-num font-extrabold text-emerald-300">
+                        <span className="flex items-center gap-1 font-num font-black text-emerald-700 tabular-nums">
                           <ResourceIcon type="gem" size={16} />
                           {currentStage.rewardGems}
                         </span>
@@ -2444,27 +2486,27 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   {HERO_ORDER.map((id) => (
                     <div
                       key={id}
-                      className="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-800/90 border border-slate-700/80"
+                      className="flex items-center gap-3 p-2.5 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958]"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-slate-900 border border-slate-600/80 flex items-center justify-center shrink-0">
+                      <div className="w-12 h-12 rounded-xl bg-[#3d2312] border-2 border-[#8b5a2b] flex items-center justify-center shrink-0">
                         <HeroAvatar heroId={id} size={40} />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <p className="text-xs font-extrabold text-amber-300">
+                          <p className="text-xs font-black text-[#2b180c]">
                             {HEROES[id].name} ·{' '}
-                            <span className="text-cyan-300">{HEROES[id].weaponName}</span>
+                            <span className="text-[#c2410c]">{HEROES[id].weaponName}</span>
                           </p>
-                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-sky-500/15 text-sky-300 border-sky-400/35">
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-sky-100 text-sky-800 border-sky-300">
                             {HEROES[id].role}
                           </span>
-                          {id === 'bullet' && (
-                            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-300 border-amber-400/35">
-                              初始配备
+                          {isDefaultHeroWeapon(id) && (
+                            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-amber-100 text-amber-800 border-amber-300">
+                              英雄默认
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
+                        <p className="text-[11px] font-medium text-[#5c3618] leading-snug mt-0.5">
                           {HEROES[id].description}
                         </p>
                       </div>
@@ -2507,12 +2549,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
                 return (
                   <div className="space-y-2.5 text-xs">
-                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2.5">
+                    <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-extrabold text-amber-300">
+                        <span className="text-[11px] font-black text-[#4a2b13]">
                           头像
                         </span>
-                        <span className="text-[10px] font-num text-slate-400">
+                        <span className="text-[10px] font-num font-bold text-[#7c4d25] tabular-nums">
                           {unlockedAvatarCount}/{unifiedAvatars.length}
                         </span>
                       </div>
@@ -2546,10 +2588,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               }}
                               className={`relative aspect-square rounded-xl p-0.5 border-2 flex items-center justify-center transition cursor-pointer ${
                                 selected
-                                  ? 'bg-amber-400/25 border-amber-400 ring-1 ring-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.4)]'
+                                  ? 'bg-amber-200 border-[#f59e0b] ring-2 ring-amber-400 shadow-sm'
                                   : item.unlocked
-                                    ? 'bg-slate-900/90 border-slate-600 hover:border-amber-300/75'
-                                    : 'bg-slate-900/50 border-slate-700/60 opacity-65 hover:opacity-85'
+                                    ? 'bg-[#faeed6] border-[#b78958] hover:border-[#5c3618]'
+                                    : 'bg-[#e6d5bc] border-[#b99c74] opacity-70 hover:opacity-90'
                               }`}
                             >
                               <div className="w-full h-full rounded-[9px] bg-gradient-to-b from-amber-100 to-amber-300 border border-amber-800/80 flex items-center justify-center overflow-hidden relative">
@@ -2566,13 +2608,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                   <NpcAvatar npcId={item.id as NpcId} size={34} />
                                 )}
                                 {!item.unlocked && (
-                                  <div className="absolute inset-0 bg-slate-950/55 flex items-center justify-center">
+                                  <div className="absolute inset-0 bg-[#24150c]/55 flex items-center justify-center">
                                     <Lock className="w-3.5 h-3.5 text-amber-300" />
                                   </div>
                                 )}
                               </div>
                               {selected && (
-                                <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-[1.5px] border-white flex items-center justify-center shadow-md">
+                                <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-600 border-[1.5px] border-white flex items-center justify-center shadow-md">
                                   <Check className="w-2.5 h-2.5 text-white stroke-[3]" />
                                 </span>
                               )}
@@ -2582,48 +2624,48 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       </div>
                     </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80">
-                      <div className="text-[11px] text-slate-400">已解锁关卡</div>
-                      <div className="font-num text-lg font-extrabold text-amber-300 mt-0.5">
+                    <div className="p-3 rounded-xl bg-[#faeed6] border border-[#dfc39b]">
+                      <div className="text-[11px] font-bold text-[#7c4d25]">已解锁关卡</div>
+                      <div className="font-num text-lg font-black text-[#c2410c] mt-0.5 tabular-nums">
                         {save.maxUnlockedStage} / 30
                       </div>
                     </div>
-                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80">
-                      <div className="text-[11px] text-slate-400">累计击退怪物</div>
-                      <div className="font-num text-lg font-extrabold text-cyan-300 mt-0.5">
+                    <div className="p-3 rounded-xl bg-[#faeed6] border border-[#dfc39b]">
+                      <div className="text-[11px] font-bold text-[#7c4d25]">累计击退怪物</div>
+                      <div className="font-num text-lg font-black text-[#2b180c] mt-0.5 tabular-nums">
                         {save.totalKills} 只
                       </div>
                     </div>
                   </div>
-                  <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 grid grid-cols-4 gap-2 text-center">
+                  <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] grid grid-cols-4 gap-2 text-center">
                     <div className="flex flex-col items-center gap-1">
                       <ResourceIcon type="meat" size={20} />
-                      <span className="font-num font-bold text-orange-300">{save.stamina}</span>
+                      <span className="font-num font-black text-orange-700 tabular-nums">{save.stamina}</span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
                       <ResourceIcon type="coin" size={20} />
-                      <span className="font-num font-bold text-amber-300">{save.coins}</span>
+                      <span className="font-num font-black text-[#c2410c] tabular-nums">{save.coins}</span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
                       <ResourceIcon type="gem" size={20} />
-                      <span className="font-num font-bold text-emerald-300">{save.gems}</span>
+                      <span className="font-num font-black text-emerald-700 tabular-nums">{save.gems}</span>
                     </div>
                     <div className="flex flex-col items-center gap-1">
                       <ResourceIcon type="ticket" size={20} />
-                      <span className="font-num font-bold text-yellow-200">{save.tickets}</span>
+                      <span className="font-num font-black text-amber-700 tabular-nums">{save.tickets}</span>
                     </div>
                   </div>
-                  <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 flex justify-between items-center">
-                    <span className="text-slate-400">体力定时回复</span>
-                    <span className="font-num font-bold text-amber-300">
+                  <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] flex justify-between items-center">
+                    <span className="font-bold text-[#7c4d25]">体力定时回复</span>
+                    <span className="font-num font-extrabold text-[#c2410c] tabular-nums">
                       {staminaRegenStatus.isFullOrOver
                         ? `已满 ${save.stamina}/${save.maxStamina}（暂停）`
                         : `每 ${STAMINA_REGEN_MINUTES} 分钟 +1（${staminaRegenStatus.nextLabel}）`}
                     </span>
                   </div>
-                  <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 flex justify-between items-center">
-                    <span className="text-slate-400">操作方式</span>
-                    <span className="font-bold text-slate-200">拖拽/鼠标滑移 或 A/D 方向键</span>
+                  <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] flex justify-between items-center">
+                    <span className="font-bold text-[#7c4d25]">操作方式</span>
+                    <span className="font-extrabold text-[#2b180c]">拖拽/鼠标滑移 或 A/D 方向键</span>
                   </div>
                   <button
                     type="button"
@@ -2631,7 +2673,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       soundFX.playClick();
                       setModal('SETTINGS');
                     }}
-                    className="w-full py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-200 font-bold flex items-center justify-center gap-2 transition"
+                    className="w-full py-2.5 rounded-xl bg-[#4a2b13] hover:bg-[#5e381b] border-2 border-[#3d2312] shadow-[0_3px_0_#2b180c] active:translate-y-0.5 text-amber-100 font-black flex items-center justify-center gap-2 transition cursor-pointer"
                   >
                     <Settings className="w-4 h-4" />
                     <span>音频与存档设置</span>
@@ -2642,24 +2684,24 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
               {modal === 'SHOP_HELP' && (
                 <div className="space-y-2.5 text-xs">
-                  <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-1.5">
-                    <div className="font-extrabold text-emerald-300">
+                  <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] space-y-1.5">
+                    <div className="font-black text-emerald-700">
                       当前商店等级：Lv.{shopLevel}（{shopExp}/{shopExpMax}）
                     </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      每次开启普通宝箱可获得 <span className="text-amber-300 font-bold">+100</span> 商店经验，开启史诗宝箱可获得 <span className="text-purple-300 font-bold">+300</span> 商店经验。商店等级越高，宝箱内开出的金币数量越多！
+                    <p className="text-[#4a2b13] font-medium leading-relaxed">
+                      每次开启普通宝箱可获得 <span className="text-[#c2410c] font-bold">+100</span> 商店经验，开启史诗宝箱可获得 <span className="text-purple-700 font-bold">+300</span> 商店经验。商店等级越高，宝箱内开出的金币数量越多！
                     </p>
                   </div>
-                  <div className="p-3 rounded-2xl bg-sky-950/50 border border-sky-500/40 space-y-1">
-                    <div className="font-extrabold text-sky-300">普通宝箱 · 必出优秀补给</div>
-                    <p className="text-slate-300">
+                  <div className="p-3 rounded-xl bg-[#faeed6] border border-sky-400/60 space-y-1">
+                    <div className="font-black text-sky-800">普通宝箱 · 必出优秀补给</div>
+                    <p className="text-[#4a2b13] font-medium">
                       开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器
                       {ADS_ENABLED ? '（每日可免费看广告开启 3 次）。' : '。'}
                     </p>
                   </div>
-                  <div className="p-3 rounded-2xl bg-purple-950/50 border border-purple-500/40 space-y-1">
-                    <div className="font-extrabold text-purple-300">史诗宝箱 · 必出精良强化</div>
-                    <p className="text-slate-300">
+                  <div className="p-3 rounded-xl bg-[#faeed6] border border-purple-400/60 space-y-1">
+                    <div className="font-black text-purple-800">史诗宝箱 · 必出精良强化</div>
+                    <p className="text-[#4a2b13] font-medium">
                       开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器
                       {ADS_ENABLED ? '（每日可免费看广告开启 2 次）。' : '。'}
                     </p>
@@ -2669,15 +2711,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
               {modal === 'WEAPON_HELP' && (
                 <div className="space-y-2.5 text-xs">
-                  <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-1.5">
-                    <div className="font-extrabold text-amber-300">英雄专属词条与自由装备</div>
-                    <p className="text-slate-300 leading-relaxed">
-                      四大英雄不再受武器系别限制，可自由混搭任意已解锁武器出战（最多 <span className="text-orange-300 font-bold">4 个槽位</span>）！每名英雄拥有 <span className="text-cyan-300 font-bold">3 条专属词条</span>，随英雄升级增强数值，并在英雄极限突破 I/II 阶时逐步解锁新词条。
+                  <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] space-y-1.5">
+                    <div className="font-black text-[#4a2b13]">英雄专属词条与自由装备</div>
+                    <p className="text-[#5c3618] font-medium leading-relaxed">
+                      四大英雄不再受武器系别限制，可自由混搭任意已解锁武器出战（最多 <span className="text-[#c2410c] font-bold">4 个槽位</span>）！每名英雄拥有 <span className="text-sky-700 font-bold">3 条专属词条</span>，随英雄升级增强数值，并在英雄极限突破 I/II 阶时逐步解锁新词条。
                     </p>
                   </div>
-                  <div className="p-3 rounded-2xl bg-purple-950/45 border border-purple-400/40 space-y-1.5">
-                    <div className="font-extrabold text-purple-300">多阶材料强化与极限突破</div>
-                    <p className="text-slate-300 leading-relaxed">
+                  <div className="p-3 rounded-xl bg-[#faeed6] border border-[#dfc39b] space-y-1.5">
+                    <div className="font-black text-purple-800">多阶材料强化与极限突破</div>
+                    <p className="text-[#5c3618] font-medium leading-relaxed">
                       已装备的武器入场即全员同步开火！战斗掉落绿/蓝/紫/金四阶材料用于升级英雄与武器伤害；达到等级上限后进行极限突破即可继续提升属性上限。
                     </p>
                   </div>
@@ -2692,13 +2734,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       {lockedAvatarHint && (
         <div
           onClick={() => setLockedAvatarHint(null)}
-          className="absolute inset-0 z-[65] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center px-6"
+          className="absolute inset-0 z-[65] bg-[#24150c]/70 backdrop-blur-[2px] flex items-center justify-center px-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[300px] rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-amber-400/80 p-4 text-white text-center shadow-[0_20px_50px_rgba(0,0,0,0.85)] animate-comic-bubble"
+            className="w-full max-w-[300px] rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-4 text-[#2b180c] text-center shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_50px_rgba(0,0,0,0.55)] animate-comic-bubble"
           >
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-b from-amber-100 to-amber-300 border-2 border-amber-800 flex items-center justify-center overflow-hidden relative shadow-md">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-b from-amber-100 to-amber-300 border-2 border-[#5c3618] flex items-center justify-center overflow-hidden relative shadow-md">
               {lockedAvatarHint.avatarSrc ? (
                 <img
                   src={lockedAvatarHint.avatarSrc}
@@ -2711,15 +2753,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               ) : (
                 <NpcAvatar npcId={lockedAvatarHint.id as NpcId} size={46} />
               )}
-              <div className="absolute inset-0 bg-slate-950/45 flex items-center justify-center">
+              <div className="absolute inset-0 bg-[#24150c]/50 flex items-center justify-center">
                 <Lock className="w-5 h-5 text-amber-300 drop-shadow" />
               </div>
             </div>
-            <h4 className="font-display text-base font-extrabold text-amber-300 mt-2.5">
+            <h4 className="font-display text-base font-black text-[#4a2b13] mt-2.5">
               {lockedAvatarHint.name}
             </h4>
-            <div className="mt-2 p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs text-slate-200 leading-relaxed">
-              <div className="text-[10px] font-extrabold text-amber-400 mb-1">
+            <div className="mt-2 p-2.5 rounded-xl bg-[#faeed6] border border-[#dfc39b] text-xs font-semibold text-[#5c3618] leading-relaxed">
+              <div className="text-[10px] font-black text-[#c2410c] mb-1">
                 解锁条件
               </div>
               {lockedAvatarHint.condition}
@@ -2730,7 +2772,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 soundFX.playClick();
                 setLockedAvatarHint(null);
               }}
-              className="mt-3 w-full py-2 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:brightness-105 border-2 border-[#0b0d14] shadow-[0_2px_0_#78350f] text-xs font-extrabold text-[#1f1307] transition cursor-pointer"
+              className="mt-3 w-full py-2 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 text-xs font-black text-[#2b180c] transition cursor-pointer"
             >
               知道了
             </button>
@@ -2878,8 +2920,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             {rewardShowcase.giverNpcId && giverCfg && (
               <div className="pointer-events-none absolute bottom-32 left-3 right-3 flex items-end gap-2 animate-comic-bubble">
                 <div className="flex flex-col items-center shrink-0">
-                  <div className="w-14 h-14 rounded-2xl border-[3px] border-[#3b1e0a] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
-                    <NpcAvatar npcId={rewardShowcase.giverNpcId} size={44} />
+                  <div className="w-14 h-14 rounded-2xl border-[3px] border-[#3b1e0a] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.55)] overflow-hidden">
+                    <NpcHeadAvatar npcId={rewardShowcase.giverNpcId} size={48} />
                   </div>
                   <span className="mt-1 px-2 py-0.5 rounded-full border-[1.5px] border-[#3b1e0a] bg-[#3b1e0a] text-[#fde047] text-[10px] font-extrabold leading-none shadow">
                     {giverCfg.name}

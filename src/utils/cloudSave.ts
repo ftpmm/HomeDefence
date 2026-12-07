@@ -3,9 +3,11 @@ import {
   FEATURE_UNLOCK_CONFIGS,
   FEATURE_UNLOCK_ORDER,
   getHeroActiveLoadout,
+  getHeroDefaultWeapon,
   HERO_CLASS_ORDER,
   HERO_CLASSES,
   HEROES,
+  isDefaultHeroWeapon,
   MATERIAL_TIER_ORDER,
   MAX_DAILY_QUICK_IDLE,
   NPC_MAX_LEVEL,
@@ -96,7 +98,7 @@ export function normalizeCloudSaveData(
   const unlockedList = Array.isArray(parsed.unlockedHeroes)
     ? parsed.unlockedHeroes
         .map((id) => sanitizeHeroId(String(id)))
-        .filter((id): id is HeroId => id !== null)
+        .filter((id): id is HeroId => id !== null && !isDefaultHeroWeapon(id))
     : DEFAULT_SAVE.unlockedHeroes;
 
   const clearedListPre = Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [];
@@ -182,6 +184,12 @@ export function normalizeCloudSaveData(
     }
   });
 
+  unlockedHeroClasses.forEach((cid) => {
+    const defWep = getHeroDefaultWeapon(cid);
+    heroLevels[defWep] = heroCharacterLevels[cid] || 1;
+    weaponBreakthroughs[defWep] = heroCharacterBreakthroughs[cid] ?? 0;
+  });
+
   const materials: Record<MaterialTier, number> = { ...DEFAULT_SAVE.materials };
   const rawMats = (parsed.materials || {}) as Record<string, number>;
   MATERIAL_TIER_ORDER.forEach((tier) => {
@@ -194,8 +202,11 @@ export function normalizeCloudSaveData(
   const rawEquipped = Array.isArray(parsed.equippedSlots)
     ? parsed.equippedSlots
         .map((id) => sanitizeHeroId(String(id)))
-        .filter((id): id is HeroId => id !== null && unlockedHeroes.includes(id))
-    : ['bullet' as HeroId];
+        .filter(
+          (id): id is HeroId =>
+            id !== null && !isDefaultHeroWeapon(id) && unlockedHeroes.includes(id)
+        )
+    : [];
 
   const maxUnlockedStage =
     typeof parsed.maxUnlockedStage === 'number' ? parsed.maxUnlockedStage : 1;
@@ -235,6 +246,16 @@ export function normalizeCloudSaveData(
       npcShards[mapped] = Math.floor(v);
     }
   });
+
+  const npcRescuedByHero: Partial<Record<NpcId, HeroClassId>> = {};
+  Object.entries((parsed.npcRescuedByHero || {}) as Record<string, string>).forEach(
+    ([k, v]) => {
+      const mapped = sanitizeNpcId(k);
+      if (mapped && typeof v === 'string' && v in HERO_CLASSES) {
+        npcRescuedByHero[mapped] = v as HeroClassId;
+      }
+    }
+  );
 
   const idleAssignedNpcs = [...unlockedNpcs];
 
@@ -318,6 +339,7 @@ export function normalizeCloudSaveData(
     unlockedNpcs,
     npcLevels,
     npcShards,
+    npcRescuedByHero,
     idleAssignedNpcs,
     unlockedFeatures,
     pendingFeatureUnlocks,

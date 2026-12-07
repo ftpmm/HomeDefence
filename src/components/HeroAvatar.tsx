@@ -1,5 +1,7 @@
-import React from 'react';
-import { HeroId, MaterialTier } from '../types/game';
+import React, { useEffect, useState } from 'react';
+import { HERO_CLASSES } from '../data/gameData';
+import { HeroClassId, HeroId, MaterialTier } from '../types/game';
+import { getCachedHeroAvatarUrl, loadHeroAvatarUrl } from '../utils/spriteLoader';
 
 interface HeroAvatarProps {
   heroId: HeroId;
@@ -893,6 +895,53 @@ export const MaterialIcon: React.FC<{ tier: MaterialTier; size?: number }> = ({
       )}
       <circle cx="16" cy="16" r="2.6" fill="#ffffff" opacity="0.85" />
     </svg>
+  );
+};
+
+export const HeroClassHeadAvatar: React.FC<{
+  classId: HeroClassId;
+  fallbackHeroId?: HeroId;
+  size?: number;
+  className?: string;
+}> = ({ classId, fallbackHeroId = 'bullet', size = 56, className = '' }) => {
+  const cfg = HERO_CLASSES[classId] || HERO_CLASSES.gun;
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(() =>
+    getCachedHeroAvatarUrl(classId)
+  );
+
+  useEffect(() => {
+    const cached = getCachedHeroAvatarUrl(classId);
+    if (cached) {
+      setAvatarUrl(cached);
+      return;
+    }
+    setAvatarUrl(null);
+    let cancelled = false;
+    loadHeroAvatarUrl(classId).then((url) => {
+      if (!cancelled && url) {
+        setAvatarUrl(url);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [classId]);
+
+  if (!avatarUrl) {
+    return <HeroAvatar heroId={fallbackHeroId} size={size} className={className} />;
+  }
+
+  return (
+    <img
+      src={avatarUrl}
+      alt={cfg.name}
+      width={size}
+      height={size}
+      draggable={false}
+      referrerPolicy="no-referrer"
+      style={{ width: size, height: size }}
+      className={`object-contain select-none pointer-events-none ${className}`}
+    />
   );
 };
 

@@ -31,17 +31,23 @@ import {
   EXPLORATION_LANDMARKS,
   FEATURE_UNLOCK_CONFIGS,
   GAME_IMAGES,
+  HERO_CLASSES,
   HEROES,
   MAX_IDLE_HOURS,
   NPCS,
   NPC_MAX_LEVEL,
   NPC_ORDER,
   NPC_WELCOME_DIALOGUES,
+  getHeroDefaultWeapon,
   getNpcShardsRequired,
+  hasAnyHeroUpgradeAvailable,
+  hasAnyWeaponUpgradeAvailable,
+  isDefaultHeroWeapon,
 } from '../data/gameData';
 import {
   CampLandmarkConfig,
   CampStationId,
+  HeroClassId,
   HeroId,
   NpcId,
   NpcRarity,
@@ -59,8 +65,8 @@ import {
   getCachedHomelandYieldBtnUrl,
   loadHomelandYieldBtnUrl,
 } from '../utils/spriteLoader';
-import { ChestIcon, HeroAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
-import { NpcAvatar } from './NpcAvatar';
+import { ChestIcon, HeroAvatar, HeroClassHeadAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
+import { NpcAvatar, NpcHeadAvatar } from './NpcAvatar';
 
 interface IdleCampViewProps {
   save: PlayerSaveData;
@@ -436,10 +442,9 @@ function createSurpriseBonus(
     };
   }
   if (roll < 0.36) {
+    const equippablePool = (save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
     const pool =
-      save.unlockedHeroes && save.unlockedHeroes.length > 0
-        ? save.unlockedHeroes
-        : (['bullet'] as HeroId[]);
+      equippablePool.length > 0 ? equippablePool : (['flashlight', 'sausage', 'wukong'] as HeroId[]);
     const heroId = pool[Math.floor(Math.random() * pool.length)];
     const heroName = HEROES[heroId]?.name || '武器';
     return {
@@ -532,32 +537,37 @@ function buildInitialSimPositions(unlockedNpcs: NpcId[] | undefined): Partial<Re
 
 const RARITY_STYLES: Record<
   NpcRarity,
-  { border: string; bg: string; badge: string }
+  { label: string; border: string; badgeBg: string; glow: string }
 > = {
   common: {
-    border: 'border-lime-500/60',
-    bg: 'bg-lime-950/35',
-    badge: 'text-lime-300',
+    label: '普通',
+    border: 'border-[#8a6a4b]',
+    badgeBg: 'bg-stone-600 text-white',
+    glow: 'from-[#4a3728] to-[#2e2016]',
   },
   uncommon: {
-    border: 'border-sky-400/60',
-    bg: 'bg-sky-950/35',
-    badge: 'text-sky-300',
+    label: '精良',
+    border: 'border-emerald-500',
+    badgeBg: 'bg-emerald-600 text-white',
+    glow: 'from-emerald-900 to-emerald-950',
   },
   epic: {
-    border: 'border-purple-400/65',
-    bg: 'bg-purple-950/35',
-    badge: 'text-purple-300',
+    label: '史诗',
+    border: 'border-purple-400',
+    badgeBg: 'bg-purple-600 text-white',
+    glow: 'from-purple-900 to-purple-950',
   },
   rare: {
-    border: 'border-amber-400/70',
-    bg: 'bg-amber-950/35',
-    badge: 'text-amber-300',
+    label: '稀有',
+    border: 'border-amber-400',
+    badgeBg: 'bg-amber-500 text-[#2b180c]',
+    glow: 'from-amber-800 to-amber-950',
   },
   mythic: {
-    border: 'border-rose-400/75',
-    bg: 'bg-rose-950/40',
-    badge: 'text-rose-300',
+    label: '神话',
+    border: 'border-rose-400',
+    badgeBg: 'bg-rose-600 text-white',
+    glow: 'from-rose-900 to-rose-950',
   },
 };
 
@@ -1871,6 +1881,9 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                     featureCutscene.featureId === 'upgrade';
                   const isGuidedUpgrade = !isUnlocking && activeSpotlightTarget === 'upgrade';
                   const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpgrade);
+                  const showUpgradeRedDot =
+                    !hideButton &&
+                    (hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save));
                   return (
                     <div
                       ref={upgradeIconRef}
@@ -1885,7 +1898,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                         }}
                         aria-label="英雄出阵"
                         title="英雄出阵"
-                        className={`w-9 h-9 rounded-xl bg-[#2b1b47]/90 hover:bg-[#3b2563] border-2 flex items-center justify-center text-amber-300 shadow-[0_2px_0_#160b29] active:translate-y-0.5 transition ${
+                        className={`relative w-9 h-9 rounded-xl bg-[#2b1b47]/90 hover:bg-[#3b2563] border-2 flex items-center justify-center text-amber-300 shadow-[0_2px_0_#160b29] active:translate-y-0.5 transition ${
                           hideButton ? 'opacity-0 pointer-events-none' : 'opacity-100'
                         } ${
                           isEmerging
@@ -1896,6 +1909,9 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                         }`}
                       >
                         <Shield className="w-4.5 h-4.5" />
+                        {showUpgradeRedDot && (
+                          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
+                        )}
                       </button>
 
                       {isEmerging && (
@@ -2353,154 +2369,179 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setShowRosterModal(false)}
-          className="absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center px-2.5 pt-[70px] pb-2.5"
+          className="absolute inset-0 z-40 bg-[#24150c]/70 backdrop-blur-[2px] flex items-end sm:items-center justify-center px-2.5 pt-[70px] pb-2.5"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md max-h-full rounded-3xl bg-[#1e2332] border-2 border-amber-400/70 p-3 flex flex-col gap-2.5 text-white shadow-2xl overflow-hidden"
+            className="w-full max-w-md max-h-full rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-3 flex flex-col gap-2.5 text-[#2b180c] shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_50px_rgba(0,0,0,0.55)] overflow-hidden"
           >
-            <div className="flex items-center justify-between border-b border-slate-700/80 pb-2 shrink-0">
+            <div className="flex items-center justify-between border-b-2 border-[#dfc39b] pb-2 shrink-0">
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-amber-300" />
-                <h3 className="font-display text-sm font-extrabold text-amber-300">
-                  家园伙伴名录 ({save.unlockedNpcs.length}/{NPC_ORDER.length})
-                </h3>
+                <div className="w-7 h-7 rounded-xl bg-gradient-to-b from-[#6b4423] to-[#3d2312] border-2 border-amber-300 flex items-center justify-center text-amber-200 shadow-inner shrink-0">
+                  <Users className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-display text-sm font-black text-[#2b180c] leading-tight">
+                    家园伙伴名录 ({save.unlockedNpcs.length}/{NPC_ORDER.length})
+                  </h3>
+                  <p className="text-[10px] font-bold text-[#7c4d25] leading-none mt-0.5">
+                    点击卡片查看详情或碎片升级
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowRosterModal(false)}
-                className="w-7 h-7 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex items-center justify-center text-slate-300"
+                aria-label="关闭伙伴名录"
+                className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 border-2 border-[#4a2b13] text-white flex items-center justify-center shadow-[0_2px_0_#4a2b13] cursor-pointer shrink-0 active:translate-y-0.5 transition"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 stroke-[3]" />
               </button>
             </div>
 
             {/* Filter Tabs */}
-            <div className="flex items-center justify-between gap-2 shrink-0">
-              <span className="text-[11px] font-bold text-slate-300">点击伙伴可查看或升级</span>
-              <div className="flex items-center gap-1 p-0.5 bg-[#141722] border border-slate-700/80 rounded-lg">
-                {(
-                  [
-                    { id: 'all' as const, label: '全部' },
-                    { id: 'unlocked' as const, label: '已获救' },
-                    { id: 'locked' as const, label: '待营救' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setFilterMode(tab.id);
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold transition whitespace-nowrap ${
-                      filterMode === tab.id
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {(
+                [
+                  { id: 'all' as const, label: `全部 (${NPC_ORDER.length})` },
+                  { id: 'unlocked' as const, label: `已获救 (${save.unlockedNpcs.length})` },
+                  { id: 'locked' as const, label: `待营救 (${NPC_ORDER.length - save.unlockedNpcs.length})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    soundFX.playClick();
+                    setFilterMode(tab.id);
+                  }}
+                  className={`flex-1 py-1.5 rounded-xl text-[11px] font-black transition cursor-pointer whitespace-nowrap border-2 ${
+                    filterMode === tab.id
+                      ? 'bg-[#4a2b13] border-[#4a2b13] text-amber-200 shadow-[0_2px_0_#2b180c]'
+                      : 'bg-[#fffdf7] border-[#cfa97c] text-[#6b4423] hover:bg-amber-50'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
-            {/* Scrollable NPC List */}
-            <div className="flex-1 overflow-y-auto game-scroll space-y-2 pr-0.5">
+            {/* Scrollable NPC Card Grid */}
+            <div className="flex-1 min-h-0 overflow-y-auto game-scroll pr-0.5">
               {sortedNpcs.length === 0 ? (
-                <div className="rounded-2xl bg-[#252a3a] border border-slate-700/80 p-4 text-center text-xs text-slate-400">
+                <div className="rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] p-6 text-center text-xs font-bold text-[#7c4d25]">
                   当前筛选下暂无伙伴
                 </div>
               ) : (
-                sortedNpcs.map((npcId) => {
-                  const cfg = NPCS[npcId];
-                  const unlocked = unlockedSet.has(npcId);
-                  const lv = save.npcLevels?.[npcId] || 1;
-                  const shards = save.npcShards?.[npcId] || 0;
-                  const isMaxLv = lv >= NPC_MAX_LEVEL;
-                  const reqShards = getNpcShardsRequired(lv);
-                  const canUpgrade = unlocked && !isMaxLv && shards >= reqShards;
-                  const st = RARITY_STYLES[cfg.rarity];
-                  const stationName = getStationName(cfg.stationId);
+                <div className="grid grid-cols-3 gap-2">
+                  {sortedNpcs.map((npcId) => {
+                    const cfg = NPCS[npcId];
+                    const unlocked = unlockedSet.has(npcId);
+                    const lv = save.npcLevels?.[npcId] || 1;
+                    const shards = save.npcShards?.[npcId] || 0;
+                    const isMaxLv = lv >= NPC_MAX_LEVEL;
+                    const reqShards = getNpcShardsRequired(lv);
+                    const canUpgrade = unlocked && !isMaxLv && shards >= reqShards;
+                    const st = RARITY_STYLES[cfg.rarity];
+                    const stationName = getStationName(cfg.stationId);
 
-                  return (
-                    <div
-                      key={npcId}
-                      onClick={() => {
-                        soundFX.playClick();
-                        setInspectNpc(npcId);
-                      }}
-                      className={`rounded-2xl border-2 p-2 flex items-center gap-2.5 cursor-pointer transition hover:brightness-105 ${
-                        unlocked
-                          ? `${st.border} ${st.bg}`
-                          : 'border-slate-800 bg-[#191d29] opacity-80'
-                      }`}
-                    >
-                      <div className="relative w-13 h-13 rounded-xl bg-[#11141e] border border-slate-700/80 flex items-center justify-center shrink-0">
-                        <div className={!unlocked ? 'grayscale opacity-50' : ''}>
-                          <NpcAvatar npcId={npcId} size={46} />
-                        </div>
-                        {!unlocked && (
-                          <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-slate-900 border border-slate-600 flex items-center justify-center text-slate-400">
-                            <Lock className="w-2.5 h-2.5" />
+                    return (
+                      <div
+                        key={npcId}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          soundFX.playClick();
+                          setInspectNpc(npcId);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            soundFX.playClick();
+                            setInspectNpc(npcId);
+                          }
+                        }}
+                        className={`relative rounded-xl border-2 p-1.5 flex flex-col items-center text-center cursor-pointer transition ${
+                          unlocked
+                            ? `bg-[#fffdf7] ${st.border} hover:bg-amber-50 shadow-[0_2px_0_rgba(74,43,19,0.2)]`
+                            : 'bg-[#e6d5bc] border-[#b99c74] opacity-90 hover:brightness-105'
+                        }`}
+                      >
+                        {unlocked ? (
+                          <span className="absolute top-1 left-1 px-1 rounded bg-emerald-600 text-white text-[8px] font-black font-num leading-tight">
+                            Lv.{lv}
+                          </span>
+                        ) : (
+                          <span className="absolute top-1 left-1 px-1 rounded bg-[#7c5e3c] text-amber-100 text-[8px] font-black font-num leading-tight">
+                            {cfg.unlockStage}关
                           </span>
                         )}
-                      </div>
 
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-extrabold text-white">{cfg.name}</span>
-                          <span className={`text-[10px] font-extrabold ${st.badge}`}>
-                            {getNpcRarityLabel(cfg.rarity)} · {cfg.roleCategory}
-                          </span>
-                          {unlocked && (
-                            <span className="font-num text-[10px] font-extrabold text-amber-300">
-                              Lv.{lv}/{NPC_MAX_LEVEL}
+                        <span
+                          className={`absolute top-1 right-1 px-1 rounded text-[8px] font-black leading-tight ${st.badgeBg}`}
+                        >
+                          {st.label}
+                        </span>
+
+                        {canUpgrade && (
+                          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
+                        )}
+
+                        <div
+                          className={`relative mt-4 w-13 h-13 rounded-xl border-2 flex items-center justify-center overflow-hidden ${
+                            unlocked
+                              ? `${st.border} bg-gradient-to-b ${st.glow}`
+                              : 'border-[#a88e6d] bg-[#d2bc9a]'
+                          }`}
+                        >
+                          <div className={!unlocked ? 'grayscale opacity-60' : ''}>
+                            <NpcAvatar npcId={npcId} size={44} />
+                          </div>
+                          {!unlocked && (
+                            <span className="absolute bottom-0.5 right-0.5 w-4.5 h-4.5 rounded-full bg-[#4a2b13] border border-amber-300 flex items-center justify-center text-amber-200">
+                              <Lock className="w-2.5 h-2.5" />
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-300 truncate mt-0.5">
-                          {cfg.title} · 「{stationName}」 · {cfg.specialty}
+
+                        <div className="mt-1 text-[11px] font-black text-[#2b180c] truncate max-w-full leading-tight">
+                          {cfg.name}
                         </div>
+                        <div className="text-[9px] font-bold text-[#7c4d25] truncate max-w-full leading-tight mt-0.5">
+                          {stationName} · {cfg.roleCategory}
+                        </div>
+
                         {unlocked ? (
-                          <div className="text-[10px] font-bold mt-0.5 flex items-center gap-2 tabular-nums">
-                            <span className="text-emerald-300">
-                              城镇生活劳作中 ({cfg.workVerb})
-                            </span>
-                            <span className="text-slate-500">·</span>
-                            <span className="font-num text-amber-200">
-                              {isMaxLv ? '已满级' : `碎片 ${shards}/${reqShards}`}
-                            </span>
-                          </div>
+                          isMaxLv ? (
+                            <div className="mt-1.5 w-full py-0.5 rounded-lg bg-[#faeed6] border border-[#cfa97c] text-[9px] font-black text-emerald-700">
+                              已满级
+                            </div>
+                          ) : canUpgrade ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onUpgradeNpc(npcId);
+                              }}
+                              className="mt-1.5 w-full py-0.5 rounded-lg bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] border border-[#3d2312] text-[9px] font-black text-[#2b180c] shadow-[0_1.5px_0_#3d2312] active:translate-y-0.5 flex items-center justify-center gap-0.5 cursor-pointer"
+                            >
+                              <ArrowUpCircle className="w-2.5 h-2.5" />
+                              <span className="font-num">升级 {shards}/{reqShards}</span>
+                            </button>
+                          ) : (
+                            <div className="mt-1.5 w-full py-0.5 rounded-lg bg-[#faeed6] border border-[#dfc39b] text-[9px] font-extrabold text-[#7c4d25] font-num">
+                              碎片 {shards}/{reqShards}
+                            </div>
+                          )
                         ) : (
-                          <div className="text-[10px] font-bold text-amber-300/90 mt-0.5">
-                            第 {cfg.unlockStage} 关起击碎囚笼营救{shards > 0 ? ` · 碎片 ${shards}` : ''}
+                          <div className="mt-1.5 w-full py-0.5 rounded-lg bg-[#d9c4a3] text-[9px] font-extrabold text-[#5c3618] truncate px-1">
+                            {shards > 0 ? `碎片 ${shards}` : '击碎囚笼营救'}
                           </div>
                         )}
                       </div>
-
-                      {unlocked && !isMaxLv && (
-                        <div
-                          className="flex flex-col gap-1 shrink-0"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onUpgradeNpc(npcId)}
-                            className={`px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 border transition whitespace-nowrap ${
-                              canUpgrade
-                                ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-200'
-                                : 'bg-slate-800 text-slate-400 border-slate-700'
-                            }`}
-                          >
-                            <ArrowUpCircle className="w-3 h-3" />
-                            <span>升级</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>
@@ -2508,147 +2549,163 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
       )}
 
       {/* Inspect Partner Modal (Details & Shard Upgrade Only) */}
-      {inspectNpc && inspectedCfg && (
-        <div
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => setInspectNpc(null)}
-          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
-        >
+      {inspectNpc && inspectedCfg && (() => {
+        const inspectedRarity = RARITY_STYLES[inspectedCfg.rarity];
+        return (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-amber-400/75 p-4 text-white shadow-2xl space-y-3"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setInspectNpc(null)}
+            className="absolute inset-0 z-50 bg-[#24150c]/75 backdrop-blur-[2px] flex items-center justify-center px-4 pt-[70px] pb-4"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-3">
-                <div className="w-16 h-16 rounded-2xl bg-slate-950/85 border border-slate-700 flex items-center justify-center shrink-0">
-                  <div className={!inspectedUnlocked ? 'grayscale opacity-50' : ''}>
-                    <NpcAvatar npcId={inspectNpc} size={60} />
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-4 text-[#2b180c] shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_48px_rgba(0,0,0,0.55)] space-y-3"
+            >
+              <div className="flex items-start justify-between gap-2 border-b-2 border-[#dfc39b] pb-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className={`w-15 h-15 rounded-xl border-2 flex items-center justify-center shrink-0 ${
+                      inspectedUnlocked
+                        ? `${inspectedRarity.border} bg-gradient-to-b ${inspectedRarity.glow}`
+                        : 'border-[#a88e6d] bg-[#d2bc9a]'
+                    }`}
+                  >
+                    <div className={!inspectedUnlocked ? 'grayscale opacity-55' : ''}>
+                      <NpcAvatar npcId={inspectNpc} size={52} />
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="font-display text-base font-black text-[#2b180c]">
+                        {inspectedCfg.name}
+                      </h3>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-black ${inspectedRarity.badgeBg}`}
+                      >
+                        {inspectedRarity.label}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-bold text-[#7c4d25] mt-0.5">
+                      {inspectedCfg.title} · 「{getStationName(inspectedCfg.stationId)}」
+                    </div>
+                    {inspectedUnlocked ? (
+                      <div className="font-num text-[11px] text-emerald-700 font-black mt-0.5">
+                        Lv.{inspectedLv}/{NPC_MAX_LEVEL} · 已驻留城镇产出
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-[#c2410c] font-black mt-0.5">
+                        第 {inspectedCfg.unlockStage} 关起击碎囚笼营救
+                      </div>
+                    )}
                   </div>
                 </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="font-display text-base font-extrabold text-amber-300">
-                      {inspectedCfg.name}
-                    </h3>
-                    <span className="text-[11px] font-bold text-slate-300">
-                      {inspectedCfg.title}
-                    </span>
+                <button
+                  type="button"
+                  onClick={() => setInspectNpc(null)}
+                  className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 border-2 border-[#4a2b13] text-white flex items-center justify-center shadow-[0_2px_0_#4a2b13] shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4 stroke-[3]" />
+                </button>
+              </div>
+
+              <p className="text-xs font-bold text-[#4a2b13] leading-relaxed bg-[#fffdf7] border-[1.5px] border-[#b78958] rounded-xl p-2.5">
+                {inspectedCfg.description}
+              </p>
+
+              <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                <div className="rounded-lg bg-[#faeed6] border border-[#dfc39b] px-2.5 py-1.5">
+                  <div className="text-[9px] font-bold text-[#7c4d25]">岗位专长</div>
+                  <div className="font-black text-[#2b180c] truncate">{inspectedCfg.specialty}</div>
+                </div>
+                <div className="rounded-lg bg-[#faeed6] border border-[#dfc39b] px-2.5 py-1.5">
+                  <div className="text-[9px] font-bold text-[#7c4d25]">升级进度</div>
+                  <div className="font-num font-black text-[#c2410c]">
+                    {inspectedLv >= NPC_MAX_LEVEL
+                      ? '已达满级'
+                      : `碎片 ${inspectedShards}/${inspectedReq}`}
                   </div>
-                  <div className="text-[11px] text-emerald-300 font-bold mt-0.5">
-                    {getNpcRarityLabel(inspectedCfg.rarity)} · {inspectedCfg.roleCategory} · 「
-                    {getStationName(inspectedCfg.stationId)}」
-                  </div>
-                  {inspectedUnlocked ? (
-                    <div className="font-num text-[11px] text-cyan-300 font-extrabold mt-0.5">
-                      Lv.{inspectedLv}/{NPC_MAX_LEVEL} · 已驻留城镇自动产出
-                    </div>
-                  ) : (
-                    <div className="text-[11px] text-amber-200 font-bold mt-0.5">
-                      第 {inspectedCfg.unlockStage} 关起击碎囚笼营救
-                    </div>
-                  )}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setInspectNpc(null)}
-                className="w-7 h-7 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
+
+              {inspectedUnlocked ? (
+                <button
+                  type="button"
+                  disabled={inspectedLv >= NPC_MAX_LEVEL}
+                  onClick={() => onUpgradeNpc(inspectNpc)}
+                  className={`w-full py-2.5 rounded-xl text-xs font-black border-2 border-[#3d2312] transition cursor-pointer ${
+                    inspectedLv >= NPC_MAX_LEVEL
+                      ? 'bg-[#8d7964] text-amber-100 cursor-default'
+                      : inspectedShards >= inspectedReq
+                        ? 'bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c] shadow-[0_3px_0_#3d2312] active:translate-y-0.5'
+                        : 'bg-[#6b523e] text-amber-100'
+                  }`}
+                >
+                  {inspectedLv >= NPC_MAX_LEVEL ? '已满级' : `消耗 ${inspectedReq} 碎片升级`}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInspectNpc(null);
+                    setShowRosterModal(false);
+                    onGoToBattle();
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] text-[#2b180c] text-xs font-black active:translate-y-0.5 transition cursor-pointer"
+                >
+                  前往关卡营救
+                </button>
+              )}
             </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/60 border border-slate-800 rounded-xl p-2.5">
-              {inspectedCfg.description}
-            </p>
-
-            <div className="flex items-center justify-between text-[11px] px-1">
-              <span className="text-slate-400">专长：{inspectedCfg.specialty}</span>
-              <span className="font-num font-bold text-amber-300">
-                {inspectedLv >= NPC_MAX_LEVEL
-                  ? '已达满级'
-                  : `升级碎片：${inspectedShards}/${inspectedReq}`}
-              </span>
-            </div>
-
-            {inspectedUnlocked ? (
-              <button
-                type="button"
-                disabled={inspectedLv >= NPC_MAX_LEVEL}
-                onClick={() => onUpgradeNpc(inspectNpc)}
-                className={`w-full py-2.5 rounded-xl text-xs font-extrabold border-2 transition ${
-                  inspectedLv >= NPC_MAX_LEVEL
-                    ? 'bg-slate-800 border-slate-700 text-slate-500'
-                    : inspectedShards >= inspectedReq
-                      ? 'bg-gradient-to-b from-amber-300 to-amber-500 border-[#0b0d14] text-slate-950 shadow-[0_3px_0_#78350f] active:translate-y-0.5'
-                      : 'bg-slate-800 border-slate-700 text-slate-400'
-                }`}
-              >
-                {inspectedLv >= NPC_MAX_LEVEL ? '已满级' : `消耗 ${inspectedReq} 碎片升级`}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setInspectNpc(null);
-                  setShowRosterModal(false);
-                  onGoToBattle();
-                }}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-[#0b0d14] text-slate-950 text-xs font-extrabold"
-              >
-                前往关卡营救
-              </button>
-            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Exploration Landmark Preview Modal */}
       {inspectLandmark && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setInspectLandmark(null)}
-          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
+          className="absolute inset-0 z-50 bg-[#24150c]/75 backdrop-blur-[2px] flex items-center justify-center px-4 pt-[70px] pb-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-cyan-400/70 p-4 text-white shadow-2xl space-y-3"
+            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-4 text-[#2b180c] shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_48px_rgba(0,0,0,0.55)] space-y-3"
           >
-            <div className="flex items-start justify-between gap-2 border-b border-slate-700/80 pb-2.5">
+            <div className="flex items-start justify-between gap-2 border-b-2 border-[#dfc39b] pb-2.5">
               <div className="flex items-center gap-2.5">
-                <div className="w-11 h-11 rounded-2xl bg-cyan-500/15 border border-cyan-400/50 flex items-center justify-center text-cyan-300 shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#6b4423] to-[#3d2312] border-2 border-amber-300 flex items-center justify-center text-amber-200 shrink-0">
                   <MapPin className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-display text-base font-extrabold text-amber-300">
+                  <h3 className="font-display text-base font-black text-[#2b180c]">
                     {inspectLandmark.name}
                   </h3>
-                  <p className="text-[11px] font-bold text-cyan-300">{inspectLandmark.subtitle}</p>
+                  <p className="text-[11px] font-bold text-[#7c4d25]">{inspectLandmark.subtitle}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectLandmark(null)}
-                className="w-7 h-7 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300"
+                className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 border-2 border-[#4a2b13] text-white flex items-center justify-center shadow-[0_2px_0_#4a2b13] shrink-0 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 stroke-[3]" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/60 border border-slate-800 rounded-xl p-2.5">
+            <p className="text-xs font-bold text-[#4a2b13] leading-relaxed bg-[#fffdf7] border-[1.5px] border-[#b78958] rounded-xl p-2.5">
               {inspectLandmark.description}
             </p>
 
-            <div className="rounded-xl bg-slate-900/80 border border-slate-700/80 p-2.5 space-y-1.5 text-[11px]">
+            <div className="rounded-xl bg-[#faeed6] border-[1.5px] border-[#dfc39b] p-2.5 space-y-1.5 text-[11px]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400 shrink-0">规划玩法</span>
-                <span className="font-bold text-emerald-300 text-right">
+                <span className="font-bold text-[#7c4d25] shrink-0">规划玩法</span>
+                <span className="font-black text-emerald-700 text-right">
                   {inspectLandmark.futureGameplay}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400 shrink-0">预期掉落</span>
-                <span className="font-bold text-amber-200 text-right">
+                <span className="font-bold text-[#7c4d25] shrink-0">预期掉落</span>
+                <span className="font-black text-[#c2410c] text-right">
                   {inspectLandmark.previewRewards}
                 </span>
               </div>
@@ -2657,7 +2714,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
             <button
               type="button"
               onClick={() => setInspectLandmark(null)}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-b from-cyan-400 to-sky-600 border-2 border-[#0b0d14] text-slate-950 text-xs font-extrabold"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] text-[#2b180c] text-xs font-black active:translate-y-0.5 transition cursor-pointer"
             >
               探索区域即将开放 · 敬请期待
             </button>
@@ -2670,25 +2727,25 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setShowRulesModal(false)}
-          className="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
+          className="absolute inset-0 z-50 bg-[#24150c]/75 backdrop-blur-[2px] flex items-center justify-center px-4 pt-[70px] pb-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-3xl bg-gradient-to-b from-slate-800 to-slate-950 border-2 border-slate-600 p-4 text-white space-y-2.5 shadow-2xl"
+            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-4 text-[#2b180c] space-y-2.5 shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_48px_rgba(0,0,0,0.55)]"
           >
-            <div className="flex items-center justify-between border-b border-slate-700 pb-2">
-              <h3 className="font-display text-sm font-extrabold text-amber-300">
+            <div className="flex items-center justify-between border-b-2 border-[#dfc39b] pb-2">
+              <h3 className="font-display text-sm font-black text-[#2b180c]">
                 家园系统规则说明
               </h3>
               <button
                 type="button"
                 onClick={() => setShowRulesModal(false)}
-                className="w-7 h-7 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300"
+                className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 border-2 border-[#4a2b13] text-white flex items-center justify-center shadow-[0_2px_0_#4a2b13] shrink-0 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 stroke-[3]" />
               </button>
             </div>
-            <div className="text-xs text-slate-300 space-y-2 leading-relaxed">
+            <div className="rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] p-2.5 text-xs font-bold text-[#4a2b13] space-y-2 leading-relaxed">
               <p>
                 • 自由拖动宽幅家园地图可查看 6 处职业工作台与 4 处探索秘境（废弃矿洞、迷雾深林、古老祭坛、隐秘码头）。
               </p>
@@ -2744,8 +2801,8 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   <div className="w-22 h-22 rounded-3xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 border-[3px] border-[#3b1e0a] shadow-[0_6px_0_#78350f,0_0_32px_rgba(251,191,36,0.75)] flex items-center justify-center">
                     <FeatureIcon className="w-11 h-11 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]" />
                   </div>
-                  <div className="absolute -bottom-2 -right-4 w-11 h-11 rounded-2xl bg-[#fef3c7] border-[2.5px] border-[#3b1e0a] flex items-center justify-center shadow-lg">
-                    <NpcAvatar npcId={meta.npcId} size={36} />
+                  <div className="absolute -bottom-2 -right-4 w-11 h-11 rounded-2xl bg-[#fef3c7] border-[2.5px] border-[#3b1e0a] flex items-center justify-center shadow-lg overflow-hidden">
+                    <NpcHeadAvatar npcId={meta.npcId} size={38} />
                   </div>
                 </div>
 
@@ -2798,7 +2855,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 ? save.unlockedNpcs[save.unlockedNpcs.length - 1] || 'npc_forager'
                 : save.unlockedNpcs[0] || 'npc_scout';
           const speakerCfg = NPCS[rescuedPrimaryNpc] || NPCS.npc_scout;
-          const playerStarterId = save.equippedSlots[0] || 'bullet';
+          const rescuingHeroClass: HeroClassId =
+            save.npcRescuedByHero?.[rescuedPrimaryNpc] || save.activeHeroClass || 'gun';
+          const playerStarterId =
+            save.equippedSlots[0] || getHeroDefaultWeapon(rescuingHeroClass);
+          const rescuingHeroCfg = HERO_CLASSES[rescuingHeroClass] || HERO_CLASSES.gun;
 
           const dialogueBeats: Array<{
             speaker: 'npc' | 'player';
@@ -2933,16 +2994,20 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   {/* Speaker Portrait Card */}
                   <div className="flex flex-col items-center shrink-0">
                     <div
-                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] ${
+                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] overflow-hidden ${
                         isPlayerBeat
                           ? 'bg-gradient-to-b from-sky-200 to-cyan-300'
                           : 'bg-gradient-to-b from-[#fef3c7] to-[#fde68a]'
                       }`}
                     >
                       {isPlayerBeat ? (
-                        <HeroAvatar heroId={playerStarterId} size={48} />
+                        <HeroClassHeadAvatar
+                          classId={rescuingHeroClass}
+                          fallbackHeroId={playerStarterId}
+                          size={56}
+                        />
                       ) : (
-                        <NpcAvatar npcId={rescuedPrimaryNpc} size={52} />
+                        <NpcHeadAvatar npcId={rescuedPrimaryNpc} size={56} />
                       )}
                     </div>
                     <span
@@ -2952,7 +3017,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                           : 'bg-[#3b1e0a] text-[#fde047]'
                       }`}
                     >
-                      {isPlayerBeat ? '战车指挥官' : speakerCfg.name}
+                      {isPlayerBeat ? rescuingHeroCfg.name : speakerCfg.name}
                     </span>
                   </div>
 
@@ -3011,7 +3076,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
               ? save.unlockedNpcs[0] || 'npc_scout'
               : FEATURE_UNLOCK_CONFIGS[fid].npcId;
           const npcCfg = NPCS[npcIdForFeature] || NPCS.npc_scout;
-          const playerStarterId = save.equippedSlots[0] || 'bullet';
+          const rescuingHeroClass: HeroClassId =
+            save.npcRescuedByHero?.[npcIdForFeature] || save.activeHeroClass || 'gun';
+          const playerStarterId =
+            save.equippedSlots[0] || getHeroDefaultWeapon(rescuingHeroClass);
+          const rescuingHeroCfg = HERO_CLASSES[rescuingHeroClass] || HERO_CLASSES.gun;
 
           const FEATURE_SCRIPTS: Record<
             UnlockableFeatureId | 'upgrade',
@@ -3193,16 +3262,20 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 >
                   <div className="flex flex-col items-center shrink-0">
                     <div
-                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] ${
+                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] overflow-hidden ${
                         isPlayerBeat
                           ? 'bg-gradient-to-b from-sky-200 to-cyan-300'
                           : 'bg-gradient-to-b from-[#fef3c7] to-[#fde68a]'
                       }`}
                     >
                       {isPlayerBeat ? (
-                        <HeroAvatar heroId={playerStarterId} size={48} />
+                        <HeroClassHeadAvatar
+                          classId={rescuingHeroClass}
+                          fallbackHeroId={playerStarterId}
+                          size={56}
+                        />
                       ) : (
-                        <NpcAvatar npcId={npcIdForFeature} size={52} />
+                        <NpcHeadAvatar npcId={npcIdForFeature} size={56} />
                       )}
                     </div>
                     <span
@@ -3212,7 +3285,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                           : 'bg-[#3b1e0a] text-[#fde047]'
                       }`}
                     >
-                      {isPlayerBeat ? '战车指挥官' : npcCfg.name}
+                      {isPlayerBeat ? rescuingHeroCfg.name : npcCfg.name}
                     </span>
                   </div>
 
@@ -3266,7 +3339,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         !unlockAnim && (() => {
           const npcId = npcWelcomeCutscene.npcId;
           const npcCfg = NPCS[npcId] || NPCS.npc_scout;
-          const playerStarterId = save.equippedSlots[0] || 'bullet';
+          const rescuingHeroClass: HeroClassId =
+            save.npcRescuedByHero?.[npcId] || save.activeHeroClass || 'gun';
+          const playerStarterId =
+            save.equippedSlots[0] || getHeroDefaultWeapon(rescuingHeroClass);
+          const rescuingHeroCfg = HERO_CLASSES[rescuingHeroClass] || HERO_CLASSES.gun;
           const list = NPC_WELCOME_DIALOGUES[npcId] || NPC_WELCOME_DIALOGUES.npc_scout;
           const idx = Math.min(npcWelcomeCutscene.bubbleIdx, list.length - 1);
           const beat = list[idx];
@@ -3304,16 +3381,20 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 >
                   <div className="flex flex-col items-center shrink-0">
                     <div
-                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] ${
+                      className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] overflow-hidden ${
                         isPlayerBeat
                           ? 'bg-gradient-to-b from-sky-200 to-cyan-300'
                           : 'bg-gradient-to-b from-[#fef3c7] to-[#fde68a]'
                       }`}
                     >
                       {isPlayerBeat ? (
-                        <HeroAvatar heroId={playerStarterId} size={48} />
+                        <HeroClassHeadAvatar
+                          classId={rescuingHeroClass}
+                          fallbackHeroId={playerStarterId}
+                          size={56}
+                        />
                       ) : (
-                        <NpcAvatar npcId={npcId} size={52} />
+                        <NpcHeadAvatar npcId={npcId} size={56} />
                       )}
                     </div>
                     <span
@@ -3323,7 +3404,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                           : 'bg-[#3b1e0a] text-[#fde047]'
                       }`}
                     >
-                      {isPlayerBeat ? '战车指挥官' : npcCfg.name}
+                      {isPlayerBeat ? rescuingHeroCfg.name : npcCfg.name}
                     </span>
                   </div>
 

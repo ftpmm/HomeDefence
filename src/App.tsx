@@ -8,15 +8,18 @@ import {
   ADS_ENABLED,
   BATTLE_STAMINA_COST,
   DEFAULT_SAVE,
+  EQUIPPABLE_WEAPON_ORDER,
   FEATURE_UNLOCK_CONFIGS,
   FEATURE_UNLOCK_ORDER,
   GAME_IMAGES,
   getHeroActiveLoadout,
+  getHeroDefaultWeapon,
   getWeaponShardsRequired,
   HERO_CLASS_ORDER,
   HERO_CLASSES,
   HERO_ORDER,
   HEROES,
+  isDefaultHeroWeapon,
   MAPS,
   MATERIAL_TIER_ORDER,
   MAX_DAILY_QUICK_IDLE,
@@ -43,7 +46,7 @@ import {
 import { applyTimedStaminaRegen, spendBattleStamina } from './utils/staminaSystem';
 
 const SAVE_KEY = 'home_defense_save_v2';
-const SAVE_RESET_TOKEN = 'home_defense_reset_20261205_comic_v4';
+const SAVE_RESET_TOKEN = 'home_defense_reset_20261207_fresh_v5';
 
 function sanitizeHeroId(id: string): HeroId | null {
   return id in HEROES ? (id as HeroId) : null;
@@ -61,15 +64,21 @@ function syncHeroClassLoadouts(save: PlayerSaveData): PlayerSaveData {
       ? save.activeHeroClass
       : 'gun';
 
-  const unlockedSet = new Set<HeroId>(save.unlockedHeroes || ['bullet']);
-  unlockedSet.add('bullet');
-  const unlockedHeroes = Array.from(unlockedSet);
+  const unlockedHeroes = Array.from(
+    new Set<HeroId>((save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id)))
+  );
 
   const heroCharacterLevels: Partial<Record<HeroClassId, number>> = {
     ...(save.heroCharacterLevels || {}),
   };
   const heroCharacterBreakthroughs: Partial<Record<HeroClassId, number>> = {
     ...(save.heroCharacterBreakthroughs || {}),
+  };
+  const heroLevels: Partial<Record<HeroId, number>> = {
+    ...(save.heroLevels || {}),
+  };
+  const weaponBreakthroughs: Partial<Record<HeroId, number>> = {
+    ...(save.weaponBreakthroughs || {}),
   };
   let heroMetaChanged = false;
   unlockedClasses.forEach((cid) => {
@@ -81,14 +90,25 @@ function syncHeroClassLoadouts(save: PlayerSaveData): PlayerSaveData {
       heroCharacterBreakthroughs[cid] = 0;
       heroMetaChanged = true;
     }
+    const defWep = getHeroDefaultWeapon(cid);
+    const targetLv = heroCharacterLevels[cid] || 1;
+    const targetBt = heroCharacterBreakthroughs[cid] ?? 0;
+    if (heroLevels[defWep] !== targetLv) {
+      heroLevels[defWep] = targetLv;
+      heroMetaChanged = true;
+    }
+    if (weaponBreakthroughs[defWep] !== targetBt) {
+      weaponBreakthroughs[defWep] = targetBt;
+      heroMetaChanged = true;
+    }
   });
 
   const equippedSlots = getHeroActiveLoadout({
-    equippedSlots: save.equippedSlots || ['bullet'],
+    equippedSlots: save.equippedSlots || [],
     unlockedHeroes,
     clearedStages: save.clearedStages || [],
     maxUnlockedStage: save.maxUnlockedStage || 1,
-    weaponBreakthroughs: save.weaponBreakthroughs || {},
+    weaponBreakthroughs,
     heroCharacterBreakthroughs,
   });
 
@@ -131,6 +151,8 @@ function syncHeroClassLoadouts(save: PlayerSaveData): PlayerSaveData {
     avatarId,
     heroCharacterLevels,
     heroCharacterBreakthroughs,
+    heroLevels,
+    weaponBreakthroughs,
     unlockedHeroes,
     equippedSlots,
   };
@@ -173,7 +195,7 @@ function applyShardUnlocks(save: PlayerSaveData): PlayerSaveData {
     }
   });
 
-  HERO_ORDER.forEach((heroId) => {
+  EQUIPPABLE_WEAPON_ORDER.forEach((heroId) => {
     if (!unlockedHeroes.includes(heroId)) {
       const cfg = HEROES[heroId];
       const stageReached =
@@ -281,10 +303,10 @@ function repairTutorialProgress(save: PlayerSaveData): PlayerSaveData {
     };
   }
 
-  const unlockedHeroes = [...save.unlockedHeroes];
+  const unlockedHeroes = (save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
   const heroLevels: Partial<Record<HeroId, number>> = { ...save.heroLevels };
   const weaponShards: Partial<Record<HeroId, number>> = { ...(save.weaponShards || {}) };
-  const gunLoadout: HeroId[] = ['bullet'];
+  const gunLoadout: HeroId[] = [];
   const materials: Record<MaterialTier, number> = {
     green: save.materials?.green ?? 4,
     blue: save.materials?.blue ?? 0,
@@ -295,6 +317,7 @@ function repairTutorialProgress(save: PlayerSaveData): PlayerSaveData {
   const npcLevels: Partial<Record<NpcId, number>> = { ...(save.npcLevels || {}) };
 
   const ensureGunWeapon = (hid: HeroId, equip: boolean) => {
+    if (isDefaultHeroWeapon(hid)) return;
     if (!unlockedHeroes.includes(hid)) unlockedHeroes.push(hid);
     heroLevels[hid] = heroLevels[hid] || 1;
     if (equip && !gunLoadout.includes(hid) && gunLoadout.length < 2) {
@@ -313,14 +336,13 @@ function repairTutorialProgress(save: PlayerSaveData): PlayerSaveData {
 
   if (step === 'INTRO_COMIC') {
     selectedStage = 1;
-    ensureGunWeapon('bullet', true);
+    unlockedHeroes.length = 0;
   } else if (step === 'STAGE_1') {
     selectedStage = 1;
-    ensureGunWeapon('bullet', true);
+    unlockedHeroes.length = 0;
   } else if (step === 'POST_1_RESCUE_COMIC' || step === 'HOMELAND_1') {
     selectedStage = 2;
     maxUnlockedStage = Math.max(2, maxUnlockedStage);
-    ensureGunWeapon('bullet', true);
     ensureNpc('npc_scout');
     if (step === 'HOMELAND_1' && tutorialRewardClaimedSteps.includes('HOMELAND_1')) {
       ensureGunWeapon('flashlight', true);
@@ -328,13 +350,11 @@ function repairTutorialProgress(save: PlayerSaveData): PlayerSaveData {
   } else if (step === 'STAGE_2') {
     selectedStage = 2;
     maxUnlockedStage = Math.max(2, maxUnlockedStage);
-    ensureGunWeapon('bullet', true);
     ensureGunWeapon('flashlight', true);
     ensureNpc('npc_scout');
   } else if (step === 'HOMELAND_2') {
     selectedStage = 3;
     maxUnlockedStage = Math.max(3, maxUnlockedStage);
-    ensureGunWeapon('bullet', true);
     ensureGunWeapon('flashlight', true);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
@@ -344,7 +364,6 @@ function repairTutorialProgress(save: PlayerSaveData): PlayerSaveData {
   } else if (step === 'STAGE_3_LOSS' || step === 'HOMELAND_3_ENCOURAGE') {
     selectedStage = 3;
     maxUnlockedStage = Math.max(3, maxUnlockedStage);
-    ensureGunWeapon('bullet', true);
     ensureGunWeapon('flashlight', true);
     ensureGunWeapon('sausage', false);
     ensureNpc('npc_scout');
@@ -352,7 +371,6 @@ function repairTutorialProgress(save: PlayerSaveData): PlayerSaveData {
   } else if (step === 'FORCE_UPGRADE') {
     selectedStage = 3;
     maxUnlockedStage = Math.max(3, maxUnlockedStage);
-    ensureGunWeapon('bullet', true);
     ensureGunWeapon('flashlight', true);
     ensureGunWeapon('sausage', false);
     ensureNpc('npc_scout');
@@ -365,7 +383,6 @@ function repairTutorialProgress(save: PlayerSaveData): PlayerSaveData {
     selectedStage = 3;
     maxUnlockedStage = Math.max(3, maxUnlockedStage);
     tutorialUpgradedInForce = true;
-    ensureGunWeapon('bullet', true);
     ensureGunWeapon('flashlight', true);
     ensureGunWeapon('sausage', false);
     ensureNpc('npc_scout');
@@ -373,21 +390,21 @@ function repairTutorialProgress(save: PlayerSaveData): PlayerSaveData {
   }
 
   // Keep player's manual loadout swap during STAGE_3_REMATCH / FORCE_UPGRADE if valid unlocked weapons
-  const existingSlot1 = (save.equippedSlots || [])[1];
+  const existingSlot0 = (save.equippedSlots || [])[0];
   if (
     step !== 'INTRO_COMIC' &&
     step !== 'STAGE_1' &&
     step !== 'POST_1_RESCUE_COMIC' &&
-    existingSlot1 &&
-    existingSlot1 !== 'bullet' &&
-    HEROES[existingSlot1] &&
-    unlockedHeroes.includes(existingSlot1)
+    existingSlot0 &&
+    !isDefaultHeroWeapon(existingSlot0) &&
+    HEROES[existingSlot0] &&
+    unlockedHeroes.includes(existingSlot0)
   ) {
-    gunLoadout[1] = existingSlot1;
+    gunLoadout[0] = existingSlot0;
   }
 
   const finalEquippedSlots =
-    step === 'INTRO_COMIC' || step === 'STAGE_1' ? ['bullet' as HeroId] : gunLoadout.slice(0, 2);
+    step === 'INTRO_COMIC' || step === 'STAGE_1' ? [] : gunLoadout.slice(0, 2);
 
   return {
     ...save,
@@ -425,17 +442,17 @@ function loadSaveData(): PlayerSaveData {
     if (!localStorage.getItem(SAVE_RESET_TOKEN)) {
       localStorage.removeItem(SAVE_KEY);
       localStorage.setItem(SAVE_RESET_TOKEN, '1');
-      return {
+      return syncHeroClassLoadouts({
         ...DEFAULT_SAVE,
         idleLastClaimAt: Date.now(),
-      };
+      });
     }
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) {
-      return {
+      return syncHeroClassLoadouts({
         ...DEFAULT_SAVE,
         idleLastClaimAt: Date.now(),
-      };
+      });
     }
     const parsed = JSON.parse(raw) as Partial<PlayerSaveData>;
 
@@ -460,7 +477,7 @@ function loadSaveData(): PlayerSaveData {
     const unlockedList = Array.isArray(parsed.unlockedHeroes)
       ? parsed.unlockedHeroes
           .map((id) => sanitizeHeroId(String(id)))
-          .filter((id): id is HeroId => id !== null)
+          .filter((id): id is HeroId => id !== null && !isDefaultHeroWeapon(id))
       : DEFAULT_SAVE.unlockedHeroes;
     const unlockedHeroes = Array.from(
       new Set<HeroId>([...DEFAULT_SAVE.unlockedHeroes, ...unlockedList])
@@ -537,8 +554,11 @@ function loadSaveData(): PlayerSaveData {
     const rawEquipped = Array.isArray(parsed.equippedSlots)
       ? parsed.equippedSlots
           .map((id) => sanitizeHeroId(String(id)))
-          .filter((id): id is HeroId => id !== null && unlockedHeroes.includes(id))
-      : ['bullet' as HeroId];
+          .filter(
+            (id): id is HeroId =>
+              id !== null && !isDefaultHeroWeapon(id) && unlockedHeroes.includes(id)
+          )
+      : [];
 
     const maxUnlockedStage =
       typeof parsed.maxUnlockedStage === 'number' ? parsed.maxUnlockedStage : 1;
@@ -578,6 +598,16 @@ function loadSaveData(): PlayerSaveData {
         npcShards[mapped] = Math.floor(v);
       }
     });
+
+    const npcRescuedByHero: Partial<Record<NpcId, HeroClassId>> = {};
+    Object.entries((parsed.npcRescuedByHero || {}) as Record<string, string>).forEach(
+      ([k, v]) => {
+        const mapped = sanitizeNpcId(k);
+        if (mapped && typeof v === 'string' && v in HERO_CLASSES) {
+          npcRescuedByHero[mapped] = v as HeroClassId;
+        }
+      }
+    );
 
     const idleAssignedNpcs = [...unlockedNpcs];
 
@@ -657,6 +687,7 @@ function loadSaveData(): PlayerSaveData {
           unlockedNpcs,
           npcLevels,
           npcShards,
+          npcRescuedByHero,
           idleAssignedNpcs,
           unlockedFeatures,
           pendingFeatureUnlocks,
@@ -678,10 +709,10 @@ function loadSaveData(): PlayerSaveData {
       )
     );
   } catch {
-    return {
+    return syncHeroClassLoadouts({
       ...DEFAULT_SAVE,
       idleLastClaimAt: Date.now(),
-    };
+    });
   }
 }
 
@@ -830,9 +861,9 @@ export default function App() {
         ...prev.heroCharacterBreakthroughs,
         gun: prev.heroCharacterBreakthroughs?.gun ?? 0,
       },
-      unlockedHeroes: ['bullet'],
-      equippedSlots: ['bullet'],
-      heroLevels: { ...prev.heroLevels, bullet: prev.heroLevels.bullet || 1 },
+      unlockedHeroes: [],
+      equippedSlots: [],
+      heroLevels: { bullet: prev.heroCharacterLevels?.gun || 1 },
       stamina: Math.max(BATTLE_STAMINA_COST, prev.stamina) - BATTLE_STAMINA_COST,
     }));
     setBattleMode('normal');
@@ -909,6 +940,10 @@ export default function App() {
         const prevUnlockedSet = new Set(prev.unlockedNpcs || []);
         const nextUnlockedNpcs = [...(prev.unlockedNpcs || [])];
         const nextNpcLevels: Partial<Record<NpcId, number>> = { ...(prev.npcLevels || {}) };
+        const rescuingHeroClass = prev.activeHeroClass || 'gun';
+        const nextNpcRescuedByHero: Partial<Record<NpcId, HeroClassId>> = {
+          ...(prev.npcRescuedByHero || {}),
+        };
         const newlyRescuedNpcs: NpcId[] = [];
         if (result.rescuedNpcs) {
           result.rescuedNpcs.forEach((npcId) => {
@@ -917,6 +952,7 @@ export default function App() {
               nextNpcLevels[npcId] = nextNpcLevels[npcId] || 1;
               if (!prevUnlockedSet.has(npcId)) {
                 newlyRescuedNpcs.push(npcId);
+                nextNpcRescuedByHero[npcId] = rescuingHeroClass;
               }
             }
           });
@@ -996,6 +1032,7 @@ export default function App() {
             unlockedNpcs: nextUnlockedNpcs,
             npcLevels: nextNpcLevels,
             npcShards: nextNpcShards,
+            npcRescuedByHero: nextNpcRescuedByHero,
             idleAssignedNpcs: nextUnlockedNpcs,
             idleLastClaimAt: prev.idleLastClaimAt > 0 ? prev.idleLastClaimAt : Date.now(),
             tutorialStep: nextTutorialStep,
@@ -1104,7 +1141,12 @@ export default function App() {
             type="button"
             onClick={() => {
               localStorage.removeItem(SAVE_KEY);
-              setSave({ ...DEFAULT_SAVE, idleLastClaimAt: Date.now() });
+              setSave(
+                syncHeroClassLoadouts({
+                  ...DEFAULT_SAVE,
+                  idleLastClaimAt: Date.now(),
+                })
+              );
               setLobbyForcedTab(undefined);
               setScreen('SPLASH');
             }}

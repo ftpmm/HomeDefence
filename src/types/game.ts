@@ -344,6 +344,7 @@ export interface PlayerSaveData {
   unlockedNpcs: NpcId[];
   npcLevels: Partial<Record<NpcId, number>>;
   npcShards: Partial<Record<NpcId, number>>;
+  npcRescuedByHero?: Partial<Record<NpcId, HeroClassId>>;
   idleAssignedNpcs: NpcId[];
   idleLastClaimAt: number;
   idleQuickUsedToday: number;

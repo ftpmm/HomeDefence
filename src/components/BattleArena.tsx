@@ -10,10 +10,13 @@ import {
   STAGES,
   getHeroActiveLoadout,
   getHeroAffixEffects,
+  getHeroClassForDefaultWeapon,
+  getHeroDefaultWeapon,
   getHeroMaxSlotCount,
   getStageMaterialDrops,
   getTutorialUiFlags,
   getWeaponDamageAtLevel,
+  isDefaultHeroWeapon,
 } from '../data/gameData';
 import {
   BattleModifiers,
@@ -23,6 +26,7 @@ import {
   MaterialTier,
   NpcId,
   PlayerSaveData,
+  WeaponRarity,
 } from '../types/game';
 import { pickStageRescueNpc } from '../utils/idleSystem';
 import { drawNpcCanvasIcon } from '../utils/npcCanvasIcon';
@@ -614,7 +618,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const heroLv = curSave.heroCharacterLevels?.[activeHeroId] || 1;
     const heroBt = curSave.heroCharacterBreakthroughs?.[activeHeroId] || 0;
     const affixFx = getHeroAffixEffects(activeHeroId, heroLv, heroBt);
+    const defaultWeapon = getHeroDefaultWeapon(activeHeroId);
     const loadout = getHeroActiveLoadout(curSave);
+    const squad: HeroId[] = [defaultWeapon, ...loadout.filter((id) => id !== defaultWeapon)];
     const isStage3LossTutorial =
       stage.globalStage === 3 && curSave.tutorialStep === 'STAGE_3_LOSS';
     const duration =
@@ -633,7 +639,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     const initDmg: Partial<Record<HeroId, number>> = {};
     const initKills: Partial<Record<HeroId, number>> = {};
-    loadout.forEach((wid) => {
+    squad.forEach((wid) => {
       initDmg[wid] = 0;
       initKills[wid] = 0;
     });
@@ -657,7 +663,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       overdriveUntil: 0,
       muzzleFlash: 0,
       screenShake: 0,
-      squad: loadout,
+      squad,
       equippedLoadout: loadout,
       affixFx,
       heroLastFire: {},
@@ -902,10 +908,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       const shardDrops: Partial<Record<HeroId, number>> = {};
       if (victory) {
         const dropCount = (mode === 'dungeon' ? 5 : 3) + stage.mapId;
+        const equippableOwned = curSave.unlockedHeroes.filter((id) => !isDefaultHeroWeapon(id));
         const pool =
-          curSave.unlockedHeroes.length > 0
-            ? curSave.unlockedHeroes
-            : (['bullet', 'wukong', 'needle', 'flashlight'] as HeroId[]);
+          equippableOwned.length > 0
+            ? equippableOwned
+            : (['flashlight', 'sausage', 'wukong', 'pea'] as HeroId[]);
         for (let i = 0; i < dropCount; i++) {
           const pick = pool[Math.floor(Math.random() * pool.length)];
           shardDrops[pick] = (shardDrops[pick] || 0) + 1;
@@ -1636,6 +1643,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         { dx: 10, dy: -16 },
         { dx: -10, dy: 6 },
         { dx: 10, dy: 6 },
+        { dx: 0, dy: -8 },
       ];
 
       const applyCrateHit = (
@@ -1811,8 +1819,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       const fireWeapon = (heroId: HeroId, slotIdx: number) => {
         const cfg = HEROES[heroId];
         if (!cfg) return;
-        const lv = saveRef.current.heroLevels[heroId] || 1;
-        const btRank = saveRef.current.weaponBreakthroughs?.[heroId] || 0;
+        const activeHeroClass = saveRef.current.activeHeroClass || 'gun';
+        const ownerHeroClass = isDefaultHeroWeapon(heroId)
+          ? getHeroClassForDefaultWeapon(heroId) || activeHeroClass
+          : null;
+        const lv = ownerHeroClass
+          ? saveRef.current.heroCharacterLevels?.[ownerHeroClass] || 1
+          : saveRef.current.heroLevels[heroId] || 1;
+        const btRank = ownerHeroClass
+          ? saveRef.current.heroCharacterBreakthroughs?.[ownerHeroClass] || 0
+          : saveRef.current.weaponBreakthroughs?.[heroId] || 0;
         const origin = slotOffsets[slotIdx] || slotOffsets[0];
         const baseX = s.vehicleX + origin.dx;
         const baseY = VEHICLE_Y + origin.dy - 18;
@@ -2634,11 +2650,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       // Estimate live squad DPS so monster wave count adapts smoothly ("challenging but fair")
       let estimatedDps = 0;
+      const activeHeroClassDps = saveRef.current.activeHeroClass || 'gun';
       s.squad.forEach((heroId, slotIdx) => {
         const cfg = HEROES[heroId];
         if (!cfg) return;
-        const lv = saveRef.current.heroLevels[heroId] || 1;
-        const btRank = saveRef.current.weaponBreakthroughs?.[heroId] || 0;
+        const ownerHeroClass = isDefaultHeroWeapon(heroId)
+          ? getHeroClassForDefaultWeapon(heroId) || activeHeroClassDps
+          : null;
+        const lv = ownerHeroClass
+          ? saveRef.current.heroCharacterLevels?.[ownerHeroClass] || 1
+          : saveRef.current.heroLevels[heroId] || 1;
+        const btRank = ownerHeroClass
+          ? saveRef.current.heroCharacterBreakthroughs?.[ownerHeroClass] || 0
+          : saveRef.current.weaponBreakthroughs?.[heroId] || 0;
         const intervalSec =
           cfg.fireIntervalMs / 1000 / Math.max(0.5, s.modifiers.fireRateMult);
         const baseDmg =
@@ -6236,18 +6260,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* Live Damage Stats */}
       {showStats && (
-        <div className="absolute top-16 right-16 z-30 w-56 rounded-2xl bg-slate-950/90 border-2 border-cyan-400/70 p-3 text-white shadow-2xl">
-          <div className="flex items-center justify-between pb-1.5 border-b border-slate-700">
+        <div className="absolute top-16 right-16 z-30 w-56 rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-3 text-[#2b180c] shadow-[0_6px_0_rgba(74,43,19,0.55),0_16px_40px_rgba(0,0,0,0.45)]">
+          <div className="flex items-center justify-between pb-1.5 border-b-2 border-[#dfc39b]">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-extrabold text-cyan-300">实时伤害统计</span>
-              <span className="font-num text-[10px] font-extrabold text-amber-300 bg-slate-800 px-1.5 py-0.5 rounded">
+              <span className="text-xs font-black text-[#4a2b13]">实时伤害统计</span>
+              <span className="font-num text-[10px] font-extrabold text-amber-300 bg-[#3d2312] border border-[#8b5a2b] px-1.5 py-0.5 rounded tabular-nums">
                 {liveDps.toLocaleString()}/s
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowStats(false)}
-              className="text-xs text-slate-400 hover:text-white"
+              className="text-[11px] font-bold text-[#7c4d25] hover:text-[#2b180c] cursor-pointer"
             >
               关闭
             </button>
@@ -6256,14 +6280,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             {damageStats.map((st) => (
               <div key={st.heroId} className="space-y-1">
                 <div className="flex justify-between text-[11px] font-bold">
-                  <span>{HEROES[st.heroId].name}</span>
-                  <span className="font-num text-amber-300 tabular-nums">
+                  <span className="text-[#2b180c]">{HEROES[st.heroId].name}</span>
+                  <span className="font-num text-[#c2410c] font-extrabold tabular-nums">
                     {st.damage.toLocaleString()} · {(st.dps || 0).toLocaleString()}/s
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div className="h-2 rounded-full bg-[#faeed6] border border-[#dfc39b] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-cyan-400"
+                    className="h-full rounded-full bg-gradient-to-r from-[#fbbf24] to-[#d97706]"
                     style={{ width: `${Math.round((st.damage / maxDmg) * 100)}%` }}
                   />
                 </div>
@@ -6275,22 +6299,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* Pause Modal */}
       {paused && !endResult && (
-        <div className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-slate-900 border-2 border-slate-600 p-5 text-white text-center space-y-3 shadow-2xl">
-            <h3 className="font-display text-xl font-extrabold text-amber-300">战斗已暂停</h3>
-            <p className="text-xs text-slate-300">
+        <div className="absolute inset-0 z-40 bg-[#24150c]/70 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-5 text-[#2b180c] text-center space-y-3 shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_50px_rgba(0,0,0,0.55)]">
+            <h3 className="font-display text-xl font-black text-[#4a2b13]">战斗已暂停</h3>
+            <p className="text-xs font-bold text-[#7c4d25] bg-[#faeed6] border border-[#dfc39b] rounded-xl px-3 py-1.5 font-num tabular-nums">
               第 {stage.globalStage} 关 · 进度 {progressPct}% · 防线耐久 {barricadeHp}/{maxBarricadeHp}
             </p>
-            <div className="pt-2 space-y-2">
+            <div className="pt-1 space-y-2">
               <button
                 type="button"
                 onClick={() => {
                   soundFX.playClick();
                   setPaused(false);
                 }}
-                className="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <Play className="w-4 h-4 fill-slate-950" />
+                <Play className="w-4 h-4 fill-[#2b180c]" />
                 <span>继续战斗</span>
               </button>
               <button
@@ -6299,7 +6323,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   soundFX.playClick();
                   initSimulation();
                 }}
-                className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-[#4a2b13] hover:bg-[#5e381b] text-amber-100 border-2 border-[#3d2312] shadow-[0_3px_0_#2b180c] active:translate-y-0.5 font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>重新开始</span>
@@ -6310,7 +6334,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   soundFX.playClick();
                   onExitToLobby();
                 }}
-                className="w-full py-2.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 text-rose-100 font-bold text-sm flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 text-white border-2 border-[#4a2b13] shadow-[0_3px_0_#4a2b13] active:translate-y-0.5 font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Home className="w-4 h-4" />
                 <span>撤退返回主界面</span>
@@ -6322,182 +6346,192 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* Victory / Defeat Settlement Modal */}
       {endResult && (
-        <div className="absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div
-            className={`w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-slate-900 border-2 p-5 text-white text-center space-y-3 shadow-2xl ${
-              endResult.victory ? 'border-amber-400' : 'border-rose-500'
-            }`}
-          >
-            <div className="text-xs font-extrabold tracking-wide text-slate-400">
-              {endResult.victory ? '胜利结算' : '失败结算'}
-            </div>
-            <h3
-              className={`font-display text-2xl font-extrabold ${
-                endResult.victory ? 'text-amber-300' : 'text-rose-400'
+        <div className="absolute inset-0 z-40 bg-[#24150c]/75 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-4 text-[#2b180c] text-center space-y-3 shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_50px_rgba(0,0,0,0.55)]">
+            <div
+              className={`rounded-xl px-3 py-2.5 border-2 ${
+                endResult.victory
+                  ? 'bg-[#3d2312] border-[#8b5a2b]'
+                  : 'bg-[#431b1b] border-[#8b3a3a]'
               }`}
             >
-              {endResult.victory ? '防线守护成功！' : '防线被攻破了'}
-            </h3>
-            <p className="text-xs text-slate-300">
-              第 {stage.globalStage} 关（{mapCfg.name}）· 进度 {endResult.progressPct}% · 击退 {endResult.kills} 怪
-            </p>
+              <div className="inline-block px-2 py-0.5 rounded bg-black/25 text-[10px] font-black tracking-wider text-amber-200/90">
+                {endResult.victory ? '胜利结算' : '失败结算'}
+              </div>
+              <h3
+                className={`font-display text-2xl font-black mt-0.5 ${
+                  endResult.victory ? 'text-amber-300' : 'text-rose-300'
+                }`}
+              >
+                {endResult.victory ? '防线守护成功！' : '防线被攻破了'}
+              </h3>
+              <p className="text-[11px] font-semibold text-amber-100/85 mt-0.5 font-num tabular-nums">
+                第 {stage.globalStage} 关（{mapCfg.name}）· 进度 {endResult.progressPct}% · 击退 {endResult.kills} 怪
+              </p>
+            </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <div className="p-2.5 rounded-xl bg-slate-800 flex items-center justify-center gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="p-2.5 rounded-xl bg-[#faeed6] border-[1.5px] border-[#dfc39b] flex items-center justify-center gap-2">
                 <ResourceIcon type="coin" size={22} />
-                <span className="font-num font-extrabold text-amber-300">
+                <span className="font-num font-black text-[#c2410c] tabular-nums">
                   +{endResult.coinsEarned}
                 </span>
               </div>
-              <div className="p-2.5 rounded-xl bg-slate-800 flex items-center justify-center gap-2">
+              <div className="p-2.5 rounded-xl bg-[#faeed6] border-[1.5px] border-[#dfc39b] flex items-center justify-center gap-2">
                 <ResourceIcon type="gem" size={22} />
-                <span className="font-num font-extrabold text-emerald-300">
+                <span className="font-num font-black text-emerald-700 tabular-nums">
                   +{endResult.gemsEarned}
                 </span>
               </div>
             </div>
 
-            <div className="space-y-1.5 text-left pt-1">
-              <div className="text-[11px] font-bold text-slate-400">武器输出贡献</div>
+            <div className="p-2.5 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] space-y-1.5 text-left">
+              <div className="text-[11px] font-black text-[#4a2b13]">武器输出贡献</div>
               {damageStats.map((st) => (
-                <div key={st.heroId} className="flex justify-between text-xs">
-                  <span>{HEROES[st.heroId]?.name || st.heroId}</span>
-                  <span className="font-num font-bold text-cyan-300">{st.damage} 伤害</span>
+                <div key={st.heroId} className="flex justify-between text-xs font-bold">
+                  <span className="text-[#2b180c]">{HEROES[st.heroId]?.name || st.heroId}</span>
+                  <span className="font-num font-extrabold text-[#c2410c] tabular-nums">
+                    {st.damage} 伤害
+                  </span>
                 </div>
               ))}
             </div>
 
-            {endResult.materialDrops &&
-              Object.values(endResult.materialDrops).some((v) => (v || 0) > 0) && (
-                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-emerald-400/35 text-left">
-                  <div className="text-[11px] font-bold text-emerald-300 mb-2">
-                    获得锻造材料（用于武器升级与突破）
+            {(() => {
+              const materialEntries = endResult.materialDrops
+                ? MATERIAL_TIER_ORDER.filter((tier) => (endResult.materialDrops?.[tier] || 0) > 0)
+                : [];
+              const weaponShardEntries =
+                endResult.victory && endResult.shardDrops
+                  ? (Object.entries(endResult.shardDrops) as [HeroId, number][]).filter(
+                      ([, amt]) => amt > 0
+                    )
+                  : [];
+              const rescuedNpcEntries = endResult.rescuedNpcs || [];
+              const npcShardEntries = endResult.npcShardDrops
+                ? (Object.entries(endResult.npcShardDrops) as [NpcId, number][]).filter(
+                    ([, amt]) => amt > 0
+                  )
+                : [];
+
+              const hasAnyItemDrops =
+                materialEntries.length > 0 ||
+                weaponShardEntries.length > 0 ||
+                rescuedNpcEntries.length > 0 ||
+                npcShardEntries.length > 0;
+
+              if (!hasAnyItemDrops) return null;
+
+              const getRarityBg = (rarity?: WeaponRarity) =>
+                rarity === 'mythic'
+                  ? 'bg-gradient-to-b from-[#fb7185] via-[#e11d48] to-[#9f1239]'
+                  : rarity === 'rare'
+                    ? 'bg-gradient-to-b from-[#fde047] via-[#eab308] to-[#b45309]'
+                    : rarity === 'epic'
+                      ? 'bg-gradient-to-b from-[#c084fc] via-[#a855f7] to-[#7e22ce]'
+                      : rarity === 'uncommon'
+                        ? 'bg-gradient-to-b from-[#22d3ee] via-[#0ea5e9] to-[#0284c7]'
+                        : 'bg-gradient-to-b from-[#9ef01a] via-[#70e000] to-[#38b000]';
+
+              const materialRarityMap: Record<MaterialTier, WeaponRarity> = {
+                green: 'common',
+                blue: 'uncommon',
+                purple: 'epic',
+                gold: 'rare',
+              };
+
+              return (
+                <div className="p-2.5 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] text-left">
+                  <div className="text-[11px] font-black text-[#4a2b13] mb-2">
+                    获得物品
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {MATERIAL_TIER_ORDER.map((tier) => {
+                    {rescuedNpcEntries.map((npcId) => {
+                      const npc = NPCS[npcId];
+                      return (
+                        <div
+                          key={`rescue-${npcId}`}
+                          title={`${npc?.name || npcId}（新获取）`}
+                          aria-label={`${npc?.name || npcId}（新获取）`}
+                          className={`relative w-13 h-13 rounded-xl border-2 border-[#0b0d14] ${getRarityBg(npc?.rarity)} shadow-[0_2px_0_#0b0d14] flex items-center justify-center overflow-hidden`}
+                        >
+                          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.28)_0%,transparent_68%)]" />
+                          <NpcAvatar npcId={npcId} size={40} className="relative z-10" />
+                          <span className="absolute top-0 right-0 z-20 pointer-events-none px-1 py-[1.5px] rounded-bl-md bg-gradient-to-b from-rose-400 to-red-600 border-b border-l border-[#0b0d14] font-display text-[8px] font-black tracking-tight text-white leading-none shadow-sm">
+                            NEW
+                          </span>
+                        </div>
+                      );
+                    })}
+
+                    {weaponShardEntries.map(([id, amt]) => {
+                      const hero = HEROES[id];
+                      return (
+                        <div
+                          key={`wshard-${id}`}
+                          title={`${hero?.name || id}碎片 ×${amt}`}
+                          aria-label={`${hero?.name || id}碎片 ×${amt}`}
+                          className={`relative w-13 h-13 rounded-xl border-2 border-[#0b0d14] ${getRarityBg(hero?.rarity)} shadow-[0_2px_0_#0b0d14] flex items-center justify-center overflow-hidden`}
+                        >
+                          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.28)_0%,transparent_68%)]" />
+                          <HeroAvatar heroId={id} size={36} className="relative z-10" />
+                          <span className="absolute top-0.5 left-0.5 z-20 pointer-events-none">
+                            <ShardIcon size={13} />
+                          </span>
+                          <span className="absolute bottom-0.5 right-1 z-20 font-num text-[11px] font-extrabold text-white text-stroke-dark leading-none tabular-nums">
+                            ×{amt}
+                          </span>
+                        </div>
+                      );
+                    })}
+
+                    {npcShardEntries.map(([npcId, amt]) => {
+                      const npc = NPCS[npcId];
+                      return (
+                        <div
+                          key={`nshard-${npcId}`}
+                          title={`${npc?.name || npcId}碎片 ×${amt}`}
+                          aria-label={`${npc?.name || npcId}碎片 ×${amt}`}
+                          className={`relative w-13 h-13 rounded-xl border-2 border-[#0b0d14] ${getRarityBg(npc?.rarity)} shadow-[0_2px_0_#0b0d14] flex items-center justify-center overflow-hidden`}
+                        >
+                          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.28)_0%,transparent_68%)]" />
+                          <NpcAvatar npcId={npcId} size={40} className="relative z-10" />
+                          <span className="absolute top-0.5 left-0.5 z-20 pointer-events-none">
+                            <ShardIcon size={13} />
+                          </span>
+                          <span className="absolute bottom-0.5 right-1 z-20 font-num text-[11px] font-extrabold text-white text-stroke-dark leading-none tabular-nums">
+                            ×{amt}
+                          </span>
+                        </div>
+                      );
+                    })}
+
+                    {materialEntries.map((tier) => {
                       const amt = endResult.materialDrops?.[tier] || 0;
-                      if (amt <= 0) return null;
                       const mat = MATERIAL_TIERS[tier];
                       return (
                         <div
-                          key={tier}
-                          className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900/90 border"
-                          style={{ borderColor: mat.borderColor }}
+                          key={`mat-${tier}`}
+                          title={`${mat.name} ×${amt}`}
+                          aria-label={`${mat.name} ×${amt}`}
+                          className={`relative w-13 h-13 rounded-xl border-2 border-[#0b0d14] ${getRarityBg(materialRarityMap[tier])} shadow-[0_2px_0_#0b0d14] flex items-center justify-center overflow-hidden`}
                         >
-                          <MaterialIcon tier={tier} size={22} />
-                          <div className="leading-tight">
-                            <div className="text-[10px] font-extrabold text-white">
-                              {mat.name}
-                            </div>
-                            <div
-                              className="text-[10px] font-num font-extrabold"
-                              style={{ color: mat.color }}
-                            >
-                              ×{amt}
-                            </div>
+                          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.28)_0%,transparent_68%)]" />
+                          <div className="relative z-10 flex items-center justify-center">
+                            <MaterialIcon tier={tier} size={34} />
                           </div>
+                          <span className="absolute bottom-0.5 right-1 z-20 font-num text-[11px] font-extrabold text-white text-stroke-dark leading-none tabular-nums">
+                            ×{amt}
+                          </span>
                         </div>
                       );
                     })}
                   </div>
                 </div>
-              )}
+              );
+            })()}
 
-            {endResult.victory &&
-              endResult.shardDrops &&
-              Object.keys(endResult.shardDrops).length > 0 && (
-                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-amber-400/35 text-left">
-                  <div className="text-[11px] font-bold text-amber-300 mb-2">
-                    掉落武器碎片
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {(Object.entries(endResult.shardDrops) as [HeroId, number][]).map(
-                      ([id, amt]) => {
-                        const hero = HEROES[id];
-                        const rarityBg =
-                          hero?.rarity === 'mythic'
-                            ? 'bg-gradient-to-b from-[#fb7185] via-[#e11d48] to-[#9f1239]'
-                            : hero?.rarity === 'rare'
-                              ? 'bg-gradient-to-b from-[#fde047] via-[#eab308] to-[#b45309]'
-                              : hero?.rarity === 'epic'
-                                ? 'bg-gradient-to-b from-[#c084fc] via-[#a855f7] to-[#7e22ce]'
-                                : hero?.rarity === 'uncommon'
-                                  ? 'bg-gradient-to-b from-[#22d3ee] via-[#0ea5e9] to-[#0284c7]'
-                                  : 'bg-gradient-to-b from-[#9ef01a] via-[#70e000] to-[#38b000]';
-                        return (
-                          <div
-                            key={id}
-                            title={`${hero?.name || id}碎片 ×${amt}`}
-                            aria-label={`${hero?.name || id}碎片 ×${amt}`}
-                            className={`relative w-13 h-13 rounded-xl border-2 border-[#0b0d14] ${rarityBg} shadow-[0_2px_0_#0b0d14] flex items-center justify-center overflow-hidden`}
-                          >
-                            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.28)_0%,transparent_68%)]" />
-                            <HeroAvatar heroId={id} size={36} className="relative z-10" />
-                            <span className="absolute top-0.5 left-0.5 z-20 pointer-events-none">
-                              <ShardIcon size={13} />
-                            </span>
-                            <span className="absolute bottom-0.5 right-1 z-20 font-num text-[11px] font-extrabold text-white text-stroke-dark leading-none tabular-nums">
-                              ×{amt}
-                            </span>
-                          </div>
-                        );
-                      }
-                    )}
-                  </div>
-                </div>
-              )}
-
-            {((endResult.rescuedNpcs && endResult.rescuedNpcs.length > 0) ||
-              (endResult.npcShardDrops && Object.keys(endResult.npcShardDrops).length > 0)) && (
-              <div className="p-2.5 rounded-xl bg-emerald-950/55 border border-emerald-400/45 text-left">
-                <div className="text-[11px] font-bold text-emerald-300 mb-2">
-                  战场营救 NPC 与碎片
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {(endResult.rescuedNpcs || []).map((npcId) => {
-                    const npc = NPCS[npcId];
-                    return (
-                      <div
-                        key={`rescue-${npcId}`}
-                        className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900/90 border border-emerald-400/60"
-                      >
-                        <NpcAvatar npcId={npcId} size={30} />
-                        <div className="leading-tight">
-                          <div className="text-[11px] font-extrabold text-emerald-300">
-                            {npc?.name || npcId}
-                          </div>
-                          <div className="text-[10px] font-bold text-amber-300">新解救</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {endResult.npcShardDrops &&
-                    (Object.entries(endResult.npcShardDrops) as [NpcId, number][]).map(
-                      ([npcId, amt]) => {
-                        const npc = NPCS[npcId];
-                        return (
-                          <div
-                            key={`nshard-${npcId}`}
-                            className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900/90 border border-cyan-400/55"
-                          >
-                            <NpcAvatar npcId={npcId} size={30} />
-                            <div className="leading-tight">
-                              <div className="text-[11px] font-extrabold text-white">
-                                {npc?.name || npcId}
-                              </div>
-                              <div className="text-[10px] font-num font-bold text-cyan-300">
-                                碎片 ×{amt}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      }
-                    )}
-                </div>
-              </div>
-            )}
-
-            <div className="pt-2 flex gap-2">
+            <div className="pt-1 flex gap-2">
               {save.tutorialStep === 'POST_1_RESCUE_COMIC' ||
               (save.tutorialStep === 'STAGE_1' && endResult.victory) ? (
                 <button
@@ -6506,7 +6540,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     soundFX.playClick();
                     onExitToLobby();
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-extrabold text-sm shadow"
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
                 >
                   继续剧情漫画
                 </button>
@@ -6518,7 +6552,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     soundFX.playClick();
                     onExitToLobby();
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-extrabold text-sm shadow"
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 text-white border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
                 >
                   回到家园小镇
                 </button>
@@ -6530,7 +6564,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     soundFX.playClick();
                     onExitToLobby();
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-amber-300 to-orange-500 text-slate-950 font-extrabold text-sm shadow"
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
                 >
                   回镇重整防线
                 </button>
@@ -6543,7 +6577,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     soundFX.playClick();
                     onExitToLobby();
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-extrabold text-sm shadow"
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 text-white border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
                 >
                   护送新伙伴回镇
                 </button>
@@ -6556,7 +6590,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         soundFX.playClick();
                         onNextStage(stage.globalStage + 1);
                       }}
-                      className="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm"
+                      className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
                     >
                       下一关
                     </button>
@@ -6567,7 +6601,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         soundFX.playClick();
                         initSimulation();
                       }}
-                      className="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm"
+                      className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
                     >
                       再来一局
                     </button>
@@ -6578,7 +6612,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       soundFX.playClick();
                       onExitToLobby();
                     }}
-                    className="flex-1 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm"
+                    className="flex-1 py-2.5 rounded-xl bg-[#4a2b13] hover:bg-[#5e381b] text-amber-100 border-2 border-[#3d2312] shadow-[0_3px_0_#2b180c] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
                   >
                     返回主界面
                   </button>

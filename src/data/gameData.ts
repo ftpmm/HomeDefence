@@ -605,6 +605,30 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassConfig> = {
 
 export const HERO_CLASS_ORDER: HeroClassId[] = ['gun', 'magic', 'bow', 'cannon'];
 
+export const HERO_DEFAULT_WEAPONS: Record<HeroClassId, HeroId> = {
+  gun: 'bullet',
+  magic: 'fireman',
+  bow: 'needle',
+  cannon: 'poop',
+};
+
+export const DEFAULT_WEAPON_IDS: HeroId[] = ['bullet', 'fireman', 'needle', 'poop'];
+
+export function getHeroDefaultWeapon(heroClassId: HeroClassId): HeroId {
+  return HERO_DEFAULT_WEAPONS[heroClassId] || 'bullet';
+}
+
+export function isDefaultHeroWeapon(weaponId: HeroId): boolean {
+  return DEFAULT_WEAPON_IDS.includes(weaponId);
+}
+
+export function getHeroClassForDefaultWeapon(weaponId: HeroId): HeroClassId | null {
+  for (const cid of HERO_CLASS_ORDER) {
+    if (HERO_DEFAULT_WEAPONS[cid] === weaponId) return cid;
+  }
+  return null;
+}
+
 export const MATERIAL_TIERS: Record<MaterialTier, MaterialConfig> = {
   green: {
     id: 'green',
@@ -662,7 +686,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '标准标配铜壳子弹，射速稳定，命中首个敌人即引爆，适合任意英雄装配作为主输出。',
     attackSummary: '直线单发子弹 · 无穿透',
     upgradeSummary: '升级提高基础伤害；突破解锁更高等级上限',
-    unlockNote: '初始即拥有',
+    unlockNote: '艾琳默认自带武器（随艾琳升级同步强化）',
     weaponName: '连发铜弹',
     baseDamage: 28,
     fireIntervalMs: 310,
@@ -699,8 +723,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '牵引红线发射高速银针，自带多目标直线穿透与精准收割能力。',
     attackSummary: '高速直线穿刺 · 穿透多名敌人',
     upgradeSummary: '升级提升飞针伤害；突破解锁高阶伤害加成',
-    unlockNote: '通关第6关或抽卡解锁',
-    unlockStage: 6,
+    unlockNote: '羽汐默认自带武器（随羽汐升级同步强化）',
     weaponName: '红线银针',
     baseDamage: 24,
     fireIntervalMs: 280,
@@ -737,8 +760,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '向前抛掷粘稠便便团，命中敌人后溅开一滩恶臭沼泽，持续减速并腐蚀踩中其中的敌军。',
     attackSummary: '抛掷爆裂 · 生成臭雾减速毒区',
     upgradeSummary: '升级提高腐毒伤害；突破解锁更高强化上限',
-    unlockNote: '通关第4关解锁',
-    unlockStage: 4,
+    unlockNote: '洛林默认自带武器（随洛林升级同步强化）',
     weaponName: '臭臭炸弹',
     baseDamage: 24,
     fireIntervalMs: 740,
@@ -756,8 +778,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '放出跃动前进的小火人精灵，撞击敌人后引发火焰溅射并附带持续燃烧掉血效果。',
     attackSummary: '火焰弹冲撞 · 点燃目标持续灼烧',
     upgradeSummary: '升级提升火焰爆发伤害；突破解锁高阶上限',
-    unlockNote: '通关第4关解锁',
-    unlockStage: 4,
+    unlockNote: '菲娜默认自带武器（随菲娜升级同步强化）',
     weaponName: '炽焰小火人',
     baseDamage: 30,
     fireIntervalMs: 520,
@@ -1343,6 +1364,10 @@ export const HERO_ORDER: HeroId[] = [
   'luckycat',
 ];
 
+export const EQUIPPABLE_WEAPON_ORDER: HeroId[] = HERO_ORDER.filter(
+  (id) => !DEFAULT_WEAPON_IDS.includes(id)
+);
+
 export function getWeaponShardsRequired(level: number): number {
   const table = [5, 15, 35, 60, 90, 130, 180, 240, 310];
   return table[Math.min(table.length - 1, Math.max(0, level - 1))] || 310;
@@ -1483,6 +1508,65 @@ export function getHeroBreakthroughCost(
   return { tier, amount, coins, nextCap };
 }
 
+export function canHeroClassUpgradeOrBreakthrough(
+  save: Pick<
+    PlayerSaveData,
+    'unlockedHeroClasses' | 'heroCharacterLevels' | 'heroCharacterBreakthroughs' | 'materials' | 'coins'
+  >,
+  classId: HeroClassId
+): boolean {
+  if (!(save.unlockedHeroClasses || ['gun']).includes(classId)) return false;
+  const lv = save.heroCharacterLevels?.[classId] || 1;
+  if (lv >= MAX_HERO_LEVEL) return false;
+  const bt = save.heroCharacterBreakthroughs?.[classId] || 0;
+  const cap = getHeroMaxLevelForBreakthrough(bt);
+  const atBtWall = lv >= cap && lv < MAX_HERO_LEVEL && bt < 3;
+  const cost = atBtWall
+    ? getHeroBreakthroughCost(classId, bt)
+    : getHeroUpgradeCost(classId, lv);
+  return (save.materials?.[cost.tier] || 0) >= cost.amount && save.coins >= cost.coins;
+}
+
+export function hasAnyHeroUpgradeAvailable(
+  save: Pick<
+    PlayerSaveData,
+    'unlockedHeroClasses' | 'heroCharacterLevels' | 'heroCharacterBreakthroughs' | 'materials' | 'coins'
+  >
+): boolean {
+  const unlocked = save.unlockedHeroClasses || ['gun'];
+  return unlocked.some((cid) => canHeroClassUpgradeOrBreakthrough(save, cid));
+}
+
+export function canWeaponUpgradeOrBreakthrough(
+  save: Pick<
+    PlayerSaveData,
+    'unlockedHeroes' | 'heroLevels' | 'weaponBreakthroughs' | 'materials' | 'coins'
+  >,
+  weaponId: HeroId
+): boolean {
+  if (isDefaultHeroWeapon(weaponId)) return false;
+  if (!(save.unlockedHeroes || []).includes(weaponId)) return false;
+  const lv = save.heroLevels?.[weaponId] || 1;
+  if (lv >= MAX_WEAPON_LEVEL) return false;
+  const bt = save.weaponBreakthroughs?.[weaponId] || 0;
+  const cap = getWeaponMaxLevelForBreakthrough(bt);
+  const atBtWall = lv >= cap && lv < MAX_WEAPON_LEVEL && bt < 3;
+  const cost = atBtWall
+    ? getWeaponBreakthroughCost(weaponId, bt)
+    : getWeaponUpgradeCost(weaponId, lv);
+  return (save.materials?.[cost.tier] || 0) >= cost.amount && save.coins >= cost.coins;
+}
+
+export function hasAnyWeaponUpgradeAvailable(
+  save: Pick<
+    PlayerSaveData,
+    'unlockedHeroes' | 'heroLevels' | 'weaponBreakthroughs' | 'materials' | 'coins'
+  >
+): boolean {
+  const unlocked = (save.unlockedHeroes || []).filter((wid) => !isDefaultHeroWeapon(wid));
+  return unlocked.some((wid) => canWeaponUpgradeOrBreakthrough(save, wid));
+}
+
 export function getHeroAffixEffects(
   heroId: HeroClassId,
   heroLevel: number,
@@ -1564,9 +1648,10 @@ export function getHeroCombatStats(
   const bt = Math.max(0, btRank);
 
   const heroAtk = Math.round(cfg.baseAtk * (1 + (lv - 1) * 0.14 + bt * 0.22));
-  let weaponAtkSum = 0;
+  const defaultWeaponId = getHeroDefaultWeapon(heroId);
+  let weaponAtkSum = getWeaponDamageAtLevel(defaultWeaponId, lv, bt);
   equippedWeaponIds.forEach((wid) => {
-    if (!HEROES[wid]) return;
+    if (!HEROES[wid] || isDefaultHeroWeapon(wid)) return;
     weaponAtkSum += getWeaponDamageAtLevel(wid, weaponLevels[wid] || 1, weaponBts[wid] || 0);
   });
 
@@ -1591,19 +1676,17 @@ export function getHeroActiveLoadout(
   >
 ): HeroId[] {
   const maxSlots = getHeroMaxSlotCount(save);
-  const unlockedSet = new Set<HeroId>(save.unlockedHeroes || ['bullet']);
-  unlockedSet.add('bullet');
+  const unlockedSet = new Set<HeroId>(
+    (save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id))
+  );
 
-  const rawList = Array.isArray(save.equippedSlots) ? save.equippedSlots : ['bullet'];
+  const rawList = Array.isArray(save.equippedSlots) ? save.equippedSlots : [];
   const unique: HeroId[] = [];
   for (const rawId of rawList) {
     const id = rawId as HeroId;
-    if (HEROES[id] && unlockedSet.has(id) && !unique.includes(id)) {
+    if (HEROES[id] && !isDefaultHeroWeapon(id) && unlockedSet.has(id) && !unique.includes(id)) {
       unique.push(id);
     }
-  }
-  if (unique.length === 0) {
-    unique.push('bullet');
   }
   return unique.slice(0, maxSlots);
 }
@@ -1917,12 +2000,10 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   maxUnlockedStage: 1,
   clearedStages: [],
   claimedMapMilestones: {},
-  heroLevels: {
-    bullet: 1,
-  },
+  heroLevels: {},
   weaponShards: {},
-  unlockedHeroes: ['bullet'],
-  equippedSlots: ['bullet'],
+  unlockedHeroes: [],
+  equippedSlots: [],
   activeHeroClass: 'gun',
   unlockedHeroClasses: ['gun'],
   heroCharacterLevels: {

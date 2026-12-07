@@ -1,6 +1,6 @@
 import {
+  EQUIPPABLE_WEAPON_ORDER,
   HEROES,
-  HERO_ORDER,
   MAX_DAILY_QUICK_IDLE,
   MAX_IDLE_FREE_CAP_RATIO,
   MAX_IDLE_HOURS,
@@ -10,6 +10,7 @@ import {
   NPC_ORDER,
   NPC_RARITY_LABELS,
   NPC_RARITY_WEIGHTS,
+  isDefaultHeroWeapon,
 } from '../data/gameData';
 import { HeroId, IdleRewardBundle, NpcId, NpcRarity, PlayerSaveData } from '../types/game';
 
@@ -359,9 +360,9 @@ export function rollWeaponShardDistribution(
   if (totalShards <= 0) return out;
   const pool: HeroId[] =
     unlockedHeroes && unlockedHeroes.length > 0
-      ? unlockedHeroes.filter((id) => id in HEROES)
-      : (HERO_ORDER.slice(0, 4) as HeroId[]);
-  const safePool: HeroId[] = pool.length > 0 ? pool : ['bullet', 'wukong', 'needle', 'flashlight'];
+      ? unlockedHeroes.filter((id) => id in HEROES && !isDefaultHeroWeapon(id))
+      : (EQUIPPABLE_WEAPON_ORDER.slice(0, 4) as HeroId[]);
+  const safePool: HeroId[] = pool.length > 0 ? pool : ['flashlight', 'sausage', 'wukong', 'pea'];
 
   for (let i = 0; i < totalShards; i++) {
     const pick = safePool[Math.floor(Math.random() * safePool.length)];
