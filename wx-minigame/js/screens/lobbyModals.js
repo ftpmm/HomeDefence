@@ -199,7 +199,7 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
   ctx.fillStyle = '#67e8f9';
   ctx.textAlign = 'left';
   ctx.fillText(
-    `${hero.role}${unlocked ? ` · Lv.${lv}` : ''} (${hero.canStarter ? '可首发' : '2~4号位'})`,
+    `${hero.role}${unlocked ? ` · Lv.${lv}` : ''} (${hero.canStarter ? '可首发' : '非首发·2~4号位'})`,
     mx + 84,
     my + 53,
     mw - 124
@@ -218,7 +218,7 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
     ctx.stroke();
 
     const pillBob = Math.sin(lobby.animTime * 6.5) * 3;
-    const pillW = 64;
+    const pillW = 96;
     const pillH = 20;
     const pillX = cx - pillW - 8 + pillBob;
     const pillY = cy + 4;
@@ -233,7 +233,7 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
     ctx.fillStyle = '#3b1e0a';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('点此关闭 →', pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+    ctx.fillText('点此关闭回家园 →', pillX + pillW / 2, pillY + pillH / 2 + 0.5);
     ctx.restore();
     drawVectorIcon(ctx, 'close', cx + 14, cy + 14, 15, '#fde68a', 2.4);
   } else {
@@ -1587,7 +1587,7 @@ function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
   const perRowMax = isCompactGrid ? 4 : 3;
   const rows = Math.max(1, Math.ceil(itemCount / perRowMax));
   const cardW = isCompactGrid ? 66 : itemCount <= 2 ? 88 : 74;
-  const cardH = isCompactGrid ? 84 : 94;
+  const cardH = isCompactGrid ? 62 : 70;
   const cardGap = isCompactGrid ? 8 : 12;
   const gridH = rows * cardH + Math.max(0, rows - 1) * cardGap;
 
@@ -1714,35 +1714,34 @@ function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
       ctx.stroke();
       ctx.restore();
 
-      const circleR = isCompactGrid ? 19 : 23;
-      const circleY = iy + (isCompactGrid ? 25 : 29);
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.18)';
-      ctx.strokeStyle = 'rgba(253, 230, 138, 0.38)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.arc(ix + cardW / 2, circleY, circleR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const iconY = iy + (isCompactGrid ? 25 : 29);
+      const shardReward =
+        it.type === 'hero' &&
+        ((it.label || '').includes('碎片') ||
+          (it.amountText || '').includes('碎片') ||
+          /^\+/.test(it.amountText || ''));
 
-      if (it.type === 'hero' && it.heroId) {
-        drawHeroIcon(ctx, it.heroId, ix + cardW / 2, circleY, isCompactGrid ? 30 : 36);
+      if (shardReward) {
+        // 碎片作为背景底，再叠加对应武器图标
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+        ctx.shadowBlur = 6;
+        drawShardIcon(ctx, ix + cardW / 2, iconY, isCompactGrid ? 42 : 50);
+        ctx.restore();
+        if (it.heroId) {
+          drawHeroIcon(ctx, it.heroId, ix + cardW / 2, iconY, isCompactGrid ? 24 : 28);
+        }
+      } else if (it.type === 'hero' && it.heroId) {
+        drawHeroIcon(ctx, it.heroId, ix + cardW / 2, iconY, isCompactGrid ? 30 : 36);
       } else if (it.type !== 'hero') {
-        drawResourceIcon(ctx, it.type, ix + cardW / 2, circleY, isCompactGrid ? 26 : 32);
+        drawResourceIcon(ctx, it.type, ix + cardW / 2, iconY, isCompactGrid ? 26 : 32);
       }
 
-      drawOutlinedText(ctx, it.amountText, ix + cardW / 2, iy + (isCompactGrid ? 57 : 64), {
+      drawOutlinedText(ctx, it.amountText, ix + cardW / 2, iy + cardH - 11, {
         font: `800 ${isCompactGrid ? 12 : 13.5}px ${FONT_NUM}`,
         fill: tColor,
         stroke: '#020617',
         lineWidth: 2.8,
-        maxWidth: cardW - 8,
-      });
-
-      drawOutlinedText(ctx, it.label, ix + cardW / 2, iy + (isCompactGrid ? 73 : 81), {
-        font: `800 10px ${FONT_STACK}`,
-        fill: '#ffffff',
-        stroke: '#020617',
-        lineWidth: 2.2,
         maxWidth: cardW - 8,
       });
     });
@@ -1770,7 +1769,8 @@ function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
   // Persistent NPC Presenter Anchored at Bottom-Left When Gift Comes From Villager
   if (giverCfg) {
     const nx = 14;
-    const ny = H - safeBottom - 84;
+    // 与普通剧情对话底部基准一致（128px），头像+姓名牌整体高度约 73px
+    const ny = H - safeBottom - 128 - 73;
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
     ctx.shadowBlur = 12;

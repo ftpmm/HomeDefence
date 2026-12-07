@@ -394,6 +394,88 @@ const RIGHT_LANE_CENTER = LOGICAL_W / 2 + DIVIDER_HALF + (ROAD_RIGHT - (LOGICAL_
 const VEHICLE_Y = 656;
 const BARRICADE_Y = 618;
 
+type SolidObstacleBox = {
+  x: number;
+  y: number;
+  halfW: number;
+  halfH: number;
+};
+
+function getBossVillagerSolidObstacle(bv: BossVillagerState | null): SolidObstacleBox | null {
+  if (!bv || bv.phase === 'running' || bv.phase === 'rescued') return null;
+  // 用木笼最终落点作为固定碰撞盒，避免 casting 阶段插值导致宝箱被反复吸附而抖动
+  return { x: bv.targetX, y: bv.targetY, halfW: 38, halfH: 38 };
+}
+
+function separateCrates(crates: CrateEntity[]) {
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (let i = 0; i < crates.length; i++) {
+      for (let j = i + 1; j < crates.length; j++) {
+        const a = crates[i];
+        const b = crates[j];
+        if (Math.abs(a.x - b.x) >= (a.w + b.w) * 0.5 - 4) continue;
+
+        const minGap = (a.h + b.h) * 0.5 + 2;
+        const dy = b.y - a.y;
+        if (Math.abs(dy) >= minGap) continue;
+
+        // 只把后方（更靠上）的宝箱往上推，前方宝箱保持被牢笼/前车挡住的位置
+        if (dy >= 0) {
+          a.y = b.y - minGap;
+        } else {
+          b.y = a.y - minGap;
+        }
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+}
+
+function pushEnemyOutOfSolidObstacle(
+  e: EnemyEntity,
+  box: SolidObstacleBox,
+  laneMin: number,
+  laneMax: number,
+  slowFactor: number,
+  dt: number
+) {
+  const top = box.y - box.halfH;
+  const bot = box.y + box.halfH;
+
+  // 与宝箱一致的提前侧移，让小怪能自然绕过木笼而不是直接穿过
+  if (
+    e.y < bot &&
+    top - e.y < e.radius + 52 &&
+    Math.abs(e.x - box.x) < box.halfW + e.radius + 8
+  ) {
+    const leftRoom = box.x - box.halfW - e.radius - 2 >= laneMin;
+    const rightRoom = box.x + box.halfW + e.radius + 2 <= laneMax;
+    let dir = e.x < box.x ? -1 : 1;
+    if (dir === -1 && !leftRoom && rightRoom) dir = 1;
+    if (dir === 1 && !rightRoom && leftRoom) dir = -1;
+    e.x += dir * 95 * slowFactor * dt;
+  }
+
+  // 硬碰撞兜底：即使来不及侧移，也不能穿进木笼
+  const closestX = Math.max(box.x - box.halfW, Math.min(box.x + box.halfW, e.x));
+  const closestY = Math.max(top, Math.min(bot, e.y));
+  const dx = e.x - closestX;
+  const dy = e.y - closestY;
+  const distSq = dx * dx + dy * dy;
+  if (distSq < e.radius * e.radius) {
+    const dist = Math.sqrt(distSq);
+    if (dist < 0.001) {
+      e.y = top - e.radius;
+    } else {
+      const overlap = e.radius - dist;
+      e.x += (dx / dist) * overlap;
+      e.y += (dy / dist) * overlap;
+    }
+  }
+}
+
 export const BattleArena: React.FC<BattleArenaProps> = ({
   save,
   mode,
@@ -3840,6 +3922,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 }
               }
             }
+
+            const villagerObstacle = getBossVillagerSolidObstacle(s.bossVillager);
+            if (villagerObstacle) {
+              pushEnemyOutOfSolidObstacle(
+                e,
+                villagerObstacle,
+                laneMin,
+                laneMax,
+                slowFactor,
+                dt
+              );
+            }
           }
 
           e.x = Math.max(laneMin, Math.min(laneMax, e.x));
@@ -3922,12 +4016,38 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
-      // Move Crates
-      for (let i = s.crates.length - 1; i >= 0; i--) {
-        const c = s.crates[i];
-        c.y += c.speed * dt;
+      // Move Crates - front crates move first; cage and other crates are solid blockers
+      const villagerCrateBlocker = getBossVillagerSolidObstacle(s.bossVillager);
+      const orderedCrates = [...s.crates].sort((a, b) => b.y - a.y);
+      for (const c of orderedCrates) {
         if (c.hitFlash > 0) c.hitFlash = Math.max(0, c.hitFlash - dt * 8);
-        if (c.y - c.h / 2 > BARRICADE_Y + 20) {
+
+        const nextY = c.y + c.speed * dt;
+        let stopY = Number.POSITIVE_INFINITY;
+
+        if (
+          villagerCrateBlocker &&
+          c.y < villagerCrateBlocker.y &&
+          Math.abs(c.x - villagerCrateBlocker.x) <
+            c.w * 0.5 + villagerCrateBlocker.halfW
+        ) {
+          const blockerTop = villagerCrateBlocker.y - villagerCrateBlocker.halfH;
+          stopY = Math.min(stopY, blockerTop - c.h / 2 - 2);
+        }
+
+        for (const other of orderedCrates) {
+          if (other === c || other.y <= c.y) continue;
+          if (Math.abs(c.x - other.x) >= (c.w + other.w) * 0.5 - 4) continue;
+          stopY = Math.min(stopY, other.y - (c.h + other.h) * 0.5 - 2);
+        }
+
+        // 容差 1px：到站后保持在精确停止点，不再出现“前进一步又被拉回”的抖动
+        c.y = Number.isFinite(stopY) && nextY >= stopY - 1 ? stopY : nextY;
+      }
+
+      separateCrates(s.crates);
+      for (let i = s.crates.length - 1; i >= 0; i--) {
+        if (s.crates[i].y - s.crates[i].h / 2 > BARRICADE_Y + 20) {
           s.crates.splice(i, 1);
         }
       }
@@ -3992,7 +4112,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       // Unified Y-depth sorted list so foreground units & chests always draw cleanly in front of background ones
       type DepthItem =
         | { kind: 'crate'; sortY: number; id: number; crate: CrateEntity }
-        | { kind: 'enemy'; sortY: number; id: number; enemy: EnemyEntity };
+        | { kind: 'enemy'; sortY: number; id: number; enemy: EnemyEntity }
+        | { kind: 'villager'; sortY: number; id: number };
 
       const depthItems: DepthItem[] = [];
       for (const c of s.crates) {
@@ -4004,10 +4125,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const sortY = bossReturning ? 9999 : e.y + e.radius * 0.45;
         depthItems.push({ kind: 'enemy', sortY, id: e.id, enemy: e });
       }
+      if (s.bossVillager) {
+        depthItems.push({ kind: 'villager', sortY: s.bossVillager.y + 34, id: -1 });
+      }
       depthItems.sort((a, b) => a.sortY - b.sortY || a.id - b.id);
 
       // Pass 1: Ground shadows, halos, elite rings, spawn portals & telegraphs (flat on the road surface)
       for (const item of depthItems) {
+        if (item.kind === 'villager') continue;
         if (item.kind === 'crate') {
           const c = item.crate;
           const drawW = c.isGolden ? 78 : 74;
@@ -4190,7 +4315,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
 
       // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence (Rounded Q-Style Wooden Cage)
-      if (s.bossVillager) {
+      // 作为独立的深度参与单位，在 Pass 2 中按 Y 排序绘制，避免怪物无条件盖住被困村民/牢笼
+      const drawBossVillagerSequence = () => {
+        if (!s.bossVillager) return;
         const bv = s.bossVillager;
         const woodenCageSprite = getCachedSprite('magic_trap_cage') || getCachedSprite('rescue_cage');
         ctx.save();
@@ -4311,7 +4438,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             }
           }
 
-          const cageSize = 98;
+          const cageSize = 84;
           ctx.save();
           ctx.translate(vx, vy + dropY + bounceY);
           ctx.rotate(tilt);
@@ -4323,7 +4450,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             ctx.strokeStyle = '#92400e';
             ctx.lineWidth = 4;
             ctx.beginPath();
-            ctx.roundRect(-34, -36, 68, 72, 22);
+            ctx.roundRect(-29, -31, 58, 62, 19);
             ctx.stroke();
           }
           ctx.restore();
@@ -4398,10 +4525,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           ctx.restore();
         }
         ctx.restore();
-      }
+      };
 
       // Pass 2: Sprites & per-unit HUD sorted strictly from back (small Y) to front (large Y)
       for (const item of depthItems) {
+        if (item.kind === 'villager') {
+          drawBossVillagerSequence();
+          continue;
+        }
         if (item.kind === 'crate') {
           const c = item.crate;
           const chestY = c.y + 4;

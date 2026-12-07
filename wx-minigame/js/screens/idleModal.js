@@ -250,6 +250,97 @@ const REST_CHATTER_LINES = [
   '晒晒太阳真惬意~',
 ];
 
+// H5 CSS keyframes mirrored from src/index.css (transform-origin: bottom center).
+// Each frame: p=phase(0..1), tx/ty=pixel offset, rot=degrees, sx/sy=scale, opacity.
+const NPC_POSE_ANIMS = {
+  walk: {
+    durationMs: 440,
+    eased: false,
+    frames: [
+      { p: 0, tx: 0, ty: 0, rot: -3.5, sx: 1.01, sy: 0.97, opacity: 1 },
+      { p: 0.25, tx: 0, ty: -2.5, rot: 0, sx: 0.98, sy: 1.03, opacity: 1 },
+      { p: 0.5, tx: 0, ty: 0, rot: 3.5, sx: 1.01, sy: 0.97, opacity: 1 },
+      { p: 0.75, tx: 0, ty: -2.5, rot: 0, sx: 0.98, sy: 1.03, opacity: 1 },
+      { p: 1, tx: 0, ty: 0, rot: -3.5, sx: 1.01, sy: 0.97, opacity: 1 },
+    ],
+  },
+  idle: {
+    durationMs: 2600,
+    eased: true,
+    frames: [
+      { p: 0, tx: 0, ty: 0, rot: 0, sx: 1, sy: 1, opacity: 1 },
+      { p: 0.5, tx: 0, ty: 0, rot: 0, sx: 1.025, sy: 0.975, opacity: 1 },
+      { p: 1, tx: 0, ty: 0, rot: 0, sx: 1, sy: 1, opacity: 1 },
+    ],
+  },
+  work: {
+    durationMs: 1150,
+    eased: true,
+    frames: [
+      { p: 0, tx: 0, ty: 0, rot: -1.5, sx: 1, sy: 1, opacity: 1 },
+      { p: 0.24, tx: 0, ty: 0, rot: 3.5, sx: 1.05, sy: 0.93, opacity: 1 },
+      { p: 0.48, tx: 0, ty: 0, rot: -1.5, sx: 0.98, sy: 1.03, opacity: 1 },
+      { p: 0.72, tx: 0, ty: 0, rot: 2.8, sx: 1.04, sy: 0.94, opacity: 1 },
+      { p: 1, tx: 0, ty: 0, rot: -1.5, sx: 1, sy: 1, opacity: 1 },
+    ],
+  },
+  rest: {
+    durationMs: 3100,
+    eased: true,
+    frames: [
+      { p: 0, tx: 0, ty: 1, rot: 0, sx: 1.03, sy: 0.96, opacity: 1 },
+      { p: 0.5, tx: 0, ty: 2, rot: 0, sx: 1.05, sy: 0.93, opacity: 1 },
+      { p: 1, tx: 0, ty: 1, rot: 0, sx: 1.03, sy: 0.96, opacity: 1 },
+    ],
+  },
+};
+
+const NPC_WALK_SHADOW_ANIM = {
+  durationMs: 440,
+  frames: [
+    { p: 0, sx: 1, sy: 1, opacity: 0.42 },
+    { p: 0.25, sx: 0.86, sy: 0.86, opacity: 0.28 },
+    { p: 0.5, sx: 1, sy: 1, opacity: 0.42 },
+    { p: 0.75, sx: 0.86, sy: 0.86, opacity: 0.28 },
+    { p: 1, sx: 1, sy: 1, opacity: 0.42 },
+  ],
+};
+
+const NPC_WORK_TOOL_ANIM = {
+  durationMs: 1150,
+  frames: [
+    { p: 0, tx: 0, ty: 0, rot: -14, sx: 0.92, opacity: 0.8 },
+    { p: 0.28, tx: 2, ty: 2, rot: 18, sx: 1.08, opacity: 1 },
+    { p: 0.55, tx: 0, ty: -1, rot: -8, sx: 0.95, opacity: 0.85 },
+    { p: 1, tx: 0, ty: 0, rot: -14, sx: 0.92, opacity: 0.8 },
+  ],
+};
+
+// Sample a CSS-style keyframe track at a 0..1 phase. Between frames the CSS
+// timing function is applied per-segment: linear for walk, ease-in-out otherwise.
+function sampleNpcKeyframes(frames, phase, eased) {
+  let i = 0;
+  while (i < frames.length - 1 && phase > frames[i + 1].p) i++;
+  const a = frames[i];
+  const b = frames[Math.min(i + 1, frames.length - 1)];
+  let t = b.p > a.p ? (phase - a.p) / (b.p - a.p) : 0;
+  t = Math.max(0, Math.min(1, t));
+  if (eased) t = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const lerp = (key, fallback) => {
+    const av = typeof a[key] === 'number' ? a[key] : fallback;
+    const bv = typeof b[key] === 'number' ? b[key] : fallback;
+    return av + (bv - av) * t;
+  };
+  return {
+    tx: lerp('tx', 0),
+    ty: lerp('ty', 0),
+    rot: lerp('rot', 0),
+    sx: lerp('sx', 1),
+    sy: lerp('sy', 1),
+    opacity: lerp('opacity', 1),
+  };
+}
+
 const RARITY_STYLES = {
   common: { badgeColor: '#4ade80', border: '#16a34a', bg: 'rgba(20, 83, 45, 0.35)' },
   uncommon: { badgeColor: '#38bdf8', border: '#0284c7', bg: 'rgba(12, 74, 110, 0.35)' },
@@ -809,9 +900,26 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
 
   const activeTownNpcs = ensureSimPositions(hs, save.unlockedNpcs);
 
-  // Full-bleed pannable 3:4 world map
-  const mapW = Math.max(Math.round(W * 1.85), Math.round(H * 1.55 * 0.75));
-  const mapH = Math.round((mapW * 4) / 3);
+  // Full-bleed pannable/zoomable 3:4 world map.
+  // Base map size is the MAX zoom (1); pinch can only zoom out down to a floor
+  // where the scaled map still covers the viewport (no empty background).
+  const baseMapW = Math.max(Math.round(W * 1.85), Math.round(H * 1.55 * 0.75));
+  const baseMapH = Math.round((baseMapW * 4) / 3);
+  const zoomFloor = Math.min(1, Math.max(W / baseMapW, H / baseMapH));
+  const defaultZoom = (zoomFloor + 1) / 2;
+  if (!hs.pan.zoomDefaulted) {
+    // First homeland render: default to the midpoint of [floor, 1].
+    hs.pan.zoom = defaultZoom;
+    hs.pan.zoomDefaulted = true;
+  }
+  if (typeof hs.pan.zoom !== 'number' || !isFinite(hs.pan.zoom)) hs.pan.zoom = defaultZoom;
+  hs.pan.zoom = Math.max(zoomFloor, Math.min(1, hs.pan.zoom));
+  hs.pan.zoomFloor = zoomFloor;
+  hs.pan.baseMapW = baseMapW;
+  hs.pan.baseMapH = baseMapH;
+  const zoom = hs.pan.zoom;
+  const mapW = Math.round(baseMapW * zoom);
+  const mapH = Math.round(baseMapH * zoom);
   const minX = W - mapW;
   const maxX = 0;
   const minY = H - mapH;
@@ -1078,15 +1186,18 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     const ny = oy + (pos.y / 100) * mapH;
     if (nx < -60 || nx > W + 60 || ny < -80 || ny > H + 60) return;
 
-    const bob = pos.moving
-      ? Math.abs(Math.sin(hs.simClockMs * 0.012 + idx)) * -3.5
-      : isWorking
-        ? Math.sin(hs.simClockMs * 0.008 + idx) * 1.8
-        : isResting
-          ? Math.sin(hs.simClockMs * 0.003 + idx) * 1.2
-          : Math.sin(hs.simClockMs * 0.004 + idx) * 1.5;
+    // H5-compatible per-state keyframe pose (walk / work / rest / idle),
+    // applied around the sprite's bottom-center transform origin.
+    const poseName = pos.moving ? 'walk' : isWorking ? 'work' : isResting ? 'rest' : 'idle';
+    const poseAnim = NPC_POSE_ANIMS[poseName];
+    const posePhase =
+      (((hs.simClockMs % poseAnim.durationMs) + poseAnim.durationMs) % poseAnim.durationMs) /
+      poseAnim.durationMs;
+    const pose = sampleNpcKeyframes(poseAnim.frames, posePhase, poseAnim.eased);
+    const poseTy = pose.ty;
 
-    const iconSize = isWorking ? 50 : 46;
+    // NPC size scales together with the map zoom (current size = max zoom)
+    const iconSize = (isWorking ? 56 : 52) * zoom;
 
     // Ground shadow + surprise glow ring
     ctx.save();
@@ -1097,24 +1208,44 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       ctx.ellipse(nx, ny + 18, pulseR, 7, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = 'rgba(26, 15, 7, 0.42)';
-    const shScale = pos.moving ? 0.88 + Math.sin(hs.simClockMs * 0.012 + idx) * 0.12 : 1;
-    ctx.beginPath();
-    ctx.ellipse(nx, ny + 18, 17 * shScale, 4.2 * shScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (pos.moving) {
+      const shPhase =
+        (hs.simClockMs % NPC_WALK_SHADOW_ANIM.durationMs) / NPC_WALK_SHADOW_ANIM.durationMs;
+      const shPose = sampleNpcKeyframes(NPC_WALK_SHADOW_ANIM.frames, shPhase, false);
+      ctx.fillStyle = `rgba(26, 15, 7, ${shPose.opacity})`;
+      ctx.beginPath();
+      ctx.ellipse(nx, ny + 18, 17 * shPose.sx, 4.2 * shPose.sy, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(26, 15, 7, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(nx, ny + 18, 17, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // Character sprite (flip horizontal when moving left)
+    // Character sprite: bottom-center origin + keyframe translate/rotate/scale
     ctx.save();
-    ctx.translate(nx, ny + bob);
+    ctx.translate(nx + pose.tx, ny + poseTy + iconSize / 2);
+    ctx.rotate((pose.rot * Math.PI) / 180);
+    ctx.scale(pose.sx, pose.sy);
     if (pos.facingLeft && pos.moving) {
       ctx.scale(-1, 1);
     }
-    drawNpcIcon(ctx, npcId, 0, 0, iconSize);
+    drawNpcIcon(ctx, npcId, 0, -iconSize / 2, iconSize);
     ctx.restore();
 
-    // Station work tool accent
+    // Station work tool accent (H5 workToolTap keyframes)
     if (isWorking) {
-      drawStationWorkTool(ctx, cfg.stationId, nx + 18, ny + 6 + bob, lobby.animTime + idx);
+      const toolPhase =
+        (hs.simClockMs % NPC_WORK_TOOL_ANIM.durationMs) / NPC_WORK_TOOL_ANIM.durationMs;
+      const toolPose = sampleNpcKeyframes(NPC_WORK_TOOL_ANIM.frames, toolPhase, true);
+      ctx.save();
+      ctx.translate(nx + 18 + toolPose.tx, ny + 6 + toolPose.ty);
+      ctx.rotate((toolPose.rot * Math.PI) / 180);
+      ctx.scale(toolPose.sx, toolPose.sx);
+      ctx.globalAlpha = toolPose.opacity;
+      drawStationWorkTool(ctx, cfg.stationId, 0, 0, 0);
+      ctx.restore();
     }
 
     // Upgradable badge
@@ -1123,14 +1254,14 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       ctx.strokeStyle = '#3b1e0a';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(nx + 17, ny - 16 + bob, 7.5, 0, Math.PI * 2);
+      ctx.arc(nx + 17, ny - 16 + poseTy, 7.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.font = `900 10px ${FONT_NUM}`;
       ctx.fillStyle = '#0f172a';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('↑', nx + 17, ny - 15.5 + bob);
+      ctx.fillText('↑', nx + 17, ny - 15.5 + poseTy);
     }
 
     // Name pill below NPC
@@ -1217,7 +1348,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     } else if (pos.chatter) {
       ctx.font = `800 9px ${FONT_STACK}`;
       const cw = Math.min(130, Math.max(44, Math.round(ctx.measureText(pos.chatter).width + 12)));
-      const cy = ny - 42 + bob;
+      const cy = ny - 42 + poseTy;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
       ctx.strokeStyle = '#3b1e0a';
       ctx.lineWidth = 1.4;
@@ -1230,7 +1361,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       ctx.textBaseline = 'middle';
       ctx.fillText(pos.chatter, nx, cy + 9.5, cw - 8);
     } else if (isResting && pos.restEmoji) {
-      const cy = ny - 40 + bob;
+      const cy = ny - 40 + poseTy;
       ctx.fillStyle = 'rgba(30, 41, 59, 0.88)';
       ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
       ctx.lineWidth = 1.2;
@@ -1245,8 +1376,13 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     }
     ctx.restore();
 
-    // Tap NPC -> collect surprise directly OR inspect NPC
-    addMapHit(nx - 26, ny - (surprise ? 58 : 30), 52, surprise ? 96 : 68, () => {
+    // Tap NPC -> collect surprise directly OR inspect NPC (hitbox scales with map)
+    addMapHit(
+      nx - 26 * zoom,
+      ny - (surprise ? 58 : 30) * zoom,
+      52 * zoom,
+      (surprise ? 96 : 68) * zoom,
+      () => {
       if (pos.surprise) {
         const bonus = pos.surprise;
         pos.surprise = null;
@@ -1390,8 +1526,9 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           drawEmergingSparks(ctx, ux + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fde047');
         }
         if (isGuidedUpg && !isBlocking) {
-          drawTutorialGuideArrow(ctx, ux + btnSize / 2, hudY + btnSize + 28, '点击进入「上阵强化」', lobby.animTime, {
+          drawTutorialGuideArrow(ctx, ux + btnSize / 2, hudY + btnSize + 4, '点击进入「上阵强化」', lobby.animTime, {
             maxW: W,
+            direction: 'up',
           });
         }
         if (!isBlocking && !dimmed) {
@@ -1453,10 +1590,10 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           drawTutorialGuideArrow(
             ctx,
             sx + btnSize / 2,
-            hudY + btnSize + 28,
+            hudY + btnSize + 4,
             FEATURE_UNLOCK_CONFIGS.shop.guideText,
             lobby.animTime,
-            { maxW: W }
+            { maxW: W, direction: 'up' }
           );
         }
         if (!isBlocking && !dimmed) {
@@ -1570,10 +1707,10 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           drawTutorialGuideArrow(
             ctx,
             settingsX + btnSize / 2,
-            hudY + btnSize + 28,
+            hudY + btnSize + 4,
             FEATURE_UNLOCK_CONFIGS.roster.guideText,
             lobby.animTime,
-            { maxW: W }
+            { maxW: W, direction: 'up' }
           );
         }
         if (!isBlocking && !dimmed) {
@@ -1637,10 +1774,10 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           drawTutorialGuideArrow(
             ctx,
             cxPos + btnSize / 2,
-            hudY + btnSize + 28,
+            hudY + btnSize + 4,
             FEATURE_UNLOCK_CONFIGS.codex.guideText,
             lobby.animTime,
-            { maxW: W }
+            { maxW: W, direction: 'up' }
           );
         }
         if (!isBlocking && !dimmed) {
@@ -1712,10 +1849,10 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           drawTutorialGuideArrow(
             ctx,
             chX + btnSize / 2,
-            hudY + btnSize + 28,
+            hudY + btnSize + 4,
             FEATURE_UNLOCK_CONFIGS.checkin.guideText,
             lobby.animTime,
-            { maxW: W }
+            { maxW: W, direction: 'up' }
           );
         }
         if (!isBlocking && !dimmed) {
@@ -1738,7 +1875,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     const btnW = 164;
     const btnH = 58;
     const btnX = Math.round((W - btnW) / 2);
-    const btnY = Math.round(H - safeBottom - 12 - btnH);
+    const btnY = Math.round(H - safeBottom - 96 - btnH);
 
     // Stage Switcher Arrows (available once tutorial DONE & maxUnlockedStage > 1)
     if (save.tutorialStep === 'DONE' && save.maxUnlockedStage > 1) {
@@ -2745,7 +2882,7 @@ function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
   const bubbleH = Math.max(92, lines.length * 19 + 58);
 
   const groupX = Math.round((W - cardW) / 2);
-  const bottomY = Math.round(H - safeBottom - 16);
+  const bottomY = Math.round(H - safeBottom - 128);
   const bubbleY = bottomY - bubbleH;
 
   const avX = isPlayerBeat ? groupX + cardW - avatarW : groupX;

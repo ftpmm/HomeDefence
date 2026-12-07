@@ -118,11 +118,15 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     const sortY = bossReturning ? 9999 : e.y + e.radius * 0.45;
     depthItems.push({ kind: 'enemy', sortY, id: e.id, enemy: e });
   }
+  if (s.bossVillager) {
+    depthItems.push({ kind: 'villager', sortY: s.bossVillager.y + 34, id: -1 });
+  }
   depthItems.sort((a, b) => a.sortY - b.sortY || a.id - b.id);
 
   // Pass 1: Shadows, Halos & Telegraphs
   for (let idx = 0; idx < depthItems.length; idx++) {
     const item = depthItems[idx];
+    if (item.kind === 'villager') continue;
     if (item.kind === 'crate') {
       const c = item.crate;
       const drawW = c.isGolden ? 78 : 74;
@@ -306,6 +310,10 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   // Pass 2: Sprites & Unit HP bars
   for (let idx = 0; idx < depthItems.length; idx++) {
     const item = depthItems[idx];
+    if (item.kind === 'villager') {
+      drawBossVillagerSequence();
+      continue;
+    }
     if (item.kind === 'crate') {
       const c = item.crate;
       ctx.save();
@@ -542,41 +550,101 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       }
       ctx.restore();
 
+      // 第 3 关脚本化失败：狂暴铁甲护盾光环
+      if (s.scriptedLossPhase >= 1) {
+        const shieldPulse = 0.72 + Math.sin(simNowMs * 0.018) * 0.25;
+        ctx.save();
+        ctx.strokeStyle = s.scriptedLossPhase >= 2 ? '#ef4444' : '#facc15';
+        ctx.lineWidth = 4.5;
+        ctx.globalAlpha = shieldPulse;
+        ctx.beginPath();
+        ctx.arc(0, 0, drawSize * 0.48, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.rotate(simNowMs * 0.004);
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, drawSize * 0.54, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // 与 H5 一致：跟随 Boss 的血条和角色标签放在单位上方，顶部 HUD 不再绘制 Boss 血量
+      const bossBarW = isMajor ? 76 : 64;
+      const bossBarH = 7;
+      const bossBarY = Math.max(-e.y + 18, -drawSize / 2 - 11);
+      const hpRatio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-bossBarW / 2, bossBarY, bossBarW, bossBarH, 3.5);
+      ctx.fill();
+      ctx.stroke();
+
+      if (hpRatio > 0) {
+        const fillW = Math.max(3, (bossBarW - 2) * hpRatio);
+        let barFill;
+        if (s.scriptedLossPhase >= 1) {
+          barFill = makeLinearGradient(ctx, -bossBarW / 2, bossBarY, bossBarW / 2, bossBarY, [
+            [0, '#f59e0b'],
+            [1, '#fef08a'],
+          ]);
+        } else if (isMajor) {
+          barFill = makeLinearGradient(ctx, -bossBarW / 2, bossBarY, bossBarW / 2, bossBarY, [
+            [0, '#ef4444'],
+            [0.55, '#f97316'],
+            [1, '#facc15'],
+          ]);
+        } else {
+          barFill = makeLinearGradient(ctx, -bossBarW / 2, bossBarY, bossBarW / 2, bossBarY, [
+            [0, '#0284c7'],
+            [1, '#38bdf8'],
+          ]);
+        }
+        ctx.fillStyle = barFill;
+        ctx.beginPath();
+        ctx.roundRect(-bossBarW / 2 + 1, bossBarY + 1, fillW, bossBarH - 2, 2.5);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+        ctx.fillRect(-bossBarW / 2 + 2, bossBarY + 1.2, Math.max(0, fillW - 2), 1.6);
+      }
+
       const roleTag =
-        e.y < 36
-          ? '登场护盾'
-          : bossState === 'sieging'
-            ? '强攻防线'
-            : bossState === 'returning'
-              ? '升空归位'
-              : isMajor
-                ? '大Boss'
-                : '小Boss';
+        s.scriptedLossPhase >= 2
+          ? '狂暴碾压'
+          : s.scriptedLossPhase === 1
+            ? '狂暴护甲 · 免疫'
+            : e.y < 36
+              ? '登场护盾'
+              : bossState === 'sieging'
+                ? '强攻防线'
+                : bossState === 'returning'
+                  ? '升空归位'
+                  : isMajor
+                    ? '大Boss'
+                    : '小Boss';
       const roleColor =
-        bossState === 'sieging'
-          ? '#fb923c'
-          : bossState === 'returning'
-            ? '#7dd3fc'
-            : isMajor
-              ? '#fde047'
-              : '#7dd3fc';
-      drawOutlinedText(ctx, roleTag, 0, -drawSize / 2 - 7, {
+        s.scriptedLossPhase >= 1
+          ? '#fda4af'
+          : bossState === 'sieging'
+            ? '#fb923c'
+            : bossState === 'returning'
+              ? '#7dd3fc'
+              : isMajor
+                ? '#fde047'
+                : '#7dd3fc';
+      drawOutlinedText(ctx, roleTag, 0, bossBarY - 4, {
         font: `800 10px ${FONT_STACK}`,
         fill: roleColor,
         stroke: '#0f172a',
         lineWidth: 3,
       });
-
-      const bw = isMajor ? 114 : 84;
-      const barY = drawSize / 2 + 4;
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.roundRect(-bw / 2, barY, bw, 9, 4.5);
-      ctx.fill();
-      ctx.fillStyle = isMajor ? '#ef4444' : '#f59e0b';
-      ctx.beginPath();
-      ctx.roundRect(-bw / 2 + 1, barY + 1, Math.max(0, (bw - 2) * Math.max(0, e.hp / e.maxHp)), 7, 3.5);
-      ctx.fill();
     } else {
       const species = e.species || (e.kind === 'crab' ? 'armored' : 'primary');
       const isElite = species === 'armored' || e.kind === 'crab';
@@ -1262,7 +1330,9 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   }
 
   // Boss-Phase Villager Abduction & Post-Boss Rescue Sequence (Rounded Q-Style Wooden Cage)
-  if (s.bossVillager) {
+  // 与 H5 一致：作为深度单位按 Y 排序绘制，避免怪物无条件盖住被困村民/牢笼
+  function drawBossVillagerSequence() {
+    if (!s.bossVillager) return;
     const bv = s.bossVillager;
     const woodenCageSprite = getSprite('wooden_trap_cage') || getSprite('rescue_cage');
     ctx.save();
@@ -1378,7 +1448,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         }
       }
 
-      const cageSize = 98;
+      const cageSize = 84;
       ctx.save();
       ctx.translate(vx, vy + dropY + bounceY);
       ctx.rotate(tilt);
@@ -1390,7 +1460,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.strokeStyle = '#92400e';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.roundRect(-34, -36, 68, 72, 22);
+        ctx.roundRect(-29, -31, 58, 62, 19);
         ctx.stroke();
       }
       ctx.restore();
@@ -1464,6 +1534,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     });
     ctx.restore();
   }
+  // End drawBossVillagerSequence
 
   // Q-Style Biome Defense Barricade
   {
@@ -1582,46 +1653,46 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
 
   if (!playerAnim || playerAnim.elapsed < 1.15) {
     const flicker = 0.8 + Math.sin(simNowMs * 0.035) * 0.22;
-    const flameLen = 17 * flicker;
-    [-13, 13].forEach((ex) => {
+    const flameLen = 16 * flicker;
+    [-8.5, 8.5].forEach((ex) => {
       ctx.fillStyle = playerAnim ? 'rgba(249, 115, 22, 0.72)' : 'rgba(34, 211, 238, 0.72)';
       ctx.beginPath();
-      ctx.moveTo(ex - 5, 45);
-      ctx.lineTo(ex, 45 + flameLen);
-      ctx.lineTo(ex + 5, 45);
+      ctx.moveTo(ex - 4.5, 53);
+      ctx.lineTo(ex, 53 + flameLen);
+      ctx.lineTo(ex + 4.5, 53);
       ctx.closePath();
       ctx.fill();
 
       ctx.fillStyle = '#e0f2fe';
       ctx.beginPath();
-      ctx.moveTo(ex - 2.4, 45);
-      ctx.lineTo(ex, 45 + flameLen * 0.58);
-      ctx.lineTo(ex + 2.4, 45);
+      ctx.moveTo(ex - 2.2, 53);
+      ctx.lineTo(ex, 53 + flameLen * 0.58);
+      ctx.lineTo(ex + 2.2, 53);
       ctx.closePath();
       ctx.fill();
     });
   }
 
   if (s.muzzleFlash > 0 && !playerAnim) {
-    [-6, 6].forEach((mx) => {
+    [-8.5, 8.5].forEach((mx) => {
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
-      ctx.moveTo(mx, -66);
-      ctx.lineTo(mx + 6, -47);
-      ctx.lineTo(mx - 6, -47);
+      ctx.moveTo(mx, -70);
+      ctx.lineTo(mx + 6, -52);
+      ctx.lineTo(mx - 6, -52);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(mx, -60);
-      ctx.lineTo(mx + 3, -48);
-      ctx.lineTo(mx - 3, -48);
+      ctx.moveTo(mx, -64);
+      ctx.lineTo(mx + 3, -53);
+      ctx.lineTo(mx - 3, -53);
       ctx.closePath();
       ctx.fill();
     });
   }
 
-  const chariotDrawSize = 108;
+  const chariotDrawSize = 122;
   const isBurnedChariot = Boolean(playerAnim && playerAnim.elapsed >= 1.15);
   const chariotFlash = playerAnim && !isBurnedChariot && Math.sin(playerAnim.elapsed * 32) > 0.4 ? 0.55 : 0;
   if (!drawSpriteWithFlash(ctx, 'chariot_vehicle', -chariotDrawSize / 2, -chariotDrawSize / 2, chariotDrawSize, chariotDrawSize, chariotFlash, isBurnedChariot)) {
@@ -1635,10 +1706,10 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   }
 
   const slots = [
-    [-15, -13],
-    [15, -13],
-    [-15, 13],
-    [15, 13],
+    [-11.5, -7],
+    [11.5, -7],
+    [-11.5, 14],
+    [11.5, 14],
   ];
   slots.forEach(([sx, sy], idx) => {
     const seatedHero = s.squad[idx];
@@ -1665,40 +1736,40 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     if (seatedCfg && !isBurnedChariot) {
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#0b0d14';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(-12, -12, 24, 24, 6);
+      ctx.roundRect(-10, -10, 20, 20, 5);
       ctx.fill();
       ctx.stroke();
 
       ctx.strokeStyle = firedRecently ? '#ffffff' : rarityBorder;
-      ctx.lineWidth = 1.7;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.roundRect(-10.5, -10.5, 21, 21, 5);
+      ctx.roundRect(-8.8, -8.8, 17.6, 17.6, 4);
       ctx.stroke();
 
       const heroIcon = getHeroIcon(seatedHero);
       if (heroIcon) {
-        ctx.drawImage(heroIcon, -9.5, -9.5, 19, 19);
+        ctx.drawImage(heroIcon, -8, -8, 16, 16);
       } else {
         ctx.fillStyle = seatedCfg.accentColor;
         ctx.beginPath();
-        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
         ctx.fill();
       }
     } else {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([3, 2]);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([2.5, 2]);
       ctx.beginPath();
-      ctx.roundRect(-10.5, -10.5, 21, 21, 5);
+      ctx.roundRect(-8.5, -8.5, 17, 17, 4);
       ctx.fill();
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
       ctx.beginPath();
-      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, 2, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -2001,11 +2072,20 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     arena.togglePause();
   });
 
-  // Top-Center Stage + Coins + Boss HP Bar
+  // Top-Center Stage + Coins（与 H5 一致，不额外展示 Boss 血量）
   {
     const stageStr = `第${stage.globalStage}关${stage.isMajorBoss ? ' · 大Boss' : ''}`;
     const coinStr = String(arena.coinsEarned);
-    const pillW = Math.min(W - 130, 210 + (arena.overdriveSec > 0 ? 52 : 0));
+    // H5 顶部胶囊按内容自适应（px-3.5 / gap-3）；按文本宽度测量，保留安全上限避免与左右按钮/胶囊重叠
+    ctx.font = `800 12px ${FONT_STACK}`;
+    const stageTextW = ctx.measureText(stageStr).width;
+    ctx.font = `800 12px ${FONT_NUM}`;
+    const coinTextW = ctx.measureText(coinStr).width;
+    const overdriveStr = arena.overdriveSec > 0 ? `狂暴${arena.overdriveSec}s` : '';
+    const overdriveW = overdriveStr ? ctx.measureText(overdriveStr).width : 0;
+    const contentW =
+      14 + stageTextW + 12 + 16 + 4 + coinTextW + (overdriveStr ? 12 + overdriveW : 0) + 14;
+    const pillW = Math.min(W - 130, Math.max(150, contentW));
     const pillH = 30;
     const pillX = (W - pillW) / 2;
 
@@ -2021,59 +2101,21 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     ctx.fillStyle = '#67e8f9';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const stageTextX = pillX + 12;
+    const stageTextX = pillX + 14;
     ctx.fillText(stageStr, stageTextX, topY + 19);
 
-    const coinAreaX = pillX + pillW - (arena.overdriveSec > 0 ? 96 : 48);
-    drawResourceIcon(ctx, 'coin', coinAreaX, topY + 19, 16);
+    const coinIconCx = stageTextX + stageTextW + 12 + 8;
+    drawResourceIcon(ctx, 'coin', coinIconCx, topY + 19, 16);
     ctx.font = `800 12px ${FONT_NUM}`;
     ctx.fillStyle = '#fcd34d';
-    ctx.fillText(coinStr, coinAreaX + 12, topY + 19.5);
+    ctx.textAlign = 'left';
+    ctx.fillText(coinStr, coinIconCx + 12, topY + 19.5);
 
-    if (arena.overdriveSec > 0) {
+    if (overdriveStr) {
       ctx.font = `800 11px ${FONT_NUM}`;
       ctx.fillStyle = '#fda4af';
-      ctx.textAlign = 'right';
-      ctx.fillText(`狂暴${arena.overdriveSec}s`, pillX + pillW - 10, topY + 19.5);
-    }
-
-    if (arena.bossHud) {
-      const bw = 230;
-      const bh = 38;
-      const bx = (W - bw) / 2;
-      const by = topY + 40;
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.78)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 11);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.font = `800 11px ${FONT_STACK}`;
-      ctx.fillStyle = '#fecdd3';
       ctx.textAlign = 'left';
-      ctx.fillText(arena.bossHud.name, bx + 10, by + 13);
-
-      ctx.font = `800 11px ${FONT_NUM}`;
-      ctx.fillStyle = '#fcd34d';
-      ctx.textAlign = 'right';
-      ctx.fillText(`${arena.bossHud.hp}/${arena.bossHud.maxHp}`, bx + bw - 10, by + 13);
-
-      const ratio = Math.max(0, Math.min(1, arena.bossHud.hp / Math.max(1, arena.bossHud.maxHp)));
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.roundRect(bx + 10, by + 23, bw - 20, 8, 4);
-      ctx.fill();
-      if (ratio > 0) {
-        ctx.fillStyle = makeLinearGradient(ctx, bx + 10, by, bx + bw - 10, by, [
-          [0, '#e11d48'],
-          [1, '#fbbf24'],
-        ]);
-        ctx.beginPath();
-        ctx.roundRect(bx + 10, by + 23, (bw - 20) * ratio, 8, 4);
-        ctx.fill();
-      }
+      ctx.fillText(overdriveStr, pillX + pillW - 14 - overdriveW, topY + 19.5);
     }
   }
 

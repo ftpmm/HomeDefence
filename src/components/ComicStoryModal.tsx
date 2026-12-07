@@ -28,9 +28,19 @@ const ComicSpeechBubble: React.FC<{
         ? 'bg-gradient-to-b from-[#fb7185] to-[#e11d48] text-white'
         : 'bg-gradient-to-b from-[#86efac] to-[#22c55e] text-[#052e16]';
 
+  // 贴顶气泡（每个漫画页第一格，topPct≈2.2）需避开异形屏顶部（刘海/挖孔/状态栏）。
+  // speaker 标签会向上溢出约 16px，因此把 top 下限抬到「安全区 + 34px」，
+  // 保证标签与正文都不被遮挡；中部/底部气泡（topPct 较大）保持原样。
+  const topWithSafeArea =
+    typeof bubble.topPct === 'number' && bubble.topPct <= 3
+      ? `max(${bubble.topPct}%, calc(env(safe-area-inset-top, 0px) + 34px))`
+      : typeof bubble.topPct === 'number'
+        ? `${bubble.topPct}%`
+        : undefined;
+
   const posStyle: React.CSSProperties = {
     maxWidth: `${bubble.maxWidthPct}%`,
-    ...(typeof bubble.topPct === 'number' ? { top: `${bubble.topPct}%` } : {}),
+    ...(topWithSafeArea ? { top: topWithSafeArea } : {}),
     ...(typeof bubble.bottomPct === 'number' ? { bottom: `${bubble.bottomPct}%` } : {}),
     ...(typeof bubble.leftPct === 'number' ? { left: `${bubble.leftPct}%` } : {}),
     ...(typeof bubble.rightPct === 'number' ? { right: `${bubble.rightPct}%` } : {}),

@@ -16,7 +16,7 @@
  */
 module.exports = {
   // 填入你的 CDN 根地址，例如：'https://cdn.example.com/wx-game'
-  cdnBaseUrl: '',
+  cdnBaseUrl: 'http://192.168.1.6:8000',
 
   // CDN 资源版本号（修改后会使本地缓存失效并重新从 CDN 下载）
   assetVersion: '1.0.2',

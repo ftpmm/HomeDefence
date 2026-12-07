@@ -17,7 +17,7 @@ const {
   getWeaponShardsRequired,
   getWeaponUpgradeCoins,
 } = require('../data/gameData');
-const { getTodayKey } = require('../utils/adapter');
+const { getTodayKey, createCanvasElement } = require('../utils/adapter');
 const { soundFX } = require('../utils/sound');
 const cloudSave = require('../utils/cloudSave');
 const {
@@ -87,7 +87,7 @@ class LobbyScreen {
     this._lastModalKey = '';
 
     this.homelandState = {
-      pan: { x: 0, y: 0, initialized: false, minX: 0, maxX: 0, minY: 0, maxY: 0 },
+      pan: { x: 0, y: 0, zoom: 1, zoomDefaulted: false, initialized: false, minX: 0, maxX: 0, minY: 0, maxY: 0 },
       simPositions: {},
       simClockMs: 0,
       nextSurpriseRollMs: 30000 + Math.floor(Math.random() * 20000),
@@ -685,8 +685,8 @@ class LobbyScreen {
         tutorialUpgradedInForce: false,
       };
     });
-    this.activeTab = 'UPGRADE';
-    this.showToast('「上阵武器」已开放！请按箭头指引升级子弹');
+    this.activeTab = 'IDLE';
+    this.showToast('「上阵武器」已开放！请点击左上角高亮按钮进入');
   }
 
   handleUpgradeNpc(npcId) {
@@ -1271,49 +1271,150 @@ class LobbyScreen {
       modalMaxBot: H - (navH > 0 ? navH + 8 : 12 + safeBottom),
     };
 
-    // 1. Background image + biome scale & scrim (Upgrade only; IDLE & SHOP are full-bleed)
-    ctx.fillStyle = isUpgrade ? '#1e212d' : isShop ? '#222531' : '#1e311c';
+    // H5 中上阵/商店是「弹出式」：底层始终是家园页，弹窗覆盖其上。
+    // 微信端用离屏画布把 tab 内容渲染到居中面板，命中坐标随之缩放映射。
+    const isPopup = isUpgrade || isShop;
+
+    // 1. 底层背景 + 家园页（弹窗时作为被遮罩的底层）
+    ctx.fillStyle = '#1e311c';
     ctx.fillRect(0, 0, W, H);
-    if (isUpgrade) {
-      const bgImg = getImage(mapCfg.lobbyBg);
-      if (bgImg) {
-        const zoom = mapCfg.bossType === 'bee' ? 1.25 : mapCfg.bossType === 'pharaoh' ? 1.16 : 1.1;
-        drawCoverImage(ctx, bgImg, 0, 0, W, H, zoom);
-      }
-      ctx.fillStyle = makeLinearGradient(ctx, 0, 0, 0, H, [
-        [0, 'rgba(12, 74, 110, 0.20)'],
-        [0.5, 'rgba(0, 0, 0, 0)'],
-        [1, 'rgba(2, 6, 23, 0.40)'],
-      ]);
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // 2. Main Tab Content (SHOP & IDLE render underneath transparent top resource pills)
-    const contentTop = isUpgrade ? topHeaderH : 0;
-    const contentH = H - navH - contentTop;
-
-    if (isUpgrade) {
-      this._renderUpgradeTab(ctx, W, contentTop, contentH, hits);
-    } else if (isShop) {
-      this._renderShopTab(ctx, W, H - safeBottom, safeTop, hits);
-    } else {
+    if (!isPopup) {
       renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, this);
+      // IDLE 时的 Top Header（头像 + 资源条）
+      this._renderTopBar(ctx, W, topBarY, hits, false);
+      renderLobbyModals(ctx, W, H, hits, this);
+      return;
     }
 
-    // 3. Top Header Resource & Avatar / Back-to-Homeland Bar
-    this._renderTopBar(ctx, W, topBarY, hits);
+    // 2. 弹窗底层：家园页 + 半透明遮罩（对应 H5 bg-slate-950/72）
+    renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, this);
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.fillRect(0, 0, W, H);
+    // 遮罩点击关闭弹窗（对齐 H5 点遮罩 setActivePopup('NONE')）；先注册，后续面板内命中会覆盖它
+    hits.add(0, 0, W, H, () => {
+      soundFX.playClick();
+      this.activeTab = 'IDLE';
+    });
+    // 顶部资源条保持在遮罩之上可见（H5 弹窗 pt-[62px] 即为此留出空间）
+    this._renderTopBar(ctx, W, topBarY, hits, true);
 
-    // 4. Upgrade Bottom Return-to-Homeland Bar (only on Upgrade tab)
+    // 3. 面板区域（H5: max-w-410 居中、pt-[62px]、pb-3、px-2.5）
+    const panelX = 10;
+    const panelW = W - 20;
+    const panelY = topBarY + 44;
+    const panelH = H - panelY - 12 - safeBottom;
+    // 内容在离屏画布上按全屏尺寸绘制，再缩放贴入面板
+    const offW = W;
+    const offH = H - safeBottom;
+    const sx = panelW / offW;
+    const sy = panelH / offH;
+
+    const off = this._getPopupCanvas(offW, offH);
+    const octx = off.getContext('2d');
+    octx.clearRect(0, 0, offW, offH);
+
+    // 命中代理：把离屏坐标映射到面板屏幕坐标；滚动记录缩放系数供触摸处理修正
+    const popupHits = {
+      add: (x, y, w, h, fn, z = 0) =>
+        hits.add(panelX + x * sx, panelY + y * sy, w * sx, h * sy, fn, z),
+      addScroll: (x, y, w, h, state, max) => {
+        state._popupScrollScale = sy;
+        hits.addScroll(panelX + x * sx, panelY + y * sy, w * sx, h * sy, state, max);
+      },
+      addSlider: (x, y, w, h, fn) =>
+        hits.addSlider(panelX + x * sx, panelY + y * sy, w * sx, h * sy, fn),
+      addPan: (x, y, w, h, state, minX, maxX, minY, maxY) =>
+        hits.addPan(panelX + x * sx, panelY + y * sy, w * sx, h * sy, state, minX, maxX, minY, maxY),
+    };
+
     if (isUpgrade) {
-      this._renderUpgradeReturnBar(ctx, W, H, navH, safeBottom, hits);
+      this._renderUpgradeTab(octx, offW, topHeaderH, offH - topHeaderH, popupHits);
+    } else {
+      this._renderShopTab(octx, offW, offH, safeTop, popupHits);
     }
 
-    // 5. Modals & Toasts
+    // 4. 面板阴影 + 圆角边框 + 内容
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 10;
+    ctx.fillStyle = isUpgrade ? '#1e212d' : '#222531';
+    ctx.beginPath();
+    ctx.roundRect(panelX, panelY, panelW, panelH, 26);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(panelX, panelY, panelW, panelH, 26);
+    ctx.clip();
+    ctx.drawImage(off, 0, 0, offW, offH, panelX, panelY, panelW, panelH);
+    ctx.restore();
+    ctx.strokeStyle = '#2b180c';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(panelX, panelY, panelW, panelH, 26);
+    ctx.stroke();
+
+    // 5. 右上角 X 关闭按钮（替代 H5 弹窗 banner 的关闭按钮）
+    const closeSize = 34;
+    const closeX = panelX + panelW - 12 - closeSize;
+    const closeY = panelY + 10;
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.9)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(closeX, closeY, closeSize, closeSize, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    const ccx = closeX + closeSize / 2;
+    const ccy = closeY + closeSize / 2;
+    ctx.beginPath();
+    ctx.moveTo(ccx - 6, ccy - 6);
+    ctx.lineTo(ccx + 6, ccy + 6);
+    ctx.moveTo(ccx + 6, ccy - 6);
+    ctx.lineTo(ccx - 6, ccy + 6);
+    ctx.stroke();
+    ctx.restore();
+    hits.add(closeX - 4, closeY - 4, closeSize + 8, closeSize + 8, () => {
+      soundFX.playClick();
+      this.showStaminaCountdown = false;
+      this.activeTab = 'IDLE';
+    });
+
+    // 6. FORCE_UPGRADE 强化完成后，引导箭头指向关闭按钮（对齐 H5 pulseClose）
+    if (
+      isUpgrade &&
+      this.save.tutorialStep === 'FORCE_UPGRADE' &&
+      this.save.tutorialUpgradedInForce &&
+      !this.hasBlockingModal()
+    ) {
+      drawTutorialGuideArrow(ctx, closeX + closeSize / 2, closeY - 4, '点击关闭回家园去出击', this.animTime, {
+        maxW: W,
+      });
+    }
+
+    // 7. Modals & Toasts
     renderLobbyModals(ctx, W, H, hits, this);
   }
 
-  _renderTopBar(ctx, W, topBarY, hits) {
-    const isShop = this.activeTab === 'SHOP';
+  _getPopupCanvas(w, h) {
+    if (!this._popupCanvas) {
+      this._popupCanvas = createCanvasElement();
+    }
+    if (this._popupCanvas.width !== w || this._popupCanvas.height !== h) {
+      this._popupCanvas.width = w;
+      this._popupCanvas.height = h;
+    }
+    return this._popupCanvas;
+  }
+
+  _renderTopBar(ctx, W, topBarY, hits, popupMode = false) {
+    // H5 弹窗模式：顶部仍是家园资源条（头像 + 体力/金币/钻石），没有「← 家园」返回按钮。
+    const isShop = this.activeTab === 'SHOP' && !popupMode;
     const uiFlags = this.uiFlags;
     let pillsX = 12;
 
@@ -1529,6 +1630,22 @@ class LobbyScreen {
   }
 
   _renderUpgradeTab(ctx, W, topY, H, hits) {
+    // 顶部横幅对齐 H5 UpgradeWorkshopBanner（上阵武器图片 + 底部渐变遮罩）
+    ctx.fillStyle = '#362357';
+    ctx.fillRect(0, 0, W, topY);
+    const workshopBanner = getShopGraphic('workshop_banner');
+    if (workshopBanner) {
+      drawCoverImage(ctx, workshopBanner, 0, 0, W, topY, 1);
+    }
+    const workshopShade = ctx.createLinearGradient(0, 0, 0, topY);
+    workshopShade.addColorStop(0, 'rgba(0, 0, 0, 0.25)');
+    workshopShade.addColorStop(0.55, 'rgba(26, 16, 43, 0.18)');
+    workshopShade.addColorStop(1, 'rgba(26, 16, 43, 0.88)');
+    ctx.fillStyle = workshopShade;
+    ctx.fillRect(0, 0, W, topY);
+    ctx.fillStyle = '#2b180c';
+    ctx.fillRect(0, topY - 3, W, 3);
+
     // HEROES VIEW (exact dark #1e212d bg + lavender #957fd8 showcase + 4-col grid)
     ctx.fillStyle = '#1e212d';
     ctx.fillRect(0, topY, W, H);
@@ -1880,11 +1997,25 @@ class LobbyScreen {
     } else {
       ctx.fillStyle = '#ea580c';
       ctx.fillRect(0, 0, W, bannerH);
-      drawOutlinedText(ctx, '普通商店', W / 2, bannerH - 36, {
-        font: `800 28px ${FONT_STACK}`,
-        lineWidth: 5,
-      });
     }
+    // H5 商店横幅始终显示居中标题徽章
+    ctx.save();
+    const titleW = Math.min(W - 40, 144);
+    const titleY = bannerH - 32;
+    ctx.fillStyle = 'rgba(43, 24, 12, 0.78)';
+    ctx.strokeStyle = 'rgba(252, 211, 77, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - titleW / 2, titleY - 15, titleW, 26, 13);
+    ctx.fill();
+    ctx.stroke();
+    drawOutlinedText(ctx, '珍宝商店', W / 2, titleY - 1, {
+      font: `800 18px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#0b0d14',
+      lineWidth: 3.5,
+    });
+    ctx.restore();
     ctx.fillStyle = '#0b0d14';
     ctx.fillRect(0, bannerH - 3, W, 3);
 

@@ -704,7 +704,24 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>({ w: 420, h: 680 });
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
+  // Default zoom is the midpoint of the allowed range, so the village isn't
+  // overly close on entry. The exact midpoint is computed once the viewport is
+  // measured; this is just a sensible first-paint placeholder.
+  const [zoom, setZoom] = useState(0.82);
   const hasCenteredRef = useRef(false);
+  // Map zoom: current size is the MAX (1); pinch/wheel may only zoom out down to
+  // a floor where the map still covers the viewport (no empty gaps).
+  const zoomRef = useRef(0.82);
+  const pinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startZoom: number;
+    centerX: number;
+    centerY: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const dragRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -734,6 +751,35 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   );
   const mapH = useMemo(() => Math.round(mapW * (4 / 3)), [mapW]);
 
+  // Minimum zoom keeps the scaled map at least as large as the viewport on both
+  // axes, so zooming out never reveals empty background. Current size (1) is max.
+  const minZoomFor = useCallback((vw: number, vh: number, mw: number, mh: number) => {
+    // floor is exactly the scale where the map still fully covers the viewport.
+    // Never go below it, otherwise empty background would show through.
+    const floor = Math.max(vw / mw, vh / mh);
+    return Math.min(1, floor);
+  }, []);
+
+  // Default zoom sits exactly in the middle of [floor, 1].
+  const defaultZoomFor = useCallback((vw: number, vh: number, mw: number, mh: number) => {
+    const floor = minZoomFor(vw, vh, mw, mh);
+    return (floor + 1) / 2;
+  }, [minZoomFor]);
+
+  const clampPanForZoom = useCallback(
+    (x: number, y: number, vw: number, vh: number, mw: number, mh: number, z: number) => {
+      const sw = mw * z;
+      const sh = mh * z;
+      const minX = Math.min(0, vw - sw);
+      const minY = Math.min(0, vh - sh);
+      return {
+        x: Math.max(minX, Math.min(0, x)),
+        y: Math.max(minY, Math.min(0, y)),
+      };
+    },
+    []
+  );
+
   const clampPan = useCallback(
     (x: number, y: number, vw: number, vh: number, mw: number, mh: number) => {
       const minX = Math.min(0, vw - mw);
@@ -761,12 +807,29 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
       );
       const nextMapH = Math.round(nextMapW * (4 / 3));
       setViewportSize({ w: vw, h: vh });
+      const floor = minZoomFor(vw, vh, nextMapW, nextMapH);
       setPan((prev) => {
         if (!hasCenteredRef.current) {
           hasCenteredRef.current = true;
-          return clampPan((vw - nextMapW) / 2, (vh - nextMapH) / 2, vw, vh, nextMapW, nextMapH);
+          // First measurement: center the map at the midpoint default zoom.
+          const initialZoom = defaultZoomFor(vw, vh, nextMapW, nextMapH);
+          zoomRef.current = initialZoom;
+          setZoom(initialZoom);
+          return clampPanForZoom(
+            (vw - nextMapW * initialZoom) / 2,
+            (vh - nextMapH * initialZoom) / 2,
+            vw,
+            vh,
+            nextMapW,
+            nextMapH,
+            initialZoom
+          );
         }
-        return clampPan(prev.x, prev.y, vw, vh, nextMapW, nextMapH);
+        if (zoomRef.current < floor) {
+          zoomRef.current = floor;
+          setZoom(floor);
+        }
+        return clampPanForZoom(prev.x, prev.y, vw, vh, nextMapW, nextMapH, zoomRef.current);
       });
     };
 
@@ -774,23 +837,102 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     const observer = new ResizeObserver(updateDims);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [clampPan]);
+  }, [clampPan, clampPanForZoom, defaultZoomFor, minZoomFor]);
+
+  // Apply a zoom anchored at a viewport-local point, keeping that point's map
+  // location fixed under the cursor/pinch center.
+  const applyZoom = useCallback(
+    (nextZoomRaw: number, anchorX: number, anchorY: number) => {
+      const prevZoom = zoomRef.current;
+      const floor = minZoomFor(viewportSize.w, viewportSize.h, mapW, mapH);
+      const nextZoom = Math.max(floor, Math.min(1, nextZoomRaw));
+      if (Math.abs(nextZoom - prevZoom) < 0.0001) return;
+      // Map point under anchor before zoom (container is translated by pan, then scaled).
+      const mapX = (anchorX - pan.x) / prevZoom;
+      const mapY = (anchorY - pan.y) / prevZoom;
+      const newPan = clampPanForZoom(
+        anchorX - mapX * nextZoom,
+        anchorY - mapY * nextZoom,
+        viewportSize.w,
+        viewportSize.h,
+        mapW,
+        mapH,
+        nextZoom
+      );
+      zoomRef.current = nextZoom;
+      setZoom(nextZoom);
+      setPan(newPan);
+    },
+    [clampPanForZoom, mapW, mapH, minZoomFor, pan.x, pan.y, viewportSize.h, viewportSize.w]
+  );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    dragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      origPanX: pan.x,
-      origPanY: pan.y,
-      movedDist: 0,
-    };
-    suppressClickRef.current = false;
-    setIsDragging(true);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (pointersRef.current.size === 2) {
+      const pts = Array.from(pointersRef.current.values());
+      const rect = e.currentTarget.getBoundingClientRect();
+      pinchRef.current = {
+        active: true,
+        startDist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+        startZoom: zoomRef.current,
+        centerX: (pts[0].x + pts[1].x) / 2 - rect.left,
+        centerY: (pts[0].y + pts[1].y) / 2 - rect.top,
+        panX: pan.x,
+        panY: pan.y,
+      };
+      dragRef.current.active = false;
+      suppressClickRef.current = true;
+      setIsDragging(false);
+      return;
+    }
+    if (pointersRef.current.size === 1) {
+      dragRef.current = {
+        active: true,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        origPanX: pan.x,
+        origPanY: pan.y,
+        movedDist: 0,
+      };
+      suppressClickRef.current = false;
+      setIsDragging(true);
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (pinchRef.current?.active && pointersRef.current.size >= 2) {
+      const pinch = pinchRef.current;
+      const pts = Array.from(pointersRef.current.values());
+      const rect = e.currentTarget.getBoundingClientRect();
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (pinch.startDist > 0) {
+        const nextZoom = pinch.startZoom * (dist / pinch.startDist);
+        // Anchor is fixed to the pinch-start map point, so repeated move frames
+        // never drift (ratio is always relative to the start, not the last frame).
+        const floor = minZoomFor(viewportSize.w, viewportSize.h, mapW, mapH);
+        const bounded = Math.max(floor, Math.min(1, nextZoom));
+        const mapX = (pinch.centerX - pinch.panX) / pinch.startZoom;
+        const mapY = (pinch.centerY - pinch.panY) / pinch.startZoom;
+        const newPan = clampPanForZoom(
+          pinch.centerX - mapX * bounded,
+          pinch.centerY - mapY * bounded,
+          viewportSize.w,
+          viewportSize.h,
+          mapW,
+          mapH,
+          bounded
+        );
+        zoomRef.current = bounded;
+        setZoom(bounded);
+        setPan(newPan);
+      }
+      return;
+    }
     if (!dragRef.current.active || dragRef.current.pointerId !== e.pointerId) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
@@ -801,18 +943,47 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     if (dist > 6) {
       suppressClickRef.current = true;
     }
-    const clamped = clampPan(
+    const clamped = clampPanForZoom(
       dragRef.current.origPanX + dx,
       dragRef.current.origPanY + dy,
       viewportSize.w,
       viewportSize.h,
       mapW,
-      mapH
+      mapH,
+      zoomRef.current
     );
     setPan(clamped);
   };
 
   const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointersRef.current.delete(e.pointerId);
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (pinchRef.current?.active) {
+      if (pointersRef.current.size < 2) {
+        pinchRef.current = null;
+        // Re-anchor a remaining finger for smooth one-finger pan after pinch.
+        const rest = Array.from(pointersRef.current.entries())[0];
+        if (rest) {
+          dragRef.current = {
+            active: true,
+            pointerId: rest[0],
+            startX: rest[1].x,
+            startY: rest[1].y,
+            origPanX: pan.x,
+            origPanY: pan.y,
+            movedDist: 7,
+          };
+          setIsDragging(true);
+        } else {
+          dragRef.current.active = false;
+          setIsDragging(false);
+        }
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 60);
+      }
+      return;
+    }
     if (!dragRef.current.active || dragRef.current.pointerId !== e.pointerId) return;
     dragRef.current.active = false;
     setIsDragging(false);
@@ -821,6 +992,18 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         suppressClickRef.current = false;
       }, 60);
     }
+  };
+
+  // Mouse wheel zoom (desktop). Wheel over the map zooms out only, bounded to
+  // the same floor; current size stays the maximum.
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (pointersRef.current.size > 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const anchorX = e.clientX - rect.left;
+    const anchorY = e.clientY - rect.top;
+    // deltaY > 0 (scroll down) -> zoom out; scroll up -> zoom back toward max
+    const factor = e.deltaY > 0 ? 0.9 : 1.1;
+    applyZoom(zoomRef.current * factor, anchorX, anchorY);
   };
 
   useEffect(() => {
@@ -1364,14 +1547,15 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
+      onWheel={handleWheel}
       className="relative flex-1 h-full w-full overflow-hidden bg-[#1e311c] text-white select-none touch-none cursor-grab active:cursor-grabbing"
     >
-      {/* 1. Full-Bleed Pannable World Map (160% width, >=138% height & 3:4 aspect-safe) */}
+      {/* 1. Full-Bleed Pannable/Zoomable World Map (current size = max zoom) */}
       <div
         style={{
           width: `${mapW}px`,
           height: `${mapH}px`,
-          transform: `translate3d(${pan.x}px, ${pan.y}px, 0)`,
+          transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
         }}
         className={`relative origin-top-left will-change-transform ${
           isDragging ? '' : 'transition-transform duration-150 ease-out'
@@ -1574,7 +1758,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                     <div className={pos.facingLeft && pos.moving ? '-scale-x-100' : ''}>
                       <NpcAvatar
                         npcId={npcId}
-                        size={isWorking ? 50 : 46}
+                        size={isWorking ? 56 : 52}
                         className="drop-shadow-[0_2px_3px_rgba(0,0,0,0.4)]"
                       />
                     </div>
@@ -2013,7 +2197,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
       {showBottomActionAndYield && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          className={`absolute bottom-3 inset-x-0 flex items-end justify-center gap-2 px-3 pointer-events-none ${
+          className={`absolute bottom-24 inset-x-0 flex items-end justify-center gap-2 px-3 pointer-events-none ${
             activeSpotlightTarget === 'battle' ? 'z-45' : 'z-30'
           }`}
         >
@@ -2733,7 +2917,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
           return (
             <div
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/35 flex items-end justify-center px-3 pb-4"
+              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/35 flex items-end justify-center px-3 pb-32"
             >
               <div className="w-full max-w-[392px] flex flex-col gap-2.5 animate-comic-bubble">
                 <div
@@ -2994,7 +3178,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
           return (
             <div
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/35 flex items-end justify-center px-3 pb-4"
+              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/35 flex items-end justify-center px-3 pb-32"
             >
               <div className="w-full max-w-[392px] flex flex-col gap-2.5 animate-comic-bubble">
                 <div
@@ -3101,7 +3285,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
           return (
             <div
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/38 flex flex-col items-center justify-end px-3 pb-4"
+              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/38 flex flex-col items-center justify-end px-3 pb-32"
             >
               <div className="mb-auto mt-16 px-3.5 py-1 rounded-full bg-[#3b1e0a]/90 border-2 border-amber-300/85 text-amber-200 text-[11px] font-extrabold shadow-lg animate-comic-bubble">
                 新伙伴加入家园 · {npcCfg.name}（{npcCfg.title}）

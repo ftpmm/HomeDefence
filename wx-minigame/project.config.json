@@ -3,66 +3,67 @@
   "packOptions": {
     "ignore": [
       {
-        "type": "file",
-        "value": "README.md"
+        "value": "README.md",
+        "type": "file"
       },
       {
-        "type": "folder",
-        "value": "assets/audio"
+        "value": "assets/audio",
+        "type": "folder"
       },
       {
-        "type": "folder",
-        "value": "assets/comics"
+        "value": "assets/comics",
+        "type": "folder"
       },
       {
-        "type": "folder",
-        "value": "assets/heroes"
+        "value": "assets/heroes",
+        "type": "folder"
       },
       {
-        "type": "folder",
-        "value": "assets/icons"
+        "value": "assets/icons",
+        "type": "folder"
       },
       {
-        "type": "folder",
-        "value": "assets/shop"
+        "value": "assets/shop",
+        "type": "folder"
       },
       {
-        "type": "folder",
-        "value": "assets/sprites"
+        "value": "assets/sprites",
+        "type": "folder"
       },
       {
-        "type": "file",
-        "value": "assets/textures/homeland_village_map.jpg"
+        "value": "assets/textures/homeland_village_map.jpg",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/textures/loading_forest_bee.jpg"
+        "value": "assets/textures/loading_forest_bee.jpg",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/textures/map_forest.jpg"
+        "value": "assets/textures/map_forest.jpg",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/textures/map_ocean.jpg"
+        "value": "assets/textures/map_ocean.jpg",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/textures/map_desert.jpg"
+        "value": "assets/textures/map_desert.jpg",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/textures/map_forest_dark.jpg"
+        "value": "assets/textures/map_forest_dark.jpg",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/textures/map_ocean_abyss.jpg"
+        "value": "assets/textures/map_ocean_abyss.jpg",
+        "type": "file"
       },
       {
-        "type": "file",
-        "value": "assets/textures/map_desert_tomb.jpg"
+        "value": "assets/textures/map_desert_tomb.jpg",
+        "type": "file"
       }
-    ]
+    ],
+    "include": []
   },
   "setting": {
     "urlCheck": false,
@@ -82,11 +83,25 @@
       "outputPath": ""
     },
     "useIsolateContext": true,
-    "useCompilerModule": true
+    "useCompilerModule": true,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false
   },
   "compileType": "game",
   "libVersion": "3.6.5",
-  "appid": "touristappid",
+  "appid": "wxd35a1c56b7587c99",
   "projectname": "home-defence-wx",
-  "condition": {}
+  "condition": {},
+  "simulatorPluginLibVersion": {},
+  "isGameTourist": false,
+  "editorSetting": {}
 }

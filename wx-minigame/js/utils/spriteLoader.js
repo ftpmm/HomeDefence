@@ -44,6 +44,7 @@ const ICON_FILES = {
 
 const SHOP_FILES = {
   sunset_banner: 'assets/shop/sunset_banner.png',
+  workshop_banner: 'assets/shop/workshop_banner.jpg',
   chest_normal: 'assets/shop/chest_normal.png',
   chest_epic: 'assets/shop/chest_epic.png',
   pack_gem: 'assets/shop/pack_gem.png',

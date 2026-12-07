@@ -3251,6 +3251,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             : item.type === 'ticket'
                               ? 'text-yellow-200'
                               : 'text-cyan-300';
+                    const isShard =
+                      item.type === 'hero' &&
+                      (item.label.includes('碎片') ||
+                        item.amountText.includes('碎片') ||
+                        /^\+/.test(item.amountText));
 
                     return (
                       <div
@@ -3264,34 +3269,47 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         }`}
                       >
                         <div
-                          className={`relative rounded-full bg-amber-300/18 border border-amber-200/35 flex items-center justify-center ${
+                          className={`relative flex items-center justify-center ${
                             isCompactGrid ? 'w-10 h-10' : 'w-12 h-12'
                           }`}
                         >
-                          <div className="relative drop-shadow-[0_3px_6px_rgba(0,0,0,0.55)]">
-                            {item.type === 'hero' && item.heroId ? (
-                              <HeroAvatar
-                                heroId={item.heroId}
-                                size={isCompactGrid ? 32 : 38}
-                              />
-                            ) : item.type !== 'hero' ? (
-                              <ResourceIcon
-                                type={item.type}
-                                size={isCompactGrid ? 28 : 34}
-                              />
-                            ) : null}
-                          </div>
+                          {isShard ? (
+                            <>
+                              <div className="absolute inset-0 flex items-center justify-center drop-shadow-[0_3px_6px_rgba(0,0,0,0.55)]">
+                                <ShardIcon size={isCompactGrid ? 38 : 46} />
+                              </div>
+                              <div className="relative flex items-center justify-center">
+                                {item.heroId ? (
+                                  <HeroAvatar
+                                    heroId={item.heroId}
+                                    size={isCompactGrid ? 24 : 28}
+                                  />
+                                ) : null}
+                              </div>
+                            </>
+                          ) : (
+                            <div className="relative drop-shadow-[0_3px_6px_rgba(0,0,0,0.55)]">
+                              {item.type === 'hero' && item.heroId ? (
+                                <HeroAvatar
+                                  heroId={item.heroId}
+                                  size={isCompactGrid ? 32 : 38}
+                                />
+                              ) : item.type !== 'hero' ? (
+                                <ResourceIcon
+                                  type={item.type}
+                                  size={isCompactGrid ? 28 : 34}
+                                />
+                              ) : null}
+                            </div>
+                          )}
                         </div>
 
                         <div
-                          className={`mt-1.5 font-num font-extrabold leading-none text-stroke-dark drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] ${
+                          className={`mt-1 font-num font-extrabold leading-none text-stroke-dark drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] ${
                             isCompactGrid ? 'text-xs' : 'text-sm'
                           } ${amountColor}`}
                         >
                           {item.amountText}
-                        </div>
-                        <div className="mt-0.5 text-[10px] font-extrabold text-white text-stroke-sm drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)] leading-tight truncate max-w-full">
-                          {item.label}
                         </div>
                       </div>
                     );
@@ -3306,7 +3324,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
             {/* Persistent NPC Presenter Anchored at Bottom-Left When Gift Comes From Villager */}
             {rewardShowcase.giverNpcId && giverCfg && (
-              <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-end gap-2 animate-comic-bubble">
+              <div className="pointer-events-none absolute bottom-32 left-3 right-3 flex items-end gap-2 animate-comic-bubble">
                 <div className="flex flex-col items-center shrink-0">
                   <div className="w-14 h-14 rounded-2xl border-[3px] border-[#3b1e0a] bg-gradient-to-b from-[#fef3c7] to-[#fde68a] flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
                     <NpcAvatar npcId={rewardShowcase.giverNpcId} size={44} />

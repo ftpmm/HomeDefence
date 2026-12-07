@@ -1222,21 +1222,33 @@ function drawTutorialGuideArrow(ctx, cx, tipY, label, animTime, opts = {}) {
   const maxW = opts.maxW || 420;
   const bounce = Math.sin((animTime || 0) * 6.5) * 4.5;
   const ay = tipY + bounce;
+  // H5 中：顶部功能图标下方用 ArrowUp，其他位置用 ArrowDown
+  const isUp = opts.direction === 'up';
 
   ctx.save();
-  // Downward golden arrow pointer
+  // Golden arrow pointer, pointing toward the highlighted target
   ctx.fillStyle = '#fbbf24';
   ctx.strokeStyle = '#0b0d14';
   ctx.lineWidth = 2.4;
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(cx, ay);
-  ctx.lineTo(cx - 10, ay - 11);
-  ctx.lineTo(cx - 4, ay - 11);
-  ctx.lineTo(cx - 4, ay - 20);
-  ctx.lineTo(cx + 4, ay - 20);
-  ctx.lineTo(cx + 4, ay - 11);
-  ctx.lineTo(cx + 10, ay - 11);
+  if (isUp) {
+    ctx.moveTo(cx, ay);
+    ctx.lineTo(cx - 10, ay + 11);
+    ctx.lineTo(cx - 4, ay + 11);
+    ctx.lineTo(cx - 4, ay + 20);
+    ctx.lineTo(cx + 4, ay + 20);
+    ctx.lineTo(cx + 4, ay + 11);
+    ctx.lineTo(cx + 10, ay + 11);
+  } else {
+    ctx.moveTo(cx, ay);
+    ctx.lineTo(cx - 10, ay - 11);
+    ctx.lineTo(cx - 4, ay - 11);
+    ctx.lineTo(cx - 4, ay - 20);
+    ctx.lineTo(cx + 4, ay - 20);
+    ctx.lineTo(cx + 4, ay - 11);
+    ctx.lineTo(cx + 10, ay - 11);
+  }
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
@@ -1246,7 +1258,9 @@ function drawTutorialGuideArrow(ctx, cx, tipY, label, animTime, opts = {}) {
     const pillW = Math.min(maxW - 16, Math.max(76, ctx.measureText(label).width + 20));
     const pillH = 24;
     const pillX = Math.max(8, Math.min(maxW - pillW - 8, Math.round(cx - pillW / 2)));
-    const pillY = Math.max(4, ay - 20 - pillH - 4);
+    const pillY = isUp
+      ? Math.max(4, ay + 24)
+      : Math.max(4, ay - 20 - pillH - 4);
 
     ctx.fillStyle = opts.bgColor || '#fde047';
     ctx.strokeStyle = '#0b0d14';

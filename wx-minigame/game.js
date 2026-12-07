@@ -847,7 +847,86 @@ const touchState = {
   panStartX: 0,
   panStartY: 0,
   draggingBattle: false,
+  // Two-finger pinch zoom (homeland map only). Pan state carries zoomFloor/baseMapW/baseMapH.
+  pinch: {
+    active: false,
+    startDist: 0,
+    startZoom: 1,
+    centerX: 0,
+    centerY: 0,
+    panX: 0,
+    panY: 0,
+    target: null,
+  },
 };
+
+function touchDistanceAndCenter(a, b) {
+  const pa = toLogical(a.clientX, a.clientY);
+  const pb = toLogical(b.clientX, b.clientY);
+  return {
+    dist: Math.hypot(pa.x - pb.x, pa.y - pb.y),
+    cx: (pa.x + pb.x) / 2,
+    cy: (pa.y + pb.y) / 2,
+  };
+}
+
+function beginPinch(touches) {
+  if (!touches || touches.length < 2) return false;
+  const panTarget = touchState.panTarget;
+  if (!panTarget || !panTarget.state || !Number.isFinite(panTarget.state.zoomFloor)) return false;
+  const info = touchDistanceAndCenter(touches[0], touches[1]);
+  const st = panTarget.state;
+  const pinch = touchState.pinch;
+  pinch.active = true;
+  pinch.target = panTarget;
+  pinch.startDist = info.dist;
+  pinch.startZoom = Number.isFinite(st.zoom) ? st.zoom : 1;
+  pinch.centerX = info.cx;
+  pinch.centerY = info.cy;
+  pinch.panX = Number.isFinite(st.x) ? st.x : 0;
+  pinch.panY = Number.isFinite(st.y) ? st.y : 0;
+  // Cancel any single-finger drag so the pinch gesture owns the pan.
+  touchState.sliderTarget = null;
+  touchState.scrollTarget = null;
+  touchState.draggingBattle = false;
+  touchState.moved = true;
+  return true;
+}
+
+function movePinch(touches) {
+  const pinch = touchState.pinch;
+  if (!pinch.active || !pinch.target || !touches || touches.length < 2) return false;
+  const info = touchDistanceAndCenter(touches[0], touches[1]);
+  if (pinch.startDist <= 0) return true;
+  const st = pinch.target.state;
+  const floor = st.zoomFloor || 1;
+  const nextZoom = Math.max(floor, Math.min(1, pinch.startZoom * (info.dist / pinch.startDist)));
+  // Keep the pinch-start map point anchored under the gesture center.
+  const mapX = (pinch.centerX - pinch.panX) / pinch.startZoom;
+  const mapY = (pinch.centerY - pinch.panY) / pinch.startZoom;
+  st.zoom = nextZoom;
+  const sw = (st.baseMapW || 0) * nextZoom;
+  const sh = (st.baseMapH || 0) * nextZoom;
+  const minX = viewport.logicalW - sw;
+  const minY = viewport.logicalH - sh;
+  st.x = Math.max(Math.min(0, minX), Math.min(0, pinch.centerX - mapX * nextZoom));
+  st.y = Math.max(Math.min(0, minY), Math.min(0, pinch.centerY - mapY * nextZoom));
+  return true;
+}
+
+function endPinch() {
+  const pinch = touchState.pinch;
+  if (!pinch.active) return;
+  pinch.active = false;
+  pinch.target = null;
+  // Pinch consumes the gesture; suppress the trailing tap.
+  touchState.moved = true;
+  touchState.active = false;
+  touchState.touchId = null;
+  touchState.sliderTarget = null;
+  touchState.scrollTarget = null;
+  touchState.panTarget = null;
+}
 
 function toLogical(clientX, clientY) {
   return {
@@ -932,9 +1011,11 @@ function onPointerMove(clientX, clientY) {
   if (touchState.scrollTarget && Math.abs(pt.y - touchState.startY) > 6) {
     const sc = touchState.scrollTarget;
     const dy = pt.y - touchState.startY;
+    // 上阵/商店弹出式面板内容做了缩放，滚动位移需换算回内容坐标系
+    const scale = sc.state._popupScrollScale || 1;
     sc.state.offset = Math.max(
       0,
-      Math.min(sc.state.maxScroll || 0, touchState.scrollStartOffset - dy)
+      Math.min(sc.state.maxScroll || 0, touchState.scrollStartOffset - dy / scale)
     );
     return;
   }
@@ -1026,9 +1107,15 @@ function refreshStaminaOnResume() {
 
 if (typeof wx !== 'undefined' && wx.onTouchStart) {
   wx.onTouchStart((e) => {
+    const touches = e && e.touches;
+    if (touches && touches.length >= 2) {
+      // Second finger down over the homeland pan -> begin pinch zoom.
+      beginPinch(touches);
+      return;
+    }
     const t =
       (e && e.changedTouches && e.changedTouches[0]) ||
-      (e && e.touches && e.touches[0]);
+      (touches && touches[0]);
     const coords = extractTouchCoords(t);
     if (coords) {
       touchState.touchId = t && typeof t.identifier === 'number' ? t.identifier : null;
@@ -1036,6 +1123,10 @@ if (typeof wx !== 'undefined' && wx.onTouchStart) {
     }
   });
   wx.onTouchMove((e) => {
+    if (touchState.pinch.active) {
+      movePinch(e && e.touches);
+      return;
+    }
     const t =
       findTouchById(e && e.touches, touchState.touchId) ||
       findTouchById(e && e.changedTouches, touchState.touchId) ||
@@ -1044,6 +1135,11 @@ if (typeof wx !== 'undefined' && wx.onTouchStart) {
     if (coords) onPointerMove(coords.x, coords.y);
   });
   wx.onTouchEnd((e) => {
+    if (touchState.pinch.active) {
+      // End pinch only once fewer than two fingers remain.
+      if (!e || !e.touches || e.touches.length < 2) endPinch();
+      return;
+    }
     const t =
       findTouchById(e && e.changedTouches, touchState.touchId) ||
       findTouchById(e && e.touches, touchState.touchId) ||
@@ -1059,6 +1155,7 @@ if (typeof wx !== 'undefined' && wx.onTouchStart) {
     if (coords) onPointerUp(coords.x, coords.y);
   });
   wx.onTouchCancel(() => {
+    endPinch();
     touchState.active = false;
     touchState.touchId = null;
     touchState.sliderTarget = null;

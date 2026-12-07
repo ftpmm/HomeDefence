@@ -16,6 +16,74 @@ const {
 } = require('./battleWeapons');
 const { getBattleTransform, renderBattleHud, renderBattleWorld } = require('./battleRenderer');
 
+function getBossVillagerSolidObstacle(bv) {
+  if (!bv || bv.phase === 'running' || bv.phase === 'rescued') return null;
+  // 用木笼最终落点作为固定碰撞盒，避免 casting 阶段插值导致宝箱被反复吸附而抖动
+  return { x: bv.targetX, y: bv.targetY, halfW: 38, halfH: 38 };
+}
+
+function separateCrates(crates) {
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (let i = 0; i < crates.length; i++) {
+      for (let j = i + 1; j < crates.length; j++) {
+        const a = crates[i];
+        const b = crates[j];
+        if (Math.abs(a.x - b.x) >= (a.w + b.w) * 0.5 - 4) continue;
+
+        const minGap = (a.h + b.h) * 0.5 + 2;
+        const dy = b.y - a.y;
+        if (Math.abs(dy) >= minGap) continue;
+
+        // 只把后方（更靠上）的宝箱往上推，前方宝箱保持被牢笼/前车挡住的位置
+        if (dy >= 0) {
+          a.y = b.y - minGap;
+        } else {
+          b.y = a.y - minGap;
+        }
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+}
+
+function pushEnemyOutOfSolidObstacle(e, box, laneMin, laneMax, slowFactor, dt) {
+  const top = box.y - box.halfH;
+  const bot = box.y + box.halfH;
+
+  // 与宝箱一致的提前侧移，让小怪能自然绕过木笼而不是直接穿过
+  if (
+    e.y < bot &&
+    top - e.y < e.radius + 52 &&
+    Math.abs(e.x - box.x) < box.halfW + e.radius + 8
+  ) {
+    const leftRoom = box.x - box.halfW - e.radius - 2 >= laneMin;
+    const rightRoom = box.x + box.halfW + e.radius + 2 <= laneMax;
+    let dir = e.x < box.x ? -1 : 1;
+    if (dir === -1 && !leftRoom && rightRoom) dir = 1;
+    if (dir === 1 && !rightRoom && leftRoom) dir = -1;
+    e.x += dir * 95 * slowFactor * dt;
+  }
+
+  // 硬碰撞兜底：即使来不及侧移，也不能穿进木笼
+  const closestX = Math.max(box.x - box.halfW, Math.min(box.x + box.halfW, e.x));
+  const closestY = Math.max(top, Math.min(bot, e.y));
+  const dx = e.x - closestX;
+  const dy = e.y - closestY;
+  const distSq = dx * dx + dy * dy;
+  if (distSq < e.radius * e.radius) {
+    const dist = Math.sqrt(distSq);
+    if (dist < 0.001) {
+      e.y = top - e.radius;
+    } else {
+      const overlap = e.radius - dist;
+      e.x += (dx / dist) * overlap;
+      e.y += (dy / dist) * overlap;
+    }
+  }
+}
+
 class BattleArena {
   constructor(save, mode, onFinish, onNextStage, onExitToLobby) {
     this.save = save;
@@ -40,7 +108,6 @@ class BattleArena {
     this.paused = false;
     this.showStats = false;
     this.barricadeHp = this.maxBarricadeHp;
-    this.bossHud = null;
     this.progressPct = 0;
     this.coinsEarned = 0;
     this.activeSquad = [save.equippedSlots[0] || 'bullet'];
@@ -106,7 +173,7 @@ class BattleArena {
       this.mode === 'normal' &&
       this.stage.globalStage === 3 &&
       curSave.tutorialStep === 'STAGE_3_LOSS';
-    const duration = this.mode === 'dungeon' ? 48 : isStage3LossTutorial ? 13 : this.stage.durationSec;
+    const duration = this.mode === 'dungeon' ? 62 : isStage3LossTutorial ? 13 : this.stage.durationSec;
 
     const initialModifiers = {
       damageMult: 1,
@@ -166,6 +233,10 @@ class BattleArena {
       rescuedNpcs: [],
       npcShardDrops: {},
       bossVillager: null,
+      scriptedLossPhase: 0,
+      scriptedLossTimer: 0,
+      scriptedLossSlamIndex: 0,
+      scriptedLossImmuneHintAt: 0,
       paused: false,
       ended: false,
       endingAnim: null,
@@ -259,7 +330,6 @@ class BattleArena {
     this.simNowMs = 0;
     this.hudTick = 0;
     this.barricadeHp = this.maxBarricadeHp;
-    this.bossHud = null;
     this.progressPct = 0;
     this.coinsEarned = 0;
     this.activeSquad = [startHero];
@@ -1055,6 +1125,16 @@ class BattleArena {
       const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
       if (isBoss && e.y < 36) return { killed: false, bossDefeated: false };
 
+      if (isBoss && s.scriptedLossPhase >= 1) {
+        e.hitFlash = 0.65;
+        this._spawnParticles(s, e.x + (Math.random() - 0.5) * 28, e.y + 12, '#fde047', 3);
+        if (now - s.scriptedLossImmuneHintAt > 650) {
+          s.scriptedLossImmuneHintAt = now;
+          this._addFloatingText(s, e.x, e.y - 36, '狂暴铁甲 · 免疫！', '#fde047', 1.05);
+        }
+        return { killed: false, bossDefeated: false };
+      }
+
       e.hp -= damage;
       e.hitFlash = 1;
       s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + damage;
@@ -1237,20 +1317,100 @@ class BattleArena {
       }
     } else if (s.bossSpawned) {
       const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
+      // 第 3 关脚本化失败：狂暴铁甲免疫 -> 冲锋 -> 三次重击击碎防线
       if (
         activeBoss &&
+        this.mode === 'normal' &&
         this.save.tutorialStep === 'STAGE_3_LOSS' &&
         this.stage.globalStage === 3 &&
-        activeBoss.age >= 2.2 &&
-        !(s.bossVillager && s.bossVillager.scriptedLossTriggered)
+        activeBoss.y >= 36
       ) {
-        if (s.bossVillager) s.bossVillager.scriptedLossTriggered = true;
-        this._addFloatingText(s, activeBoss.x, activeBoss.y - 36, '狂暴铁甲碾压！', '#ef4444', 1.35);
-        s.barricadeHp = 0;
-        this._startPlayerDeathAnimation(s);
-        return;
+        if (s.scriptedLossPhase === 0) {
+          s.scriptedLossPhase = 1;
+          s.scriptedLossTimer = 0;
+          s.scriptedLossSlamIndex = 0;
+          if (s.bossVillager) s.bossVillager.scriptedLossTriggered = true;
+          soundFX.playBossWarning();
+          this.bannerNotice = '⚠ 领主开启狂暴铁甲！武器火力无法击穿！';
+          this.bannerTimer = 2.4;
+          this._addFloatingText(s, activeBoss.x, activeBoss.y - 44, '狂暴铁甲启动！', '#fde047', 1.3);
+          this._spawnParticles(s, activeBoss.x, activeBoss.y, '#fbbf24', 20);
+        } else {
+          s.scriptedLossTimer += dt;
+          const st = s.scriptedLossTimer;
+
+          if (s.scriptedLossPhase === 1) {
+            // 0 -> 1.75s：悬停展示铁甲，子弹被弹开
+            activeBoss.x += (WORLD_W / 2 - activeBoss.x) * Math.min(1, dt * 4);
+            activeBoss.y += (156 - activeBoss.y) * Math.min(1, dt * 4);
+            if (st >= 1.75) {
+              s.scriptedLossPhase = 2;
+              activeBoss.bossState = 'sieging';
+              soundFX.playBossWarning();
+              s.screenShake = 6;
+              this.bannerNotice = '⚠ 领主进入狂暴碾压冲锋！';
+              this.bannerTimer = 2.4;
+              this._addFloatingText(s, activeBoss.x, activeBoss.y - 44, '狂暴碾压姿态！', '#fb7185', 1.35);
+              this._spawnParticles(s, activeBoss.x, activeBoss.y, '#ef4444', 22);
+            }
+          } else if (s.scriptedLossPhase === 2) {
+            // 1.75 -> 2.65s：赤红冲锋压向防线
+            const chargeAnchorY = BARRICADE_Y - activeBoss.radius - 14;
+            activeBoss.x += (s.vehicleX - activeBoss.x) * Math.min(1, dt * 4.5);
+            activeBoss.y += (chargeAnchorY - activeBoss.y) * Math.min(1, dt * 5.2);
+            if (Math.random() < 0.7) {
+              s.particles.push({
+                x: activeBoss.x + (Math.random() - 0.5) * 44,
+                y: activeBoss.y - 12,
+                vx: (Math.random() - 0.5) * 40,
+                vy: -75 - Math.random() * 60,
+                life: 0.4,
+                maxLife: 0.4,
+                color: Math.random() < 0.5 ? '#ef4444' : '#fde047',
+                size: 4.5,
+              });
+            }
+            if (st >= 2.65) {
+              s.scriptedLossPhase = 3;
+            }
+          } else if (s.scriptedLossPhase === 3) {
+            // 2.65 -> 4.4s：三次重击，防线 62% -> 24% -> 0
+            const chargeAnchorY = BARRICADE_Y - activeBoss.radius - 14;
+            const localT = st - 2.65;
+            const slamOffset = Math.sin((localT / 0.55) * Math.PI * 2) * (localT < 1.6 ? 12 : 0);
+            activeBoss.y = chargeAnchorY + Math.max(-18, slamOffset);
+            activeBoss.x += (s.vehicleX - activeBoss.x) * Math.min(1, dt * 3);
+
+            if (s.scriptedLossSlamIndex === 0 && st >= 2.8) {
+              s.scriptedLossSlamIndex = 1;
+              s.barricadeHp = Math.round(s.maxBarricadeHp * 0.62);
+              s.screenShake = 11;
+              soundFX.playDamage();
+              this._spawnParticles(s, activeBoss.x, BARRICADE_Y, '#ef4444', 20);
+              this._addFloatingText(s, activeBoss.x, BARRICADE_Y - 34, '重甲猛击！-380', '#fca5a5', 1.3);
+            } else if (s.scriptedLossSlamIndex === 1 && st >= 3.55) {
+              s.scriptedLossSlamIndex = 2;
+              s.barricadeHp = Math.round(s.maxBarricadeHp * 0.24);
+              s.screenShake = 13;
+              soundFX.playDamage();
+              this._spawnParticles(s, activeBoss.x, BARRICADE_Y, '#f97316', 24);
+              this._addFloatingText(s, activeBoss.x, BARRICADE_Y - 34, '火力不足以抵挡！-380', '#fda4af', 1.3);
+            } else if (s.scriptedLossSlamIndex === 2 && st >= 4.25) {
+              s.scriptedLossSlamIndex = 3;
+              this.bannerNotice = null;
+              this._addFloatingText(s, activeBoss.x, activeBoss.y - 40, '狂暴铁甲碾压！', '#ef4444', 1.4);
+              s.barricadeHp = 0;
+              this._startPlayerDeathAnimation(s);
+              return;
+            }
+          }
+        }
       }
-      const bossCanSummon = Boolean(activeBoss && (activeBoss.bossState || 'patrol') !== 'sieging');
+      const bossCanSummon = Boolean(
+        activeBoss &&
+          s.scriptedLossPhase === 0 &&
+          (activeBoss.bossState || 'patrol') !== 'sieging'
+      );
       if (bossCanSummon) {
         s.bossSummonTimer -= dt;
       }
@@ -1619,6 +1779,12 @@ class BattleArena {
       const slowFactor = e.slowUntil && e.slowUntil > now ? e.slowMult || 0.62 : 1;
 
       if (isBossUnit) {
+        // 第 3 关脚本演出期间由脚本接管 Boss 位置，避免常规 AI 覆盖冲锋与重击
+        if (s.scriptedLossPhase >= 1) {
+          e.vx = 0;
+          if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
+          continue;
+        }
         const prevX = e.x;
         const bossState = e.bossState || 'patrol';
         const trailColor =
@@ -1891,6 +2057,18 @@ class BattleArena {
               }
             }
           }
+
+          const villagerObstacle = getBossVillagerSolidObstacle(s.bossVillager);
+          if (villagerObstacle) {
+            pushEnemyOutOfSolidObstacle(
+              e,
+              villagerObstacle,
+              laneMin,
+              laneMax,
+              slowFactor,
+              dt
+            );
+          }
         }
 
         e.x = Math.max(laneMin, Math.min(laneMax, e.x));
@@ -1973,12 +2151,37 @@ class BattleArena {
       }
     }
 
-    // Move crates
-    for (let i = s.crates.length - 1; i >= 0; i--) {
-      const c = s.crates[i];
-      c.y += c.speed * dt;
+    // Move crates - front crates move first; cage and other crates are solid blockers
+    const villagerCrateBlocker = getBossVillagerSolidObstacle(s.bossVillager);
+    const orderedCrates = s.crates.slice().sort((a, b) => b.y - a.y);
+    for (const c of orderedCrates) {
       if (c.hitFlash > 0) c.hitFlash = Math.max(0, c.hitFlash - dt * 8);
-      if (c.y - c.h / 2 > BARRICADE_Y + 20) {
+
+      const nextY = c.y + c.speed * dt;
+      let stopY = Infinity;
+
+      if (
+        villagerCrateBlocker &&
+        c.y < villagerCrateBlocker.y &&
+        Math.abs(c.x - villagerCrateBlocker.x) < c.w * 0.5 + villagerCrateBlocker.halfW
+      ) {
+        const blockerTop = villagerCrateBlocker.y - villagerCrateBlocker.halfH;
+        stopY = Math.min(stopY, blockerTop - c.h / 2 - 2);
+      }
+
+      for (const other of orderedCrates) {
+        if (other === c || other.y <= c.y) continue;
+        if (Math.abs(c.x - other.x) >= (c.w + other.w) * 0.5 - 4) continue;
+        stopY = Math.min(stopY, other.y - (c.h + other.h) * 0.5 - 2);
+      }
+
+      // 容差 1px：到站后保持在精确停止点，不再出现“前进一步又被拉回”的抖动
+      c.y = Number.isFinite(stopY) && nextY >= stopY - 1 ? stopY : nextY;
+    }
+
+    separateCrates(s.crates);
+    for (let i = s.crates.length - 1; i >= 0; i--) {
+      if (s.crates[i].y - s.crates[i].h / 2 > BARRICADE_Y + 20) {
         s.crates.splice(i, 1);
       }
     }
@@ -2026,10 +2229,6 @@ class BattleArena {
         : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
       this.progressPct = pct;
       this.barricadeHp = Math.max(0, Math.round(s.barricadeHp));
-      const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
-      this.bossHud = activeBoss
-        ? { hp: Math.max(0, Math.ceil(activeBoss.hp)), maxHp: activeBoss.maxHp, name: this.stage.bossName }
-        : null;
       this.coinsEarned = s.coins;
       this.overdriveSec = Math.max(0, Math.ceil((s.overdriveUntil - this.simNowMs) / 1000));
 

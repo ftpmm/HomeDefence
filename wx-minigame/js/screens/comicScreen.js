@@ -120,7 +120,7 @@ class ComicScreen {
     if (this.onComplete) this.onComplete();
   }
 
-  _drawBubble(ctx, W, H, bubble, isLatestBubble) {
+  _drawBubble(ctx, W, H, bubble, isLatestBubble, safeTop = 0) {
     const maxBoxW = Math.max(110, Math.min(Math.round((W * (bubble.maxWidthPct || 48)) / 100), W - 16));
     ctx.font = `800 11px ${FONT_STACK}`;
     const lines = wrapLines(ctx, bubble.text || '', maxBoxW - 20);
@@ -150,7 +150,12 @@ class ComicScreen {
     }
 
     bx = Math.max(8, Math.min(W - boxW - 8, bx));
-    by = Math.max(14, Math.min(H - boxH - 18, by));
+    // 贴顶气泡需避开异形屏顶部（刘海/胶囊）。speaker 标签上溢约 11px，
+    // 故用 safeTop + 18 作为下限，保证标签与正文都不被胶囊遮挡；中部/底部气泡不受影响。
+    // （与 H5 端 ComicStoryModal 的 safe-area-inset-top 避让逻辑一致）
+    const isTopBubble = typeof bubble.topPct === 'number' && bubble.topPct <= 3;
+    const topFloor = isTopBubble ? Math.max(14, safeTop + 18) : 14;
+    by = Math.max(topFloor, Math.min(H - boxH - 18, by));
 
     const popScale = isLatestBubble
       ? Math.min(1.04, 0.78 + Math.min(1, this.bubblePopTimer) * 0.24)
@@ -352,7 +357,8 @@ class ComicScreen {
           W,
           H,
           panel.bubble,
-          idx === this.revealedBubbles - 1
+          idx === this.revealedBubbles - 1,
+          safeTop
         );
       }
     }
