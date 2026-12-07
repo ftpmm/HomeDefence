@@ -590,7 +590,7 @@ function enterScreen(nextState) {
     activeScreen = new LoadingScreen({
       label:
         loadingTarget === 'BATTLE'
-          ? `正在部署第 ${save.selectedStage} 关战车与怪潮`
+          ? `正在部署第 ${save.selectedStage} 关英雄与怪潮`
           : '正在进入游戏主界面',
       durationMs: loadingTarget === 'BATTLE' ? 950 : 1100,
       preloadUrls: [

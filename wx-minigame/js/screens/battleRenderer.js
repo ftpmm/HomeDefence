@@ -32,6 +32,8 @@ const {
   WORLD_W,
 } = require('./battleWeapons');
 
+const HERO_DRAW_SIZE = 69;
+
 function getBiomeMobSpriteKey(bossType, species) {
   if (bossType === 'bee') {
     if (species === 'agile') return 'monster_forest_wasp';
@@ -102,10 +104,25 @@ function drawBattleBackground(ctx, img, W, H, stretchX) {
     drawH = W / imgRatio;
   }
   drawW *= Math.max(1, stretchX || 1);
+  // Small overscan keeps the edges covered while the whole scene shakes.
+  drawW *= 1.03;
+  drawH *= 1.03;
   ctx.drawImage(img, (W - drawW) / 2, (H - drawH) / 2, drawW, drawH);
 }
 
 function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
+  // Uniform (aspect-preserving) cover so monsters/chests/hero never stretch
+  const { scale, offsetX, offsetY } = getBattleTransform(W, H);
+
+  // Shake the entire scene (background + objects) with one shared offset.
+  ctx.save();
+  if (s.screenShake > 0) {
+    ctx.translate(
+      (Math.random() - 0.5) * s.screenShake * scale,
+      (Math.random() - 0.5) * s.screenShake * scale
+    );
+  }
+
   // H5 parity: cover + horizontal scale-x (1.68 / 1.36 / 1.24)
   const bgImg = getImage(mapCfg.battleBg);
   if (bgImg) {
@@ -117,18 +134,9 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.fillRect(0, 0, W, H);
   }
 
-  // Uniform (aspect-preserving) cover so monsters/chests/vehicle never stretch
-  const { scale, offsetX, offsetY } = getBattleTransform(W, H);
   ctx.save();
   ctx.translate(offsetX, offsetY);
   ctx.scale(scale, scale);
-
-  if (s.screenShake > 0) {
-    ctx.translate(
-      (Math.random() - 0.5) * s.screenShake,
-      (Math.random() - 0.5) * s.screenShake
-    );
-  }
 
   const bossSpriteKey =
     mapCfg.bossType === 'bee'
@@ -931,6 +939,72 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.restore();
   }
 
+  // Q-Style Biome Defense Barricade
+  // Draw it before projectiles so bullets stay visible while passing the line.
+  {
+    ctx.save();
+    const barLeft = ROAD_LEFT - 14;
+    const barW = ROAD_RIGHT - ROAD_LEFT + 28;
+    const barY = BARRICADE_Y - 12;
+    const hpRatio = Math.max(0, s.barricadeHp / Math.max(1, s.maxBarricadeHp));
+    const isDamaged = hpRatio < 0.45;
+    const mainFill =
+      mapCfg.bossType === 'puffer'
+        ? '#0e7490'
+        : mapCfg.bossType === 'pharaoh'
+          ? '#d97706'
+          : '#b45309';
+    const topHighlight =
+      mapCfg.bossType === 'puffer'
+        ? '#22d3ee'
+        : mapCfg.bossType === 'pharaoh'
+          ? '#fcd34d'
+          : '#f59e0b';
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+    ctx.beginPath();
+    ctx.roundRect(barLeft + 2, barY + 11, barW - 4, 16, 8);
+    ctx.fill();
+
+    ctx.fillStyle = mainFill;
+    ctx.strokeStyle = '#3d2314';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.roundRect(barLeft, barY + 3, barW, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = topHighlight;
+    ctx.globalAlpha = isDamaged ? 0.32 : 0.48;
+    ctx.beginPath();
+    ctx.roundRect(barLeft + 10, barY + 6, barW - 20, 5, 2.5);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    const postCount = 5;
+    for (let pi = 0; pi < postCount; pi++) {
+      const px = barLeft + 10 + ((barW - 20) * pi) / (postCount - 1);
+      ctx.fillStyle =
+        mapCfg.bossType === 'puffer'
+          ? '#155e75'
+          : mapCfg.bossType === 'pharaoh'
+            ? '#b45309'
+            : '#92400e';
+      ctx.strokeStyle = '#3d2314';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.roundRect(px - 8, barY - 6, 16, 28, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = topHighlight;
+      ctx.beginPath();
+      ctx.arc(px, barY - 1, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // Bullets
   for (let i = 0; i < s.bullets.length; i++) {
     const b = s.bullets[i];
@@ -1389,7 +1463,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.translate(bv.x, bv.y + hop);
       ctx.rotate(leanAngle);
       ctx.scale(bv.facingDir || 1, 1);
-      drawNpcIcon(ctx, bv.npcId, 0, 0, 44);
+      drawNpcIcon(ctx, bv.npcId, 0, 0, HERO_DRAW_SIZE);
       ctx.restore();
 
       [-1, 1].forEach((dropSide) => {
@@ -1437,7 +1511,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       const shadowAlpha = bv.phase === 'trapped' ? 0.38 : 0.14 + fallP * 0.24;
       ctx.fillStyle = `rgba(15, 23, 42, ${shadowAlpha})`;
       ctx.beginPath();
-      ctx.ellipse(vx, vy + 24, 34 * shadowScale, 11 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(vx, vy + 24, 37 * shadowScale, 12 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       (bv.groundRings || []).forEach((gr) => {
@@ -1451,11 +1525,17 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.restore();
       });
 
-      const bob =
-        bv.phase === 'trapped'
-          ? Math.sin(simNowMs * 0.0075) * 1.6
-          : Math.sin(simNowMs * 0.025) * 2.5;
-      drawNpcIcon(ctx, bv.npcId, vx, vy + 4 + bob, 40);
+      // Caged villager uses the hero idle breathing: lower body stays planted,
+      // no vertical floating bob.
+      const villagerBreathe = 0.5 - 0.5 * Math.cos((simNowMs / 2600) * Math.PI * 2);
+      const villagerIdleSx = 1 + villagerBreathe * 0.025;
+      const villagerIdleSy = 1 - villagerBreathe * 0.025;
+      ctx.save();
+      ctx.translate(vx, vy + 4 + HERO_DRAW_SIZE / 2);
+      ctx.scale(villagerIdleSx, villagerIdleSy);
+      ctx.translate(0, -HERO_DRAW_SIZE / 2);
+      drawNpcIcon(ctx, bv.npcId, 0, 0, HERO_DRAW_SIZE);
+      ctx.restore();
 
       const dropY = bv.phase === 'casting' ? -460 * Math.pow(1 - fallP, 2.15) : 0;
       let bounceY = 0;
@@ -1481,7 +1561,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         }
       }
 
-      const cageSize = 84;
+      const cageSize = 92;
       ctx.save();
       ctx.translate(vx, vy + dropY + bounceY);
       ctx.rotate(tilt);
@@ -1493,7 +1573,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.strokeStyle = '#92400e';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.roundRect(-29, -31, 58, 62, 19);
+        ctx.roundRect(-32, -34, 64, 68, 21);
         ctx.stroke();
       }
       ctx.restore();
@@ -1534,7 +1614,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.beginPath();
       ctx.ellipse(bv.x, bv.y + 22, 18, 6, 0, 0, Math.PI * 2);
       ctx.fill();
-      drawNpcIcon(ctx, bv.npcId, bv.x, bv.y + jumpY, 46);
+      drawNpcIcon(ctx, bv.npcId, bv.x, bv.y + jumpY, HERO_DRAW_SIZE);
 
       const bx = bv.x - 6;
       const by = bv.y + jumpY - 40;
@@ -1569,71 +1649,6 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   }
   // End drawBossVillagerSequence
 
-  // Q-Style Biome Defense Barricade
-  {
-    ctx.save();
-    const barLeft = ROAD_LEFT - 14;
-    const barW = ROAD_RIGHT - ROAD_LEFT + 28;
-    const barY = BARRICADE_Y - 12;
-    const hpRatio = Math.max(0, s.barricadeHp / Math.max(1, s.maxBarricadeHp));
-    const isDamaged = hpRatio < 0.45;
-    const mainFill =
-      mapCfg.bossType === 'puffer'
-        ? '#0e7490'
-        : mapCfg.bossType === 'pharaoh'
-          ? '#d97706'
-          : '#b45309';
-    const topHighlight =
-      mapCfg.bossType === 'puffer'
-        ? '#22d3ee'
-        : mapCfg.bossType === 'pharaoh'
-          ? '#fcd34d'
-          : '#f59e0b';
-
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
-    ctx.beginPath();
-    ctx.roundRect(barLeft + 2, barY + 11, barW - 4, 16, 8);
-    ctx.fill();
-
-    ctx.fillStyle = mainFill;
-    ctx.strokeStyle = '#3d2314';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.roundRect(barLeft, barY + 3, barW, 18, 9);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = topHighlight;
-    ctx.globalAlpha = isDamaged ? 0.32 : 0.48;
-    ctx.beginPath();
-    ctx.roundRect(barLeft + 10, barY + 6, barW - 20, 5, 2.5);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    const postCount = 5;
-    for (let pi = 0; pi < postCount; pi++) {
-      const px = barLeft + 10 + ((barW - 20) * pi) / (postCount - 1);
-      ctx.fillStyle =
-        mapCfg.bossType === 'puffer'
-          ? '#155e75'
-          : mapCfg.bossType === 'pharaoh'
-            ? '#b45309'
-            : '#92400e';
-      ctx.strokeStyle = '#3d2314';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.roundRect(px - 8, barY - 6, 16, 28, 7);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = topHighlight;
-      ctx.beginPath();
-      ctx.arc(px, barY - 1, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
   // Breached Barricade Hazard Glow during Player Death
   if (s.endingAnim && s.endingAnim.type === 'player_death') {
     const t = s.endingAnim.elapsed;
@@ -1648,7 +1663,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.restore();
   }
 
-  // Player Armored Chariot
+  // Player Battle Hero
   ctx.save();
   const playerAnim = s.endingAnim && s.endingAnim.type === 'player_death' ? s.endingAnim : null;
   const bossWinBounce =
@@ -1667,148 +1682,60 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ? 6 * Math.min(1, (playerAnim.elapsed - 1.15) / 0.45)
       : 0;
 
-  ctx.translate(s.vehicleX + vShakeX, VEHICLE_Y + bossWinBounce + vDrop);
+  // Movement sway: no foot animation, just a gentle lean + squash/lift.
+  // Idle uses the same breathing track as the homeland NPC idle animation.
+  const moveDelta = s.targetX - s.vehicleX;
+  const isHeroMoving = !playerAnim && Math.abs(moveDelta) > 1.2;
+  const moveDir = moveDelta < 0 ? -1 : 1;
+  const walkPhase = Math.sin(simNowMs * 0.022);
+  const breathe = 0.5 - 0.5 * Math.cos((simNowMs / 2600) * Math.PI * 2);
+  const poseRot = isHeroMoving ? moveDir * (0.055 + walkPhase * 0.035) : 0;
+  const poseSx = isHeroMoving ? 1.01 - Math.abs(walkPhase) * 0.03 : 1 + breathe * 0.025;
+  const poseSy = isHeroMoving ? 0.97 + Math.abs(walkPhase) * 0.06 : 1 - breathe * 0.025;
+  const poseTy = isHeroMoving ? -Math.abs(walkPhase) * 2.5 : 0;
+
+  ctx.translate(s.vehicleX + vShakeX, VEHICLE_Y + bossWinBounce + vDrop + poseTy);
   if (vTilt !== 0) ctx.rotate(vTilt);
 
   if (s.endingAnim && s.endingAnim.type === 'boss_death' && s.endingAnim.elapsed >= 3.4) {
     ctx.save();
     ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
     ctx.beginPath();
-    ctx.ellipse(0, 16, 66, 26, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, HERO_DRAW_SIZE * 0.2, HERO_DRAW_SIZE * 0.56, HERO_DRAW_SIZE * 0.22, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
+  // Ground contact shadow under hero's feet
   ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
   ctx.beginPath();
-  ctx.ellipse(0, 20, 48, 34, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, HERO_DRAW_SIZE / 2 - 2, HERO_DRAW_SIZE * 0.28, HERO_DRAW_SIZE * 0.09, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  if (!playerAnim || playerAnim.elapsed < 1.15) {
-    const flicker = 0.8 + Math.sin(simNowMs * 0.035) * 0.22;
-    const flameLen = 16 * flicker;
-    [-8.5, 8.5].forEach((ex) => {
-      ctx.fillStyle = playerAnim ? 'rgba(249, 115, 22, 0.72)' : 'rgba(34, 211, 238, 0.72)';
-      ctx.beginPath();
-      ctx.moveTo(ex - 4.5, 53);
-      ctx.lineTo(ex, 53 + flameLen);
-      ctx.lineTo(ex + 4.5, 53);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#e0f2fe';
-      ctx.beginPath();
-      ctx.moveTo(ex - 2.2, 53);
-      ctx.lineTo(ex, 53 + flameLen * 0.58);
-      ctx.lineTo(ex + 2.2, 53);
-      ctx.closePath();
-      ctx.fill();
-    });
-  }
-
-  if (s.muzzleFlash > 0 && !playerAnim) {
-    [-8.5, 8.5].forEach((mx) => {
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.moveTo(mx, -70);
-      ctx.lineTo(mx + 6, -52);
-      ctx.lineTo(mx - 6, -52);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(mx, -64);
-      ctx.lineTo(mx + 3, -53);
-      ctx.lineTo(mx - 3, -53);
-      ctx.closePath();
-      ctx.fill();
-    });
-  }
-
-  const chariotDrawSize = 122;
-  const isBurnedChariot = Boolean(playerAnim && playerAnim.elapsed >= 1.15);
-  const chariotFlash = playerAnim && !isBurnedChariot && Math.sin(playerAnim.elapsed * 32) > 0.4 ? 0.55 : 0;
-  if (!drawSpriteWithFlash(ctx, 'chariot_vehicle', -chariotDrawSize / 2, -chariotDrawSize / 2, chariotDrawSize, chariotDrawSize, chariotFlash, isBurnedChariot)) {
-    ctx.fillStyle = isBurnedChariot ? '#475569' : '#94a3b8';
+  // Battle hero sprite (falls back cleanly if still decoding)
+  const isBurnedHero = Boolean(playerAnim && playerAnim.elapsed >= 1.15);
+  const heroFlash = playerAnim && !isBurnedHero && Math.sin(playerAnim.elapsed * 32) > 0.4 ? 0.55 : 0;
+  ctx.save();
+  ctx.translate(0, HERO_DRAW_SIZE / 2);
+  ctx.rotate(poseRot);
+  ctx.scale(poseSx, poseSy);
+  ctx.translate(0, -HERO_DRAW_SIZE / 2);
+  if (!drawSpriteWithFlash(ctx, 'hero_battle', -HERO_DRAW_SIZE / 2, -HERO_DRAW_SIZE / 2, HERO_DRAW_SIZE, HERO_DRAW_SIZE, heroFlash, isBurnedHero)) {
+    ctx.fillStyle = isBurnedHero ? '#64748b' : '#93c5fd';
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(-36, -28, 72, 60, 12);
+    ctx.arc(0, -18, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-16, 8, 32, 42, 12);
     ctx.fill();
     ctx.stroke();
   }
+  ctx.restore();
 
-  const slots = [
-    [-11.5, -7],
-    [11.5, -7],
-    [-11.5, 14],
-    [11.5, 14],
-  ];
-  slots.forEach(([sx, sy], idx) => {
-    const seatedHero = s.squad[idx];
-    const seatedCfg = seatedHero ? HEROES[seatedHero] : undefined;
-    const firedRecently =
-      seatedHero !== undefined && simNowMs - (s.heroLastFire[seatedHero] || -999) < 150;
-    const rarityBorder =
-      seatedCfg && seatedCfg.rarity === 'mythic'
-        ? '#fb7185'
-        : seatedCfg && seatedCfg.rarity === 'rare'
-          ? '#facc15'
-          : seatedCfg && seatedCfg.rarity === 'epic'
-            ? '#c084fc'
-            : seatedCfg && seatedCfg.rarity === 'uncommon'
-              ? '#38bdf8'
-              : '#4ade80';
-
-    ctx.save();
-    ctx.translate(sx, sy);
-    if (firedRecently && !playerAnim) {
-      ctx.scale(1.1, 1.1);
-    }
-
-    if (seatedCfg && !isBurnedChariot) {
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = '#0b0d14';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.roundRect(-10, -10, 20, 20, 5);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = firedRecently ? '#ffffff' : rarityBorder;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(-8.8, -8.8, 17.6, 17.6, 4);
-      ctx.stroke();
-
-      const heroIcon = getHeroIcon(seatedHero);
-      if (heroIcon) {
-        ctx.drawImage(heroIcon, -8, -8, 16, 16);
-      } else {
-        ctx.fillStyle = seatedCfg.accentColor;
-        ctx.beginPath();
-        ctx.arc(0, 0, 6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([2.5, 2]);
-      ctx.beginPath();
-      ctx.roundRect(-8.5, -8.5, 17, 17, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
-      ctx.beginPath();
-      ctx.arc(0, 0, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  });
-
-  if (isBurnedChariot) {
+  if (isBurnedHero) {
     ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
     ctx.beginPath();
     ctx.ellipse(0, -18, 14, 9, 0, 0, Math.PI * 2);
@@ -2079,6 +2006,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     }
   }
 
+  ctx.restore();
   ctx.restore();
 }
 

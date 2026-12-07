@@ -23,6 +23,7 @@ export type SpriteKey =
   | 'boss_ocean'
   | 'boss_desert'
   | 'chariot_vehicle'
+  | 'hero_battle'
   | 'chest_wood'
   | 'chest_gold'
   | 'rescue_cage'
@@ -42,6 +43,7 @@ const SPRITE_URLS: Record<SpriteKey, string> = {
   boss_ocean: GAME_IMAGES.bossOceanLeviathan,
   boss_desert: GAME_IMAGES.bossDesertPharaoh,
   chariot_vehicle: GAME_IMAGES.chariotBattleVehicle,
+  hero_battle: GAME_IMAGES.heroBattleSprite,
   chest_wood: GAME_IMAGES.chestSupplyWood,
   chest_gold: GAME_IMAGES.chestSupplyGold,
   rescue_cage: GAME_IMAGES.rescueCageSprite,
@@ -652,10 +654,10 @@ export function isImageDecoded(url: string): boolean {
 export function preloadBiomeSprites(bossType: 'bee' | 'puffer' | 'pharaoh'): Promise<void> {
   const keys: SpriteKey[] =
     bossType === 'bee'
-      ? ['monster_forest', 'monster_forest_wasp', 'monster_forest_beetle', 'boss_forest', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage', 'magic_trap_cage']
+      ? ['monster_forest', 'monster_forest_wasp', 'monster_forest_beetle', 'boss_forest', 'hero_battle', 'chest_wood', 'chest_gold', 'rescue_cage', 'magic_trap_cage']
       : bossType === 'pharaoh'
-        ? ['monster_desert', 'monster_desert_scarab', 'monster_desert_scorpion', 'boss_desert', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage', 'magic_trap_cage']
-        : ['monster_ocean', 'monster_ocean_crab', 'monster_ocean_jelly', 'boss_ocean', 'chariot_vehicle', 'chest_wood', 'chest_gold', 'rescue_cage', 'magic_trap_cage'];
+        ? ['monster_desert', 'monster_desert_scarab', 'monster_desert_scorpion', 'boss_desert', 'hero_battle', 'chest_wood', 'chest_gold', 'rescue_cage', 'magic_trap_cage']
+        : ['monster_ocean', 'monster_ocean_crab', 'monster_ocean_jelly', 'boss_ocean', 'hero_battle', 'chest_wood', 'chest_gold', 'rescue_cage', 'magic_trap_cage'];
   return Promise.all([
     ...keys.map((k) => loadSprite(k)),
     preloadHeroIcons(),

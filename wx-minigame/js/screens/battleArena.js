@@ -19,7 +19,7 @@ const { getBattleTransform, renderBattleHud, renderBattleWorld } = require('./ba
 function getBossVillagerSolidObstacle(bv) {
   if (!bv || bv.phase === 'running' || bv.phase === 'rescued') return null;
   // 用木笼最终落点作为固定碰撞盒，避免 casting 阶段插值导致宝箱被反复吸附而抖动
-  return { x: bv.targetX, y: bv.targetY, halfW: 38, halfH: 38 };
+  return { x: bv.targetX, y: bv.targetY, halfW: 42, halfH: 42 };
 }
 
 function separateCrates(crates) {

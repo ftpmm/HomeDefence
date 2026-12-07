@@ -807,7 +807,7 @@ export default function App() {
           <div className="font-bold text-cyan-300 text-sm">玩法与强化说明</div>
           <p className="text-slate-300 leading-relaxed">
             使用鼠标/触摸滑动或 <span className="text-white font-bold">A / D</span> /{' '}
-            <span className="text-white font-bold">← / →</span> 移动战车。
+            <span className="text-white font-bold">← / →</span> 移动英雄。
           </p>
           <p className="text-slate-400 leading-relaxed">
             战局内击碎木箱与黄金宝箱即可直接获取弹道、攻速、火力与新英雄强化；通关后前往「上阵」培养武器并搭配阵容，
@@ -897,7 +897,7 @@ export default function App() {
             <LoadingScreen
               label={
                 loadingTarget === 'BATTLE'
-                  ? `正在部署第 ${save.selectedStage} 关战车与怪潮`
+                  ? `正在部署第 ${save.selectedStage} 关英雄与怪潮`
                   : '正在进入游戏主界面'
               }
               durationMs={loadingTarget === 'BATTLE' ? 950 : 1100}

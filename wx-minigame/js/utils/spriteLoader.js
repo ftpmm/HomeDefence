@@ -12,6 +12,7 @@ const SPRITE_FILES = {
   boss_ocean: 'assets/sprites/boss_ocean.png',
   boss_desert: 'assets/sprites/boss_desert.png',
   chariot_vehicle: 'assets/sprites/chariot_vehicle.png',
+  hero_battle: 'assets/sprites/hero_battle.png',
   chest_wood: 'assets/sprites/chest_wood.png',
   chest_gold: 'assets/sprites/chest_gold.png',
   rescue_cage: 'assets/sprites/rescue_cage_q.jpg',
@@ -392,7 +393,7 @@ function processSpriteKey(key, img) {
     baseImg = processed;
   }
   flashCache.set(key, buildTintCanvas(baseImg, 'rgba(255, 255, 255, 0.72)'));
-  if (key === 'chariot_vehicle') {
+  if (key === 'chariot_vehicle' || key === 'hero_battle') {
     darkCache.set(key, buildTintCanvas(baseImg, 'rgba(15, 23, 42, 0.58)'));
   }
 }
@@ -469,7 +470,7 @@ function getBiomeSpriteKeys(bossType) {
         ? ['boss_desert', 'monster_desert', 'monster_desert_scorpion', 'monster_desert_scarab']
         : ['boss_ocean', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];
   keys.push(
-    'chariot_vehicle',
+    'hero_battle',
     'chest_wood',
     'chest_gold',
     'rescue_cage',

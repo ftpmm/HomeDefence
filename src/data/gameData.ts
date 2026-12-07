@@ -28,6 +28,7 @@ import comicIntroPage2 from '../assets/images/comic_intro_full_2_1796487479761.j
 import comicRescuePage from '../assets/images/comic_rescue_full_1_1796487480957.jpg';
 import comicCtaButton from '../assets/images/comic_cta_button_1796487479527.jpg';
 import chariotBattleVehicle from '../assets/images/chariot_battle_q_1796546480175.jpg';
+import heroBattleSprite from '../assets/images/hero_battle.png';
 import magicTrapCageSprite from '../assets/images/wooden_trap_cage_q_1796553702129.jpg';
 import claimChestIcon from '../assets/images/claim_chest_icon_q_1796546480304.jpg';
 import shopHeaderBanner from '../assets/images/shop_banner_cartoon_q_1796546481921.jpg';
@@ -81,6 +82,7 @@ export const GAME_IMAGES = {
   bossOceanLeviathan,
   bossDesertPharaoh,
   chariotBattleVehicle,
+  heroBattleSprite,
   chestSupplyWood,
   chestSupplyGold,
   rescueCageSprite,
