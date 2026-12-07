@@ -4,14 +4,23 @@ import {
   GAME_IMAGES,
   HEROES,
   MAPS,
+  MATERIAL_TIERS,
+  MATERIAL_TIER_ORDER,
   NPCS,
   STAGES,
+  getHeroActiveLoadout,
+  getHeroAffixEffects,
+  getHeroMaxSlotCount,
+  getStageMaterialDrops,
   getTutorialUiFlags,
+  getWeaponDamageAtLevel,
 } from '../data/gameData';
 import {
   BattleModifiers,
+  HeroAffixEffects,
   HeroDamageStat,
   HeroId,
+  MaterialTier,
   NpcId,
   PlayerSaveData,
 } from '../types/game';
@@ -27,7 +36,7 @@ import {
   preloadAllSprites,
   SpriteKey,
 } from '../utils/spriteLoader';
-import { HeroAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
+import { HeroAvatar, MaterialIcon, ResourceIcon, ShardIcon } from './HeroAvatar';
 import { NpcAvatar } from './NpcAvatar';
 
 interface BattleArenaProps {
@@ -41,6 +50,7 @@ interface BattleArenaProps {
     gemsEarned: number;
     kills: number;
     shardDrops?: Partial<Record<HeroId, number>>;
+    materialDrops?: Partial<Record<MaterialTier, number>>;
     rescuedNpcs?: NpcId[];
     npcShardDrops?: Partial<Record<NpcId, number>>;
   }) => void;
@@ -488,7 +498,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const stage = STAGES.find((s) => s.globalStage === lockedStageNum) || STAGES[0];
   const mapCfg = MAPS.find((m) => m.id === stage.mapId) || MAPS[0];
 
-  const [maxBarricadeHp] = useState(1000);
+  const [maxBarricadeHp] = useState(() => {
+    const hid = save.activeHeroClass || 'gun';
+    const hLv = save.heroCharacterLevels?.[hid] || 1;
+    const hBt = save.heroCharacterBreakthroughs?.[hid] || 0;
+    return 1000 + getHeroAffixEffects(hid, hLv, hBt).maxHpBonus;
+  });
   const saveRef = useRef(save);
   saveRef.current = save;
   const onFinishRef = useRef(onFinish);
@@ -505,7 +520,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [barricadeHp, setBarricadeHp] = useState(maxBarricadeHp);
   const [progressPct, setProgressPct] = useState(0);
   const [coinsEarned, setCoinsEarned] = useState(0);
-  const [activeSquad, setActiveSquad] = useState<HeroId[]>([save.equippedSlots[0] || 'bullet']);
+  const [equippedLoadout, setEquippedLoadout] = useState<HeroId[]>(() =>
+    getHeroActiveLoadout(save)
+  );
   const [overdriveSec, setOverdriveSec] = useState(0);
   const [liveDps, setLiveDps] = useState(0);
   const [damageStats, setDamageStats] = useState<HeroDamageStat[]>([]);
@@ -528,6 +545,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     gemsEarned: number;
     kills: number;
     shardDrops?: Partial<Record<HeroId, number>>;
+    materialDrops?: Partial<Record<MaterialTier, number>>;
     rescuedNpcs?: NpcId[];
     npcShardDrops?: Partial<Record<NpcId, number>>;
   } | null>(null);
@@ -552,6 +570,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     muzzleFlash: number;
     screenShake: number;
     squad: HeroId[];
+    equippedLoadout: HeroId[];
+    affixFx: HeroAffixEffects;
     heroLastFire: Record<string, number>;
     heroDamage: Partial<Record<HeroId, number>>;
     lastSampledHeroDamage: Partial<Record<HeroId, number>>;
@@ -590,27 +610,33 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const initSimulation = useCallback(() => {
     const curSave = saveRef.current;
-    const rawStart = curSave.equippedSlots[0];
-    const startHero: HeroId =
-      rawStart && HEROES[rawStart]?.canStarter ? rawStart : 'bullet';
-    const isStage1Tutorial =
-      stage.globalStage === 1 &&
-      (curSave.tutorialStep === 'STAGE_1' || curSave.tutorialStep === 'INTRO_COMIC');
+    const activeHeroId = curSave.activeHeroClass || 'gun';
+    const heroLv = curSave.heroCharacterLevels?.[activeHeroId] || 1;
+    const heroBt = curSave.heroCharacterBreakthroughs?.[activeHeroId] || 0;
+    const affixFx = getHeroAffixEffects(activeHeroId, heroLv, heroBt);
+    const loadout = getHeroActiveLoadout(curSave);
     const isStage3LossTutorial =
       stage.globalStage === 3 && curSave.tutorialStep === 'STAGE_3_LOSS';
     const duration =
       mode === 'dungeon' ? 62 : isStage3LossTutorial ? 13 : stage.durationSec;
 
     const initialModifiers: BattleModifiers = {
-      damageMult: 1,
-      fireRateMult: 1,
-      extraStreams: 0,
-      pierceCount: 0,
-      critChance: 0.08,
-      critDamageMult: 1.75,
-      crateDamageMult: 1,
+      damageMult: affixFx.damageMult,
+      fireRateMult: affixFx.fireRateMult,
+      extraStreams: affixFx.extraStreamsBonus,
+      pierceCount: affixFx.pierceBonus,
+      critChance: 0.08 + affixFx.critChanceBonus,
+      critDamageMult: 1.75 + affixFx.critDamageBonus,
+      crateDamageMult: affixFx.crateDamageMult,
       spreadShot: false,
     };
+
+    const initDmg: Partial<Record<HeroId, number>> = {};
+    const initKills: Partial<Record<HeroId, number>> = {};
+    loadout.forEach((wid) => {
+      initDmg[wid] = 0;
+      initKills[wid] = 0;
+    });
 
     simRef.current = {
       vehicleX: LOGICAL_W / 2,
@@ -631,12 +657,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       overdriveUntil: 0,
       muzzleFlash: 0,
       screenShake: 0,
-      squad: [startHero],
+      squad: loadout,
+      equippedLoadout: loadout,
+      affixFx,
       heroLastFire: {},
-      heroDamage: { [startHero]: 0 },
-      lastSampledHeroDamage: { [startHero]: 0 },
+      heroDamage: { ...initDmg },
+      lastSampledHeroDamage: { ...initDmg },
       dpsSamples: [],
-      heroKills: { [startHero]: 0 },
+      heroKills: initKills,
       modifiers: initialModifiers,
       bullets: [],
       cudgels: [],
@@ -699,9 +727,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     }
 
-    // Opening crates on right lane: Stage 1 tutorial only drops basic buff crates (no extra weapon chests)
-    const recruitCandidate = curSave.equippedSlots.find((id) => id !== startHero);
-
+    // Opening tactical crates on right lane
     s.crates.push({
       id: s.nextId++,
       lane: 1,
@@ -718,45 +744,26 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       badgeLabel: '弹道+1',
     });
 
-    if (!isStage1Tutorial && recruitCandidate) {
-      s.crates.push({
-        id: s.nextId++,
-        lane: 1,
-        x: rightCenter,
-        y: 145,
-        w: 72,
-        h: 48,
-        hp: Math.round(280 * stage.crateHpMult),
-        maxHp: Math.round(280 * stage.crateHpMult),
-        speed: 24,
-        hitFlash: 0,
-        isGolden: true,
-        rewardHero: recruitCandidate,
-        rewardType: 'hero',
-        badgeLabel: HEROES[recruitCandidate].name,
-      });
-    } else {
-      s.crates.push({
-        id: s.nextId++,
-        lane: 1,
-        x: rightCenter,
-        y: 145,
-        w: 68,
-        h: 46,
-        hp: Math.round(170 * stage.crateHpMult),
-        maxHp: Math.round(170 * stage.crateHpMult),
-        speed: 24,
-        hitFlash: 0,
-        isGolden: false,
-        rewardType: 'damage',
-        badgeLabel: '火力+12%',
-      });
-    }
+    s.crates.push({
+      id: s.nextId++,
+      lane: 1,
+      x: rightCenter,
+      y: 145,
+      w: 68,
+      h: 46,
+      hp: Math.round(170 * stage.crateHpMult),
+      maxHp: Math.round(170 * stage.crateHpMult),
+      speed: 24,
+      hitFlash: 0,
+      isGolden: false,
+      rewardType: 'damage',
+      badgeLabel: '火力+12%',
+    });
 
     setBarricadeHp(maxBarricadeHp);
     setProgressPct(0);
     setCoinsEarned(0);
-    setActiveSquad([startHero]);
+    setEquippedLoadout(loadout);
     setOverdriveSec(0);
     setLiveDps(0);
     setBossWarningActive(false);
@@ -794,7 +801,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   useEffect(() => {
     if (simRef.current) {
-      simRef.current.paused = paused || (endResult !== null && !simRef.current.endingAnim);
+      simRef.current.paused =
+        paused || (endResult !== null && !simRef.current.endingAnim);
     }
     soundFX.setBgmDucked(paused || endResult !== null);
   }, [paused, endResult]);
@@ -882,7 +890,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
       const curSave = saveRef.current;
       const luckyCatBonus = s.squad.includes('luckycat') ? 1.2 : 1;
-      const lootMult = luckyCatBonus;
+      const lootMult = luckyCatBonus * s.affixFx.lootMult;
       const baseWinCoins = Math.round(stage.rewardCoins * (mode === 'dungeon' ? 1.6 : 1));
       const totalCoins = Math.round(
         (victory ? s.coins + baseWinCoins : Math.round(s.coins * 0.65)) * lootMult
@@ -904,6 +912,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
+      const rawMaterialDrops = getStageMaterialDrops(
+        stage.globalStage,
+        mode === 'dungeon' ? 'boss_dungeon' : 'campaign',
+        victory
+      );
+      const materialDrops: Partial<Record<MaterialTier, number>> = {};
+      (Object.entries(rawMaterialDrops) as [MaterialTier, number][]).forEach(([t, amt]) => {
+        if (amt > 0) {
+          materialDrops[t] = Math.max(1, Math.round(amt * s.affixFx.lootMult));
+        }
+      });
+
       if (victory) soundFX.playVictory();
       else soundFX.playDefeat();
 
@@ -915,6 +935,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         gemsEarned: gems,
         kills: s.kills,
         shardDrops: victory ? shardDrops : undefined,
+        materialDrops,
         rescuedNpcs: s.rescuedNpcs.length > 0 ? [...s.rescuedNpcs] : undefined,
         npcShardDrops:
           Object.keys(s.npcShardDrops).length > 0 ? { ...s.npcShardDrops } : undefined,
@@ -1671,23 +1692,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 1.25
               );
             }
-          } else if (c.isGolden && c.rewardHero) {
-            soundFX.playChestUnlock();
-            if (!s.squad.includes(c.rewardHero) && s.squad.length < 4) {
-              s.squad = [...s.squad, c.rewardHero];
-              setActiveSquad([...s.squad]);
-              addFloatingText(
-                s,
-                c.x,
-                c.y,
-                `${HEROES[c.rewardHero]?.name || c.rewardHero} 上车助战！`,
-                '#fde047',
-                1.3
-              );
-            } else {
-              s.modifiers.damageMult = Number((s.modifiers.damageMult + 0.14).toFixed(2));
-              addFloatingText(s, c.x, c.y, '全队火力 +14%！', '#fde047', 1.25);
-            }
           } else {
             soundFX.playCrateBreak();
             switch (c.rewardType) {
@@ -1760,15 +1764,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           addFloatingText(s, e.x, e.y - 14, `${Math.round(damage)}!`, '#fde047', 1.15);
         }
         if (opts?.knockback && !isBoss) {
-          e.y = Math.max(24, e.y - opts.knockback);
+          e.y = Math.max(24, e.y - opts.knockback * s.affixFx.knockbackMult);
         }
         if (opts?.slowSec) {
           e.slowUntil = Math.max(e.slowUntil || 0, now + opts.slowSec * 1000);
           e.slowMult = Math.min(e.slowMult || 1, opts.slowMult || 0.62);
+        } else if (s.affixFx.slowPct > 0) {
+          e.slowUntil = Math.max(e.slowUntil || 0, now + 2200);
+          e.slowMult = Math.min(e.slowMult || 1, 1 - s.affixFx.slowPct);
         }
         if (opts?.burnDps && opts?.burnSec) {
           e.burnUntil = Math.max(e.burnUntil || 0, now + opts.burnSec * 1000);
           e.burnDps = Math.max(e.burnDps || 0, opts.burnDps);
+          e.burnHeroId = heroId;
+        } else if (s.affixFx.burnRatio > 0) {
+          e.burnUntil = Math.max(e.burnUntil || 0, now + 2500);
+          e.burnDps = Math.max(e.burnDps || 0, damage * s.affixFx.burnRatio);
           e.burnHeroId = heroId;
         }
 
@@ -1776,6 +1787,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           s.kills += 1;
           s.heroKills[heroId] = (s.heroKills[heroId] || 0) + 1;
           s.coins += e.coinValue;
+          if (s.affixFx.killHeal > 0) {
+            s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + s.affixFx.killHeal);
+          }
           soundFX.playPop();
           spawnParticles(
             s,
@@ -1798,12 +1812,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const cfg = HEROES[heroId];
         if (!cfg) return;
         const lv = saveRef.current.heroLevels[heroId] || 1;
+        const btRank = saveRef.current.weaponBreakthroughs?.[heroId] || 0;
         const origin = slotOffsets[slotIdx] || slotOffsets[0];
         const baseX = s.vehicleX + origin.dx;
         const baseY = VEHICLE_Y + origin.dy - 18;
-        const heroBaseDmg = cfg.baseDamage * (1 + (lv - 1) * 0.2) * s.modifiers.damageMult;
-        const extraTurretStreams =
-          slotIdx === 0 ? Math.min(2, s.modifiers.extraStreams) : 0;
+        const lowHpBonus =
+          s.affixFx.lowHpDamageBonus > 0 && s.barricadeHp <= s.maxBarricadeHp * 0.65
+            ? 1 + s.affixFx.lowHpDamageBonus
+            : 1;
+        const heroBaseDmg =
+          getWeaponDamageAtLevel(heroId, lv, btRank) *
+          s.modifiers.damageMult *
+          lowHpBonus;
+        const extraTurretStreams = slotIdx === 0 ? Math.min(3, s.modifiers.extraStreams) : 0;
 
         const makeBullet = (
           overrides: Partial<BulletEntity> & { x: number; y: number; vx: number; vy: number }
@@ -1818,17 +1839,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               ? s.modifiers.critDamageMult + 0.45
               : s.modifiers.critDamageMult;
           const dmg = (overrides.damage ?? heroBaseDmg) * (isCrit ? critMult : 1);
+          const spdMult = s.affixFx.projSpeedMult;
           s.bullets.push({
             id: s.nextId++,
             damage: dmg,
             heroId,
-            pierceLeft: s.modifiers.pierceCount,
             isCrit,
             hitIds: new Set(),
             behavior: 'normal',
             radius: 7,
             spin: 0,
             ...overrides,
+            vx: overrides.vx * spdMult,
+            vy: overrides.vy * spdMult,
+            pierceLeft: overrides.pierceLeft ?? s.modifiers.pierceCount,
           });
         };
 
@@ -2597,7 +2621,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const cfg = HEROES[heroId];
         if (!cfg) return;
         if (heroId === 'wukong' && s.cudgels.length > 0) return;
-        const interval = cfg.fireIntervalMs / (s.modifiers.fireRateMult * overdriveBonus);
+        const interval =
+          cfg.fireIntervalMs / (s.modifiers.fireRateMult * overdriveBonus);
         const lastFire = s.heroLastFire[heroId] || 0;
         if (now - lastFire >= interval) {
           s.heroLastFire[heroId] = now;
@@ -2613,12 +2638,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const cfg = HEROES[heroId];
         if (!cfg) return;
         const lv = saveRef.current.heroLevels[heroId] || 1;
-        const intervalSec = cfg.fireIntervalMs / 1000 / Math.max(0.5, s.modifiers.fireRateMult);
-        const baseDmg = cfg.baseDamage * (1 + (lv - 1) * 0.2) * s.modifiers.damageMult;
-        const critFactor = 1 + s.modifiers.critChance * (s.modifiers.critDamageMult - 1);
+        const btRank = saveRef.current.weaponBreakthroughs?.[heroId] || 0;
+        const intervalSec =
+          cfg.fireIntervalMs / 1000 / Math.max(0.5, s.modifiers.fireRateMult);
+        const baseDmg =
+          getWeaponDamageAtLevel(heroId, lv, btRank) * s.modifiers.damageMult;
+        const critFactor =
+          1 +
+          Math.min(0.9, s.modifiers.critChance) * (s.modifiers.critDamageMult - 1);
         const streams = slotIdx === 0 ? Math.min(3, 1 + s.modifiers.extraStreams) : 1;
         const spreadFactor = slotIdx === 0 && s.modifiers.spreadShot ? 1.35 : 1;
-        const pierceFactor = 1 + Math.min(0.45, s.modifiers.pierceCount * 0.12);
+        const pierceFactor =
+          1 + Math.min(0.55, s.modifiers.pierceCount * 0.12);
         estimatedDps +=
           (baseDmg * streams * spreadFactor * critFactor * pierceFactor) /
           Math.max(0.08, intervalSec);
@@ -2627,9 +2658,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       const dpsRatio = estimatedDps / baselineDps;
       const dpsCountScale = Math.min(2.35, Math.max(0.75, 0.55 + Math.sqrt(dpsRatio) * 0.5));
       const dpsHpScale = Math.min(1.75, Math.max(0.85, 0.72 + Math.sqrt(dpsRatio) * 0.32));
-
-      // Spawn waves & Pre-Boss Warning (only after first half ends AND all small mobs are cleared) -> Boss
-      const progress = s.elapsed / s.totalDuration;
+      const progress = Math.min(1, s.elapsed / Math.max(1, s.totalDuration));
       const activeMobsNow = s.enemies.length;
       if (
         !s.bossSpawned &&
@@ -2976,25 +3005,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               ? 4.4
               : 5.4;
           const center = lane === 0 ? leftLaneX : rightLaneX;
-          const isStage1Tutorial =
-            stage.globalStage === 1 &&
-            (saveRef.current.tutorialStep === 'STAGE_1' ||
-              saveRef.current.tutorialStep === 'INTRO_COMIC');
-          const unequipped = saveRef.current.equippedSlots.filter((id) => !s.squad.includes(id));
-          const shouldDropHero =
-            !isStage1Tutorial &&
-            s.squad.length < 4 &&
-            unequipped.length > 0 &&
-            Math.random() < 0.48;
-          const hp = Math.round(
-            (shouldDropHero ? 360 + progress * 340 : 210 + progress * 240) *
-              stage.crateHpMult
-          );
-          const rewardHero =
-            unequipped[0] ||
-            (['wukong', 'needle', 'flashlight', 'bullet'] as HeroId[])[
-              Math.floor(Math.random() * 4)
-            ];
+          const hp = Math.round((210 + progress * 240) * stage.crateHpMult);
 
           const crateBuffPool: { type: CrateBuffType; label: string }[] = [
             { type: 'stream', label: '弹道+1' },
@@ -3014,16 +3025,15 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             lane,
             x: center,
             y: -45,
-            w: shouldDropHero ? 72 : 68,
-            h: shouldDropHero ? 48 : 46,
+            w: 68,
+            h: 46,
             hp,
             maxHp: hp,
             speed: 25,
             hitFlash: 0,
-            isGolden: shouldDropHero,
-            rewardHero: shouldDropHero ? rewardHero : undefined,
-            rewardType: shouldDropHero ? 'hero' : chosen.type,
-            badgeLabel: shouldDropHero ? HEROES[rewardHero].name : chosen.label,
+            isGolden: false,
+            rewardType: chosen.type,
+            badgeLabel: chosen.label,
           });
         }
       }
@@ -4690,22 +4700,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           ctx.fill();
           ctx.stroke();
 
-          const rewardIcon =
-            c.isGolden && c.rewardHero ? getCachedHeroIcon(c.rewardHero) : null;
-          if (rewardIcon) {
-            ctx.drawImage(rewardIcon, c.x - tagW / 2 + 4, tagY - 8, 16, 16);
-            ctx.fillStyle = '#fde047';
-            ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(c.badgeLabel, c.x + 8, tagY + 0.5);
-          } else {
-            ctx.fillStyle = c.isGolden ? '#fde047' : '#fef3c7';
-            ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(c.badgeLabel, c.x, tagY + 0.5);
-          }
+          ctx.fillStyle = c.isGolden ? '#fde047' : '#fef3c7';
+          ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(c.badgeLabel, c.x, tagY + 0.5);
 
           // Front HP Readout + Compact Progress Bar
           const hpStr = `${Math.max(0, Math.ceil(c.hp))}`;
@@ -6110,8 +6109,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         </button>
       </div>
 
-      {/* Right HUD */}
-      <div className="absolute top-14 right-3 z-20 flex flex-col items-center gap-2.5">
+      {/* Right HUD: Active Hero Class Portrait + 3 Loadout Slots */}
+      <div className="absolute top-14 right-3 z-20 flex flex-col items-center gap-2">
         {getTutorialUiFlags(save.tutorialStep).showBattleStatsBtn && (
           <button
             type="button"
@@ -6126,16 +6125,33 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </button>
         )}
 
+        {/* Equipped Loadout Slots (up to 4) */}
         <div className="flex flex-col gap-1.5">
-          {activeSquad.map((heroId) => (
-            <div
-              key={heroId}
-              className="w-11 h-11 rounded-xl bg-slate-900/80 border-2 border-amber-400/80 flex items-center justify-center shadow"
-              title={HEROES[heroId].name}
-            >
-              <HeroAvatar heroId={heroId} size={32} />
-            </div>
-          ))}
+          {Array.from({ length: getHeroMaxSlotCount(save) }).map((_, slotIdx) => {
+            const heroId = equippedLoadout[slotIdx];
+            if (!heroId) {
+              return (
+                <div
+                  key={`empty-${slotIdx}`}
+                  className="w-11 h-11 rounded-xl bg-slate-900/60 border-2 border-dashed border-slate-600 flex items-center justify-center text-[9px] font-bold text-slate-400"
+                >
+                  空位
+                </div>
+              );
+            }
+            return (
+              <div
+                key={`${heroId}-${slotIdx}`}
+                className="relative w-11 h-11 rounded-xl bg-slate-900/90 border-2 border-amber-400 ring-1 ring-amber-400/35 flex items-center justify-center shadow"
+                title={`${HEROES[heroId]?.name || heroId}（出战中）`}
+              >
+                <HeroAvatar heroId={heroId} size={30} />
+                <span className="absolute -bottom-1 px-1 rounded text-[8px] font-extrabold leading-tight border bg-emerald-500 border-slate-950 text-slate-950">
+                  {slotIdx + 1}号
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -6350,6 +6366,42 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
               ))}
             </div>
+
+            {endResult.materialDrops &&
+              Object.values(endResult.materialDrops).some((v) => (v || 0) > 0) && (
+                <div className="p-2.5 rounded-xl bg-slate-800/80 border border-emerald-400/35 text-left">
+                  <div className="text-[11px] font-bold text-emerald-300 mb-2">
+                    获得锻造材料（用于武器升级与突破）
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {MATERIAL_TIER_ORDER.map((tier) => {
+                      const amt = endResult.materialDrops?.[tier] || 0;
+                      if (amt <= 0) return null;
+                      const mat = MATERIAL_TIERS[tier];
+                      return (
+                        <div
+                          key={tier}
+                          className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900/90 border"
+                          style={{ borderColor: mat.borderColor }}
+                        >
+                          <MaterialIcon tier={tier} size={22} />
+                          <div className="leading-tight">
+                            <div className="text-[10px] font-extrabold text-white">
+                              {mat.name}
+                            </div>
+                            <div
+                              className="text-[10px] font-num font-extrabold"
+                              style={{ color: mat.color }}
+                            >
+                              ×{amt}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
             {endResult.victory &&
               endResult.shardDrops &&

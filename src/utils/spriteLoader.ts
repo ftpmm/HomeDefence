@@ -6,8 +6,14 @@ import {
   QStyleGoldChestSvg,
   QStyleWoodChestSvg,
 } from '../components/QStyleSprites';
-import { GAME_IMAGES, HERO_ORDER, NPC_AVATAR_SHEETS, NPC_ORDER } from '../data/gameData';
-import { HeroId, NpcId } from '../types/game';
+import {
+  GAME_IMAGES,
+  HERO_ORDER,
+  NPC_AVATAR_SHEETS,
+  NPC_HEAD_AVATAR_SHEETS,
+  NPC_ORDER,
+} from '../data/gameData';
+import { HeroClassId, HeroId, NpcId } from '../types/game';
 
 export type SpriteKey =
   | 'monster_forest'
@@ -189,7 +195,8 @@ function cropAndCenterCell(
   rows: number,
   col: number,
   row: number,
-  outSize = 256
+  outSize = 256,
+  headCropRatio = 1
 ): HTMLCanvasElement {
   const srcW = sheetImg.naturalWidth || sheetImg.width;
   const srcH = sheetImg.naturalHeight || sheetImg.height;
@@ -244,7 +251,8 @@ function cropAndCenterCell(
   }
 
   const bw = maxX - minX + 1;
-  const bh = maxY - minY + 1;
+  const fullBh = maxY - minY + 1;
+  const bh = headCropRatio < 1 ? Math.max(1, Math.round(fullBh * headCropRatio)) : fullBh;
   const pad = 12;
   const maxDraw = outSize - pad * 2;
   const scale = Math.min(maxDraw / bw, maxDraw / bh);
@@ -602,6 +610,170 @@ export function getCachedHomelandYieldBtnUrl(): string | null {
   return null;
 }
 
+const HERO_UI_POSE_URLS: Record<HeroClassId, string> = {
+  gun: GAME_IMAGES.heroGunnerUiPose,
+  magic: GAME_IMAGES.heroMageUiPose,
+  bow: GAME_IMAGES.heroArcherUiPose,
+  cannon: GAME_IMAGES.heroCannonUiPose,
+};
+const heroUiPoseUrlCache: Partial<Record<HeroClassId, string>> = {};
+const heroUiPosePromises: Partial<Record<HeroClassId, Promise<string | null>>> = {};
+
+export function loadHeroUiPoseUrl(classId: HeroClassId): Promise<string | null> {
+  if (heroUiPoseUrlCache[classId]) return Promise.resolve(heroUiPoseUrlCache[classId]!);
+  if (heroUiPosePromises[classId]) return heroUiPosePromises[classId]!;
+
+  const promise = new Promise<string | null>((resolve) => {
+    const rawImg = new Image();
+    rawImg.crossOrigin = 'anonymous';
+    rawImg.referrerPolicy = 'no-referrer';
+    rawImg.onload = () => {
+      try {
+        const natW = rawImg.naturalWidth || 600;
+        const natH = rawImg.naturalHeight || 800;
+        const targetW = 600;
+        const targetH = Math.max(400, Math.round((natH / Math.max(1, natW)) * targetW));
+        const processed = removeOuterWhiteBackground(rawImg, targetW, targetH, false);
+        const pngDataUrl = processed.toDataURL('image/png');
+        heroUiPoseUrlCache[classId] = pngDataUrl;
+        resolve(pngDataUrl);
+      } catch {
+        resolve(HERO_UI_POSE_URLS[classId]);
+      }
+    };
+    rawImg.onerror = () => resolve(null);
+    rawImg.src = HERO_UI_POSE_URLS[classId];
+  });
+
+  heroUiPosePromises[classId] = promise;
+  return promise;
+}
+
+export function getCachedHeroUiPoseUrl(classId: HeroClassId): string | null {
+  const cached = heroUiPoseUrlCache[classId];
+  if (cached) return cached;
+  void loadHeroUiPoseUrl(classId);
+  return null;
+}
+
+const HERO_AVATAR_URLS: Record<HeroClassId, string> = {
+  gun: GAME_IMAGES.heroGunnerAvatar,
+  magic: GAME_IMAGES.heroMageAvatar,
+  bow: GAME_IMAGES.heroArcherAvatar,
+  cannon: GAME_IMAGES.heroCannonAvatar,
+};
+const heroAvatarUrlCache: Partial<Record<HeroClassId, string>> = {};
+const heroAvatarPromises: Partial<Record<HeroClassId, Promise<string | null>>> = {};
+
+export function loadHeroAvatarUrl(classId: HeroClassId): Promise<string | null> {
+  if (heroAvatarUrlCache[classId]) return Promise.resolve(heroAvatarUrlCache[classId]!);
+  if (heroAvatarPromises[classId]) return heroAvatarPromises[classId]!;
+
+  const promise = new Promise<string | null>((resolve) => {
+    const rawImg = new Image();
+    rawImg.crossOrigin = 'anonymous';
+    rawImg.referrerPolicy = 'no-referrer';
+    rawImg.onload = () => {
+      try {
+        const processed = removeOuterWhiteBackground(rawImg, 256, 256, false);
+        const pngDataUrl = processed.toDataURL('image/png');
+        heroAvatarUrlCache[classId] = pngDataUrl;
+        resolve(pngDataUrl);
+      } catch {
+        resolve(HERO_AVATAR_URLS[classId]);
+      }
+    };
+    rawImg.onerror = () => resolve(null);
+    rawImg.src = HERO_AVATAR_URLS[classId];
+  });
+
+  heroAvatarPromises[classId] = promise;
+  return promise;
+}
+
+export function getCachedHeroAvatarUrl(classId: HeroClassId): string | null {
+  const cached = heroAvatarUrlCache[classId];
+  if (cached) return cached;
+  void loadHeroAvatarUrl(classId);
+  return null;
+}
+
+const npcHeadAvatarUrlCache: Partial<Record<NpcId, string>> = {};
+const npcHeadAvatarPromises: Partial<Record<NpcId, Promise<string | null>>> = {};
+
+export function loadNpcHeadAvatarUrl(npcId: NpcId): Promise<string | null> {
+  if (npcHeadAvatarUrlCache[npcId]) return Promise.resolve(npcHeadAvatarUrlCache[npcId]!);
+  if (npcHeadAvatarPromises[npcId]) return npcHeadAvatarPromises[npcId]!;
+
+  const spec = NPC_HEAD_AVATAR_SHEETS[npcId];
+  const promise = (async () => {
+    if (!spec) return null;
+    const sheetImg = await loadNpcSheetImage(spec.url);
+    if (!sheetImg) return null;
+
+    try {
+      const processed = cropAndCenterCell(
+        sheetImg,
+        spec.cols,
+        spec.rows,
+        spec.col,
+        spec.row,
+        256,
+        spec.headCropRatio ?? 1
+      );
+      const pngDataUrl = processed.toDataURL('image/png');
+      npcHeadAvatarUrlCache[npcId] = pngDataUrl;
+      return pngDataUrl;
+    } catch {
+      return null;
+    }
+  })();
+
+  npcHeadAvatarPromises[npcId] = promise;
+  return promise;
+}
+
+export function getCachedNpcHeadAvatarUrl(npcId: NpcId): string | null {
+  const cached = npcHeadAvatarUrlCache[npcId];
+  if (cached) return cached;
+  void loadNpcHeadAvatarUrl(npcId);
+  return null;
+}
+
+let woodFramePanelUrlCache: string | null = null;
+let woodFramePanelPromise: Promise<string | null> | null = null;
+
+export function loadWoodFramePanelUrl(): Promise<string | null> {
+  if (woodFramePanelUrlCache) return Promise.resolve(woodFramePanelUrlCache);
+  if (woodFramePanelPromise) return woodFramePanelPromise;
+
+  woodFramePanelPromise = new Promise<string | null>((resolve) => {
+    const rawImg = new Image();
+    rawImg.crossOrigin = 'anonymous';
+    rawImg.referrerPolicy = 'no-referrer';
+    rawImg.onload = () => {
+      try {
+        const processed = removeOuterWhiteBackground(rawImg, 640, 640, false);
+        const pngDataUrl = processed.toDataURL('image/png');
+        woodFramePanelUrlCache = pngDataUrl;
+        resolve(pngDataUrl);
+      } catch {
+        resolve(GAME_IMAGES.uiWoodFramePanel);
+      }
+    };
+    rawImg.onerror = () => resolve(null);
+    rawImg.src = GAME_IMAGES.uiWoodFramePanel;
+  });
+
+  return woodFramePanelPromise;
+}
+
+export function getCachedWoodFramePanelUrl(): string | null {
+  if (woodFramePanelUrlCache) return woodFramePanelUrlCache;
+  void loadWoodFramePanelUrl();
+  return null;
+}
+
 const decodedImageCache = new Map<string, HTMLImageElement>();
 const imagePreloadPromises = new Map<string, Promise<void>>();
 
@@ -673,6 +845,17 @@ export function preloadAllSprites(): Promise<void> {
     loadBossWarningBanner(),
     loadRewardRibbonHeaderUrl(),
     loadHomelandYieldBtnUrl(),
+    loadHeroUiPoseUrl('gun'),
+    loadHeroUiPoseUrl('magic'),
+    loadHeroUiPoseUrl('bow'),
+    loadHeroUiPoseUrl('cannon'),
+    loadHeroAvatarUrl('gun'),
+    loadHeroAvatarUrl('magic'),
+    loadHeroAvatarUrl('bow'),
+    loadHeroAvatarUrl('cannon'),
+    ...NPC_ORDER.map((id) => loadNpcHeadAvatarUrl(id)),
+    loadWoodFramePanelUrl(),
+    preloadAndDecodeImage(GAME_IMAGES.armoryStageBackdrop),
   ]).then(() => undefined);
 }
 

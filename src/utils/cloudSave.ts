@@ -2,12 +2,23 @@ import {
   DEFAULT_SAVE,
   FEATURE_UNLOCK_CONFIGS,
   FEATURE_UNLOCK_ORDER,
+  getHeroActiveLoadout,
+  HERO_CLASS_ORDER,
+  HERO_CLASSES,
   HEROES,
+  MATERIAL_TIER_ORDER,
   MAX_DAILY_QUICK_IDLE,
   NPC_MAX_LEVEL,
   NPCS,
 } from '../data/gameData';
-import { HeroId, NpcId, PlayerSaveData, UnlockableFeatureId } from '../types/game';
+import {
+  HeroClassId,
+  HeroId,
+  MaterialTier,
+  NpcId,
+  PlayerSaveData,
+  UnlockableFeatureId,
+} from '../types/game';
 import { applyTimedStaminaRegen } from './staminaSystem';
 
 export interface CloudSavePayload {
@@ -87,27 +98,115 @@ export function normalizeCloudSaveData(
         .map((id) => sanitizeHeroId(String(id)))
         .filter((id): id is HeroId => id !== null)
     : DEFAULT_SAVE.unlockedHeroes;
-  const unlockedHeroes = Array.from(
-    new Set<HeroId>([...DEFAULT_SAVE.unlockedHeroes, ...unlockedList])
+
+  const clearedListPre = Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [];
+  const maxClearedPre = clearedListPre.length > 0 ? Math.max(...clearedListPre) : 0;
+
+  const rawUnlockedClasses = Array.isArray(parsed.unlockedHeroClasses)
+    ? parsed.unlockedHeroClasses.filter((id): id is HeroClassId => id in HERO_CLASSES)
+    : [];
+  const unlockedHeroClasses = Array.from(
+    new Set<HeroClassId>([
+      'gun',
+      ...rawUnlockedClasses,
+      ...HERO_CLASS_ORDER.filter((cid) => {
+        const req = HERO_CLASSES[cid].unlockStage;
+        return req > 0 && (clearedListPre.includes(req) || maxClearedPre >= req);
+      }),
+    ])
   );
 
-  const equippedList = Array.isArray(parsed.equippedSlots)
+  const activeHeroClass: HeroClassId =
+    parsed.activeHeroClass &&
+    parsed.activeHeroClass in HERO_CLASSES &&
+    unlockedHeroClasses.includes(parsed.activeHeroClass)
+      ? parsed.activeHeroClass
+      : 'gun';
+
+  const avatarHeroClass: HeroClassId | undefined =
+    parsed.avatarHeroClass &&
+    parsed.avatarHeroClass in HERO_CLASSES &&
+    unlockedHeroClasses.includes(parsed.avatarHeroClass)
+      ? parsed.avatarHeroClass
+      : undefined;
+
+  const rawAvatarId = parsed.avatarId;
+  const avatarId: HeroClassId | NpcId | undefined =
+    rawAvatarId &&
+    ((rawAvatarId in HERO_CLASSES &&
+      unlockedHeroClasses.includes(rawAvatarId as HeroClassId)) ||
+      (rawAvatarId in NPCS &&
+        Array.isArray(parsed.unlockedNpcs) &&
+        parsed.unlockedNpcs.includes(rawAvatarId as NpcId)))
+      ? (rawAvatarId as HeroClassId | NpcId)
+      : avatarHeroClass;
+
+  const unlockedHeroes = Array.from(
+    new Set<HeroId>([
+      ...DEFAULT_SAVE.unlockedHeroes,
+      ...unlockedList,
+    ])
+  );
+
+  const heroCharacterLevels: Partial<Record<HeroClassId, number>> = {
+    gun: 1,
+  };
+  Object.entries((parsed.heroCharacterLevels || {}) as Record<string, number>).forEach(([k, v]) => {
+    if (k in HERO_CLASSES && typeof v === 'number' && v >= 1) {
+      heroCharacterLevels[k as HeroClassId] = Math.min(25, Math.floor(v));
+    }
+  });
+  unlockedHeroClasses.forEach((cid) => {
+    heroCharacterLevels[cid] = heroCharacterLevels[cid] || 1;
+  });
+
+  const heroCharacterBreakthroughs: Partial<Record<HeroClassId, number>> = {
+    gun: 0,
+  };
+  Object.entries((parsed.heroCharacterBreakthroughs || {}) as Record<string, number>).forEach(
+    ([k, v]) => {
+      if (k in HERO_CLASSES && typeof v === 'number' && v >= 0) {
+        heroCharacterBreakthroughs[k as HeroClassId] = Math.min(3, Math.floor(v));
+      }
+    }
+  );
+  unlockedHeroClasses.forEach((cid) => {
+    heroCharacterBreakthroughs[cid] = heroCharacterBreakthroughs[cid] ?? 0;
+  });
+
+  const weaponBreakthroughs: Partial<Record<HeroId, number>> = {};
+  Object.entries((parsed.weaponBreakthroughs || {}) as Record<string, number>).forEach(([k, v]) => {
+    const mapped = sanitizeHeroId(k);
+    if (mapped && typeof v === 'number' && v >= 0) {
+      weaponBreakthroughs[mapped] = Math.min(3, Math.floor(v));
+    }
+  });
+
+  const materials: Record<MaterialTier, number> = { ...DEFAULT_SAVE.materials };
+  const rawMats = (parsed.materials || {}) as Record<string, number>;
+  MATERIAL_TIER_ORDER.forEach((tier) => {
+    const val = rawMats[tier];
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+      materials[tier] = Math.floor(val);
+    }
+  });
+
+  const rawEquipped = Array.isArray(parsed.equippedSlots)
     ? parsed.equippedSlots
         .map((id) => sanitizeHeroId(String(id)))
         .filter((id): id is HeroId => id !== null && unlockedHeroes.includes(id))
-    : DEFAULT_SAVE.equippedSlots;
+    : ['bullet' as HeroId];
 
-  const uniqueSlots = Array.from(new Set<HeroId>(equippedList));
-  if (uniqueSlots.length === 0 || !HEROES[uniqueSlots[0]]?.canStarter) {
-    const starterIdx = uniqueSlots.findIndex((id) => HEROES[id]?.canStarter);
-    if (starterIdx > 0) {
-      const [starter] = uniqueSlots.splice(starterIdx, 1);
-      uniqueSlots.unshift(starter);
-    } else if (starterIdx === -1) {
-      const fallback = unlockedHeroes.find((id) => HEROES[id]?.canStarter) || 'bullet';
-      uniqueSlots.unshift(fallback);
-    }
-  }
+  const maxUnlockedStage =
+    typeof parsed.maxUnlockedStage === 'number' ? parsed.maxUnlockedStage : 1;
+  const uniqueSlots = getHeroActiveLoadout({
+    equippedSlots: rawEquipped,
+    unlockedHeroes,
+    clearedStages: clearedListPre,
+    maxUnlockedStage,
+    weaponBreakthroughs,
+    heroCharacterBreakthroughs,
+  });
 
   const unlockedNpcs = Array.from(
     new Set<NpcId>(
@@ -208,6 +307,14 @@ export function normalizeCloudSaveData(
     weaponShards,
     unlockedHeroes,
     equippedSlots: uniqueSlots.slice(0, 4),
+    activeHeroClass,
+    unlockedHeroClasses,
+    avatarHeroClass,
+    avatarId,
+    heroCharacterLevels,
+    heroCharacterBreakthroughs,
+    weaponBreakthroughs,
+    materials,
     unlockedNpcs,
     npcLevels,
     npcShards,

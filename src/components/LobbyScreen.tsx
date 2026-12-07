@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowDown,
   BookOpen,
   CalendarCheck,
   Check,
@@ -18,13 +17,11 @@ import {
   RotateCcw,
   Settings,
   Sparkles,
-  Swords,
   Trophy,
   Video,
   Volume2,
   VolumeX,
   X,
-  Zap,
 } from 'lucide-react';
 import {
   ADS_ENABLED,
@@ -35,28 +32,30 @@ import {
   DIAMOND_PACKS,
   GAME_IMAGES,
   HEROES,
+  HERO_CLASSES,
+  HERO_CLASS_ORDER,
   HERO_ORDER,
   MAPS,
   NPCS,
   NPC_MAX_LEVEL,
+  NPC_ORDER,
   STAGES,
   STAMINA_REGEN_MINUTES,
   getNpcShardsRequired,
   getTutorialUiFlags,
   getWeaponShardsRequired,
-  getWeaponUpgradeCoins,
 } from '../data/gameData';
 import {
   CoinPack,
   DailyShopItem,
   DiamondPack,
+  HeroClassId,
   HeroId,
   LobbyTab,
   NpcId,
   NpcSurpriseBonus,
   PlayerSaveData,
   UnlockableFeatureId,
-  WeaponRarity,
 } from '../types/game';
 import { soundFX } from '../utils/sound';
 import {
@@ -72,14 +71,19 @@ import {
   rollWeaponShardDistribution,
 } from '../utils/idleSystem';
 import {
+  getCachedHeroAvatarUrl,
+  getCachedNpcHeadAvatarUrl,
   getCachedRewardRibbonHeaderUrl,
+  loadHeroAvatarUrl,
+  loadNpcHeadAvatarUrl,
   loadRewardRibbonHeaderUrl,
   preloadAndDecodeImage,
   preloadNpcIcons,
 } from '../utils/spriteLoader';
 import { getStaminaRegenStatus, spendBattleStamina } from '../utils/staminaSystem';
 import { AdModal } from './AdModal';
-import { ChestIcon, HeroAvatar, LockBadgeIcon, ResourceIcon, ShardIcon } from './HeroAvatar';
+import { ChestIcon, HeroAvatar, ResourceIcon, ShardIcon } from './HeroAvatar';
+import { HeroDeployModal } from './HeroDeployModal';
 import { IdleCampView } from './IdleCampView';
 import { NpcAvatar } from './NpcAvatar';
 import {
@@ -87,7 +91,6 @@ import {
   ShopPackCoinGraphic,
   ShopPackGemGraphic,
   ShopSunsetBanner,
-  UpgradeWorkshopBanner,
 } from './ShopVisuals';
 
 interface LobbyScreenProps {
@@ -137,7 +140,43 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     | 'SHOP_HELP'
     | 'WEAPON_HELP'
   >('NONE');
-  const [selectedHeroInspect, setSelectedHeroInspect] = useState<HeroId | null>(null);
+  const unlockedHeroClasses = save.unlockedHeroClasses || ['gun'];
+  const unlockedNpcs = save.unlockedNpcs || [];
+  const rawAvatarId = save.avatarId || save.avatarHeroClass;
+  const activeProfileAvatarId: HeroClassId | NpcId =
+    rawAvatarId &&
+    ((rawAvatarId in HERO_CLASSES &&
+      unlockedHeroClasses.includes(rawAvatarId as HeroClassId)) ||
+      (rawAvatarId in NPCS && unlockedNpcs.includes(rawAvatarId as NpcId)))
+      ? rawAvatarId
+      : save.activeHeroClass || 'gun';
+
+  const [heroAvatarUrls, setHeroAvatarUrls] = useState<Partial<Record<HeroClassId, string>>>(() => {
+    const init: Partial<Record<HeroClassId, string>> = {};
+    HERO_CLASS_ORDER.forEach((cid) => {
+      const cached = getCachedHeroAvatarUrl(cid);
+      if (cached) init[cid] = cached;
+    });
+    return init;
+  });
+  const [npcHeadAvatarUrls, setNpcHeadAvatarUrls] = useState<Partial<Record<NpcId, string>>>(() => {
+    const init: Partial<Record<NpcId, string>> = {};
+    NPC_ORDER.forEach((nid) => {
+      const cached = getCachedNpcHeadAvatarUrl(nid);
+      if (cached) init[nid] = cached;
+    });
+    return init;
+  });
+
+  const activeAvatarLabel =
+    activeProfileAvatarId in HERO_CLASSES
+      ? HERO_CLASSES[activeProfileAvatarId as HeroClassId].name
+      : NPCS[activeProfileAvatarId as NpcId]?.name || '艾琳';
+  const activeAvatarUrl =
+    activeProfileAvatarId in HERO_CLASSES
+      ? heroAvatarUrls[activeProfileAvatarId as HeroClassId] || null
+      : npcHeadAvatarUrls[activeProfileAvatarId as NpcId] || null;
+
   const [pendingAdAction, setPendingAdAction] = useState<{
     title: string;
     rewardText: string;
@@ -149,6 +188,34 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     getCachedRewardRibbonHeaderUrl()
   );
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [lockedAvatarHint, setLockedAvatarHint] = useState<{
+    id: HeroClassId | NpcId;
+    kind: 'hero' | 'npc';
+    name: string;
+    condition: string;
+    avatarSrc: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    HERO_CLASS_ORDER.forEach((cid) => {
+      void loadHeroAvatarUrl(cid).then((url) => {
+        if (alive && url) {
+          setHeroAvatarUrls((prev) => ({ ...prev, [cid]: url }));
+        }
+      });
+    });
+    NPC_ORDER.forEach((nid) => {
+      void loadNpcHeadAvatarUrl(nid).then((url) => {
+        if (alive && url) {
+          setNpcHeadAvatarUrls((prev) => ({ ...prev, [nid]: url }));
+        }
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!rewardHeaderUrl) {
@@ -480,46 +547,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     showToast(`「${cfg.name}」升至 Lv.${lv + 1}，家园产出效率提升！`);
   };
 
-  const handleUpgradeHero = (heroId: HeroId) => {
-    const hero = HEROES[heroId];
-    if (!save.unlockedHeroes.includes(heroId)) {
-      soundFX.playDamage();
-      showToast(`请先解锁武器「${hero.name}」`);
-      return;
-    }
-    const lv = save.heroLevels[heroId] || 1;
-    const reqShards = getWeaponShardsRequired(lv);
-    const curShards = save.weaponShards?.[heroId] || 0;
-    const cost = getWeaponUpgradeCoins(heroId, lv);
-
-    if (curShards < reqShards) {
-      soundFX.playDamage();
-      showToast(`碎片不足（需要 ${reqShards} 碎片，可通过宝箱或关卡通关获取）`);
-      return;
-    }
-    if (save.coins < cost) {
-      soundFX.playDamage();
-      showToast(`金币不足，升级需要 ${cost} 金币`);
-      return;
-    }
-    soundFX.playGateBuff();
-    onUpdateSave((prev) => ({
-      ...prev,
-      coins: prev.coins - cost,
-      weaponShards: {
-        ...(prev.weaponShards || {}),
-        [heroId]: Math.max(0, (prev.weaponShards?.[heroId] || 0) - reqShards),
-      },
-      heroLevels: {
-        ...prev.heroLevels,
-        [heroId]: lv + 1,
-      },
-      tutorialUpgradedInForce:
-        prev.tutorialStep === 'FORCE_UPGRADE' ? true : prev.tutorialUpgradedInForce,
-    }));
-    showToast(`${hero.name} 升至 Lv.${lv + 1}！`);
-  };
-
   const dismissRewardShowcase = () => {
     const cb = rewardShowcase?.onClose;
     setRewardShowcase(null);
@@ -535,32 +562,30 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       onUpdateSave((prev) => {
         const claimed = prev.tutorialRewardClaimedSteps || [];
         const alreadyClaimed = claimed.includes('HOMELAND_1');
-        const unlocked: HeroId[] = prev.unlockedHeroes.includes('needle')
+        const unlocked: HeroId[] = prev.unlockedHeroes.includes('flashlight')
           ? prev.unlockedHeroes
-          : [...prev.unlockedHeroes, 'needle'];
-        const equipped: HeroId[] = prev.equippedSlots.includes('needle')
-          ? prev.equippedSlots
-          : [...prev.equippedSlots, 'needle' as HeroId].slice(0, 4);
+          : [...prev.unlockedHeroes, 'flashlight'];
+        const nextLoadout: HeroId[] = ['bullet', 'flashlight'];
         return {
           ...prev,
           coins: alreadyClaimed ? prev.coins : prev.coins + 120,
           unlockedHeroes: unlocked,
-          equippedSlots: equipped,
-          heroLevels: { ...prev.heroLevels, needle: prev.heroLevels.needle || 1 },
+          equippedSlots: nextLoadout,
+          heroLevels: { ...prev.heroLevels, flashlight: prev.heroLevels.flashlight || 1 },
           tutorialSubStep: 3,
           tutorialRewardClaimedSteps: alreadyClaimed ? claimed : [...claimed, 'HOMELAND_1'],
         };
       });
       setRewardShowcase({
         title: '获得家园谢礼',
-        subtitle: '阿木递上塔楼珍藏的新子弹与金币',
+        subtitle: '阿木递上第二把副武器「强光手电」与巡逻金币',
         giverNpcId: save.unlockedNpcs[0] || 'npc_scout',
         items: [
           {
             type: 'hero',
-            heroId: 'needle',
-            label: HEROES.needle.name,
-            amountText: '新武器上阵',
+            heroId: 'flashlight',
+            label: `${HEROES.flashlight.name}（2号槽）`,
+            amountText: '副武器解锁',
           },
           { type: 'coin', label: '金币', amountText: '+120' },
         ],
@@ -573,34 +598,36 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       onUpdateSave((prev) => {
         const claimed = prev.tutorialRewardClaimedSteps || [];
         const alreadyClaimed = claimed.includes('HOMELAND_2');
-        const unlocked: HeroId[] = prev.unlockedHeroes.includes('pea')
+        const unlocked: HeroId[] = prev.unlockedHeroes.includes('sausage')
           ? prev.unlockedHeroes
-          : [...prev.unlockedHeroes, 'pea'];
-        const equipped: HeroId[] = prev.equippedSlots.includes('pea')
-          ? prev.equippedSlots
-          : [...prev.equippedSlots, 'pea' as HeroId].slice(0, 4);
+          : [...prev.unlockedHeroes, 'sausage'];
         return {
           ...prev,
           coins: alreadyClaimed ? prev.coins : prev.coins + 180,
+          materials: alreadyClaimed
+            ? prev.materials
+            : {
+                ...prev.materials,
+                green: (prev.materials?.green || 0) + 6,
+              },
           unlockedHeroes: unlocked,
-          equippedSlots: equipped,
-          heroLevels: { ...prev.heroLevels, pea: prev.heroLevels.pea || 1 },
+          heroLevels: { ...prev.heroLevels, sausage: prev.heroLevels.sausage || 1 },
           tutorialSubStep: 3,
           tutorialRewardClaimedSteps: alreadyClaimed ? claimed : [...claimed, 'HOMELAND_2'],
         };
       });
       setRewardShowcase({
         title: '获得风车镇谢礼',
-        subtitle: '朵拉送来连发武器与巡逻补给',
+        subtitle: '小艾送来新武器「霸王烤肠」、精铁零件与巡逻金币',
         giverNpcId: save.unlockedNpcs[save.unlockedNpcs.length - 1] || 'npc_forager',
         items: [
           {
             type: 'hero',
-            heroId: 'pea',
-            label: HEROES.pea.name,
-            amountText: '新武器上阵',
+            heroId: 'sausage',
+            label: HEROES.sausage.name,
+            amountText: '武器库解锁',
           },
-          { type: 'coin', label: '金币', amountText: '+180' },
+          { type: 'coin', label: '金币 + 精铁x6', amountText: '+180' },
         ],
         onClose: onClosed,
       });
@@ -611,28 +638,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     onUpdateSave((prev) => {
       const claimed = prev.tutorialRewardClaimedSteps || [];
       const alreadyClaimed = claimed.includes('HOMELAND_3_ENCOURAGE');
-      const trio: HeroId[] = ['bullet', 'needle', 'pea'];
-      const unlocked = [...prev.unlockedHeroes];
-      const levels = { ...prev.heroLevels };
-      const shards = { ...(prev.weaponShards || {}) };
-      const equipped = [...prev.equippedSlots];
-      trio.forEach((hid) => {
-        if (!unlocked.includes(hid)) unlocked.push(hid);
-        const lv = levels[hid] || 1;
-        levels[hid] = lv;
-        const req = getWeaponShardsRequired(lv);
-        shards[hid] = Math.max(shards[hid] || 0, req, 6);
-        if (!equipped.includes(hid) && equipped.length < 4) {
-          equipped.push(hid);
-        }
-      });
       return {
         ...prev,
-        unlockedHeroes: unlocked,
-        heroLevels: levels,
-        weaponShards: shards,
-        equippedSlots: equipped.slice(0, 4),
-        coins: Math.max(prev.coins, 260),
+        materials: {
+          ...prev.materials,
+          green: Math.max(prev.materials?.green || 0, 8),
+        },
+        coins: Math.max(prev.coins, 240),
         tutorialSubStep: 3,
         tutorialRewardClaimedSteps: alreadyClaimed
           ? claimed
@@ -640,12 +652,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       };
     });
     setRewardShowcase({
-      title: '获得工坊支援',
-      subtitle: '乡亲们凑齐了三款武器的升级碎片与金币！',
+      title: '获得工坊材料支援',
+      subtitle: '乡亲们凑齐了武器升级所需的精铁零件与金币！',
       giverNpcId: save.unlockedNpcs[0] || 'npc_scout',
       items: [
-        { type: 'hero', heroId: 'bullet', label: '武器碎片组', amountText: '+6' },
-        { type: 'coin', label: '强化金币', amountText: '+260' },
+        { type: 'hero', heroId: 'bullet', label: '精铁零件', amountText: '+8' },
+        { type: 'coin', label: '强化金币', amountText: '+240' },
       ],
       onClose: onClosed,
     });
@@ -656,12 +668,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   ) => {
     if (phase === 'HOMELAND_1') {
       onUpdateSave((prev) => {
-        const unlocked: HeroId[] = prev.unlockedHeroes.includes('needle')
+        const unlocked: HeroId[] = prev.unlockedHeroes.includes('flashlight')
           ? prev.unlockedHeroes
-          : [...prev.unlockedHeroes, 'needle'];
-        const equipped: HeroId[] = prev.equippedSlots.includes('needle')
-          ? prev.equippedSlots
-          : [...prev.equippedSlots, 'needle' as HeroId].slice(0, 4);
+          : [...prev.unlockedHeroes, 'flashlight'];
+        const nextLoadout: HeroId[] = ['bullet', 'flashlight'];
         return {
           ...prev,
           tutorialStep: 'STAGE_2',
@@ -669,8 +679,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           selectedStage: 2,
           maxUnlockedStage: Math.max(2, prev.maxUnlockedStage),
           unlockedHeroes: unlocked,
-          equippedSlots: equipped,
-          heroLevels: { ...prev.heroLevels, needle: prev.heroLevels.needle || 1 },
+          equippedSlots: nextLoadout,
+          heroLevels: { ...prev.heroLevels, flashlight: prev.heroLevels.flashlight || 1 },
         };
       });
       if (onLaunchTutorialStage) {
@@ -683,12 +693,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
     if (phase === 'HOMELAND_2') {
       onUpdateSave((prev) => {
-        const unlocked: HeroId[] = prev.unlockedHeroes.includes('pea')
+        const unlocked: HeroId[] = prev.unlockedHeroes.includes('sausage')
           ? prev.unlockedHeroes
-          : [...prev.unlockedHeroes, 'pea'];
-        const equipped: HeroId[] = prev.equippedSlots.includes('pea')
-          ? prev.equippedSlots
-          : [...prev.equippedSlots, 'pea' as HeroId].slice(0, 4);
+          : [...prev.unlockedHeroes, 'sausage'];
         return {
           ...prev,
           tutorialStep: 'STAGE_3_LOSS',
@@ -696,8 +703,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           selectedStage: 3,
           maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
           unlockedHeroes: unlocked,
-          equippedSlots: equipped,
-          heroLevels: { ...prev.heroLevels, pea: prev.heroLevels.pea || 1 },
+          heroLevels: { ...prev.heroLevels, sausage: prev.heroLevels.sausage || 1 },
         };
       });
       if (onLaunchTutorialStage) {
@@ -708,116 +714,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       return;
     }
 
-    // HOMELAND_3_ENCOURAGE -> unlock UPGRADE, guarantee sufficient shards & coins, open UPGRADE popup
-    onUpdateSave((prev) => {
-      const trio: HeroId[] = ['bullet', 'needle', 'pea'];
-      const unlocked = [...prev.unlockedHeroes];
-      const levels = { ...prev.heroLevels };
-      const shards = { ...(prev.weaponShards || {}) };
-      const equipped = [...prev.equippedSlots];
-      trio.forEach((hid) => {
-        if (!unlocked.includes(hid)) unlocked.push(hid);
-        const lv = levels[hid] || 1;
-        levels[hid] = lv;
-        const req = getWeaponShardsRequired(lv);
-        shards[hid] = Math.max(shards[hid] || 0, req, 6);
-        if (!equipped.includes(hid) && equipped.length < 4) {
-          equipped.push(hid);
-        }
-      });
-      return {
-        ...prev,
-        unlockedHeroes: unlocked,
-        heroLevels: levels,
-        weaponShards: shards,
-        equippedSlots: equipped.slice(0, 4),
-        coins: Math.max(prev.coins, 260),
-        selectedStage: 3,
-        maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
-        tutorialStep: 'FORCE_UPGRADE',
-        tutorialSubStep: 0,
-        tutorialUpgradedInForce: false,
-      };
-    });
+    // HOMELAND_3_ENCOURAGE -> unlock Hero Deploy Armory, guarantee sufficient materials & coins
+    onUpdateSave((prev) => ({
+      ...prev,
+      materials: {
+        ...prev.materials,
+        green: Math.max(prev.materials?.green || 0, 8),
+      },
+      coins: Math.max(prev.coins, 240),
+      selectedStage: 3,
+      maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
+      tutorialStep: 'FORCE_UPGRADE',
+      tutorialSubStep: 0,
+      tutorialUpgradedInForce: false,
+    }));
     setActivePopup('NONE');
-    showToast('「上阵武器」已开放！请点击左上角高亮按钮进入');
-  };
-
-  const handleUnlockByShards = (heroId: HeroId) => {
-    const hero = HEROES[heroId];
-    if (save.unlockedHeroes.includes(heroId)) return;
-    const reqShards = getWeaponShardsRequired(1);
-    const curShards = save.weaponShards?.[heroId] || 0;
-    if (curShards < reqShards) {
-      soundFX.playDamage();
-      showToast(`需要 ${reqShards} 个碎片才能合成解锁`);
-      return;
-    }
-    soundFX.playChestUnlock();
-    onUpdateSave((prev) => {
-      if (prev.unlockedHeroes.includes(heroId)) return prev;
-      return {
-        ...prev,
-        unlockedHeroes: [...prev.unlockedHeroes, heroId],
-        heroLevels: { ...prev.heroLevels, [heroId]: prev.heroLevels[heroId] || 1 },
-        weaponShards: {
-          ...(prev.weaponShards || {}),
-          [heroId]: Math.max(0, (prev.weaponShards?.[heroId] || 0) - reqShards),
-        },
-      };
-    });
-    showToast(`恭喜解锁新武器「${hero.name}」！`);
-  };
-
-  const handleEquipToSlot = (heroId: HeroId, targetIdx: number) => {
-    if (!save.unlockedHeroes.includes(heroId)) return;
-    const hero = HEROES[heroId];
-    if (targetIdx === 0 && !hero.canStarter) {
-      soundFX.playDamage();
-      showToast(`「${hero.name}」为辅助/技能型武器，不可作为首发，请配置到 2~4 号位！`);
-      return;
-    }
-    const currentSlots = save.equippedSlots;
-    const currentExistingIdx = currentSlots.indexOf(heroId);
-    if (
-      currentExistingIdx === 0 &&
-      targetIdx > 0 &&
-      currentSlots[targetIdx] &&
-      !HEROES[currentSlots[targetIdx]].canStarter
-    ) {
-      soundFX.playDamage();
-      showToast(
-        `「${HEROES[currentSlots[targetIdx]].name}」不可作为首发武器，无法与 1 号首发位互换！`
-      );
-      return;
-    }
-    if (currentExistingIdx === targetIdx) return;
-
-    soundFX.playClick();
-    onUpdateSave((prev) => {
-      const next = [...prev.equippedSlots];
-      const existingIdx = next.indexOf(heroId);
-      if (existingIdx === targetIdx) return prev;
-      if (targetIdx === 0 && !HEROES[heroId].canStarter) return prev;
-      if (existingIdx !== -1) {
-        if (targetIdx < next.length) {
-          const temp = next[targetIdx];
-          if (existingIdx === 0 && temp && !HEROES[temp].canStarter) return prev;
-          next[targetIdx] = heroId;
-          next[existingIdx] = temp;
-        }
-      } else if (targetIdx < next.length) {
-        next[targetIdx] = heroId;
-      } else if (next.length < 4) {
-        next.push(heroId);
-      } else {
-        next[targetIdx] = heroId;
-      }
-      return { ...prev, equippedSlots: next.slice(0, 4) };
-    });
-    showToast(
-      `已将「${hero.name}」配置到 ${targetIdx + 1} 号位${targetIdx === 0 ? '（首发）' : ''}`
-    );
+    showToast('「英雄出阵」已开放！请点击左上角高亮按钮升级武器');
   };
 
   const applyShopReward = (item: DailyShopItem) => {
@@ -1229,7 +1141,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     if (mode === 'normal') {
       if (save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce) {
         soundFX.playDamage();
-        showToast('请先前往「上阵」升级子弹后再出战！');
+        showToast('请先前往「英雄出阵」升级武器后再出战！');
         setActivePopup('UPGRADE');
         return;
       }
@@ -1285,10 +1197,19 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             soundFX.playClick();
             setModal('PROFILE');
           }}
-          className="w-12 h-12 rounded-xl bg-slate-200 border-[2.5px] border-slate-700 shadow-md flex items-center justify-center shrink-0 hover:brightness-105 active:scale-95 transition"
-          title="指挥官档案"
+          className="w-12 h-12 rounded-xl bg-gradient-to-b from-amber-100 to-amber-300 border-[2.5px] border-amber-800 shadow-md flex items-center justify-center shrink-0 hover:brightness-105 active:scale-95 transition overflow-hidden"
+          title={`个人头像：${activeAvatarLabel}（点击更换头像）`}
         >
-          <HeroAvatar heroId={save.equippedSlots[0] || 'bullet'} size={36} />
+          {activeAvatarUrl ? (
+            <img
+              src={activeAvatarUrl}
+              alt={activeAvatarLabel}
+              referrerPolicy="no-referrer"
+              className="w-11 h-11 object-contain"
+            />
+          ) : (
+            <HeroAvatar heroId={save.equippedSlots[0] || 'bullet'} size={36} />
+          )}
         </button>
 
         <div className="flex-1 grid grid-cols-4 gap-1.5">
@@ -1489,309 +1410,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           }
           onTutorialHomelandAction={handleTutorialHomelandAction}
         />
-
-        {/* UPGRADE POPUP MODAL: 上阵武器 */}
-        {activePopup === 'UPGRADE' && (() => {
-          const totalWeaponLv = HERO_ORDER.reduce(
-            (acc, id) => acc + (save.unlockedHeroes.includes(id) ? save.heroLevels[id] || 1 : 0),
-            0
-          );
-          const damageEnhancePct = (
-            Math.max(0, totalWeaponLv - 4) * 0.35 +
-            Math.max(0, save.unlockedHeroes.length - 4) * 0.5
-          ).toFixed(2);
-
-          const getRarityCardBg = (rarity: WeaponRarity, unlocked: boolean) => {
-            if (rarity === 'common') {
-              return unlocked
-                ? 'bg-gradient-to-b from-[#9ef01a] via-[#70e000] to-[#38b000]'
-                : 'bg-[#608c38]';
-            }
-            if (rarity === 'uncommon') {
-              return unlocked
-                ? 'bg-gradient-to-b from-[#22d3ee] via-[#0ea5e9] to-[#0284c7]'
-                : 'bg-gradient-to-b from-[#1e9ab8] via-[#177e9e] to-[#0f5c78]';
-            }
-            if (rarity === 'epic') {
-              return unlocked
-                ? 'bg-gradient-to-b from-[#c084fc] via-[#a855f7] to-[#7e22ce]'
-                : 'bg-gradient-to-b from-[#a882c9] via-[#8b64ad] to-[#68458a]';
-            }
-            if (rarity === 'rare') {
-              return unlocked
-                ? 'bg-gradient-to-b from-[#fde047] via-[#eab308] to-[#b45309]'
-                : 'bg-gradient-to-b from-[#d9be63] via-[#bda14b] to-[#8a7230]';
-            }
-            return unlocked
-              ? 'bg-gradient-to-b from-[#fb7185] via-[#e11d48] to-[#9f1239]'
-              : 'bg-gradient-to-b from-[#c76a74] via-[#a7525c] to-[#7c3740]';
-          };
-
-          const remainingWeapons = HERO_ORDER.filter(
-            (id) => !save.equippedSlots.includes(id)
-          ).sort((a, b) => {
-            const aUnlocked = save.unlockedHeroes.includes(a) ? 0 : 1;
-            const bUnlocked = save.unlockedHeroes.includes(b) ? 0 : 1;
-            if (aUnlocked !== bUnlocked) return aUnlocked - bUnlocked;
-            return HERO_ORDER.indexOf(a) - HERO_ORDER.indexOf(b);
-          });
-
-          return (
-            <div
-              onClick={() => {
-                soundFX.playClick();
-                setActivePopup('NONE');
-              }}
-              className="absolute inset-0 z-40 pt-[62px] pb-3 px-2.5 bg-slate-950/72 backdrop-blur-[3px] flex items-center justify-center"
-            >
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[410px] max-h-full rounded-[26px] border-[3px] border-[#2b180c] bg-[#1e212d] text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden animate-comic-bubble"
-              >
-                <UpgradeWorkshopBanner
-                  title="上阵武器"
-                  pulseClose={
-                    save.tutorialStep === 'FORCE_UPGRADE' &&
-                    Boolean(save.tutorialUpgradedInForce) &&
-                    !selectedHeroInspect
-                  }
-                  onClose={() => {
-                    soundFX.playClick();
-                    setActivePopup('NONE');
-                  }}
-                />
-
-                <div className="flex-1 flex flex-col overflow-hidden px-2 pt-2.5 pb-2.5">
-                  {/* Compact Lavender Deployed Slots Panel */}
-                  <div className="relative rounded-2xl border-[2.5px] border-[#0b0d14] bg-[#8e78d4] px-2 pt-2 pb-1.5 shadow-[0_4px_0_#0b0d14] shrink-0">
-
-                {/* Damage Enhancement Row */}
-                <div className="flex items-center justify-center gap-1.5 mb-2">
-                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#6957a3] border border-[#3e316b] shadow-inner">
-                    <Swords className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span className="font-num text-[11px] font-extrabold text-white text-stroke-sm">
-                      伤害增强: {damageEnhancePct}%
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setModal('WEAPON_HELP');
-                    }}
-                    className="w-6 h-6 rounded-full bg-gradient-to-b from-[#fbbf24] to-[#ea580c] border-2 border-[#0b0d14] flex items-center justify-center text-white font-extrabold text-xs shadow-sm active:scale-95 transition shrink-0"
-                    aria-label="武器说明"
-                  >
-                    ?
-                  </button>
-                </div>
-
-                {/* 4 Equipped Weapon Slots */}
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[0, 1, 2, 3].map((slotIdx) => {
-                    const heroId = save.equippedSlots[slotIdx];
-                    if (!heroId) {
-                      return (
-                        <div key={slotIdx} className="flex flex-col items-center">
-                          <div className="w-full h-[116px] rounded-xl border-2 border-dashed border-[#4c3b80] bg-[#7863b8]/60 flex items-center justify-center text-xs font-bold text-purple-200">
-                            空位
-                          </div>
-                          <span className="font-num text-xs font-extrabold text-[#3c2d6e] mt-1">
-                            {slotIdx + 1}
-                          </span>
-                        </div>
-                      );
-                    }
-                    const hero = HEROES[heroId];
-                    const lv = save.heroLevels[heroId] || 1;
-                    const shards = save.weaponShards?.[heroId] || 0;
-                    const reqShards = getWeaponShardsRequired(lv);
-                    const pct = Math.min(100, Math.round((shards / reqShards) * 100));
-                    const canUp = shards >= reqShards;
-
-                    return (
-                      <div key={`${heroId}-${slotIdx}`} className="relative flex flex-col items-center">
-                        {save.tutorialStep === 'FORCE_UPGRADE' &&
-                          !save.tutorialUpgradedInForce &&
-                          !selectedHeroInspect &&
-                          heroId === 'bullet' && (
-                            <div className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center animate-bounce">
-                              <span className="px-2 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
-                                点此升级子弹
-                              </span>
-                              <ArrowDown className="w-4 h-4 text-amber-300 stroke-[3] drop-shadow" />
-                            </div>
-                          )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            soundFX.playClick();
-                            setSelectedHeroInspect(heroId);
-                          }}
-                          className={`relative w-full rounded-xl border-[2.5px] border-[#0b0d14] ${getRarityCardBg(
-                            hero.rarity,
-                            true
-                          )} pt-1 pb-1.5 px-1 flex flex-col items-center shadow-[0_3px_0_#0b0d14] hover:brightness-105 active:translate-y-0.5 transition ${
-                            save.tutorialStep === 'FORCE_UPGRADE' &&
-                            !save.tutorialUpgradedInForce &&
-                            heroId === 'bullet'
-                              ? 'ring-3 ring-amber-300'
-                              : ''
-                          }`}
-                        >
-                          {/* Slot 1 首发 Badge */}
-                          {slotIdx === 0 && (
-                            <span className="absolute -top-2.5 -left-2 z-10 px-1.5 py-0.5 rounded-full bg-gradient-to-b from-orange-400 to-rose-600 border-2 border-[#0b0d14] text-[10px] font-extrabold text-white text-stroke-dark leading-none shadow-sm">
-                              首发
-                            </span>
-                          )}
-
-                          {/* Slot 1 corner clamp pins */}
-                          {slotIdx === 0 && (
-                            <>
-                              <span className="pointer-events-none absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-slate-300 border border-[#0b0d14]" />
-                              <span className="pointer-events-none absolute -bottom-0.5 -left-0.5 w-2 h-2 rounded-full bg-slate-300 border border-[#0b0d14]" />
-                              <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-slate-300 border border-[#0b0d14]" />
-                            </>
-                          )}
-
-                          <span className="text-[11px] font-extrabold text-white text-stroke-dark truncate max-w-full leading-tight">
-                            {hero.name}
-                          </span>
-
-                          <div className="my-0.5 flex items-center justify-center">
-                            <HeroAvatar heroId={heroId} size={46} />
-                          </div>
-
-                          <span className="font-num text-xs font-extrabold text-white text-stroke-dark leading-none mb-1">
-                            Lv.{lv}
-                          </span>
-
-                          {/* Shard Progress Bar */}
-                          <div className="relative w-full flex items-center pl-2">
-                            <span className="absolute left-0 z-10 flex items-center">
-                              <ShardIcon size={15} />
-                            </span>
-                            <div className="w-full h-3.5 rounded-full bg-[#1a1d2b] border-[1.5px] border-[#0b0d14] relative overflow-hidden">
-                              <div
-                                className={`h-full transition-all duration-300 ${
-                                  canUp ? 'bg-[#22c55e]' : 'bg-[#4ade80]'
-                                }`}
-                                style={{ width: `${pct}%` }}
-                              />
-                              <span className="absolute inset-0 flex items-center justify-center font-num text-[9px] font-extrabold text-white text-stroke-sm pl-1.5">
-                                {shards}/{reqShards}
-                              </span>
-                            </div>
-                          </div>
-                        </button>
-                        <span className="font-num text-xs font-extrabold text-[#3c2d6e] mt-0.5 leading-none">
-                          {slotIdx + 1}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Lower Scrollable 4-Column Arsenal Grid */}
-              <div className="flex-1 overflow-y-auto game-scroll pt-2.5 pb-4 px-0.5">
-                <div className="grid grid-cols-4 gap-2">
-                  {remainingWeapons.map((heroId) => {
-                    const hero = HEROES[heroId];
-                    const unlocked = save.unlockedHeroes.includes(heroId);
-                    const lv = save.heroLevels[heroId] || 1;
-                    const shards = save.weaponShards?.[heroId] || 0;
-                    const reqShards = getWeaponShardsRequired(lv);
-                    const pct = Math.min(100, Math.round((shards / reqShards) * 100));
-
-                    return (
-                      <button
-                        key={heroId}
-                        type="button"
-                        onClick={() => {
-                          soundFX.playClick();
-                          setSelectedHeroInspect(heroId);
-                        }}
-                        className={`relative rounded-xl border-[2.5px] border-[#0b0d14] ${getRarityCardBg(
-                          hero.rarity,
-                          unlocked
-                        )} pt-1 pb-1.5 px-1 flex flex-col items-center justify-between min-h-[112px] shadow-[0_3px_0_#0b0d14] hover:brightness-105 active:translate-y-0.5 transition overflow-hidden`}
-                      >
-                        {/* Subtle radial shine behind weapon */}
-                        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(255,255,255,0.22)_0%,transparent_65%)]" />
-
-                        <span className="relative z-10 text-[11px] font-extrabold text-white text-stroke-dark truncate max-w-full leading-tight">
-                          {hero.name}
-                        </span>
-
-                        <div className="relative z-10 my-1 flex items-center justify-center">
-                          <div className={unlocked ? '' : 'opacity-75 saturate-75'}>
-                            <HeroAvatar heroId={heroId} size={46} />
-                          </div>
-                          {!unlocked && (
-                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                              <div className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]">
-                                <LockBadgeIcon size={30} />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {unlocked ? (
-                          <div className="relative z-10 w-full flex flex-col items-center">
-                            <span className="font-num text-[11px] font-extrabold text-white text-stroke-dark leading-none mb-1">
-                              Lv.{lv}
-                            </span>
-                            <div className="relative w-full flex items-center pl-2">
-                              <span className="absolute left-0 z-10 flex items-center">
-                                <ShardIcon size={14} />
-                              </span>
-                              <div className="w-full h-3.5 rounded-full bg-[#1a1d2b] border-[1.5px] border-[#0b0d14] relative overflow-hidden">
-                                <div
-                                  className="h-full bg-[#4ade80]"
-                                  style={{ width: `${pct}%` }}
-                                />
-                                <span className="absolute inset-0 flex items-center justify-center font-num text-[9px] font-extrabold text-white text-stroke-sm pl-1.5">
-                                  {shards}/{reqShards}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        ) : shards > 0 ? (
-                          <div className="relative z-10 w-full flex flex-col items-center">
-                            <div className="relative w-full flex items-center pl-2">
-                              <span className="absolute left-0 z-10 flex items-center">
-                                <ShardIcon size={14} />
-                              </span>
-                              <div className="w-full h-3.5 rounded-full bg-[#1a1d2b] border-[1.5px] border-[#0b0d14] relative overflow-hidden">
-                                <div
-                                  className="h-full bg-[#facc15]"
-                                  style={{ width: `${pct}%` }}
-                                />
-                                <span className="absolute inset-0 flex items-center justify-center font-num text-[9px] font-extrabold text-white text-stroke-sm pl-1.5">
-                                  {shards}/{reqShards}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="relative z-10 w-full px-1 py-0.5 rounded bg-black/55 text-center leading-tight">
-                            <span className="text-[9px] font-extrabold text-white">
-                              {hero.unlockNote}
-                            </span>
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
 
         {/* SHOP POPUP MODAL: 珍宝商店 */}
         {activePopup === 'SHOP' && (
@@ -2191,6 +1809,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         )}
       </main>
 
+      {/* UPGRADE FULLSCREEN VIEW: 英雄装备与强化工坊 (Placed outside z-10 <main> so it cleanly covers top header) */}
+      {activePopup === 'UPGRADE' && (
+        <HeroDeployModal
+          save={save}
+          isForceUpgradeTutorial={
+            save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce
+          }
+          onUpdateSave={onUpdateSave}
+          onClose={() => setActivePopup('NONE')}
+          onForceUpgradeComplete={() => {
+            setActivePopup('NONE');
+            showToast('武器已强化！点击底部「出击」杀回第 3 关！');
+          }}
+        />
+      )}
+
       {/* Toast */}
       {toastMsg && (
         <div className="absolute top-20 inset-x-0 z-[60] flex justify-center pointer-events-none px-4">
@@ -2263,248 +1897,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </div>
       )}
 
-      {/* Weapon Detail / Upgrade / Deploy Modal */}
-      {selectedHeroInspect && (() => {
-        const hero = HEROES[selectedHeroInspect];
-        const unlocked = save.unlockedHeroes.includes(selectedHeroInspect);
-        const lv = save.heroLevels[selectedHeroInspect] || 1;
-        const shards = save.weaponShards?.[selectedHeroInspect] || 0;
-        const reqShards = getWeaponShardsRequired(lv);
-        const coinCost = getWeaponUpgradeCoins(selectedHeroInspect, lv);
-        const curSlotIdx = save.equippedSlots.indexOf(selectedHeroInspect);
-        const canUpgrade = unlocked && shards >= reqShards && save.coins >= coinCost;
-        const rarityLabel =
-          hero.rarity === 'mythic'
-            ? '神话红卡'
-            : hero.rarity === 'rare'
-              ? '稀有金卡'
-              : hero.rarity === 'epic'
-                ? '史诗紫卡'
-                : hero.rarity === 'uncommon'
-                  ? '精良蓝卡'
-                  : '普通绿卡';
-        const rarityBadge =
-          hero.rarity === 'mythic'
-            ? 'bg-rose-500/20 text-rose-300 border-rose-400/40'
-            : hero.rarity === 'rare'
-              ? 'bg-amber-400/20 text-amber-300 border-amber-400/40'
-              : hero.rarity === 'epic'
-                ? 'bg-purple-500/20 text-purple-300 border-purple-400/40'
-                : hero.rarity === 'uncommon'
-                  ? 'bg-sky-500/20 text-sky-300 border-sky-400/40'
-                  : 'bg-lime-500/20 text-lime-300 border-lime-400/40';
 
-        return (
-          <div
-            onClick={() => setSelectedHeroInspect(null)}
-            className="absolute inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center px-4 pt-[70px] pb-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-amber-400/80 p-4 text-white shadow-2xl"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl bg-slate-950/70 border border-amber-400/40 flex items-center justify-center shadow-inner">
-                    <HeroAvatar heroId={selectedHeroInspect} size={46} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <h3 className="font-extrabold text-base text-amber-300">{hero.name}</h3>
-                      <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border ${rarityBadge}`}>
-                        {rarityLabel}
-                      </span>
-                      <span
-                        className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border ${
-                          hero.canStarter
-                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                            : 'bg-slate-700/80 text-slate-300 border-slate-500/50'
-                        }`}
-                      >
-                        {hero.canStarter ? '可首发' : '非首发·2~4号位'}
-                      </span>
-                      {unlocked && (
-                        <span className="font-num text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-slate-700 text-white">
-                          Lv.{lv}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-cyan-300 font-bold mt-0.5">{hero.role}</p>
-                  </div>
-                </div>
-                <div className="relative flex items-center gap-1.5 shrink-0">
-                  {save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce && (
-                    <span className="pointer-events-none px-2 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-extrabold text-[#3b1e0a] shadow-lg animate-bounce whitespace-nowrap">
-                      点此关闭 →
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedHeroInspect(null)}
-                    aria-label="关闭武器详情"
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center transition ${
-                      save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
-                        ? 'bg-amber-500/25 border-2 border-amber-300 ring-3 ring-amber-300 text-amber-200 animate-pulse'
-                        : 'bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <p className="mt-3 text-xs text-slate-200 leading-relaxed bg-slate-950/50 p-2.5 rounded-xl border border-slate-700/60">
-                {hero.description}
-              </p>
-
-              <div className="mt-2.5 space-y-1.5 text-[11px]">
-                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-slate-700/70">
-                  <span className="text-slate-400">攻击机制</span>
-                  <span className="font-bold text-amber-200">{hero.attackSummary}</span>
-                </div>
-                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-slate-700/70">
-                  <span className="text-slate-400">升级成长</span>
-                  <span className="font-bold text-emerald-300">{hero.upgradeSummary}</span>
-                </div>
-              </div>
-
-              <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
-                <div className="bg-slate-950/60 border border-slate-700/80 rounded-xl px-3 py-2">
-                  <div className="text-[10px] text-slate-400">单发面板伤害</div>
-                  <div className="font-num text-sm font-extrabold text-amber-300">
-                    {Math.round(hero.baseDamage * (1 + (lv - 1) * 0.22))}
-                  </div>
-                </div>
-                <div className="bg-slate-950/60 border border-slate-700/80 rounded-xl px-3 py-2">
-                  <div className="text-[10px] text-slate-400">当前碎片进度</div>
-                  <div className="flex items-center gap-1 font-num text-sm font-extrabold text-lime-300">
-                    <ShardIcon size={14} />
-                    <span>
-                      {shards}/{reqShards}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {unlocked ? (
-                <>
-                  {/* Slot Deployment Picker */}
-                  <div className="mt-3">
-                    <div className="text-[11px] font-bold text-slate-400 mb-1.5">
-                      {hero.canStarter
-                        ? '上阵位部署（1号位为局内首发武器）'
-                        : '上阵位部署（辅助/技能型武器不可担任1号首发）'}
-                    </div>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {[0, 1, 2, 3].map((slotIdx) => {
-                        const isHere = curSlotIdx === slotIdx;
-                        const blockedStarter = slotIdx === 0 && !hero.canStarter;
-                        const targetId = save.equippedSlots[slotIdx];
-                        const blockedSwapToStarter =
-                          curSlotIdx === 0 &&
-                          slotIdx > 0 &&
-                          !!targetId &&
-                          !HEROES[targetId].canStarter;
-                        const isBlocked = blockedStarter || blockedSwapToStarter;
-                        return (
-                          <button
-                            key={slotIdx}
-                            type="button"
-                            onClick={() => handleEquipToSlot(selectedHeroInspect, slotIdx)}
-                            className={`py-1.5 rounded-lg text-[11px] font-extrabold border transition ${
-                              isHere
-                                ? 'bg-emerald-500 border-emerald-300 text-slate-950 shadow-sm'
-                                : isBlocked
-                                  ? 'bg-slate-900/75 border-slate-700/80 text-slate-500 cursor-not-allowed'
-                                  : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
-                            }`}
-                          >
-                            {blockedStarter
-                              ? '不可首发'
-                              : slotIdx === 0
-                                ? '1号首发'
-                                : `${slotIdx + 1}号位`}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Upgrade Button */}
-                  <div className="relative mt-3">
-                    {save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce && canUpgrade && (
-                      <div className="pointer-events-none -top-10 left-1/2 -translate-x-1/2 absolute z-30 flex flex-col items-center animate-bounce">
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
-                          点击升级武器！
-                        </span>
-                        <ArrowDown className="w-4 h-4 text-amber-300 stroke-[3] drop-shadow" />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleUpgradeHero(selectedHeroInspect)}
-                      className={`w-full py-2.5 rounded-xl border-2 font-extrabold text-sm flex items-center justify-center gap-2 transition ${
-                        canUpgrade
-                          ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 border-[#0b0d14] shadow-[0_3px_0_#14532d] text-white text-stroke-dark active:translate-y-0.5'
-                          : 'bg-gradient-to-b from-amber-300 to-amber-500 hover:brightness-105 border-amber-950 shadow-[0_3px_0_#78350f] text-slate-950 active:translate-y-0.5'
-                      } ${
-                        save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce && canUpgrade
-                          ? 'ring-3 ring-amber-300'
-                          : ''
-                      }`}
-                    >
-                      <span>升级武器</span>
-                      <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/20 font-num text-xs">
-                        <ShardIcon size={13} />
-                        <span>{reqShards}</span>
-                        <span>+</span>
-                        <ResourceIcon type="coin" size={14} />
-                        <span>{coinCost}</span>
-                      </span>
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="mt-3 space-y-2">
-                  <div className="text-center text-xs font-bold text-amber-300">
-                    解锁方式：{hero.unlockNote}（或集齐 {reqShards} 碎片解锁）
-                  </div>
-                  {shards >= reqShards ? (
-                    <button
-                      type="button"
-                      onClick={() => handleUnlockByShards(selectedHeroInspect)}
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 border-2 border-[#0b0d14] shadow-[0_3px_0_#14532d] text-white text-stroke-dark font-extrabold text-sm flex items-center justify-center gap-2 transition active:translate-y-0.5"
-                    >
-                      <ShardIcon size={15} />
-                      <span>消耗 {reqShards} 碎片立即解锁</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFX.playClick();
-                        if (!hero.unlockStage && !hasShopUnlocked) {
-                          showToast('通关第 5 关解锁珍宝商店后即可抽卡获取');
-                          return;
-                        }
-                        setSelectedHeroInspect(null);
-                        setActivePopup(hero.unlockStage ? 'NONE' : 'SHOP');
-                      }}
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 hover:brightness-105 border-2 border-[#0b0d14] shadow-[0_3px_0_#1e3a8a] text-white font-extrabold text-sm transition"
-                    >
-                      {hero.unlockStage
-                        ? `返回家园出击第 ${hero.unlockStage} 关`
-                        : hasShopUnlocked
-                          ? '前往宝箱商店抽卡解锁'
-                          : '通关第 5 关解锁珍宝商店抽卡'}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })()}
 
       {/* Utility Modals */}
       {modal !== 'NONE' && (
@@ -2528,10 +1921,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     {modal === 'SETTINGS' && '游戏设置'}
                     {modal === 'CHECKIN' && '七日签到好礼'}
                     {modal === 'CHAPTER_INFO' && `${mapCfg.name} · 第 ${currentStage.globalStage} 关`}
-                    {modal === 'CODEX' && `全${HERO_ORDER.length}款武器图鉴`}
+                    {modal === 'CODEX' && `全${HERO_ORDER.length}款专属武器图鉴`}
                     {modal === 'PROFILE' && '指挥官战绩'}
                     {modal === 'SHOP_HELP' && '宝箱与商店等级说明'}
-                    {modal === 'WEAPON_HELP' && '上阵武器与伤害增强说明'}
+                    {modal === 'WEAPON_HELP' && '出阵英雄与武装突破说明'}
                   </h3>
                   {modal === 'CHECKIN' && (
                     <p className="text-[11px] text-slate-400">
@@ -2546,7 +1939,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setModal('NONE')}
+                onClick={() => {
+                  setLockedAvatarHint(null);
+                  setModal('NONE');
+                }}
                 className="w-8 h-8 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition"
               >
                 <X className="w-4 h-4" />
@@ -3059,15 +2455,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             {HEROES[id].name} ·{' '}
                             <span className="text-cyan-300">{HEROES[id].weaponName}</span>
                           </p>
-                          <span
-                            className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${
-                              HEROES[id].canStarter
-                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
-                                : 'bg-slate-700/70 text-slate-300 border-slate-500/40'
-                            }`}
-                          >
-                            {HEROES[id].canStarter ? '可首发' : '2~4号位'}
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-sky-500/15 text-sky-300 border-sky-400/35">
+                            {HEROES[id].role}
                           </span>
+                          {id === 'bullet' && (
+                            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-300 border-amber-400/35">
+                              初始配备
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
                           {HEROES[id].description}
@@ -3078,8 +2473,114 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 </div>
               )}
 
-              {modal === 'PROFILE' && (
-                <div className="space-y-2.5 text-xs">
+              {modal === 'PROFILE' && (() => {
+                const unifiedAvatars = [
+                  ...HERO_CLASS_ORDER.map((cid) => {
+                    const cfg = HERO_CLASSES[cid];
+                    return {
+                      id: cid as HeroClassId | NpcId,
+                      kind: 'hero' as const,
+                      name: cfg.name,
+                      unlocked: unlockedHeroClasses.includes(cid),
+                      avatarSrc: heroAvatarUrls[cid] || null,
+                      condition:
+                        cfg.unlockStage > 0
+                          ? `通关第 ${cfg.unlockStage} 关解锁英雄「${cfg.name}」（或前往英雄出阵界面消耗 ${cfg.unlockGems} 钻石提前解锁）`
+                          : `初始解锁英雄「${cfg.name}」`,
+                    };
+                  }),
+                  ...NPC_ORDER.map((nid) => {
+                    const cfg = NPCS[nid];
+                    const stageCfg = STAGES.find((s) => s.globalStage === cfg.unlockStage);
+                    const mapCfg = stageCfg ? MAPS.find((m) => m.id === stageCfg.mapId) : null;
+                    return {
+                      id: nid as HeroClassId | NpcId,
+                      kind: 'npc' as const,
+                      name: cfg.name,
+                      unlocked: unlockedNpcs.includes(nid),
+                      avatarSrc: npcHeadAvatarUrls[nid] || null,
+                      condition: `前往第 ${cfg.unlockStage} 关${mapCfg ? `「${mapCfg.name}」` : ''}击败守卫并击破魔笼，成功解救「${cfg.name}」即可解锁`,
+                    };
+                  }),
+                ];
+                const unlockedAvatarCount = unifiedAvatars.filter((a) => a.unlocked).length;
+
+                return (
+                  <div className="space-y-2.5 text-xs">
+                    <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-extrabold text-amber-300">
+                          头像
+                        </span>
+                        <span className="text-[10px] font-num text-slate-400">
+                          {unlockedAvatarCount}/{unifiedAvatars.length}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-2 max-h-[216px] overflow-y-auto pr-0.5 game-scroll">
+                        {unifiedAvatars.map((item) => {
+                          const selected = activeProfileAvatarId === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              aria-label={item.name}
+                              onClick={() => {
+                                soundFX.playClick();
+                                if (!item.unlocked) {
+                                  setLockedAvatarHint({
+                                    id: item.id,
+                                    kind: item.kind,
+                                    name: item.name,
+                                    condition: item.condition,
+                                    avatarSrc: item.avatarSrc,
+                                  });
+                                  return;
+                                }
+                                onUpdateSave((prev) => ({
+                                  ...prev,
+                                  avatarId: item.id,
+                                  ...(item.kind === 'hero'
+                                    ? { avatarHeroClass: item.id as HeroClassId }
+                                    : {}),
+                                }));
+                              }}
+                              className={`relative aspect-square rounded-xl p-0.5 border-2 flex items-center justify-center transition cursor-pointer ${
+                                selected
+                                  ? 'bg-amber-400/25 border-amber-400 ring-1 ring-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.4)]'
+                                  : item.unlocked
+                                    ? 'bg-slate-900/90 border-slate-600 hover:border-amber-300/75'
+                                    : 'bg-slate-900/50 border-slate-700/60 opacity-65 hover:opacity-85'
+                              }`}
+                            >
+                              <div className="w-full h-full rounded-[9px] bg-gradient-to-b from-amber-100 to-amber-300 border border-amber-800/80 flex items-center justify-center overflow-hidden relative">
+                                {item.avatarSrc ? (
+                                  <img
+                                    src={item.avatarSrc}
+                                    alt={item.name}
+                                    referrerPolicy="no-referrer"
+                                    className={`w-full h-full object-contain ${!item.unlocked ? 'grayscale opacity-65' : ''}`}
+                                  />
+                                ) : item.kind === 'hero' ? (
+                                  <HeroAvatar heroId="bullet" size={28} />
+                                ) : (
+                                  <NpcAvatar npcId={item.id as NpcId} size={34} />
+                                )}
+                                {!item.unlocked && (
+                                  <div className="absolute inset-0 bg-slate-950/55 flex items-center justify-center">
+                                    <Lock className="w-3.5 h-3.5 text-amber-300" />
+                                  </div>
+                                )}
+                              </div>
+                              {selected && (
+                                <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-[1.5px] border-white flex items-center justify-center shadow-md">
+                                  <Check className="w-2.5 h-2.5 text-white stroke-[3]" />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80">
                       <div className="text-[11px] text-slate-400">已解锁关卡</div>
@@ -3136,7 +2637,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     <span>音频与存档设置</span>
                   </button>
                 </div>
-              )}
+                );
+              })()}
 
               {modal === 'SHOP_HELP' && (
                 <div className="space-y-2.5 text-xs">
@@ -3168,20 +2670,70 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               {modal === 'WEAPON_HELP' && (
                 <div className="space-y-2.5 text-xs">
                   <div className="p-3 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-1.5">
-                    <div className="font-extrabold text-amber-300">上阵槽位与「首发」规则</div>
+                    <div className="font-extrabold text-amber-300">英雄专属词条与自由装备</div>
                     <p className="text-slate-300 leading-relaxed">
-                      战车共可配置 4 把上阵武器。开局进入战斗时，系统会优先派出 <span className="text-orange-300 font-bold">1 号位（首发）</span> 武器作战；只有稳定直射型武器可担任首发，召唤、光束、横扫与控场类武器需配置在 2~4 号位，局内击碎黄金宝箱即可陆续召唤助战！
+                      四大英雄不再受武器系别限制，可自由混搭任意已解锁武器出战（最多 <span className="text-orange-300 font-bold">4 个槽位</span>）！每名英雄拥有 <span className="text-cyan-300 font-bold">3 条专属词条</span>，随英雄升级增强数值，并在英雄极限突破 I/II 阶时逐步解锁新词条。
                     </p>
                   </div>
                   <div className="p-3 rounded-2xl bg-purple-950/45 border border-purple-400/40 space-y-1.5">
-                    <div className="font-extrabold text-purple-300">伤害增强加成来源</div>
+                    <div className="font-extrabold text-purple-300">多阶材料强化与极限突破</div>
                     <p className="text-slate-300 leading-relaxed">
-                      解锁更多武器图鉴与提升武器等级都会永久提升全队 <span className="text-amber-300 font-bold">伤害增强%</span>。点击任意武器卡即可使用武器碎片 + 金币升级，提升穿透数、范围或并发弹幕数量。
+                      已装备的武器入场即全员同步开火！战斗掉落绿/蓝/紫/金四阶材料用于升级英雄与武器伤害；达到等级上限后进行极限突破即可继续提升属性上限。
                     </p>
                   </div>
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Locked Avatar Unlock Condition Popup */}
+      {lockedAvatarHint && (
+        <div
+          onClick={() => setLockedAvatarHint(null)}
+          className="absolute inset-0 z-[65] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center px-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[300px] rounded-3xl bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-amber-400/80 p-4 text-white text-center shadow-[0_20px_50px_rgba(0,0,0,0.85)] animate-comic-bubble"
+          >
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-b from-amber-100 to-amber-300 border-2 border-amber-800 flex items-center justify-center overflow-hidden relative shadow-md">
+              {lockedAvatarHint.avatarSrc ? (
+                <img
+                  src={lockedAvatarHint.avatarSrc}
+                  alt={lockedAvatarHint.name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain grayscale opacity-75"
+                />
+              ) : lockedAvatarHint.kind === 'hero' ? (
+                <HeroAvatar heroId="bullet" size={38} />
+              ) : (
+                <NpcAvatar npcId={lockedAvatarHint.id as NpcId} size={46} />
+              )}
+              <div className="absolute inset-0 bg-slate-950/45 flex items-center justify-center">
+                <Lock className="w-5 h-5 text-amber-300 drop-shadow" />
+              </div>
+            </div>
+            <h4 className="font-display text-base font-extrabold text-amber-300 mt-2.5">
+              {lockedAvatarHint.name}
+            </h4>
+            <div className="mt-2 p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs text-slate-200 leading-relaxed">
+              <div className="text-[10px] font-extrabold text-amber-400 mb-1">
+                解锁条件
+              </div>
+              {lockedAvatarHint.condition}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playClick();
+                setLockedAvatarHint(null);
+              }}
+              className="mt-3 w-full py-2 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:brightness-105 border-2 border-[#0b0d14] shadow-[0_2px_0_#78350f] text-xs font-extrabold text-[#1f1307] transition cursor-pointer"
+            >
+              知道了
+            </button>
           </div>
         </div>
       )}

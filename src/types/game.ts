@@ -102,6 +102,68 @@ export type HeroId =
   | 'dragon'
   | 'luckycat';
 
+export type HeroClassId = 'gun' | 'magic' | 'bow' | 'cannon';
+
+export type MaterialTier = 'green' | 'blue' | 'purple' | 'gold';
+
+export interface HeroAffixConfig {
+  id: string;
+  name: string;
+  shortTag: string;
+  unlockBreakthrough: 0 | 1 | 2;
+  color: string;
+  describe: (heroLevel: number, btRank: number) => string;
+  effectTag: (heroLevel: number, btRank: number) => string;
+}
+
+export interface HeroAffixEffects {
+  damageMult: number;
+  fireRateMult: number;
+  critChanceBonus: number;
+  critDamageBonus: number;
+  extraStreamsBonus: number;
+  pierceBonus: number;
+  projSpeedMult: number;
+  burnRatio: number;
+  slowPct: number;
+  knockbackMult: number;
+  crateDamageMult: number;
+  lowHpDamageBonus: number;
+  killHeal: number;
+  maxHpBonus: number;
+  lootMult: number;
+}
+
+export interface HeroClassConfig {
+  id: HeroClassId;
+  name: string;
+  title: string;
+  squadName: string;
+  rarityLabel: 'SSR';
+  subtitle: string;
+  unlockStage: number;
+  unlockGems: number;
+  accentColor: string;
+  badgeGradient: string;
+  description: string;
+  chibiQuote: string;
+  baseAtk: number;
+  baseHp: number;
+  baseCritPct: number;
+  affixes: [HeroAffixConfig, HeroAffixConfig, HeroAffixConfig];
+}
+
+export interface MaterialConfig {
+  id: MaterialTier;
+  name: string;
+  shortName: string;
+  tierIndex: number;
+  color: string;
+  borderColor: string;
+  bgGradient: string;
+  dropDesc: string;
+}
+
 export type WeaponRarity = 'common' | 'uncommon' | 'epic' | 'rare' | 'mythic';
 
 export interface HeroConfig {
@@ -270,6 +332,15 @@ export interface PlayerSaveData {
   weaponShards: Partial<Record<HeroId, number>>;
   unlockedHeroes: HeroId[];
   equippedSlots: HeroId[];
+  activeHeroClass: HeroClassId;
+  unlockedHeroClasses: HeroClassId[];
+  avatarHeroClass?: HeroClassId;
+  avatarId?: HeroClassId | NpcId;
+  heroCharacterLevels?: Partial<Record<HeroClassId, number>>;
+  heroCharacterBreakthroughs?: Partial<Record<HeroClassId, number>>;
+  heroClassLoadouts?: Partial<Record<HeroClassId, HeroId[]>>;
+  weaponBreakthroughs: Partial<Record<HeroId, number>>;
+  materials: Record<MaterialTier, number>;
   unlockedNpcs: NpcId[];
   npcLevels: Partial<Record<NpcId, number>>;
   npcShards: Partial<Record<NpcId, number>>;

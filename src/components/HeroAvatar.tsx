@@ -1,5 +1,5 @@
 import React from 'react';
-import { HeroId } from '../types/game';
+import { HeroId, MaterialTier } from '../types/game';
 
 interface HeroAvatarProps {
   heroId: HeroId;
@@ -837,4 +837,63 @@ export const LockBadgeIcon: React.FC<{ size?: number }> = ({ size = 30 }) => (
     <circle cx="23.2" cy="28.7" r="0.9" fill="#fde047" opacity="0.7" />
   </svg>
 );
+
+export const MaterialIcon: React.FC<{ tier: MaterialTier; size?: number }> = ({
+  tier,
+  size = 20,
+}) => {
+  const palette =
+    tier === 'green'
+      ? { outer: '#16a34a', mid: '#4ade80', hi: '#bbf7d0', shape: 'gear' as const }
+      : tier === 'blue'
+        ? { outer: '#0284c7', mid: '#38bdf8', hi: '#bae6fd', shape: 'core' as const }
+        : tier === 'purple'
+          ? { outer: '#9333ea', mid: '#c084fc', hi: '#f3e8ff', shape: 'crystal' as const }
+          : { outer: '#d97706', mid: '#facc15', hi: '#fef08a', shape: 'crown' as const };
+
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <circle cx="16" cy="16" r="13.5" fill={palette.outer} stroke="#1e293b" strokeWidth="2.2" />
+      <circle cx="16" cy="16" r="10.2" fill={palette.mid} />
+      {palette.shape === 'gear' && (
+        <path
+          d="M16 9L18 11.5L21 11L20.5 14L23 16L20.5 18L21 21L18 20.5L16 23L14 20.5L11 21L11.5 18L9 16L11.5 14L11 11L14 11.5L16 9Z"
+          fill={palette.hi}
+          stroke="#14532d"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+      )}
+      {palette.shape === 'core' && (
+        <path
+          d="M16 7.5L23.5 16L16 24.5L8.5 16L16 7.5Z"
+          fill={palette.hi}
+          stroke="#0c4a6e"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      )}
+      {palette.shape === 'crystal' && (
+        <path
+          d="M16 7L22 12.5L19.5 24H12.5L10 12.5L16 7Z"
+          fill={palette.hi}
+          stroke="#581c87"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      )}
+      {palette.shape === 'crown' && (
+        <path
+          d="M9.5 21L8.5 12L13 15.5L16 10L19 15.5L23.5 12L22.5 21H9.5Z"
+          fill={palette.hi}
+          stroke="#78350f"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      )}
+      <circle cx="16" cy="16" r="2.6" fill="#ffffff" opacity="0.85" />
+    </svg>
+  );
+};
+
 

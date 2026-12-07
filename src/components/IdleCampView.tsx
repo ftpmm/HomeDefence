@@ -1883,8 +1883,8 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                           soundFX.playClick();
                           onOpenUpgrade();
                         }}
-                        aria-label="上阵武器"
-                        title="上阵武器"
+                        aria-label="英雄出阵"
+                        title="英雄出阵"
                         className={`w-9 h-9 rounded-xl bg-[#2b1b47]/90 hover:bg-[#3b2563] border-2 flex items-center justify-center text-amber-300 shadow-[0_2px_0_#160b29] active:translate-y-0.5 transition ${
                           hideButton ? 'opacity-0 pointer-events-none' : 'opacity-100'
                         } ${
@@ -1915,7 +1915,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                         <div className="pointer-events-none absolute left-0 top-full mt-1 z-50 flex flex-col items-start animate-bounce">
                           <ArrowUp className="w-5 h-5 ml-2 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
                           <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
-                            点击进入「上阵强化」
+                            点击进入「英雄出阵」
                           </span>
                         </div>
                       )}
@@ -2818,12 +2818,12 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                 },
                 {
                   speaker: 'npc',
-                  text: '那请您务必带上这件谢礼！我把藏在哨塔暗格里的「红线银针」和新攒的金币整理好了，请恩人收下！',
+                  text: '那请您务必带上这件谢礼！我把藏在哨塔暗格里的副武器「强光手电筒」和巡逻金币整理好了，已替您装入第 2 槽位！',
                   btnLabel: '打开谢礼',
                 },
                 {
                   speaker: 'npc',
-                  text: '这枚银针能连环穿透一整排怪物！有它装在战车上，第 2 关一定顺风顺水，快出发救回更多伙伴吧！',
+                  text: '这把强光手电已直接随队出战，进入第 2 关即可和铜弹同步开火，对扇形范围内的怪群一齐照射！快出发救回更多伙伴吧！',
                   btnLabel: '立即出击 · 第 2 关',
                 },
               ]
@@ -2841,12 +2841,12 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   },
                   {
                     speaker: 'npc',
-                    text: '您快等等！这是大伙凑出来的压箱底谢礼——「连发豌豆炮」和巡逻攒下的金币，赶紧收好！',
+                    text: '您快等等！这是大伙凑出来的压箱底谢礼——强力穿刺武器「霸王烤肠」、精铁零件和金币，赶紧收好！',
                     btnLabel: '打开谢礼',
                   },
                   {
                     speaker: 'npc',
-                    text: '豌豆炮可以双发并射压制怪群！先收下上阵，我们就在镇口等您凯旋！',
+                    text: '「霸王烤肠」能穿透击退前排怪潮！之后通关第4关或英雄突破就能解锁更多装备槽位啦，我们等您凯旋！',
                     btnLabel: '立即迎战 · 第 3 关',
                   },
                 ]
@@ -2858,17 +2858,17 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   },
                   {
                     speaker: 'player',
-                    text: '战车挡板被撞碎了，现在的火力还穿不透它的重甲……得想办法强化武器！',
+                    text: '战车挡板被撞碎了，现在的武器火力还穿不透它的重甲……得用强化材料升级武器！',
                     btnLabel: '点击继续',
                   },
                   {
                     speaker: 'npc',
-                    text: '别灰心！趁您不在的这段时间，我已经把之前破损的武器店修好了，现在我能帮您强化子弹了！还从废墟翻出了整套子弹碎片与金币，快收下吧！',
+                    text: '别灰心！我已经把工坊修缮好了，还从废墟翻出了一批「精铁零件」与金币，快收下强化武器和英雄吧！',
                     btnLabel: '收下强化补给',
                   },
                   {
                     speaker: 'npc',
-                    text: '武器店和强化台都已经修缮完毕啦！我现在就把「上阵武器」的入口帮您放到左上角，待会就一起强化子弹去杀回第 3 关！',
+                    text: '装备工坊已经准备完毕啦！我现在就把「英雄装备」的入口放到左上角，待会升级伤害后杀回第 3 关！',
                     btnLabel: '点击继续',
                   },
                 ];
