@@ -846,6 +846,9 @@ const touchState = {
   panTarget: null,
   panStartX: 0,
   panStartY: 0,
+  // True when the gesture started on a tappable button. Suppresses single-finger
+  // map panning so button taps aren't hijacked by a few pixels of finger drift.
+  downOnButton: false,
   draggingBattle: false,
   // Two-finger pinch zoom (homeland map only). Pan state carries zoomFloor/baseMapW/baseMapH.
   pinch: {
@@ -960,6 +963,9 @@ function onPointerDown(clientX, clientY) {
   touchState.scrollStartOffset = touchState.scrollTarget
     ? touchState.scrollTarget.state.offset
     : 0;
+  // 起点落在可点击按钮上时，不启动地图拖动（与 H5 一致：按钮不该被当成拖动）。
+  // 双指缩放仍需 panTarget，故不在 down 阶段清空，仅在单指 move 时跳过。
+  touchState.downOnButton = Boolean(hits.hitTest(pt.x, pt.y));
   touchState.panTarget = touchState.scrollTarget ? null : hits.findPan(pt.x, pt.y);
   touchState.panStartX =
     touchState.panTarget && Number.isFinite(touchState.panTarget.state.x)
@@ -1020,7 +1026,7 @@ function onPointerMove(clientX, clientY) {
     return;
   }
 
-  if (touchState.panTarget && dist > 4) {
+  if (touchState.panTarget && !touchState.downOnButton && dist > 4) {
     touchState.moved = true;
     const pn = touchState.panTarget;
     const minX = Number.isFinite(pn.minX)

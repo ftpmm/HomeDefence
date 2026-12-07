@@ -867,6 +867,11 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Taps on interactive map controls (NPC / landmark / well / station buttons)
+    // must not start a map drag or pinch. Capturing the pointer here would
+    // redirect the following pointerup/click to this viewport, making every
+    // button appear unresponsive ("everything becomes a drag").
+    if ((e.target as Element | null)?.closest?.('button')) return;
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     e.currentTarget.setPointerCapture?.(e.pointerId);
     if (pointersRef.current.size === 2) {

@@ -64,27 +64,60 @@ function drawSpriteWithFlash(ctx, spriteKey, dx, dy, dw, dh, flashAlpha = 0, for
   return true;
 }
 
+// Battle world objects must stay UNIFORM (no stretching). The logical viewport
+// may be taller than WORLD_H (e.g. 420x909 on a 390x844 phone), so a plain
+// min() would letterbox and make objects small. Use an aspect-preserving cover:
+// scale by the larger axis ratio and centre, which fills the screen while
+// keeping every sprite perfectly circular/square. The background is drawn
+// separately with its own cover + scale-x, so it still fills the viewport.
 function getBattleTransform(W, H) {
-  const scale = Math.min(W / WORLD_W, H / WORLD_H);
+  const scale = Math.max(W / WORLD_W, H / WORLD_H);
   const offsetX = (W - WORLD_W * scale) / 2;
   const offsetY = (H - WORLD_H * scale) / 2;
-  const topOverflow = Math.max(0, offsetY / Math.max(0.001, scale));
-  const bottomOverflow = Math.max(0, (H - offsetY) / Math.max(0.001, scale) - WORLD_H);
-  return { scale, offsetX, offsetY, topOverflow, bottomOverflow };
+  return {
+    scale,
+    scaleX: scale,
+    scaleY: scale,
+    offsetX,
+    offsetY,
+    topOverflow: 0,
+    bottomOverflow: 0,
+  };
+}
+
+// H5 parity: battle background is an <img> with object-cover object-center plus
+// a horizontal scale-x (1.68 bee / 1.36 pharaoh / 1.24 default). Reproduce that
+// by cover-fitting into W x H then stretching only the width around the centre.
+function drawBattleBackground(ctx, img, W, H, stretchX) {
+  if (!img || !img.width || !img.height || W <= 0 || H <= 0) return;
+  const imgRatio = img.width / img.height;
+  const targetRatio = W / H;
+  let drawW;
+  let drawH;
+  if (imgRatio > targetRatio) {
+    drawH = H;
+    drawW = H * imgRatio;
+  } else {
+    drawW = W;
+    drawH = W / imgRatio;
+  }
+  drawW *= Math.max(1, stretchX || 1);
+  ctx.drawImage(img, (W - drawW) / 2, (H - drawH) / 2, drawW, drawH);
 }
 
 function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
-  // Draw background cover in full viewport coordinates without aspect stretching
+  // H5 parity: cover + horizontal scale-x (1.68 / 1.36 / 1.24)
   const bgImg = getImage(mapCfg.battleBg);
   if (bgImg) {
-    const zoom =
-      mapCfg.bossType === 'bee' ? 1.25 : mapCfg.bossType === 'pharaoh' ? 1.16 : 1.1;
-    drawCoverImage(ctx, bgImg, 0, 0, W, H, zoom);
+    const stretchX =
+      mapCfg.bossType === 'bee' ? 1.68 : mapCfg.bossType === 'pharaoh' ? 1.36 : 1.24;
+    drawBattleBackground(ctx, bgImg, W, H, stretchX);
   } else {
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, W, H);
   }
 
+  // Uniform (aspect-preserving) cover so monsters/chests/vehicle never stretch
   const { scale, offsetX, offsetY } = getBattleTransform(W, H);
   ctx.save();
   ctx.translate(offsetX, offsetY);
