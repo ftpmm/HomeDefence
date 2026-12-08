@@ -811,7 +811,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
 
   if (modal === 'SETTINGS') desiredH = 434;
   // H5 签到弹窗高度由内容撑开（max-w-xs + p-4 + space-y-3），不占满可用高度
-  else if (modal === 'CHECKIN') desiredH = canCheckIn ? 472 : 420;
+  else if (modal === 'CHECKIN') desiredH = 420;
   else if (modal === 'CODEX') desiredH = Math.max(260, Math.round(availH * 0.94));
   // 头部设置按钮承接原底部按钮 + 删除「操作方式」行，整体少约 100px
   else if (modal === 'PROFILE') desiredH = Math.max(340, Math.round(availH * 0.96) - 100);
@@ -1319,6 +1319,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       return pw;
     };
 
+    let todayGuideTarget = null;
     for (let idx = 0; idx < 6; idx++) {
       const item = CHECK_IN_REWARDS[idx];
       const claimed = idx < cycleCount;
@@ -1372,7 +1373,10 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       ctx.fillStyle = isToday ? 'rgba(254,243,199,0.8)' : '#7c4d25';
       ctx.fillText(claimed ? '已领取' : typeName, cx + cw / 2, cy + 81);
 
-      if (isToday) hits.add(cx, cy, cw, ch, () => lobby.handleCheckIn());
+      if (isToday) {
+        todayGuideTarget = { x: cx + cw / 2, y: cy + 2 };
+        hits.add(cx, cy, cw, ch, () => lobby.handleCheckIn());
+      }
     }
 
     by += 2 * ch + cardGap + 8;
@@ -1459,26 +1463,20 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     ctx.textBaseline = 'middle';
     ctx.fillText(tagTxt, tagX + tagW / 2, tagY + 9);
     ctx.textBaseline = 'alphabetic';
-    if (d7Today) hits.add(bx, by, bw, d7H, () => lobby.handleCheckIn());
+    if (d7Today) {
+      todayGuideTarget = { x: bx + bw - 54, y: by + 2 };
+      hits.add(bx, by, bw, d7H, () => lobby.handleCheckIn());
+    }
 
-    if (canCheckIn) {
-      by += d7H + 12;
-      // H5 2411: w-full py-2.5 rounded-xl border-2 text-sm（40px）
-      const btnH = 40;
-      const py = draw3DButton(ctx, bx, by, bw, btnH, {
-        radius: 12,
-        topColor: '#fbbf24',
-        bottomColor: '#f59e0b',
-        borderColor: '#3d2312',
-        borderWidth: 2,
-        lipColor: '#b45309',
-        lipDepth: 3,
-      });
-      ctx.font = `900 14px ${FONT_STACK}`;
-      ctx.fillStyle = '#2b180c';
-      ctx.textAlign = 'center';
-      ctx.fillText('立即领取今日签到好礼', bx + bw / 2, py + btnH / 2);
-      hits.add(bx, by, bw, btnH, () => lobby.handleCheckIn());
+    if (todayGuideTarget) {
+      drawTutorialGuideArrow(
+        ctx,
+        todayGuideTarget.x,
+        todayGuideTarget.y,
+        '点击领取',
+        lobby.animTime,
+        { maxW: W, direction: 'down' }
+      );
     }
   } else if (modal === 'CHAPTER_INFO') {
     const lines = chapterLines || wrapLines(ctx, mapCfg.description, bw - 24);

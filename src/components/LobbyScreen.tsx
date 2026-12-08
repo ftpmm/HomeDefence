@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowDown,
   BookOpen,
   CalendarCheck,
   Check,
@@ -2278,14 +2279,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           <div
                             key={item.day}
                             onClick={isToday ? handleCheckIn : undefined}
-                            className={`col-span-3 mt-1 relative overflow-hidden rounded-2xl border-2 px-3.5 py-4 min-h-[114px] flex items-center justify-between gap-3 transition ${
+                            className={`col-span-3 mt-1 relative rounded-2xl border-2 px-3.5 py-4 min-h-[114px] flex items-center justify-between gap-3 transition ${
                               isToday
-                                ? 'bg-[#3d2312] border-[#f59e0b] text-white shadow-[0_4px_0_#2b180c] cursor-pointer hover:brightness-105'
+                                ? 'z-30 bg-[#3d2312] border-[#f59e0b] text-white shadow-[0_4px_0_#2b180c] cursor-pointer hover:brightness-105'
                                 : claimed
                                   ? 'bg-[#e8f5e9] border-emerald-500/70 text-[#2b180c]'
                                   : 'bg-gradient-to-br from-[#fffdf7] via-[#fff6e0] to-[#fde8bd] border-[#d97706] text-[#2b180c] shadow-[0_3px_0_rgba(180,83,9,0.22)]'
                             }`}
                           >
+                            {isToday && (
+                              <div className="pointer-events-none absolute right-6 bottom-full mb-0.5 z-40 flex flex-col items-center animate-bounce">
+                                <span className="px-2 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-black text-[#3b180a] shadow-lg whitespace-nowrap">
+                                  点击领取
+                                </span>
+                                <ArrowDown className="w-5 h-5 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
+                              </div>
+                            )}
                             <div className="flex items-center gap-3.5 min-w-0">
                               <div
                                 className={`relative w-16 h-16 rounded-2xl border-2 flex items-center justify-center shrink-0 ${
@@ -2360,12 +2369,28 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           onClick={isToday ? handleCheckIn : undefined}
                           className={`relative rounded-xl border-[1.5px] p-1.5 flex flex-col items-center justify-between transition ${
                             isToday
-                              ? 'bg-[#3d2312] border-[#f59e0b] text-white shadow-[0_3px_0_#2b180c] cursor-pointer hover:brightness-105'
+                              ? 'z-30 bg-[#3d2312] border-[#f59e0b] text-white shadow-[0_3px_0_#2b180c] cursor-pointer hover:brightness-105'
                               : claimed
                                 ? 'bg-[#e8f5e9] border-emerald-500/60 text-[#2b180c]'
                                 : 'bg-[#fffdf7] border-[#b78958] text-[#2b180c]'
                           }`}
                         >
+                          {isToday && (
+                            <div
+                              className={`pointer-events-none absolute bottom-full mb-0.5 z-40 flex flex-col items-center animate-bounce ${
+                                idx % 3 === 0
+                                  ? 'left-1'
+                                  : idx % 3 === 2
+                                    ? 'right-1'
+                                    : 'left-1/2 -translate-x-1/2'
+                              }`}
+                            >
+                              <span className="px-2 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-black text-[#3b180a] shadow-lg whitespace-nowrap">
+                                点击领取
+                              </span>
+                              <ArrowDown className="w-5 h-5 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
+                            </div>
+                          )}
                           {/* Top Day Tag or Today Badge */}
                           <div className="w-full flex items-center justify-between">
                             <span
@@ -2420,17 +2445,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       );
                     })}
                   </div>
-
-                  {canCheckIn && (
-                    <button
-                      type="button"
-                      onClick={handleCheckIn}
-                      className="w-full py-2.5 rounded-xl border-2 font-display font-black text-sm flex items-center justify-center gap-2 transition bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 cursor-pointer"
-                    >
-                      <Gift className="w-4 h-4" />
-                      <span>立即领取今日签到好礼</span>
-                    </button>
-                  )}
                 </>
               )}
 
