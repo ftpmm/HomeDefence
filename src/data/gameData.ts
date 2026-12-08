@@ -39,7 +39,7 @@ import shopHeaderBanner from '../assets/images/shop_banner_cartoon_q_17965464819
 import upgradeHeaderBanner from '../assets/images/upgrade_banner_cartoon_q_1796546483426.jpg';
 import rewardPopupPanel from '../assets/images/reward_popup_panel_1796551543939.jpg';
 import rewardRibbonHeader from '../assets/images/reward_ribbon_header_1796553059375.jpg';
-import homelandYieldBtn from '../assets/images/homeland_yield_btn_1796553060497.jpg';
+import homelandYieldBtn from '../assets/images/homeland_yield_btn_1796722135315.jpg';
 import heroGunnerUiPose from '../assets/images/hero_erin_anime_1796640622428.jpg';
 import heroMageUiPose from '../assets/images/hero_fena_anime_1796640622907.jpg';
 import heroArcherUiPose from '../assets/images/hero_yuxi_anime_1796640622526.jpg';
@@ -2087,8 +2087,6 @@ export interface FeatureUnlockConfig {
 export const FEATURE_UNLOCK_ORDER: UnlockableFeatureId[] = [
   'checkin',
   'shop',
-  'roster',
-  'codex',
 ];
 
 export const FEATURE_UNLOCK_CONFIGS: Record<UnlockableFeatureId, FeatureUnlockConfig> = {
@@ -2113,28 +2111,6 @@ export const FEATURE_UNLOCK_CONFIGS: Record<UnlockableFeatureId, FeatureUnlockCo
     unlockStage: 5,
     guideText: '点此进入商店抽卡补给！',
     accentColor: '#f43f5e',
-  },
-  roster: {
-    id: 'roster',
-    title: '系统设置与百科',
-    subtitle: '营地音量设置与家园规则百科开放',
-    description:
-      '珊瑚潜手「阿浪」帮小镇搭好了营地总控台！现在可以在右上角调整音效音乐、管理云存档并查看家园规则百科。',
-    npcId: 'npc_diver',
-    unlockStage: 6,
-    guideText: '点此查看营地设置！',
-    accentColor: '#38bdf8',
-  },
-  codex: {
-    id: 'codex',
-    title: '英雄与武器图鉴',
-    subtitle: '四大出阵英雄专属词条与全35款武器档案',
-    description:
-      '哨塔狙击手「夜鹰」汇总了四大英雄的专属词条与全套武器图鉴！点击右上角图鉴即可查阅各武器的攻击特性与强化收益。',
-    npcId: 'npc_sentry',
-    unlockStage: 7,
-    guideText: '点此查看英雄与武器图鉴！',
-    accentColor: '#fbbf24',
   },
 };
 

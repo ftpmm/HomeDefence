@@ -67,6 +67,35 @@
   animation: pulseGlow 2.2s ease-in-out infinite;
 }
 
+@keyframes yieldBellRing {
+  0%, 62%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  8% {
+    transform: rotate(14deg) scale(1.04);
+  }
+  16% {
+    transform: rotate(-13deg) scale(1.04);
+  }
+  24% {
+    transform: rotate(10deg) scale(1.03);
+  }
+  32% {
+    transform: rotate(-8deg) scale(1.02);
+  }
+  40% {
+    transform: rotate(5deg) scale(1.01);
+  }
+  48% {
+    transform: rotate(-3deg) scale(1);
+  }
+}
+
+.animate-yield-bell {
+  transform-origin: 50% 18%;
+  animation: yieldBellRing 1.9s ease-in-out infinite;
+}
+
 @keyframes npcWalkStride {
   0%, 100% {
     transform: translateY(0px) rotate(-3.5deg) scale(1.01, 0.97);

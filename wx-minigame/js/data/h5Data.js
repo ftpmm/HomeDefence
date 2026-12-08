@@ -2266,9 +2266,7 @@ var DEFAULT_SAVE = {
 };
 var FEATURE_UNLOCK_ORDER = [
   "checkin",
-  "shop",
-  "roster",
-  "codex"
+  "shop"
 ];
 var FEATURE_UNLOCK_CONFIGS = {
   checkin: {
@@ -2290,26 +2288,6 @@ var FEATURE_UNLOCK_CONFIGS = {
     unlockStage: 5,
     guideText: "\u70B9\u6B64\u8FDB\u5165\u5546\u5E97\u62BD\u5361\u8865\u7ED9\uFF01",
     accentColor: "#f43f5e"
-  },
-  roster: {
-    id: "roster",
-    title: "\u7CFB\u7EDF\u8BBE\u7F6E\u4E0E\u767E\u79D1",
-    subtitle: "\u8425\u5730\u97F3\u91CF\u8BBE\u7F6E\u4E0E\u5BB6\u56ED\u89C4\u5219\u767E\u79D1\u5F00\u653E",
-    description: "\u73CA\u745A\u6F5C\u624B\u300C\u963F\u6D6A\u300D\u5E2E\u5C0F\u9547\u642D\u597D\u4E86\u8425\u5730\u603B\u63A7\u53F0\uFF01\u73B0\u5728\u53EF\u4EE5\u5728\u53F3\u4E0A\u89D2\u8C03\u6574\u97F3\u6548\u97F3\u4E50\u3001\u7BA1\u7406\u4E91\u5B58\u6863\u5E76\u67E5\u770B\u5BB6\u56ED\u89C4\u5219\u767E\u79D1\u3002",
-    npcId: "npc_diver",
-    unlockStage: 6,
-    guideText: "\u70B9\u6B64\u67E5\u770B\u8425\u5730\u8BBE\u7F6E\uFF01",
-    accentColor: "#38bdf8"
-  },
-  codex: {
-    id: "codex",
-    title: "\u82F1\u96C4\u4E0E\u6B66\u5668\u56FE\u9274",
-    subtitle: "\u56DB\u5927\u51FA\u9635\u82F1\u96C4\u4E13\u5C5E\u8BCD\u6761\u4E0E\u516835\u6B3E\u6B66\u5668\u6863\u6848",
-    description: "\u54E8\u5854\u72D9\u51FB\u624B\u300C\u591C\u9E70\u300D\u6C47\u603B\u4E86\u56DB\u5927\u82F1\u96C4\u7684\u4E13\u5C5E\u8BCD\u6761\u4E0E\u5168\u5957\u6B66\u5668\u56FE\u9274\uFF01\u70B9\u51FB\u53F3\u4E0A\u89D2\u56FE\u9274\u5373\u53EF\u67E5\u9605\u5404\u6B66\u5668\u7684\u653B\u51FB\u7279\u6027\u4E0E\u5F3A\u5316\u6536\u76CA\u3002",
-    npcId: "npc_sentry",
-    unlockStage: 7,
-    guideText: "\u70B9\u6B64\u67E5\u770B\u82F1\u96C4\u4E0E\u6B66\u5668\u56FE\u9274\uFF01",
-    accentColor: "#fbbf24"
   }
 };
 function getTutorialUiFlags(step) {

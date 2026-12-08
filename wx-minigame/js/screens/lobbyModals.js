@@ -811,7 +811,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
 
   if (modal === 'SETTINGS') desiredH = 434;
   // H5 签到弹窗高度由内容撑开（max-w-xs + p-4 + space-y-3），不占满可用高度
-  else if (modal === 'CHECKIN') desiredH = 518;
+  else if (modal === 'CHECKIN') desiredH = canCheckIn ? 472 : 420;
   else if (modal === 'CODEX') desiredH = Math.max(260, Math.round(availH * 0.94));
   // 头部设置按钮承接原底部按钮 + 删除「操作方式」行，整体少约 100px
   else if (modal === 'PROFILE') desiredH = Math.max(340, Math.round(availH * 0.96) - 100);
@@ -1273,13 +1273,13 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
         ? 7
         : save.checkInCount % 7;
 
-    // H5 LobbyScreen 2198: px-2.5 py-2 rounded-xl + 7×h-1.5 进度段 gap-1.5
-    const dotH = 22;
+    // H5 2201: 7-day cycle progress dots
+    const dotH = 20;
     ctx.fillStyle = '#faeed6';
     ctx.strokeStyle = '#dfc39b';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, dotH, 12);
+    ctx.roundRect(bx, by, bw, dotH, 10);
     ctx.fill();
     ctx.stroke();
     const segGap = 6;
@@ -1289,15 +1289,15 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       const active = i === cycleCount && canCheckIn;
       ctx.fillStyle = done ? '#059669' : active ? '#f59e0b' : '#dfc39b';
       ctx.beginPath();
-      ctx.roundRect(bx + 10 + i * (segW + segGap), by + 8, segW, 6, 3);
+      ctx.roundRect(bx + 10 + i * (segW + segGap), by + 7, segW, 6, 3);
       ctx.fill();
     }
-    by += dotH + 12; // space-y-3
+    by += dotH + 10;
 
-    // H5 2228: grid grid-cols-3 gap-2，卡片 p-2.5 rounded-xl border-[1.5px] 由内容撑开（约128px）
-    const cardGap = 8;
+    // 紧凑版前 6 天卡片（86px 高）+ 放大突出的第 7 天终极大奖（116px 高）
+    const cardGap = 6;
     const cw = (bw - cardGap * 2) / 3;
-    const ch = 128;
+    const ch = 86;
     const iconTypeOf = (t) => t === 'coins' ? 'coin' : t === 'stamina' ? 'meat' : t === 'gems' ? 'gem' : 'ticket';
     const typeNameOf = (t) => t === 'coins' ? '金币' : t === 'stamina' ? '体力' : t === 'gems' ? '钻石' : '入场券';
     const accentOf = (t) => t === 'coins' ? '#c2410c' : t === 'stamina' ? '#b45309' : t === 'gems' ? '#047857' : '#b45309';
@@ -1306,16 +1306,16 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       t === 'stamina' ? ['#ffedd5', '#fdba74'] :
       t === 'gems' ? ['#d1fae5', '#6ee7b7'] : ['#fef9c3', '#fde047'];
     const drawDayPill = (cx, cy, label, isToday, claimed) => {
-      ctx.font = `900 10px ${FONT_STACK}`;
-      const pw = ctx.measureText(label).width + 12;
+      ctx.font = `900 9.5px ${FONT_STACK}`;
+      const pw = ctx.measureText(label).width + 10;
       ctx.fillStyle = isToday ? '#fbbf24' : claimed ? '#d1fae5' : '#faeed6';
       ctx.beginPath();
-      ctx.roundRect(cx + 10, cy + 10, pw, 14, 4);
+      ctx.roundRect(cx + 7, cy + 6, pw, 13, 4);
       ctx.fill();
       ctx.fillStyle = isToday ? '#2b180c' : claimed ? '#047857' : '#7c4d25';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, cx + 16, cy + 17);
+      ctx.fillText(label, cx + 12, cy + 12.5);
       return pw;
     };
 
@@ -1328,133 +1328,158 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       const cx = bx + col * (cw + cardGap);
       const cy = by + row * (ch + cardGap);
 
-      // H5: isToday bg-[#3d2312] border-[#f59e0b]；claimed bg-[#e8f5e9] border-emerald-500/60；否则 bg-[#fffdf7] border-[#b78958]
       ctx.fillStyle = isToday ? '#3d2312' : claimed ? '#e8f5e9' : '#fffdf7';
       ctx.strokeStyle = isToday ? '#f59e0b' : claimed ? 'rgba(16,185,129,0.6)' : '#b78958';
       ctx.lineWidth = isToday ? 2 : 1.5;
       ctx.beginPath();
-      ctx.roundRect(cx, cy, cw, ch, 12);
+      ctx.roundRect(cx, cy, cw, ch, 11);
       ctx.fill();
       ctx.stroke();
 
       drawDayPill(cx, cy, isToday ? '今日' : `第${item.day}天`, isToday, claimed);
       if (claimed) {
-        // H5 2366: w-4 h-4 rounded-full bg-emerald-600 + Check w-3
         ctx.fillStyle = '#059669';
         ctx.beginPath();
-        ctx.arc(cx + cw - 16, cy + 17, 8, 0, Math.PI * 2);
+        ctx.arc(cx + cw - 13, cy + 12.5, 6.5, 0, Math.PI * 2);
         ctx.fill();
-        drawVectorIcon(ctx, 'check', cx + cw - 16, cy + 17, 11, '#ffffff', 2.8);
+        drawVectorIcon(ctx, 'check', cx + cw - 13, cy + 12.5, 9, '#ffffff', 2.6);
       }
 
       const iconType = iconTypeOf(item.type);
       const typeName = typeNameOf(item.type);
       const glow = glowOf(item.type);
-      // H5 2374: my-2 w-12 h-12 rounded-xl border（48×48）；ResourceIcon size=32
-      const pedS = 48;
+      const pedS = 34;
       const pedX = cx + (cw - pedS) / 2;
-      const pedY = cy + 34;
+      const pedY = cy + 23;
       ctx.fillStyle = isToday ? 'rgba(251,191,36,0.2)' : glow[0];
       ctx.strokeStyle = isToday ? 'rgba(251,191,36,0.6)' : glow[1];
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(pedX, pedY, pedS, pedS, 12);
+      ctx.roundRect(pedX, pedY, pedS, pedS, 9);
       ctx.fill();
       ctx.stroke();
       ctx.save();
       if (claimed) ctx.globalAlpha = 0.7;
-      drawResourceIcon(ctx, iconType, pedX + pedS / 2, pedY + pedS / 2, 32);
+      drawResourceIcon(ctx, iconType, pedX + pedS / 2, pedY + pedS / 2, 22);
       ctx.restore();
 
-      // H5 2384: 数量 text-sm font-black + 单位 text-[10px] font-bold mt-0.5
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      ctx.font = `900 14px ${FONT_NUM}`;
+      ctx.font = `900 12.5px ${FONT_NUM}`;
       ctx.fillStyle = isToday ? '#fcd34d' : claimed ? '#7c5e3c' : accentOf(item.type);
-      ctx.fillText(`×${item.amount}`, cx + cw / 2, cy + 100);
-      ctx.font = `700 10px ${FONT_STACK}`;
+      ctx.fillText(`×${item.amount}`, cx + cw / 2, cy + 70);
+      ctx.font = `700 9.5px ${FONT_STACK}`;
       ctx.fillStyle = isToday ? 'rgba(254,243,199,0.8)' : '#7c4d25';
-      ctx.fillText(claimed ? '已领取' : typeName, cx + cw / 2, cy + 116);
+      ctx.fillText(claimed ? '已领取' : typeName, cx + cw / 2, cy + 81);
 
       if (isToday) hits.add(cx, cy, cw, ch, () => lobby.handleCheckIn());
     }
 
-    by += 2 * (ch + cardGap);
-    // H5 2282: col-span-3 rounded-xl border-2 p-3（48px 图标 + 24px padding = 72px）
+    by += 2 * ch + cardGap + 8;
+    // 第 7 天终极大奖卡片：高度大于上方 6 格卡片（116px > 86px），视觉更大更突出
     const d7 = CHECK_IN_REWARDS[6];
     const d7Claimed = 6 < cycleCount;
     const d7Today = cycleCount === 6 && canCheckIn;
-    const d7H = 72;
-    ctx.fillStyle = d7Today ? '#3d2312' : d7Claimed ? '#e8f5e9' : '#fffdf7';
-    ctx.strokeStyle = d7Today ? '#f59e0b' : d7Claimed ? 'rgba(16,185,129,0.6)' : '#b78958';
-    ctx.lineWidth = d7Today ? 2 : 1.5;
+    const d7H = 116;
+    if (!d7Today && !d7Claimed) {
+      ctx.fillStyle = 'rgba(180, 83, 9, 0.2)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by + 3, bw, d7H, 16);
+      ctx.fill();
+      ctx.fillStyle = makeLinearGradient(ctx, bx, by, bx + bw, by + d7H, [
+        [0, '#fffdf7'],
+        [0.55, '#fff6e0'],
+        [1, '#fde8bd'],
+      ]);
+    } else {
+      ctx.fillStyle = d7Today ? '#3d2312' : '#e8f5e9';
+    }
+    ctx.strokeStyle = d7Today ? '#f59e0b' : d7Claimed ? 'rgba(16,185,129,0.7)' : '#d97706';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, d7H, 12);
+    ctx.roundRect(bx, by, bw, d7H, 16);
     ctx.fill();
     ctx.stroke();
 
-    const d7IconS = 48;
-    ctx.fillStyle = d7Today ? 'rgba(251,191,36,0.2)' : '#faeed6';
-    ctx.strokeStyle = d7Today ? 'rgba(251,191,36,0.6)' : '#dfc39b';
-    ctx.lineWidth = 1;
+    const d7IconS = 66;
+    const d7IconX = bx + 14;
+    const d7IconY = by + (d7H - d7IconS) / 2;
+    ctx.fillStyle = d7Today ? 'rgba(251,191,36,0.2)' : '#fff8ea';
+    ctx.strokeStyle = d7Today ? 'rgba(251,191,36,0.7)' : '#e5b869';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.roundRect(bx + 12, by + 12, d7IconS, d7IconS, 12);
+    ctx.roundRect(d7IconX, d7IconY, d7IconS, d7IconS, 14);
     ctx.fill();
     ctx.stroke();
-    drawResourceIcon(ctx, 'coin', bx + 12 + d7IconS / 2, by + 12 + d7IconS / 2, 34);
-    drawVectorIcon(ctx, 'sparkles', bx + 12 + d7IconS - 2, by + 10, 12, '#fbbf24', 2);
+    drawResourceIcon(ctx, 'coin', d7IconX + d7IconS / 2, d7IconY + d7IconS / 2, 46);
+    drawVectorIcon(ctx, 'sparkles', d7IconX + d7IconS - 1, d7IconY - 1, 14, '#fbbf24', 2.2);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    const d7Tx = bx + 12 + d7IconS + 12;
-    ctx.font = `900 12px ${FONT_STACK}`;
+    const d7Tx = d7IconX + d7IconS + 14;
+    ctx.font = `900 14px ${FONT_STACK}`;
     ctx.fillStyle = d7Today ? '#fcd34d' : '#4a2b13';
-    ctx.fillText('第 7 天', d7Tx, by + 26);
+    ctx.fillText('第 7 天', d7Tx, by + 40);
     const gLabel = '终极大奖';
     ctx.font = `900 10px ${FONT_STACK}`;
-    const gW = ctx.measureText(gLabel).width + 12;
-    ctx.fillStyle = makeLinearGradient(ctx, d7Tx + 48, by + 14, d7Tx + 48 + gW, by + 14, [[0, '#fbbf24'], [1, '#f59e0b']]);
+    const gW = ctx.measureText(gLabel).width + 14;
+    ctx.fillStyle = makeLinearGradient(ctx, d7Tx + 54, by + 27, d7Tx + 54 + gW, by + 27, [[0, '#fbbf24'], [1, '#f59e0b']]);
     ctx.beginPath();
-    ctx.roundRect(d7Tx + 48, by + 15, gW, 15, 5);
+    ctx.roundRect(d7Tx + 54, by + 27, gW, 17, 5);
     ctx.fill();
     ctx.fillStyle = '#2b180c';
     ctx.textAlign = 'center';
-    ctx.fillText(gLabel, d7Tx + 48 + gW / 2, by + 26);
+    ctx.fillText(gLabel, d7Tx + 54 + gW / 2, by + 39);
     ctx.textAlign = 'left';
-    ctx.font = `600 11px ${FONT_STACK}`;
-    ctx.fillStyle = d7Today ? 'rgba(254,243,199,0.85)' : '#7c4d25';
-    ctx.fillText(`海量${typeNameOf(d7.type)}补给 · 助战冲关`, d7Tx, by + 47);
+    ctx.font = `700 12px ${FONT_STACK}`;
+    ctx.fillStyle = d7Today ? 'rgba(254,243,199,0.95)' : '#5c3618';
+    ctx.fillText(`海量${typeNameOf(d7.type)}补给 · 助战冲关`, d7Tx, by + 64);
+    ctx.font = `600 10.5px ${FONT_STACK}`;
+    ctx.fillStyle = d7Today ? 'rgba(253,230,138,0.75)' : '#8b5a2b';
+    ctx.fillText('连续签到压轴豪礼', d7Tx, by + 84);
 
     ctx.textAlign = 'right';
-    ctx.font = `900 18px ${FONT_NUM}`;
+    ctx.font = `900 22px ${FONT_NUM}`;
     ctx.fillStyle = d7Today ? '#fcd34d' : '#c2410c';
-    ctx.fillText(`×${d7.amount}`, bx + bw - 12, by + 28);
+    ctx.fillText(`×${d7.amount}`, bx + bw - 14, by + 54);
+    const tagTxt = d7Claimed ? '已领取' : d7Today ? '今日可领' : typeNameOf(d7.type);
     ctx.font = `700 10px ${FONT_STACK}`;
+    const tagW = Math.max(42, ctx.measureText(tagTxt).width + 16);
+    const tagX = bx + bw - 14 - tagW;
+    const tagY = by + 66;
+    ctx.fillStyle = d7Claimed ? '#d1fae5' : d7Today ? '#fbbf24' : '#faeed6';
+    ctx.strokeStyle = d7Claimed ? '#34d399' : d7Today ? '#fbbf24' : '#dfc39b';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(tagX, tagY, tagW, 18, 9);
+    ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = d7Claimed ? '#047857' : d7Today ? '#2b180c' : '#7c4d25';
-    ctx.fillText(d7Claimed ? '已领取' : d7Today ? '今日可领' : typeNameOf(d7.type), bx + bw - 12, by + 47);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tagTxt, tagX + tagW / 2, tagY + 9);
+    ctx.textBaseline = 'alphabetic';
     if (d7Today) hits.add(bx, by, bw, d7H, () => lobby.handleCheckIn());
 
-    by += d7H + 12;
-    // H5 2411: w-full py-2.5 rounded-xl border-2 text-sm（40px）
-    const btnH = 40;
-    const py = draw3DButton(ctx, bx, by, bw, btnH, {
-      radius: 12,
-      topColor: canCheckIn ? '#fbbf24' : '#e6d5bc',
-      bottomColor: canCheckIn ? '#f59e0b' : '#b99c74',
-      borderColor: canCheckIn ? '#3d2312' : '#b99c74',
-      borderWidth: 2,
-      lipColor: canCheckIn ? '#b45309' : null,
-      lipDepth: canCheckIn ? 3 : 0,
-    });
-    ctx.font = `900 14px ${FONT_STACK}`;
-    ctx.fillStyle = canCheckIn ? '#2b180c' : '#7c5e3c';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      canCheckIn ? '立即领取今日签到好礼' : '今日已签到 · 明日可领下一档奖励',
-      bx + bw / 2,
-      py + btnH / 2
-    );
-    if (canCheckIn) hits.add(bx, by, bw, btnH, () => lobby.handleCheckIn());
+    if (canCheckIn) {
+      by += d7H + 12;
+      // H5 2411: w-full py-2.5 rounded-xl border-2 text-sm（40px）
+      const btnH = 40;
+      const py = draw3DButton(ctx, bx, by, bw, btnH, {
+        radius: 12,
+        topColor: '#fbbf24',
+        bottomColor: '#f59e0b',
+        borderColor: '#3d2312',
+        borderWidth: 2,
+        lipColor: '#b45309',
+        lipDepth: 3,
+      });
+      ctx.font = `900 14px ${FONT_STACK}`;
+      ctx.fillStyle = '#2b180c';
+      ctx.textAlign = 'center';
+      ctx.fillText('立即领取今日签到好礼', bx + bw / 2, py + btnH / 2);
+      hits.add(bx, by, bw, btnH, () => lobby.handleCheckIn());
+    }
   } else if (modal === 'CHAPTER_INFO') {
     const lines = chapterLines || wrapLines(ctx, mapCfg.description, bw - 24);
     const boxH = chapterBoxH || Math.max(40, lines.length * 18 + 20);

@@ -588,8 +588,7 @@ function updateHomelandState(lobby, dt) {
       lobby.rewardShowcase ||
       hs.showRosterModal ||
       hs.inspectNpc ||
-      hs.inspectLandmark ||
-      hs.showRulesModal
+      hs.inspectLandmark
   );
 
   // Trigger NPC rescue speech-bubble cutscene -> feature unlock animation -> post-unlock guidance
@@ -856,12 +855,8 @@ function drawFeatureHudIcon(ctx, fid, cx, cy, size, color) {
     drawVectorIcon(ctx, 'shield', cx, cy, size, color, 2.1);
   } else if (fid === 'shop') {
     drawVectorIcon(ctx, 'shop', cx, cy, size, color, 2.1);
-  } else if (fid === 'checkin') {
-    drawVectorIcon(ctx, 'calendar', cx, cy, size, color, 2.1);
-  } else if (fid === 'roster') {
-    drawVectorIcon(ctx, 'settings', cx, cy, size, color, 2.1);
   } else {
-    drawVectorIcon(ctx, 'book', cx, cy, size, color, 2.1);
+    drawVectorIcon(ctx, 'calendar', cx, cy, size, color, 2.1);
   }
 }
 
@@ -1000,8 +995,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       lobby.rewardShowcase ||
       hs.showRosterModal ||
       hs.inspectNpc ||
-      hs.inspectLandmark ||
-      hs.showRulesModal
+      hs.inspectLandmark
   );
 
   const stage5Phase = save.stage5FailGuidePhase || 'NONE';
@@ -1161,11 +1155,27 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     const wellY = oy + 0.54 * mapH;
     if (wellX > -70 && wellX < W + 70 && wellY > -40 && wellY < H + 40) {
       const btnSize = 56;
-      const bounceY = hasClaimable ? Math.abs(Math.sin(lobby.animTime * 4.5)) * -5 : 0;
-      const cy = wellY + bounceY;
+      let ringAngle = 0;
+      let ringScale = 1;
+      if (hasClaimable) {
+        const cycle = (lobby.animTime % 1.9) / 1.9;
+        if (cycle < 0.55) {
+          const p = cycle / 0.55;
+          const decay = Math.sin(p * Math.PI);
+          ringAngle = Math.sin(p * Math.PI * 6) * decay * ((15 * Math.PI) / 180);
+          ringScale = 1 + decay * 0.04;
+        }
+      }
+      const cy = wellY;
+      const pivotY = wellY - btnSize * 0.32;
       const yieldImg = getSprite('homeland_yield_btn');
 
       ctx.save();
+      ctx.translate(wellX, pivotY);
+      if (ringAngle !== 0) ctx.rotate(ringAngle);
+      if (ringScale !== 1) ctx.scale(ringScale, ringScale);
+      ctx.translate(-wellX, -pivotY);
+
       if (hasClaimable) {
         const pulse = 0.45 + Math.sin(lobby.animTime * 5) * 0.2;
         const glow = ctx.createRadialGradient(wellX, cy, 8, wellX, cy, 36);
@@ -1186,7 +1196,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
         ctx.arc(wellX, cy, btnSize / 2, 0, Math.PI * 2);
         ctx.clip();
         if (!hasClaimable) ctx.globalAlpha = 0.92;
-        ctx.drawImage(yieldImg, wellX - btnSize / 2, cy - btnSize / 2, btnSize, btnSize);
+        const drawSize = btnSize * 1.18;
+        ctx.drawImage(yieldImg, wellX - drawSize / 2, cy - drawSize / 2, drawSize, drawSize);
         ctx.restore();
       } else {
         draw3DButton(ctx, wellX - 26, cy - 26, 52, 52, {
@@ -1731,165 +1742,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       }
     }
 
-    // Right HUD Group (from right edge inward): Rules, Settings (Stage 6 'roster'), Codex (Stage 7), Checkin (Stage 4)
+    // Right HUD Group (from right edge inward): Checkin (Stage 4)
     let rx = W - 10 - btnSize;
-    const rosterUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'roster';
-    const rosterCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'roster';
-    if (lobby.hasRosterUnlocked || rosterUnlocking || rosterCutscene) {
-      const rulesX = rx;
-      const settingsX = rx - (btnSize + gap);
-      hs.hudAnchors.roster = { x: settingsX + btnSize / 2, y: hudY + btnSize / 2 };
-
-      const hideBtn =
-        rosterUnlocking &&
-        (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
-      const isEmerging = rosterUnlocking && hs.unlockAnim.phase === 'EMERGING';
-      const isPostBubbleGlow =
-        hs.featureCutscene &&
-        hs.featureCutscene.stage === 'POST_BUBBLE' &&
-        hs.featureCutscene.featureId === 'roster';
-      const isGuided = !rosterUnlocking && save.guidedFeature === 'roster';
-      const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'roster');
-
-      // Rules (?) button
-      if (!hideBtn) {
-        ctx.save();
-        if (activeSpotlightTarget) ctx.globalAlpha = 0.25;
-        draw3DButton(ctx, rulesX, hudY, btnSize, btnSize, {
-          radius: 10,
-          topColor: '#1e293b',
-          bottomColor: '#0f172a',
-          borderColor: isEmerging || isPostBubbleGlow ? '#7dd3fc' : 'rgba(100, 116, 139, 0.75)',
-          borderWidth: 2,
-          lipColor: null,
-          lipDepth: 0,
-        });
-        drawVectorIcon(ctx, 'helpCircle', rulesX + btnSize / 2, hudY + btnSize / 2, 18, '#fcd34d', 2.2);
-        ctx.restore();
-        if (!isBlocking && !activeSpotlightTarget) {
-          hits.add(rulesX, hudY, btnSize, btnSize, () => {
-            soundFX.playClick();
-            hs.showRulesModal = true;
-          });
-        }
-      }
-
-      // Settings button (target for 'roster' Stage 6 unlock animation)
-      const drawSettingsBtn = () => {
-        if (hideBtn) return;
-        const rScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
-        ctx.save();
-        if (dimmed) ctx.globalAlpha = 0.25;
-        ctx.translate(settingsX + btnSize / 2, hudY + btnSize / 2);
-        ctx.scale(rScale, rScale);
-        draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
-          radius: 10,
-          topColor: '#1e293b',
-          bottomColor: '#0f172a',
-          borderColor:
-            isEmerging || isPostBubbleGlow || isGuided
-              ? '#7dd3fc'
-              : 'rgba(100, 116, 139, 0.75)',
-          borderWidth: 2,
-          lipColor: null,
-          lipDepth: 0,
-        });
-        drawVectorIcon(ctx, 'settings', 0, 0, 18, '#e2e8f0', 2.2);
-        ctx.restore();
-
-        if (isEmerging) {
-          drawEmergingSparks(ctx, settingsX + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#7dd3fc');
-        }
-        if (isGuided && activeSpotlightTarget === 'roster' && !isBlocking) {
-          drawTutorialGuideArrow(
-            ctx,
-            settingsX + btnSize / 2,
-            hudY + btnSize + 4,
-            FEATURE_UNLOCK_CONFIGS.roster.guideText,
-            lobby.animTime,
-            { maxW: W, direction: 'up' }
-          );
-        }
-        if (!isBlocking && !dimmed) {
-          hits.add(settingsX, hudY, btnSize, btnSize, () => {
-            soundFX.playClick();
-            if (isGuided) lobby.handleDismissFeatureGuide('roster');
-            lobby.modal = 'SETTINGS';
-            lobby.refreshCloudMeta();
-          });
-        }
-      };
-
-      if (isGuided && activeSpotlightTarget === 'roster') spotlightDrawFn = drawSettingsBtn;
-      else drawSettingsBtn();
-      rx -= (btnSize + gap) * 2;
-    }
-
-    // Codex (Stage 7)
-    const codexUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'codex';
-    const codexCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'codex';
-    if (lobby.hasCodexUnlocked || codexUnlocking || codexCutscene) {
-      const cxPos = rx;
-      hs.hudAnchors.codex = { x: cxPos + btnSize / 2, y: hudY + btnSize / 2 };
-      const hideBtn =
-        codexUnlocking &&
-        (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
-      const isEmerging = codexUnlocking && hs.unlockAnim.phase === 'EMERGING';
-      const isPostBubbleGlow =
-        hs.featureCutscene &&
-        hs.featureCutscene.stage === 'POST_BUBBLE' &&
-        hs.featureCutscene.featureId === 'codex';
-      const isGuided = !codexUnlocking && save.guidedFeature === 'codex';
-      const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'codex');
-
-      const drawCodexBtn = () => {
-        if (hideBtn) return;
-        const cScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
-        ctx.save();
-        if (dimmed) ctx.globalAlpha = 0.25;
-        ctx.translate(cxPos + btnSize / 2, hudY + btnSize / 2);
-        ctx.scale(cScale, cScale);
-        draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
-          radius: 10,
-          topColor: '#1e293b',
-          bottomColor: '#0f172a',
-          borderColor:
-            isEmerging || isPostBubbleGlow || isGuided
-              ? '#fde047'
-              : 'rgba(251, 191, 36, 0.6)',
-          borderWidth: 2,
-          lipColor: null,
-          lipDepth: 0,
-        });
-        drawVectorIcon(ctx, 'book', 0, 0, 18, '#fcd34d', 2.2);
-        ctx.restore();
-
-        if (isEmerging) {
-          drawEmergingSparks(ctx, cxPos + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#7dd3fc');
-        }
-        if (isGuided && activeSpotlightTarget === 'codex' && !isBlocking) {
-          drawTutorialGuideArrow(
-            ctx,
-            cxPos + btnSize / 2,
-            hudY + btnSize + 4,
-            FEATURE_UNLOCK_CONFIGS.codex.guideText,
-            lobby.animTime,
-            { maxW: W, direction: 'up' }
-          );
-        }
-        if (!isBlocking && !dimmed) {
-          hits.add(cxPos, hudY, btnSize, btnSize, () => {
-            soundFX.playClick();
-            if (isGuided) lobby.handleDismissFeatureGuide('codex');
-            lobby.modal = 'CODEX';
-          });
-        }
-      };
-
-      if (isGuided && activeSpotlightTarget === 'codex') spotlightDrawFn = drawCodexBtn;
-      else drawCodexBtn();
-      rx -= btnSize + gap;
-    }
 
     // Check-in (Stage 4)
     const checkinUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'checkin';
@@ -2174,8 +2028,7 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
       lobby.rewardShowcase ||
       hs.showRosterModal ||
       hs.inspectNpc ||
-      hs.inspectLandmark ||
-      hs.showRulesModal
+      hs.inspectLandmark
   );
   const hasPendingFeature =
     save.tutorialStep === 'DONE' &&
@@ -2211,9 +2064,6 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
   }
   if (hs.inspectLandmark) {
     renderInspectLandmarkModal(ctx, W, H, hits, lobby);
-  }
-  if (hs.showRulesModal) {
-    renderHomelandRulesModal(ctx, W, H, hits, lobby);
   }
   if (hs.unlockAnim && hs.unlockAnim.phase !== 'EMERGING') {
     renderFeatureUnlockOverlay(ctx, W, H, hits, lobby);
@@ -2900,100 +2750,6 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
   });
 }
 
-function renderHomelandRulesModal(ctx, W, H, hits, lobby) {
-  const hs = lobby.homelandState;
-  const { save } = lobby;
-  const { rates } = calculateAccumulatedIdleRewards(save, Date.now());
-  const { teamStats } = rates;
-
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
-  ctx.fillRect(0, 0, W, H);
-  hits.add(0, 0, W, H, () => {
-    hs.showRulesModal = false;
-  });
-
-  const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
-  const preMw = Math.min(326, Math.max(200, W - 28));
-  const bullets = [
-    '• 自由拖动宽幅家园地图可查看 6 处职业工作台与 4 处探索秘境（废弃矿洞、迷雾深林、古老祭坛、隐秘码头）。',
-    '• 只要在关卡中救出伙伴并带回城镇，大家就会自动在工坊劳作、在石道散步与歇息，无需手动上岗即可 100% 产生收益！',
-    '• 城镇伙伴在生活劳作时还会偶尔发现「意外收获」并在头顶冒出提示信号，点击即可直接领取金币、钻石、烤肉或碎片奖励。',
-    `• 当前阶段最高可产出「${getNpcRarityLabel(teamStats.maxAttainableRarity)}」品质伙伴，最多累计 ${MAX_IDLE_HOURS} 小时，24h 满配产出不超过免费玩家日产的 40%。`,
-  ];
-  ctx.font = `500 11.5px ${FONT_STACK}`;
-  const wrappedBullets = bullets.map((b) => wrapLines(ctx, b, preMw - 34));
-  const contentH = wrappedBullets.reduce((acc, lines) => acc + lines.length * 17 + 8, 0);
-  const desiredH = 64 + contentH + 14;
-  const { mx, my, mw, mh } = computeModalBox(W, H, 326, desiredH, {
-    minMarginX: 14,
-    minTop,
-    maxBot,
-  });
-  hits.add(mx, my, mw, mh, () => {});
-
-  ctx.fillStyle = makeLinearGradient(ctx, mx, my, mx, my + mh, [
-    [0, '#1e293b'],
-    [1, '#020617'],
-  ]);
-  ctx.strokeStyle = '#475569';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(mx, my, mw, mh, 20);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.font = `800 14px ${FONT_STACK}`;
-  ctx.fillStyle = '#fcd34d';
-  ctx.textAlign = 'left';
-  ctx.fillText('家园系统规则说明', mx + 16, my + 24);
-
-  const cx = mx + mw - 40;
-  const cy = my + 12;
-  ctx.fillStyle = '#1e293b';
-  ctx.strokeStyle = '#475569';
-  ctx.beginPath();
-  ctx.roundRect(cx, cy, 26, 26, 8);
-  ctx.fill();
-  ctx.stroke();
-  drawVectorIcon(ctx, 'close', cx + 13, cy + 13, 14, '#cbd5e1', 2.2);
-  hits.add(cx - 4, cy - 4, 34, 34, () => {
-    hs.showRulesModal = false;
-  });
-
-  ctx.fillStyle = '#334155';
-  ctx.fillRect(mx + 16, my + 46, mw - 32, 1);
-
-  const bx = mx + 16;
-  const bw = mw - 32;
-  const by = my + 56;
-  const viewH = Math.max(80, my + mh - by - 14);
-  const totalRulesH = wrappedBullets.reduce((acc, lines) => acc + lines.length * 17 + 8, 0);
-  if (!hs.rulesScroll) hs.rulesScroll = { offset: 0, maxScroll: 0 };
-  const scrollOff = totalRulesH > viewH ? hs.rulesScroll.offset : 0;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(bx - 2, by - 2, bw + 4, viewH + 2);
-  ctx.clip();
-
-  let ry = by - scrollOff;
-  ctx.font = `500 11.5px ${FONT_STACK}`;
-  ctx.fillStyle = '#cbd5e1';
-  ctx.textAlign = 'left';
-  wrappedBullets.forEach((lines) => {
-    lines.forEach((ln) => {
-      ctx.fillText(ln, bx, ry + 10);
-      ry += 17;
-    });
-    ry += 8;
-  });
-  ctx.restore();
-
-  if (totalRulesH > viewH) {
-    hits.addScroll(bx, by, bw, viewH, hs.rulesScroll, totalRulesH - viewH);
-  }
-}
-
 function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
   const hs = lobby.homelandState;
   const anim = hs.unlockAnim;
@@ -3557,54 +3313,6 @@ function renderFeatureCutsceneBubble(ctx, W, H, hits, lobby) {
       ],
       unlockBtn: '点击继续',
       finishBtn: '逛逛珍宝商店！',
-    },
-    roster: {
-      pre: [
-        {
-          speaker: 'npc',
-          text: '指挥官！回镇以后我潜进湖底把旧广播和营地总控台重新接通啦！',
-        },
-        {
-          speaker: 'player',
-          text: '干得漂亮「阿浪」！这样音效调节和云存档都方便多了。',
-        },
-        {
-          speaker: 'npc',
-          text: '没错！我现在就把「系统设置与百科」接入营地控制台！',
-        },
-      ],
-      post: [
-        {
-          speaker: 'npc',
-          text: '「系统设置」和「家园百科」已经就位在右上角，随时可以调音或查看小镇规则哦！',
-        },
-      ],
-      unlockBtn: '点击继续',
-      finishBtn: '明白啦！',
-    },
-    codex: {
-      pre: [
-        {
-          speaker: 'npc',
-          text: '报告指挥官！我在哨塔执勤时顺便把所有武器的射速、穿透和联动资料都整理成册了！',
-        },
-        {
-          speaker: 'player',
-          text: '不愧是「夜鹰」，这本全套图鉴正适合搭配后续新武器！',
-        },
-        {
-          speaker: 'npc',
-          text: '这就把「全武器图鉴」档案挂到营地，以后配阵随时可查！',
-        },
-      ],
-      post: [
-        {
-          speaker: 'npc',
-          text: '「武器图鉴」书本图标已挂在右上角！想看 19 款武器的秘密特性时点它就对了！',
-        },
-      ],
-      unlockBtn: '点击继续',
-      finishBtn: '收下档案！',
     },
   };
 

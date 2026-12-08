@@ -268,10 +268,6 @@ function checkFeatureQualified(
       return clearedStages.includes(4) || maxCleared >= 4 || unlockedNpcs.includes('npc_medic');
     case 'shop':
       return clearedStages.includes(5) || maxCleared >= 5 || unlockedNpcs.includes('npc_pearl');
-    case 'roster':
-      return clearedStages.includes(6) || maxCleared >= 6 || unlockedNpcs.includes('npc_diver');
-    case 'codex':
-      return clearedStages.includes(7) || maxCleared >= 7 || unlockedNpcs.includes('npc_sentry');
     default:
       return false;
   }

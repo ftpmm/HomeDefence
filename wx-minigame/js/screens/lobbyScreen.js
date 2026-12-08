@@ -131,9 +131,7 @@ class LobbyScreen {
       inspectNpc: null,
       inspectLandmark: null,
       showRosterModal: false,
-      showRulesModal: false,
       rosterScroll: { offset: 0, maxScroll: 0 },
-      rulesScroll: { offset: 0, maxScroll: 0 },
     };
   }
 
@@ -150,7 +148,6 @@ class LobbyScreen {
           (hs.showRosterModal ||
             hs.inspectNpc ||
             hs.inspectLandmark ||
-            hs.showRulesModal ||
             hs.featureCutscene ||
             hs.npcWelcomeCutscene ||
             (hs.unlockAnim &&
@@ -188,14 +185,6 @@ class LobbyScreen {
 
   get hasCheckinUnlocked() {
     return this.isTutorialDone && (this.save.unlockedFeatures || []).includes('checkin');
-  }
-
-  get hasRosterUnlocked() {
-    return this.isTutorialDone && (this.save.unlockedFeatures || []).includes('roster');
-  }
-
-  get hasCodexUnlocked() {
-    return this.isTutorialDone && (this.save.unlockedFeatures || []).includes('codex');
   }
 
   get canSpawnSurprise() {

@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpCircle,
-  BookOpen,
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
@@ -14,10 +13,8 @@ import {
   FlaskConical,
   Hammer,
   HeartPulse,
-  HelpCircle,
   Lock,
   MapPin,
-  Settings,
   Shield,
   ShoppingBag,
   Skull,
@@ -75,8 +72,6 @@ interface IdleCampViewProps {
   currentStage: StageConfig;
   hasShopUnlocked: boolean;
   hasCheckinUnlocked: boolean;
-  hasRosterUnlocked: boolean;
-  hasCodexUnlocked: boolean;
   canCheckIn?: boolean;
   canSpawnSurprise?: boolean;
   hasOverlayOpen?: boolean;
@@ -87,8 +82,6 @@ interface IdleCampViewProps {
   onGoToBattle: () => void;
   onOpenUpgrade?: () => void;
   onOpenShop?: () => void;
-  onOpenSettings?: () => void;
-  onOpenCodex?: () => void;
   onOpenCheckIn?: () => void;
   onCompleteFeatureUnlock: (featureId: UnlockableFeatureId) => void;
   onCompleteNpcWelcome?: (npcId: NpcId) => void;
@@ -604,8 +597,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   currentStage,
   hasShopUnlocked,
   hasCheckinUnlocked,
-  hasRosterUnlocked,
-  hasCodexUnlocked,
   canCheckIn = false,
   canSpawnSurprise = true,
   hasOverlayOpen = false,
@@ -616,8 +607,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   onGoToBattle,
   onOpenUpgrade,
   onOpenShop,
-  onOpenSettings,
-  onOpenCodex,
   onOpenCheckIn,
   onCompleteFeatureUnlock,
   onCompleteNpcWelcome,
@@ -634,7 +623,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   const [inspectNpc, setInspectNpc] = useState<NpcId | null>(null);
   const [inspectLandmark, setInspectLandmark] = useState<CampLandmarkConfig | null>(null);
   const [showRosterModal, setShowRosterModal] = useState(false);
-  const [showRulesModal, setShowRulesModal] = useState(false);
   const [yieldBtnUrl, setYieldBtnUrl] = useState<string | null>(() =>
     getCachedHomelandYieldBtnUrl()
   );
@@ -692,9 +680,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   // Feature unlock animation choreography
   const upgradeIconRef = useRef<HTMLDivElement | null>(null);
   const shopIconRef = useRef<HTMLDivElement | null>(null);
-  const rosterIconRef = useRef<HTMLDivElement | null>(null);
   const checkinIconRef = useRef<HTMLDivElement | null>(null);
-  const codexIconRef = useRef<HTMLDivElement | null>(null);
 
   const [unlockAnim, setUnlockAnim] = useState<{
     featureId: UnlockableFeatureId | 'upgrade';
@@ -1080,7 +1066,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     save.tutorialStep === 'DONE' &&
     !hasOverlayOpen &&
     !showRosterModal &&
-    !showRulesModal &&
     !inspectNpc &&
     !inspectLandmark &&
     !npcWelcomeCutscene
@@ -1106,7 +1091,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     !unlockAnim &&
     !hasOverlayOpen &&
     !showRosterModal &&
-    !showRulesModal &&
     !inspectNpc &&
     !inspectLandmark
       ? (save.pendingNpcWelcomes || []).find((id) => id in NPCS) || null
@@ -1142,7 +1126,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     !unlockAnim &&
     !hasOverlayOpen &&
     !showRosterModal &&
-    !showRulesModal &&
     !inspectNpc &&
     !inspectLandmark &&
     (stage5Phase === 'PRE_UPGRADE_DIALOGUE' ||
@@ -1172,7 +1155,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     !unlockAnim &&
     !npcWelcomeCutscene &&
     !showRosterModal &&
-    !showRulesModal &&
     !inspectNpc &&
     !inspectLandmark
       ? save.guidedFeature
@@ -1222,9 +1204,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     > = {
       upgrade: upgradeIconRef,
       shop: shopIconRef,
-      roster: rosterIconRef,
       checkin: checkinIconRef,
-      codex: codexIconRef,
     };
 
     let raf2 = 0;
@@ -1732,7 +1712,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
               aria-label="领取家园累积收益"
               title="点击领取家园累积收益"
               className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none ${
-                hasClaimable ? 'animate-bounce' : ''
+                hasClaimable ? 'animate-yield-bell' : ''
               }`}
             >
               {hasClaimable && (
@@ -2095,7 +2075,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
               )}
             </div>
 
-            {/* Right HUD Group: Check-in (Stage 4) -> Codex (Stage 7) -> Settings & Rules (Stage 6) */}
+            {/* Right HUD Group: Check-in (Stage 4) */}
             <div className="flex items-center gap-1.5 pointer-events-auto">
               {(hasCheckinUnlocked || unlockAnim?.featureId === 'checkin' || featureCutscene?.featureId === 'checkin') && onOpenCheckIn && (() => {
                 const isUnlocking = unlockAnim?.featureId === 'checkin';
@@ -2157,138 +2137,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   </div>
                 );
               })()}
-
-              {(hasCodexUnlocked || unlockAnim?.featureId === 'codex' || featureCutscene?.featureId === 'codex') && onOpenCodex && (() => {
-                const isUnlocking = unlockAnim?.featureId === 'codex';
-                const hideButton = isUnlocking && (unlockAnim.phase === 'POPUP' || unlockAnim.phase === 'FLYING');
-                const isEmerging = isUnlocking && unlockAnim.phase === 'EMERGING';
-                const isPostBubbleGlow = featureCutscene?.stage === 'POST_BUBBLE' && featureCutscene.featureId === 'codex';
-                const isGuided = !isUnlocking && save.guidedFeature === 'codex';
-                const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'codex');
-
-                return (
-                  <div ref={codexIconRef} className={`relative w-9 h-9 ${dimmed ? 'opacity-25 pointer-events-none' : ''}`}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (hideButton) return;
-                        soundFX.playClick();
-                        if (isGuided) onDismissFeatureGuide('codex');
-                        onOpenCodex();
-                      }}
-                      aria-label="武器图鉴"
-                      title="武器图鉴"
-                      className={`w-9 h-9 rounded-xl bg-slate-950/85 hover:bg-slate-800 border-2 flex items-center justify-center text-amber-300 shadow transition ${
-                        hideButton ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                      } ${
-                        isEmerging
-                          ? 'animate-feature-emerge border-amber-300'
-                          : isGuided || isPostBubbleGlow
-                            ? 'border-amber-300 ring-3 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.9)] animate-pulse'
-                            : 'border-amber-400/60'
-                      }`}
-                    >
-                      <BookOpen className="w-4.5 h-4.5" />
-                    </button>
-
-                    {isEmerging && (
-                      <div className="pointer-events-none absolute inset-0 overflow-visible">
-                        <span className="absolute left-1/2 top-1/2 w-9 h-9 rounded-full border-2 border-sky-300 animate-feature-ring" />
-                        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-                          <span
-                            key={deg}
-                            style={{ '--spark-angle': `${deg}deg` } as React.CSSProperties}
-                            className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full bg-sky-300 shadow-[0_0_6px_#7dd3fc] animate-feature-spark"
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {isGuided && activeSpotlightTarget === 'codex' && (
-                      <div className="pointer-events-none absolute right-0 top-full mt-1 z-50 flex flex-col items-end animate-bounce">
-                        <ArrowUp className="w-5 h-5 mr-2 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
-                          {FEATURE_UNLOCK_CONFIGS.codex.guideText}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {(hasRosterUnlocked || unlockAnim?.featureId === 'roster' || featureCutscene?.featureId === 'roster') && onOpenSettings && (() => {
-                const isUnlocking = unlockAnim?.featureId === 'roster';
-                const hideButton = isUnlocking && (unlockAnim.phase === 'POPUP' || unlockAnim.phase === 'FLYING');
-                const isEmerging = isUnlocking && unlockAnim.phase === 'EMERGING';
-                const isPostBubbleGlow = featureCutscene?.stage === 'POST_BUBBLE' && featureCutscene.featureId === 'roster';
-                const isGuided = !isUnlocking && save.guidedFeature === 'roster';
-                const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'roster');
-
-                return (
-                  <div ref={rosterIconRef} className={`relative w-9 h-9 ${dimmed ? 'opacity-25 pointer-events-none' : ''}`}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (hideButton) return;
-                        soundFX.playClick();
-                        if (isGuided) onDismissFeatureGuide('roster');
-                        onOpenSettings();
-                      }}
-                      aria-label="设置"
-                      title="设置"
-                      className={`w-9 h-9 rounded-xl bg-slate-950/85 hover:bg-slate-800 border-2 flex items-center justify-center text-slate-200 shadow transition ${
-                        hideButton ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                      } ${
-                        isEmerging
-                          ? 'animate-feature-emerge border-sky-300'
-                          : isGuided || isPostBubbleGlow
-                            ? 'border-sky-300 ring-3 ring-sky-300 shadow-[0_0_22px_rgba(56,189,248,0.9)] animate-pulse'
-                            : 'border-slate-500/70'
-                      }`}
-                    >
-                      <Settings className="w-4.5 h-4.5" />
-                    </button>
-
-                    {isEmerging && (
-                      <div className="pointer-events-none absolute inset-0 overflow-visible">
-                        <span className="absolute left-1/2 top-1/2 w-9 h-9 rounded-full border-2 border-sky-300 animate-feature-ring" />
-                        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-                          <span
-                            key={deg}
-                            style={{ '--spark-angle': `${deg}deg` } as React.CSSProperties}
-                            className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full bg-sky-300 shadow-[0_0_6px_#7dd3fc] animate-feature-spark"
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {isGuided && activeSpotlightTarget === 'roster' && (
-                      <div className="pointer-events-none absolute right-0 top-full mt-1 z-50 flex flex-col items-end animate-bounce">
-                        <ArrowUp className="w-5 h-5 mr-2 text-sky-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
-                        <span className="px-2.5 py-0.5 rounded-full bg-sky-400 border-2 border-[#082f49] text-[11px] font-extrabold text-[#082f49] shadow-lg whitespace-nowrap">
-                          {FEATURE_UNLOCK_CONFIGS.roster.guideText}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {hasRosterUnlocked && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    setShowRulesModal(true);
-                  }}
-                  className={`w-9 h-9 rounded-xl bg-slate-950/85 hover:bg-slate-800 border-2 border-slate-500/70 flex items-center justify-center text-amber-300 shadow transition ${
-                    activeSpotlightTarget ? 'opacity-25 pointer-events-none' : ''
-                  }`}
-                  aria-label="家园系统规则说明"
-                >
-                  <HelpCircle className="w-4.5 h-4.5" />
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -2810,47 +2658,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
         </div>
       )}
 
-      {/* Rules Modal */}
-      {showRulesModal && (
-        <div
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => setShowRulesModal(false)}
-          className="absolute inset-0 z-50 bg-[#24150c]/75 backdrop-blur-[2px] flex items-center justify-center px-4 pt-[70px] pb-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs max-h-full overflow-y-auto game-scroll rounded-2xl bg-[#fff8ea]/95 backdrop-blur-md border-2 border-[#5c3618] p-4 text-[#2b180c] space-y-2.5 shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_48px_rgba(0,0,0,0.55)]"
-          >
-            <div className="flex items-center justify-between border-b-2 border-[#dfc39b] pb-2">
-              <h3 className="font-display text-sm font-black text-[#2b180c]">
-                家园系统规则说明
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowRulesModal(false)}
-                className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 border-2 border-[#4a2b13] text-white flex items-center justify-center shadow-[0_2px_0_#4a2b13] shrink-0 cursor-pointer"
-              >
-                <X className="w-4 h-4 stroke-[3]" />
-              </button>
-            </div>
-            <div className="rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] p-2.5 text-xs font-bold text-[#4a2b13] space-y-2 leading-relaxed">
-              <p>
-                • 自由拖动宽幅家园地图可查看 6 处职业工作台与 4 处探索秘境（废弃矿洞、迷雾深林、古老祭坛、隐秘码头）。
-              </p>
-              <p>
-                • 只要在关卡中救出伙伴并带回城镇，大家就会自动在工坊劳作、在石道散步与歇息，无需手动上岗即可 100% 产生收益！
-              </p>
-              <p>
-                • 城镇伙伴在生活劳作时还会偶尔发现「意外收获」并在头顶冒出提示信号，点击即可直接领取金币、钻石、烤肉或碎片奖励。
-              </p>
-              <p>
-                • 当前阶段最高可产出「{getNpcRarityLabel(teamStats.maxAttainableRarity)}」品质伙伴，最多累计 {MAX_IDLE_HOURS} 小时，24h 满配产出不超过免费玩家日产的 40%。
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Progressive Feature Unlock Popup & Fly-to-Icon Animation Overlay */}
       {unlockAnim && unlockAnim.phase !== 'EMERGING' && (() => {
         const meta =
@@ -2866,11 +2673,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
             ? Shield
             : unlockAnim.featureId === 'shop'
               ? ShoppingBag
-              : unlockAnim.featureId === 'checkin'
-                ? CalendarCheck
-                : unlockAnim.featureId === 'roster'
-                  ? Settings
-                  : BookOpen;
+              : CalendarCheck;
 
         if (unlockAnim.phase === 'POPUP') {
           return (
@@ -3354,54 +3157,6 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
               ],
               unlockBtn: '点击继续',
               finishBtn: '逛逛珍宝商店！',
-            },
-            roster: {
-              pre: [
-                {
-                  speaker: 'npc',
-                  text: '指挥官！回镇以后我潜进湖底把旧广播和营地总控台重新接通啦！',
-                },
-                {
-                  speaker: 'player',
-                  text: '干得漂亮「阿浪」！这样音效调节和云存档都方便多了。',
-                },
-                {
-                  speaker: 'npc',
-                  text: '没错！我现在就把「系统设置与百科」接入营地控制台！',
-                },
-              ],
-              post: [
-                {
-                  speaker: 'npc',
-                  text: '「系统设置」和「家园百科」已经就位在右上角，随时可以调音或查看小镇规则哦！',
-                },
-              ],
-              unlockBtn: '点击继续',
-              finishBtn: '明白啦！',
-            },
-            codex: {
-              pre: [
-                {
-                  speaker: 'npc',
-                  text: '报告指挥官！我在哨塔执勤时顺便把所有武器的射速、穿透和联动资料都整理成册了！',
-                },
-                {
-                  speaker: 'player',
-                  text: '不愧是「夜鹰」，这本全套图鉴正适合搭配后续新武器！',
-                },
-                {
-                  speaker: 'npc',
-                  text: '这就把「全武器图鉴」档案挂到营地，以后配阵随时可查！',
-                },
-              ],
-              post: [
-                {
-                  speaker: 'npc',
-                  text: '「武器图鉴」书本图标已挂在右上角！想看 19 款武器的秘密特性时点它就对了！',
-                },
-              ],
-              unlockBtn: '点击继续',
-              finishBtn: '收下档案！',
             },
           };
 

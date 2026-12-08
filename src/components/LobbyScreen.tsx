@@ -35,7 +35,6 @@ import {
   HEROES,
   HERO_CLASSES,
   HERO_CLASS_ORDER,
-  HERO_ORDER,
   MAPS,
   NPCS,
   NPC_MAX_LEVEL,
@@ -137,7 +136,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [modal, setModal] = useState<
     | 'NONE'
     | 'SETTINGS'
-    | 'CODEX'
     | 'CHECKIN'
     | 'CHAPTER_INFO'
     | 'PROFILE'
@@ -240,8 +238,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const isTutorialDone = save.tutorialStep === 'DONE';
   const hasShopUnlocked = isTutorialDone && unlockedFeatureSet.has('shop');
   const hasCheckinUnlocked = isTutorialDone && unlockedFeatureSet.has('checkin');
-  const hasRosterUnlocked = isTutorialDone && unlockedFeatureSet.has('roster');
-  const hasCodexUnlocked = isTutorialDone && unlockedFeatureSet.has('codex');
 
   const currentStage =
     STAGES.find((s) => s.globalStage === save.selectedStage) || STAGES[0];
@@ -1402,8 +1398,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           currentStage={currentStage}
           hasShopUnlocked={hasShopUnlocked}
           hasCheckinUnlocked={hasCheckinUnlocked}
-          hasRosterUnlocked={hasRosterUnlocked}
-          hasCodexUnlocked={hasCodexUnlocked}
           canCheckIn={canCheckIn}
           canSpawnSurprise={(dailyBought['town_surprise'] || 0) < 6}
           hasOverlayOpen={
@@ -1425,8 +1419,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             }
             setActivePopup('SHOP');
           }}
-          onOpenSettings={() => setModal('SETTINGS')}
-          onOpenCodex={() => setModal('CODEX')}
           onOpenCheckIn={() => setModal('CHECKIN')}
           onCompleteFeatureUnlock={handleCompleteFeatureUnlock}
           onCompleteNpcWelcome={handleCompleteNpcWelcome}
@@ -1924,7 +1916,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   {modal === 'SETTINGS' && <Settings className="w-4 h-4" />}
                   {modal === 'CHECKIN' && <Gift className="w-4 h-4" />}
                   {modal === 'CHAPTER_INFO' && <Info className="w-4 h-4" />}
-                  {modal === 'CODEX' && <BookOpen className="w-4 h-4" />}
                   {modal === 'PROFILE' && <Trophy className="w-4 h-4" />}
                   {(modal === 'SHOP_HELP' || modal === 'WEAPON_HELP') && (
                     <HelpCircle className="w-4 h-4" />
@@ -1935,7 +1926,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     {modal === 'SETTINGS' && '游戏设置'}
                     {modal === 'CHECKIN' && '七日签到好礼'}
                     {modal === 'CHAPTER_INFO' && `${mapCfg.name} · 第 ${currentStage.globalStage} 关`}
-                    {modal === 'CODEX' && `全${HERO_ORDER.length}款专属武器图鉴`}
                     {modal === 'PROFILE' && '指挥官战绩'}
                     {modal === 'SHOP_HELP' && '宝箱与商店等级说明'}
                     {modal === 'WEAPON_HELP' && '出阵英雄与武装突破说明'}
@@ -1979,7 +1969,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
             </div>
 
-            <div className="mt-3 overflow-y-auto game-scroll space-y-3">
+            <div
+              className={
+                modal === 'CHECKIN'
+                  ? 'mt-2.5 space-y-2.5'
+                  : 'mt-3 overflow-y-auto game-scroll space-y-3'
+              }
+            >
               {modal === 'SETTINGS' && (() => {
                 const soundVol = typeof save.soundVolume === 'number' ? save.soundVolume : 0.85;
                 const musicVol = typeof save.musicVolume === 'number' ? save.musicVolume : 0.78;
@@ -2209,7 +2205,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               {modal === 'CHECKIN' && (
                 <>
                   {/* 7-day cycle progress dots */}
-                  <div className="px-2.5 py-2 rounded-xl bg-[#faeed6] border border-[#dfc39b] flex items-center justify-between gap-1.5">
+                  <div className="px-2.5 py-1.5 rounded-xl bg-[#faeed6] border border-[#dfc39b] flex items-center justify-between gap-1.5">
                     {CHECK_IN_REWARDS.map((item, idx) => {
                       const cycleCount =
                         save.checkInCount > 0 && save.checkInCount % 7 === 0 && !canCheckIn
@@ -2233,8 +2229,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     })}
                   </div>
 
-                  {/* Reward Grid: Days 1-6 (3x2) + Day 7 Grand Prize Banner (col-span-3) */}
-                  <div className="grid grid-cols-3 gap-2">
+                  {/* Reward Grid: Compact Days 1-6 (3x2) + Larger/Taller Day 7 Grand Prize (col-span-3) */}
+                  <div className="grid grid-cols-3 gap-1.5">
                     {CHECK_IN_REWARDS.map((item, idx) => {
                       const cycleCount =
                         save.checkInCount > 0 && save.checkInCount % 7 === 0 && !canCheckIn
@@ -2282,67 +2278,74 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           <div
                             key={item.day}
                             onClick={isToday ? handleCheckIn : undefined}
-                            className={`col-span-3 relative overflow-hidden rounded-xl border-2 p-3 flex items-center justify-between gap-3 transition ${
+                            className={`col-span-3 mt-1 relative overflow-hidden rounded-2xl border-2 px-3.5 py-4 min-h-[114px] flex items-center justify-between gap-3 transition ${
                               isToday
-                                ? 'bg-[#3d2312] border-[#f59e0b] text-white shadow-[0_3px_0_#2b180c] cursor-pointer hover:brightness-105'
+                                ? 'bg-[#3d2312] border-[#f59e0b] text-white shadow-[0_4px_0_#2b180c] cursor-pointer hover:brightness-105'
                                 : claimed
-                                  ? 'bg-[#e8f5e9] border-emerald-500/60 text-[#2b180c]'
-                                  : 'bg-[#fffdf7] border-[#b78958] text-[#2b180c]'
+                                  ? 'bg-[#e8f5e9] border-emerald-500/70 text-[#2b180c]'
+                                  : 'bg-gradient-to-br from-[#fffdf7] via-[#fff6e0] to-[#fde8bd] border-[#d97706] text-[#2b180c] shadow-[0_3px_0_rgba(180,83,9,0.22)]'
                             }`}
                           >
-                            <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-center gap-3.5 min-w-0">
                               <div
-                                className={`relative w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 ${
+                                className={`relative w-16 h-16 rounded-2xl border-2 flex items-center justify-center shrink-0 ${
                                   isToday
-                                    ? 'bg-amber-400/20 border-amber-400/60'
-                                    : 'bg-[#faeed6] border-[#dfc39b]'
+                                    ? 'bg-amber-400/20 border-amber-400/70'
+                                    : 'bg-[#fff8ea] border-[#e5b869] shadow-inner'
                                 }`}
                               >
-                                <ResourceIcon type={iconType} size={34} />
-                                <Sparkles className="w-3.5 h-3.5 text-amber-400 absolute -top-1 -right-1" />
+                                <ResourceIcon type={iconType} size={46} />
+                                <Sparkles className="w-4 h-4 text-amber-400 absolute -top-1.5 -right-1.5" />
                               </div>
                               <div className="text-left">
                                 <div className="flex items-center gap-1.5">
                                   <span
-                                    className={`text-xs font-black ${
+                                    className={`text-sm font-black ${
                                       isToday ? 'text-amber-300' : 'text-[#4a2b13]'
                                     }`}
                                   >
                                     第 7 天
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#fbbf24] to-[#f59e0b] text-[10px] font-black text-[#2b180c]">
+                                  <span className="px-2 py-0.5 rounded-md bg-gradient-to-r from-[#fbbf24] to-[#f59e0b] text-[10px] font-black text-[#2b180c] shadow-sm">
                                     终极大奖
                                   </span>
                                 </div>
                                 <div
-                                  className={`text-[11px] mt-0.5 font-semibold ${
-                                    isToday ? 'text-amber-100/85' : 'text-[#7c4d25]'
+                                  className={`text-xs mt-1 font-bold ${
+                                    isToday ? 'text-amber-100/95' : 'text-[#5c3618]'
                                   }`}
                                 >
                                   海量{typeName}补给 · 助战冲关
+                                </div>
+                                <div
+                                  className={`text-[10px] mt-0.5 font-semibold ${
+                                    isToday ? 'text-amber-200/75' : 'text-[#8b5a2b]'
+                                  }`}
+                                >
+                                  连续签到压轴豪礼
                                 </div>
                               </div>
                             </div>
 
                             <div className="flex flex-col items-end shrink-0">
                               <span
-                                className={`font-num text-lg font-black leading-none tabular-nums ${
+                                className={`font-num text-2xl font-black leading-none tabular-nums ${
                                   isToday ? 'text-amber-300' : 'text-[#c2410c]'
                                 }`}
                               >
                                 ×{item.amount}
                               </span>
                               {claimed ? (
-                                <span className="mt-1 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-400 text-[10px] font-bold text-emerald-700">
+                                <span className="mt-1.5 inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-400 text-[10px] font-bold text-emerald-700">
                                   <Check className="w-3 h-3" />
                                   已领取
                                 </span>
                               ) : isToday ? (
-                                <span className="mt-1 px-2 py-0.5 rounded-full bg-amber-400 text-[10px] font-black text-[#2b180c] animate-pulse">
+                                <span className="mt-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-[10px] font-black text-[#2b180c] animate-pulse">
                                   今日可领
                                 </span>
                               ) : (
-                                <span className="mt-1 text-[10px] font-bold text-[#7c4d25]">
+                                <span className="mt-1.5 px-2 py-0.5 rounded-full bg-[#faeed6] border border-[#dfc39b] text-[10px] font-bold text-[#7c4d25]">
                                   {typeName}
                                 </span>
                               )}
@@ -2355,7 +2358,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         <div
                           key={item.day}
                           onClick={isToday ? handleCheckIn : undefined}
-                          className={`relative rounded-xl border-[1.5px] p-2.5 flex flex-col items-center justify-between transition ${
+                          className={`relative rounded-xl border-[1.5px] p-1.5 flex flex-col items-center justify-between transition ${
                             isToday
                               ? 'bg-[#3d2312] border-[#f59e0b] text-white shadow-[0_3px_0_#2b180c] cursor-pointer hover:brightness-105'
                               : claimed
@@ -2366,7 +2369,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           {/* Top Day Tag or Today Badge */}
                           <div className="w-full flex items-center justify-between">
                             <span
-                              className={`text-[10px] font-black px-1.5 py-0.5 rounded ${
+                              className={`text-[9px] font-black px-1.5 py-[1px] rounded ${
                                 isToday
                                   ? 'bg-amber-400 text-[#2b180c]'
                                   : claimed
@@ -2377,25 +2380,25 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               {isToday ? '今日' : `第${item.day}天`}
                             </span>
                             {claimed && (
-                              <span className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center">
-                                <Check className="w-3 h-3 stroke-[3]" />
+                              <span className="w-3.5 h-3.5 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+                                <Check className="w-2.5 h-2.5 stroke-[3]" />
                               </span>
                             )}
                           </div>
 
                           {/* Resource Icon Pedestal */}
                           <div
-                            className={`my-2 w-12 h-12 rounded-xl border flex items-center justify-center ${
+                            className={`my-1 w-9 h-9 rounded-lg border flex items-center justify-center ${
                               claimed ? 'opacity-70 grayscale-[15%]' : ''
                             } ${isToday ? 'bg-amber-400/20 border-amber-400/60' : glowBg}`}
                           >
-                            <ResourceIcon type={iconType} size={32} />
+                            <ResourceIcon type={iconType} size={22} />
                           </div>
 
                           {/* Amount + Unit */}
                           <div className="text-center leading-tight">
                             <div
-                              className={`font-num text-sm font-black tabular-nums ${
+                              className={`font-num text-xs font-black tabular-nums leading-tight ${
                                 isToday
                                   ? 'text-amber-300'
                                   : claimed
@@ -2406,7 +2409,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               ×{item.amount}
                             </div>
                             <div
-                              className={`text-[10px] font-bold mt-0.5 ${
+                              className={`text-[9px] font-bold leading-none mt-0.5 ${
                                 isToday ? 'text-amber-100/80' : 'text-[#7c4d25]'
                               }`}
                             >
@@ -2418,28 +2421,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     })}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleCheckIn}
-                    disabled={!canCheckIn}
-                    className={`w-full py-2.5 rounded-xl border-2 font-display font-black text-sm flex items-center justify-center gap-2 transition ${
-                      canCheckIn
-                        ? 'bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 cursor-pointer'
-                        : 'bg-[#e6d5bc] border-[#b99c74] text-[#7c5e3c] cursor-default'
-                    }`}
-                  >
-                    {canCheckIn ? (
-                      <>
-                        <Gift className="w-4 h-4" />
-                        <span>立即领取今日签到好礼</span>
-                      </>
-                    ) : (
-                      <>
-                        <Check className="w-4 h-4 text-emerald-700" />
-                        <span>今日已签到 · 明日可领下一档奖励</span>
-                      </>
-                    )}
-                  </button>
+                  {canCheckIn && (
+                    <button
+                      type="button"
+                      onClick={handleCheckIn}
+                      className="w-full py-2.5 rounded-xl border-2 font-display font-black text-sm flex items-center justify-center gap-2 transition bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 cursor-pointer"
+                    >
+                      <Gift className="w-4 h-4" />
+                      <span>立即领取今日签到好礼</span>
+                    </button>
+                  )}
                 </>
               )}
 
@@ -2492,40 +2483,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
-
-              {modal === 'CODEX' && (
-                <div className="space-y-2">
-                  {HERO_ORDER.map((id) => (
-                    <div
-                      key={id}
-                      className="flex items-center gap-3 p-2.5 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958]"
-                    >
-                      <div className="w-12 h-12 rounded-xl bg-[#3d2312] border-2 border-[#8b5a2b] flex items-center justify-center shrink-0">
-                        <HeroAvatar heroId={id} size={40} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <p className="text-xs font-black text-[#2b180c]">
-                            {HEROES[id].name} ·{' '}
-                            <span className="text-[#c2410c]">{HEROES[id].weaponName}</span>
-                          </p>
-                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-sky-100 text-sky-800 border-sky-300">
-                            {HEROES[id].role}
-                          </span>
-                          {isDefaultHeroWeapon(id) && (
-                            <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded border bg-amber-100 text-amber-800 border-amber-300">
-                              英雄默认
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] font-medium text-[#5c3618] leading-snug mt-0.5">
-                          {HEROES[id].description}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
                 </div>
               )}
 

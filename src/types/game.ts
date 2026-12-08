@@ -307,7 +307,7 @@ export interface IdleRewardBundle {
   tickets: number;
 }
 
-export type UnlockableFeatureId = 'checkin' | 'shop' | 'roster' | 'codex';
+export type UnlockableFeatureId = 'checkin' | 'shop';
 
 export interface NpcSurpriseBonus {
   type: 'coins' | 'gems' | 'stamina' | 'weaponShard';
