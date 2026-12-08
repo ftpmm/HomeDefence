@@ -1567,6 +1567,27 @@ export function hasAnyWeaponUpgradeAvailable(
   return unlocked.some((wid) => canWeaponUpgradeOrBreakthrough(save, wid));
 }
 
+export function hasStage5FailUpgradeAvailable(
+  save: Pick<
+    PlayerSaveData,
+    | 'activeHeroClass'
+    | 'unlockedHeroClasses'
+    | 'heroCharacterLevels'
+    | 'heroCharacterBreakthroughs'
+    | 'unlockedHeroes'
+    | 'heroLevels'
+    | 'weaponBreakthroughs'
+    | 'materials'
+    | 'coins'
+  >
+): boolean {
+  const activeHeroClass: HeroClassId = save.activeHeroClass || 'gun';
+  return (
+    canHeroClassUpgradeOrBreakthrough(save, activeHeroClass) ||
+    hasAnyWeaponUpgradeAvailable(save)
+  );
+}
+
 export function getHeroAffixEffects(
   heroId: HeroClassId,
   heroLevel: number,
@@ -2047,6 +2068,9 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   pendingFeatureUnlocks: [],
   guidedFeature: null,
   pendingNpcWelcomes: [],
+  stage5LostPending: false,
+  stage5FailGuidePhase: 'NONE',
+  stage3VictoryGuidePending: false,
 };
 
 export interface FeatureUnlockConfig {

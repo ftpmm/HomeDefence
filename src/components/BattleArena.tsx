@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, Heart, Home, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowDown, BarChart3, Heart, Home, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   GAME_IMAGES,
   HEROES,
@@ -6534,40 +6534,84 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             <div className="pt-1 flex gap-2">
               {save.tutorialStep === 'POST_1_RESCUE_COMIC' ||
               (save.tutorialStep === 'STAGE_1' && endResult.victory) ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    onExitToLobby();
-                  }}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
-                >
-                  继续剧情漫画
-                </button>
+                <div className="flex-1 flex flex-col items-center gap-1.5">
+                  <div className="flex flex-col items-center animate-bounce pointer-events-none">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-300 border-2 border-[#3d2312] text-[11px] font-black text-[#2b180c] shadow">
+                      胜利！点击按钮回到家园
+                    </span>
+                    <ArrowDown className="w-5 h-5 text-amber-500 stroke-[3] -mt-0.5" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      onExitToLobby();
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] ring-2 ring-amber-300 shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer animate-pulse"
+                  >
+                    回到家园（继续剧情）
+                  </button>
+                </div>
               ) : save.tutorialStep === 'HOMELAND_2' ||
                 (save.tutorialStep === 'STAGE_2' && endResult.victory) ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    onExitToLobby();
-                  }}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 text-white border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
-                >
-                  回到家园小镇
-                </button>
+                <div className="flex-1 flex flex-col items-center gap-1.5">
+                  <div className="flex flex-col items-center animate-bounce pointer-events-none">
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-300 border-2 border-[#14532d] text-[11px] font-black text-[#052e16] shadow">
+                      胜利！点击按钮回到家园
+                    </span>
+                    <ArrowDown className="w-5 h-5 text-emerald-500 stroke-[3] -mt-0.5" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      onExitToLobby();
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:brightness-105 text-white border-2 border-[#3d2312] ring-2 ring-emerald-300 shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer animate-pulse"
+                  >
+                    回到家园小镇
+                  </button>
+                </div>
+              ) : (save.tutorialStep === 'STAGE_1' || save.tutorialStep === 'STAGE_2') &&
+                !endResult.victory ? (
+                <div className="flex-1 flex flex-col items-center gap-1.5">
+                  <div className="flex flex-col items-center animate-bounce pointer-events-none">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-300 border-2 border-[#3d2312] text-[11px] font-black text-[#2b180c] shadow">
+                      别灰心！点击按钮回到家园
+                    </span>
+                    <ArrowDown className="w-5 h-5 text-amber-500 stroke-[3] -mt-0.5" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      onExitToLobby();
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] ring-2 ring-amber-300 shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer animate-pulse"
+                  >
+                    回到家园
+                  </button>
+                </div>
               ) : save.tutorialStep === 'HOMELAND_3_ENCOURAGE' ||
                 (save.tutorialStep === 'STAGE_3_LOSS' && !endResult.victory) ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playClick();
-                    onExitToLobby();
-                  }}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer"
-                >
-                  回镇重整防线
-                </button>
+                <div className="flex-1 flex flex-col items-center gap-1.5">
+                  <div className="flex flex-col items-center animate-bounce pointer-events-none">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-300 border-2 border-[#3d2312] text-[11px] font-black text-[#2b180c] shadow">
+                      点击按钮回到家园重整防线
+                    </span>
+                    <ArrowDown className="w-5 h-5 text-amber-500 stroke-[3] -mt-0.5" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      onExitToLobby();
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] border-2 border-[#3d2312] ring-2 ring-amber-300 shadow-[0_3px_0_#3d2312] active:translate-y-0.5 font-black text-sm transition cursor-pointer animate-pulse"
+                  >
+                    回镇重整防线
+                  </button>
+                </div>
               ) : (endResult.rescuedNpcs && endResult.rescuedNpcs.length > 0) ||
                 (save.pendingNpcWelcomes && save.pendingNpcWelcomes.length > 0) ||
                 (save.pendingFeatureUnlocks && save.pendingFeatureUnlocks.length > 0) ? (

@@ -15,6 +15,7 @@ import {
   getHeroActiveLoadout,
   getHeroDefaultWeapon,
   getWeaponShardsRequired,
+  hasStage5FailUpgradeAvailable,
   HERO_CLASS_ORDER,
   HERO_CLASSES,
   HERO_ORDER,
@@ -34,6 +35,7 @@ import {
   NpcId,
   PlayerSaveData,
   ScreenState,
+  Stage5FailGuidePhase,
   TutorialStep,
   UnlockableFeatureId,
 } from './types/game';
@@ -50,6 +52,22 @@ const SAVE_RESET_TOKEN = 'home_defense_reset_20261207_fresh_v5';
 
 function sanitizeHeroId(id: string): HeroId | null {
   return id in HEROES ? (id as HeroId) : null;
+}
+
+const VALID_STAGE5_GUIDE_PHASES: readonly Stage5FailGuidePhase[] = [
+  'NONE',
+  'PRE_UPGRADE_DIALOGUE',
+  'GUIDING_UPGRADES',
+  'POST_UPGRADE_DIALOGUE',
+  'READY_TO_CHALLENGE',
+  'NO_UPGRADE_DIALOGUE',
+  'COMPLETED',
+];
+
+function sanitizeStage5FailGuidePhase(val: unknown): Stage5FailGuidePhase {
+  return VALID_STAGE5_GUIDE_PHASES.includes(val as Stage5FailGuidePhase)
+    ? (val as Stage5FailGuidePhase)
+    : 'NONE';
 }
 
 function syncHeroClassLoadouts(save: PlayerSaveData): PlayerSaveData {
@@ -667,7 +685,8 @@ function loadSaveData(): PlayerSaveData {
         )
       : [];
 
-    return applyTimedStaminaRegen(
+    const rawStage5Phase = sanitizeStage5FailGuidePhase(parsed.stage5FailGuidePhase);
+    const prelimSave = applyTimedStaminaRegen(
       repairTutorialProgress(
         applyShardUnlocks({
           ...DEFAULT_SAVE,
@@ -693,6 +712,9 @@ function loadSaveData(): PlayerSaveData {
           pendingFeatureUnlocks,
           guidedFeature,
           pendingNpcWelcomes,
+          stage5LostPending: Boolean(parsed.stage5LostPending),
+          stage5FailGuidePhase: rawStage5Phase,
+          stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
           staminaLastRegenAt:
             typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
               ? parsed.staminaLastRegenAt
@@ -708,6 +730,39 @@ function loadSaveData(): PlayerSaveData {
         })
       )
     );
+
+    const hasClearedStage5 = prelimSave.clearedStages.includes(5);
+    let reconciledStage5Pending = Boolean(prelimSave.stage5LostPending) && !hasClearedStage5;
+    let reconciledStage5Phase = prelimSave.stage5FailGuidePhase || 'NONE';
+    if (hasClearedStage5) {
+      reconciledStage5Pending = false;
+      reconciledStage5Phase =
+        reconciledStage5Phase === 'NONE' || reconciledStage5Phase === 'COMPLETED'
+          ? reconciledStage5Phase
+          : 'COMPLETED';
+    } else if (reconciledStage5Pending) {
+      const hasUpgradesNow = hasStage5FailUpgradeAvailable(prelimSave);
+      if (
+        reconciledStage5Phase !== 'POST_UPGRADE_DIALOGUE' &&
+        reconciledStage5Phase !== 'READY_TO_CHALLENGE'
+      ) {
+        if (hasUpgradesNow) {
+          reconciledStage5Phase = 'PRE_UPGRADE_DIALOGUE';
+        } else if (reconciledStage5Phase === 'GUIDING_UPGRADES') {
+          reconciledStage5Phase = 'POST_UPGRADE_DIALOGUE';
+        } else {
+          reconciledStage5Phase = 'NO_UPGRADE_DIALOGUE';
+        }
+      }
+    }
+
+    return {
+      ...prelimSave,
+      stage5LostPending: reconciledStage5Pending,
+      stage5FailGuidePhase: reconciledStage5Phase,
+      stage3VictoryGuidePending:
+        Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
+    };
   } catch {
     return syncHeroClassLoadouts({
       ...DEFAULT_SAVE,
@@ -793,20 +848,17 @@ export default function App() {
       setScreen('COMIC');
       return;
     }
-    if (save.tutorialStep === 'STAGE_1') {
-      setBattleMode('normal');
-      setLoadingTarget('BATTLE');
-      setScreen('LOADING');
-      return;
-    }
-    if (save.tutorialStep !== 'DONE') {
+    if (
+      save.tutorialStep !== 'DONE' ||
+      (save.stage5LostPending && !save.clearedStages.includes(5))
+    ) {
       setLobbyForcedTab('IDLE');
     } else {
       setLobbyForcedTab(undefined);
     }
     setLoadingTarget('LOBBY');
     setScreen('LOADING');
-  }, [save.tutorialStep, save.tutorialUpgradedInForce]);
+  }, [save.tutorialStep, save.stage5LostPending, save.clearedStages]);
 
   const handleLoadingComplete = useCallback(() => {
     setScreen(loadingTarget);
@@ -1018,7 +1070,7 @@ export default function App() {
             ? 3
             : nextSelected;
 
-        return applyTimedStaminaRegen(
+        const nextBaseSave = applyTimedStaminaRegen(
           applyShardUnlocks({
             ...prev,
             coins: prev.coins + result.coinsEarned,
@@ -1043,6 +1095,34 @@ export default function App() {
             pendingNpcWelcomes: nextPendingNpcWelcomes,
           })
         );
+
+        let nextStage5LostPending = Boolean(prev.stage5LostPending);
+        let nextStage5FailGuidePhase: Stage5FailGuidePhase = prev.stage5FailGuidePhase || 'NONE';
+
+        if (result.globalStage === 5 && result.victory) {
+          nextStage5LostPending = false;
+          nextStage5FailGuidePhase = 'COMPLETED';
+        } else if (result.globalStage === 5 && !result.victory && !cleared.includes(5)) {
+          const hasUpgradesNow = hasStage5FailUpgradeAvailable(nextBaseSave);
+          nextStage5LostPending = true;
+          nextStage5FailGuidePhase = hasUpgradesNow
+            ? 'PRE_UPGRADE_DIALOGUE'
+            : 'NO_UPGRADE_DIALOGUE';
+        }
+
+        let nextStage3VictoryGuidePending = Boolean(prev.stage3VictoryGuidePending);
+        if (result.globalStage === 3 && result.victory && !cleared.includes(4)) {
+          nextStage3VictoryGuidePending = true;
+        } else if (result.globalStage >= 4 && result.victory) {
+          nextStage3VictoryGuidePending = false;
+        }
+
+        return {
+          ...nextBaseSave,
+          stage5LostPending: nextStage5LostPending,
+          stage5FailGuidePhase: nextStage5FailGuidePhase,
+          stage3VictoryGuidePending: nextStage3VictoryGuidePending,
+        };
       });
     },
     [battleMode]

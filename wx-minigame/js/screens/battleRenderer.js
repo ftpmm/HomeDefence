@@ -24,6 +24,7 @@ const {
   drawResourceIcon,
   drawShardIcon,
   drawVectorIcon,
+  drawTutorialGuideArrow,
   getRarityColors,
   makeLinearGradient,
   wrapLines,
@@ -2721,6 +2722,7 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     const tutStep = (arena.save && arena.save.tutorialStep) || 'DONE';
     const isTutPost1 = tutStep === 'POST_1_RESCUE_COMIC' || (tutStep === 'STAGE_1' && res.victory);
     const isTutPost2 = tutStep === 'HOMELAND_2' || (tutStep === 'STAGE_2' && res.victory);
+    const isTutEarlyDefeat = (tutStep === 'STAGE_1' || tutStep === 'STAGE_2') && !res.victory;
     const isTutPost3Loss =
       tutStep === 'HOMELAND_3_ENCOURAGE' || (tutStep === 'STAGE_3_LOSS' && !res.victory);
     const hasEscort =
@@ -2728,16 +2730,36 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       (arena.save && arena.save.pendingNpcWelcomes && arena.save.pendingNpcWelcomes.length > 0) ||
       (arena.save && arena.save.pendingFeatureUnlocks && arena.save.pendingFeatureUnlocks.length > 0);
 
-    if (isTutPost1 || isTutPost2 || isTutPost3Loss || hasEscort) {
+    if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Loss || hasEscort) {
       const fullW = mw - 40;
       const singleLabel = isTutPost1
-        ? '继续剧情漫画'
+        ? '回到家园（继续剧情）'
         : isTutPost2
           ? '回到家园小镇'
-          : isTutPost3Loss
-            ? '回镇重整防线'
-            : '护送新伙伴回镇';
-      const useGreen = isTutPost2 || (!isTutPost1 && !isTutPost3Loss && hasEscort);
+          : isTutEarlyDefeat
+            ? '回到家园'
+            : isTutPost3Loss
+              ? '回镇重整防线'
+              : '护送新伙伴回镇';
+      const guideArrowLabel = isTutPost1
+        ? '胜利！点击按钮回到家园'
+        : isTutPost2
+          ? '胜利！点击按钮回到家园'
+          : isTutEarlyDefeat
+            ? '别灰心！点击按钮回到家园'
+            : isTutPost3Loss
+              ? '点击按钮回到家园重整防线'
+              : null;
+      const useGreen = isTutPost2 || (!isTutPost1 && !isTutEarlyDefeat && !isTutPost3Loss && hasEscort);
+      if (guideArrowLabel) {
+        ctx.save();
+        ctx.strokeStyle = isTutPost2 ? '#6ee7b7' : '#fcd34d';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(mx + 18, btnY - 2, fullW + 4, 44, 14);
+        ctx.stroke();
+        ctx.restore();
+      }
       draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
         radius: 12,
         topColor: useGreen ? '#4ade80' : '#fbbf24',
@@ -2750,6 +2772,13 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       ctx.fillStyle = useGreen ? '#ffffff' : '#2b180c';
       ctx.textAlign = 'center';
       ctx.fillText(singleLabel, mx + 20 + fullW / 2, btnY + 20);
+      if (guideArrowLabel) {
+        drawTutorialGuideArrow(ctx, mx + 20 + fullW / 2, btnY - 4, guideArrowLabel, Date.now() / 1000, {
+          maxW: W,
+          bgColor: isTutPost2 ? '#6ee7b7' : '#fde047',
+          textColor: isTutPost2 ? '#052e16' : '#0b0d14',
+        });
+      }
       hits.add(mx + 20, btnY, fullW, 40, () => {
         soundFX.playClick();
         arena.onExitToLobby();

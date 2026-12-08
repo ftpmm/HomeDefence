@@ -19,6 +19,7 @@ import {
   MaterialTier,
   NpcId,
   PlayerSaveData,
+  Stage5FailGuidePhase,
   UnlockableFeatureId,
 } from '../types/game';
 import { applyTimedStaminaRegen } from './staminaSystem';
@@ -68,6 +69,22 @@ function sanitizeNpcId(id: string): NpcId | null {
 
 function sanitizeFeatureId(id: string): UnlockableFeatureId | null {
   return id in FEATURE_UNLOCK_CONFIGS ? (id as UnlockableFeatureId) : null;
+}
+
+const VALID_STAGE5_GUIDE_PHASES: readonly Stage5FailGuidePhase[] = [
+  'NONE',
+  'PRE_UPGRADE_DIALOGUE',
+  'GUIDING_UPGRADES',
+  'POST_UPGRADE_DIALOGUE',
+  'READY_TO_CHALLENGE',
+  'NO_UPGRADE_DIALOGUE',
+  'COMPLETED',
+];
+
+function sanitizeStage5FailGuidePhase(val: unknown): Stage5FailGuidePhase {
+  return VALID_STAGE5_GUIDE_PHASES.includes(val as Stage5FailGuidePhase)
+    ? (val as Stage5FailGuidePhase)
+    : 'NONE';
 }
 
 export function normalizeCloudSaveData(
@@ -345,6 +362,9 @@ export function normalizeCloudSaveData(
     pendingFeatureUnlocks,
     guidedFeature,
     pendingNpcWelcomes,
+    stage5LostPending: Boolean(parsed.stage5LostPending),
+    stage5FailGuidePhase: sanitizeStage5FailGuidePhase(parsed.stage5FailGuidePhase),
+    stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
     staminaLastRegenAt:
       typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
         ? parsed.staminaLastRegenAt

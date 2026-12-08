@@ -14,6 +14,7 @@ const {
   getHeroDefaultWeapon,
   hasAnyHeroUpgradeAvailable,
   hasAnyWeaponUpgradeAvailable,
+  hasStage5FailUpgradeAvailable,
   isDefaultHeroWeapon,
 } = require('../data/gameData');
 const { soundFX } = require('../utils/sound');
@@ -536,6 +537,8 @@ function updateHomelandState(lobby, dt) {
     hs.lastTutorialStep = save.tutorialStep;
     hs.tutorialBubbleStep = resolveTutorialBubbleStep(save);
     hs.awaitingTutorialReward = false;
+    hs.earlyEncourageBeat = 0;
+    hs.earlyEncourageDismissed = false;
   } else if (
     (save.tutorialStep === 'HOMELAND_1' ||
       save.tutorialStep === 'HOMELAND_2' ||
@@ -545,6 +548,26 @@ function updateHomelandState(lobby, dt) {
     hs.tutorialBubbleStep < 3
   ) {
     hs.tutorialBubbleStep = 3;
+  }
+
+  const stage5Phase = save.stage5FailGuidePhase || 'NONE';
+  if (hs.lastStage5Phase !== stage5Phase) {
+    hs.lastStage5Phase = stage5Phase;
+    hs.stage5DialogueBeat = 0;
+  }
+  const hasAnyUpgradeNow = hasStage5FailUpgradeAvailable(save);
+  if (save.clearedStages && save.clearedStages.includes(5)) {
+    if (stage5Phase !== 'NONE' && stage5Phase !== 'COMPLETED') {
+      lobby.handleStage5GuideAction && lobby.handleStage5GuideAction('COMPLETED', { clearPending: true });
+    }
+  } else if (save.stage5LostPending) {
+    if (stage5Phase === 'GUIDING_UPGRADES' && !hasAnyUpgradeNow) {
+      lobby.handleStage5GuideAction && lobby.handleStage5GuideAction('POST_UPGRADE_DIALOGUE');
+    } else if (stage5Phase === 'PRE_UPGRADE_DIALOGUE' && !hasAnyUpgradeNow) {
+      lobby.handleStage5GuideAction && lobby.handleStage5GuideAction('NO_UPGRADE_DIALOGUE');
+    } else if (stage5Phase === 'NO_UPGRADE_DIALOGUE' && hasAnyUpgradeNow) {
+      lobby.handleStage5GuideAction && lobby.handleStage5GuideAction('PRE_UPGRADE_DIALOGUE');
+    }
   }
 
   // Floating popups update
@@ -959,23 +982,15 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     save.tutorialStep === 'HOMELAND_1' ||
     save.tutorialStep === 'HOMELAND_2' ||
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
+  const isEarlyStageHeroEncourage =
+    (save.tutorialStep === 'STAGE_1' || save.tutorialStep === 'STAGE_2') &&
+    !hs.earlyEncourageDismissed;
   const isHomelandUpgradeUnlocking =
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE' &&
     Boolean(
       (hs.featureCutscene && hs.featureCutscene.featureId === 'upgrade') ||
         (hs.unlockAnim && hs.unlockAnim.featureId === 'upgrade')
     );
-  const isAnyCutsceneActive =
-    inTutorialOverlay || Boolean(hs.featureCutscene) || Boolean(hs.npcWelcomeCutscene);
-
-  const showTopHudBar =
-    (!inTutorialOverlay || isHomelandUpgradeUnlocking) &&
-    (!hs.featureCutscene ||
-      hs.featureCutscene.stage === 'POST_BUBBLE' ||
-      (hs.featureCutscene.stage === 'UNLOCK_ANIM' &&
-        Boolean(hs.unlockAnim && hs.unlockAnim.phase !== 'POPUP')));
-  const showBottomActionAndYield = !isAnyCutsceneActive;
-  const showMapLabelsAndWell = !isAnyCutsceneActive;
 
   const hasOtherOverlay = Boolean(
     lobby.selectedHeroInspect ||
@@ -988,6 +1003,51 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       hs.inspectLandmark ||
       hs.showRulesModal
   );
+
+  const stage5Phase = save.stage5FailGuidePhase || 'NONE';
+  const hasAnyUpgradeNow = hasStage5FailUpgradeAvailable(save);
+  const hasPendingFeature =
+    save.tutorialStep === 'DONE' &&
+    !hasOtherOverlay &&
+    !hs.npcWelcomeCutscene &&
+    Boolean(save.pendingFeatureUnlocks && save.pendingFeatureUnlocks[0]);
+  const hasPendingWelcome =
+    save.tutorialStep === 'DONE' &&
+    !hasOtherOverlay &&
+    !hasPendingFeature &&
+    !hs.featureCutscene &&
+    !hs.unlockAnim &&
+    Boolean(save.pendingNpcWelcomes && save.pendingNpcWelcomes.find((id) => id in NPCS));
+
+  const isStage5DialogueActive =
+    !inTutorialOverlay &&
+    !isEarlyStageHeroEncourage &&
+    !hasPendingFeature &&
+    !hasPendingWelcome &&
+    !hs.featureCutscene &&
+    !hs.npcWelcomeCutscene &&
+    !hs.unlockAnim &&
+    !hasOtherOverlay &&
+    (stage5Phase === 'PRE_UPGRADE_DIALOGUE' ||
+      stage5Phase === 'POST_UPGRADE_DIALOGUE' ||
+      stage5Phase === 'NO_UPGRADE_DIALOGUE');
+
+  const isAnyCutsceneActive =
+    inTutorialOverlay ||
+    isEarlyStageHeroEncourage ||
+    isStage5DialogueActive ||
+    Boolean(hs.featureCutscene) ||
+    Boolean(hs.npcWelcomeCutscene);
+
+  const showTopHudBar =
+    (!inTutorialOverlay || isHomelandUpgradeUnlocking) &&
+    (!hs.featureCutscene ||
+      hs.featureCutscene.stage === 'POST_BUBBLE' ||
+      (hs.featureCutscene.stage === 'UNLOCK_ANIM' &&
+        Boolean(hs.unlockAnim && hs.unlockAnim.phase !== 'POPUP')));
+  const showBottomActionAndYield = !isAnyCutsceneActive;
+  const showMapLabelsAndWell = !isAnyCutsceneActive;
+
   const activeSpotlightTarget =
     !hasOtherOverlay &&
     !isAnyCutsceneActive &&
@@ -999,7 +1059,9 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           ? save.tutorialUpgradedInForce
             ? 'battle'
             : 'upgrade'
-          : null
+          : stage5Phase === 'GUIDING_UPGRADES' && hasAnyUpgradeNow
+            ? 'upgrade'
+            : null
       : null;
 
   const addMapHit = (hx, hy, hw, hh, fn) => {
@@ -1467,11 +1529,15 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       }
       const label =
         activeSpotlightTarget === 'upgrade'
-          ? '上阵武器'
+          ? '英雄出阵'
           : (FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget] &&
               FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget].title) ||
             '功能';
-      lobby.showToast(`请点击上方高亮的「${label}」图标前往使用`);
+      lobby.showToast(
+        stage5Phase === 'GUIDING_UPGRADES'
+          ? '请先点击上方高亮的「英雄出阵」完成所有可强化项目'
+          : `请点击上方高亮的「${label}」图标前往使用`
+      );
     });
   };
 
@@ -1506,9 +1572,11 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
         hs.featureCutscene.featureId === 'upgrade';
       const isGuidedUpg = !upgradeUnlocking && activeSpotlightTarget === 'upgrade';
       const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpg);
-      // H5: showUpgradeRedDot = hasAnyHeroUpgradeAvailable || hasAnyWeaponUpgradeAvailable
+      // H5: showUpgradeRedDot (GUIDING_UPGRADES 时只计当前出战英雄与武器)
       const showUpgradeRedDot =
-        hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save);
+        stage5Phase === 'GUIDING_UPGRADES'
+          ? hasStage5FailUpgradeAvailable(save)
+          : hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save);
 
       const drawUpgradeBtn = () => {
         if (hideBtn) return;
@@ -1547,10 +1615,17 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           drawEmergingSparks(ctx, ux + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fde047');
         }
         if (isGuidedUpg && !isBlocking) {
-          drawTutorialGuideArrow(ctx, ux + btnSize / 2, hudY + btnSize + 4, '点击进入「英雄出阵」', lobby.animTime, {
-            maxW: W,
-            direction: 'up',
-          });
+          drawTutorialGuideArrow(
+            ctx,
+            ux + btnSize / 2,
+            hudY + btnSize + 4,
+            stage5Phase === 'GUIDING_UPGRADES' ? '点击前往完成全部强化' : '点击进入「英雄出阵」',
+            lobby.animTime,
+            {
+              maxW: W,
+              direction: 'up',
+            }
+          );
         }
         if (!isBlocking && !dimmed) {
           hits.add(ux, hudY, btnSize, btnSize, () => {
@@ -1982,16 +2057,24 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     const drawBattleBtn = () => {
       const battleGuideLabel =
         save.tutorialStep === 'STAGE_1'
-          ? '点击出击 · 通关第 1 关营救村民'
+          ? '点击继续闯关 · 第 1 关'
           : save.tutorialStep === 'STAGE_2'
-            ? '继续引导 · 点击出击第 2 关'
+            ? '点击继续闯关 · 第 2 关'
             : save.tutorialStep === 'STAGE_3_LOSS'
               ? '继续引导 · 点击出击迎战第 3 关'
               : save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
                 ? '战力提升！点击出击第 3 关救回村民'
                 : save.tutorialStep === 'STAGE_3_REMATCH'
                   ? '火力已强化！点击出击第 3 关救回村民'
-                  : null;
+                  : stage5Phase === 'READY_TO_CHALLENGE' &&
+                      save.selectedStage === 5 &&
+                      !(save.clearedStages || []).includes(5)
+                    ? '战力已强化！点击出击再战第 5 关 Boss'
+                    : save.stage3VictoryGuidePending &&
+                        save.selectedStage === 4 &&
+                        !(save.clearedStages || []).includes(4)
+                      ? '再接再厉！点击出击继续挑战第 4 关'
+                      : null;
       const dimmedBattle = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'battle');
 
       ctx.save();
@@ -2079,6 +2162,47 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
     save.tutorialStep === 'HOMELAND_2' ||
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
 
+  const isEarlyStageHeroEncourage =
+    (save.tutorialStep === 'STAGE_1' || save.tutorialStep === 'STAGE_2') &&
+    !hs.earlyEncourageDismissed;
+
+  const hasOtherOverlay = Boolean(
+    lobby.selectedHeroInspect ||
+      (lobby.modal && lobby.modal !== 'NONE') ||
+      lobby.pendingDiamondPack ||
+      lobby.pendingAdAction ||
+      lobby.rewardShowcase ||
+      hs.showRosterModal ||
+      hs.inspectNpc ||
+      hs.inspectLandmark ||
+      hs.showRulesModal
+  );
+  const hasPendingFeature =
+    save.tutorialStep === 'DONE' &&
+    !hasOtherOverlay &&
+    !hs.npcWelcomeCutscene &&
+    Boolean(save.pendingFeatureUnlocks && save.pendingFeatureUnlocks[0]);
+  const hasPendingWelcome =
+    save.tutorialStep === 'DONE' &&
+    !hasOtherOverlay &&
+    !hasPendingFeature &&
+    !hs.featureCutscene &&
+    !hs.unlockAnim &&
+    Boolean(save.pendingNpcWelcomes && save.pendingNpcWelcomes.find((id) => id in NPCS));
+  const stage5Phase = save.stage5FailGuidePhase || 'NONE';
+  const isStage5DialogueActive =
+    !isTutOverlay &&
+    !isEarlyStageHeroEncourage &&
+    !hasPendingFeature &&
+    !hasPendingWelcome &&
+    !hs.featureCutscene &&
+    !hs.npcWelcomeCutscene &&
+    !hs.unlockAnim &&
+    !hasOtherOverlay &&
+    (stage5Phase === 'PRE_UPGRADE_DIALOGUE' ||
+      stage5Phase === 'POST_UPGRADE_DIALOGUE' ||
+      stage5Phase === 'NO_UPGRADE_DIALOGUE');
+
   if (hs.showRosterModal) {
     renderRosterModal(ctx, W, H, hits, lobby);
   }
@@ -2097,11 +2221,23 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
   if (isTutOverlay && !hs.awaitingTutorialReward && !hs.featureCutscene && !hs.unlockAnim) {
     renderHomelandTutorialBubble(ctx, W, H, hits, lobby);
   }
+  if (
+    isEarlyStageHeroEncourage &&
+    !isTutOverlay &&
+    !hs.featureCutscene &&
+    !hs.npcWelcomeCutscene &&
+    !hs.unlockAnim
+  ) {
+    renderEarlyStageHeroEncourageBubble(ctx, W, H, hits, lobby);
+  }
   if (hs.featureCutscene && hs.featureCutscene.stage !== 'UNLOCK_ANIM' && !hs.unlockAnim) {
     renderFeatureCutsceneBubble(ctx, W, H, hits, lobby);
   }
   if (hs.npcWelcomeCutscene && !hs.featureCutscene && !hs.unlockAnim) {
     renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby);
+  }
+  if (isStage5DialogueActive) {
+    renderStage5GuideDialogueBubble(ctx, W, H, hits, lobby);
   }
 }
 
@@ -3582,6 +3718,192 @@ function renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby) {
     safeBottom,
     scrimAlpha: 0.38,
     onAdvance: handleAdvance,
+  });
+}
+
+function renderEarlyStageHeroEncourageBubble(ctx, W, H, hits, lobby) {
+  const { save } = lobby;
+  const hs = lobby.homelandState;
+  const isStage1 = save.tutorialStep === 'STAGE_1';
+  const stageNum = isStage1 ? 1 : 2;
+  const activeHeroClassId = save.activeHeroClass || 'gun';
+  const heroCfg = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
+  const fallbackWeaponId =
+    (save.equippedSlots && save.equippedSlots[0]) || getHeroDefaultWeapon(activeHeroClassId);
+  const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
+
+  const encourageBeats = isStage1
+    ? [
+        {
+          text: '指挥官，别气馁！刚才第 1 关的虫群只是突然袭来打了个措手不及，先回到家园喘口气，我一直都在您身边！',
+          btnLabel: '点击继续',
+        },
+        {
+          text: '左右滑动战车灵活走位，优先把火力集中在怪物最密集的一侧并击碎补给木箱，我们很快就能冲破防线救回村民！',
+          btnLabel: '点击继续',
+        },
+        {
+          text: '战车和弹药我已经替您重新校准完毕啦！准备好了就点击「继续闯关」，这次我们一定拿下第 1 关！',
+          btnLabel: `继续闯关 · 第 ${stageNum} 关`,
+        },
+      ]
+    : [
+        {
+          text: '辛苦啦指挥官！第 2 关的怪潮比之前更密集一些，回营地休整片刻调整好状态，我们随时都能再出发！',
+          btnLabel: '点击继续',
+        },
+        {
+          text: '别忘了我们现在已有「强光手电筒」协同开火，记得多用战车正面迎敌，让扇形光束横扫成群怪物！',
+          btnLabel: '点击继续',
+        },
+        {
+          text: '「阿木」也在营地后方为我们加油打气呢！点击「继续闯关」，一起突破第 2 关吧！',
+          btnLabel: `继续闯关 · 第 ${stageNum} 关`,
+        },
+      ];
+
+  const idx = Math.min(hs.earlyEncourageBeat || 0, encourageBeats.length - 1);
+  const beat = encourageBeats[idx] || encourageBeats[0];
+  const isLastBeat = idx >= encourageBeats.length - 1;
+
+  const handleAdvanceEncourage = () => {
+    if (!isLastBeat) {
+      soundFX.playClick();
+      hs.earlyEncourageBeat = Math.min(2, idx + 1);
+      return;
+    }
+    soundFX.playChestUnlock();
+    hs.earlyEncourageDismissed = true;
+    lobby.handleLaunchGame('normal');
+  };
+
+  renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    isPlayerBeat: true,
+    speakerName: heroCfg.name,
+    playerStarterId: fallbackWeaponId,
+    heroClassId: activeHeroClassId,
+    npcId: 'npc_scout',
+    text: beat.text,
+    progressLabel: `${idx + 1} / ${encourageBeats.length}`,
+    btnLabel: beat.btnLabel,
+    isActionBtnGreen: isLastBeat,
+    safeBottom,
+    scrimAlpha: 0.42,
+    onAdvance: handleAdvanceEncourage,
+  });
+}
+
+function renderStage5GuideDialogueBubble(ctx, W, H, hits, lobby) {
+  const { save } = lobby;
+  const hs = lobby.homelandState;
+  const stage5Phase = save.stage5FailGuidePhase || 'NONE';
+  const stage5GuideNpcId = (save.unlockedNpcs || []).includes('npc_tinker')
+    ? 'npc_tinker'
+    : (save.unlockedNpcs || [])[0] || 'npc_scout';
+  const npcCfg = NPCS[stage5GuideNpcId] || NPCS.npc_scout;
+  const activeHeroClassId = save.activeHeroClass || 'gun';
+  const heroCfg = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
+  const fallbackWeaponId =
+    (save.equippedSlots && save.equippedSlots[0]) || getHeroDefaultWeapon(activeHeroClassId);
+  const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
+
+  const stage5Beats =
+    stage5Phase === 'PRE_UPGRADE_DIALOGUE'
+      ? [
+          {
+            speaker: 'npc',
+            text: `指挥官、${heroCfg.name}，你们平安撤回来了！第 5 关的「蜂王柴犬领主」护甲厚实、攻势凶猛，硬拼确实太吃亏了。`,
+            btnLabel: '点击继续',
+          },
+          {
+            speaker: 'player',
+            text: '确实如此！不过我刚核对了营地库存，咱们手头的金币和强化材料足够让当前出战英雄与装备再提升一截！',
+            btnLabel: '点击继续',
+          },
+          {
+            speaker: 'npc',
+            text: '那正好！先去「英雄出阵」把当前出战英雄与所有带红点武器强化全部点满，筑牢战力后咱们再谈下一步！',
+            btnLabel: '前往完成强化',
+          },
+        ]
+      : stage5Phase === 'POST_UPGRADE_DIALOGUE'
+        ? [
+            {
+              speaker: 'npc',
+              text: '太棒了！当前出战英雄和能强化的武器都已经锤炼到位，这股火力提升简直脱胎换骨！',
+              btnLabel: '点击继续',
+            },
+            {
+              speaker: 'player',
+              text: '不仅武器威力大涨，防线耐久也充实了许多！现在再碰上第 5 关的「蜂王柴犬领主」，我们一定能稳稳压制它！',
+              btnLabel: '点击继续',
+            },
+            {
+              speaker: 'npc',
+              text: '我已在「出击」按钮旁为您做好标记啦！随时准备好了就可以出战第 5 关，或者先在家园转转，全凭指挥官决定！',
+              btnLabel: '结束对话',
+            },
+          ]
+        : [
+            {
+              speaker: 'npc',
+              text: '指挥官辛苦了！第 5 关的「蜂王柴犬领主」确实很强，我查过工坊库存，目前暂时没有可强化的出战英雄或武器了。',
+              btnLabel: '点击继续',
+            },
+            {
+              speaker: 'npc',
+              text: '建议您多去挑战前面已解锁的关卡，多收集一些金币、精铁零件与秘银核心，逐步把自身和武器等级养起来。',
+              btnLabel: '点击继续',
+            },
+            {
+              speaker: 'npc',
+              text: '等攒够材料完成升级强化，再去挑战第 5 关 Boss 就能顺利攻克啦！随时挑喜欢的关卡出发积攒资源吧！',
+              btnLabel: '知道了',
+            },
+          ];
+
+  const idx = Math.min(hs.stage5DialogueBeat || 0, stage5Beats.length - 1);
+  const beat = stage5Beats[idx] || stage5Beats[0];
+  const isLastBeat = idx >= stage5Beats.length - 1;
+  const isPlayerBeat = beat.speaker === 'player';
+
+  const bannerLabel =
+    stage5Phase === 'PRE_UPGRADE_DIALOGUE'
+      ? `战后整备 · ${npcCfg.name} × ${heroCfg.name}`
+      : stage5Phase === 'POST_UPGRADE_DIALOGUE'
+        ? `强化达成 · ${npcCfg.name} × ${heroCfg.name}`
+        : `工坊建议 · ${npcCfg.name}`;
+
+  const handleAdvanceStage5Dialogue = () => {
+    if (!isLastBeat) {
+      soundFX.playClick();
+      hs.stage5DialogueBeat = Math.min(2, idx + 1);
+      return;
+    }
+    soundFX.playChestUnlock();
+    if (stage5Phase === 'PRE_UPGRADE_DIALOGUE') {
+      lobby.handleStage5GuideAction('GUIDING_UPGRADES');
+    } else if (stage5Phase === 'POST_UPGRADE_DIALOGUE') {
+      lobby.handleStage5GuideAction('READY_TO_CHALLENGE', { clearPending: true });
+    } else {
+      lobby.handleStage5GuideAction('COMPLETED', { clearPending: true });
+    }
+  };
+
+  renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    topPillText: bannerLabel,
+    isPlayerBeat,
+    speakerName: isPlayerBeat ? heroCfg.name : npcCfg.name,
+    playerStarterId: fallbackWeaponId,
+    heroClassId: activeHeroClassId,
+    npcId: stage5GuideNpcId,
+    text: beat.text,
+    progressLabel: `${idx + 1} / ${stage5Beats.length}`,
+    btnLabel: beat.btnLabel,
+    isActionBtnGreen: isLastBeat,
+    safeBottom,
+    scrimAlpha: 0.42,
+    onAdvance: handleAdvanceStage5Dialogue,
   });
 }
 

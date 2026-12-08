@@ -42,6 +42,7 @@ import {
   getNpcShardsRequired,
   hasAnyHeroUpgradeAvailable,
   hasAnyWeaponUpgradeAvailable,
+  hasStage5FailUpgradeAvailable,
   isDefaultHeroWeapon,
 } from '../data/gameData';
 import {
@@ -53,6 +54,7 @@ import {
   NpcRarity,
   NpcSurpriseBonus,
   PlayerSaveData,
+  Stage5FailGuidePhase,
   StageConfig,
   UnlockableFeatureId,
 } from '../types/game';
@@ -100,6 +102,10 @@ interface IdleCampViewProps {
   onTutorialSubStepChange?: (subStep: 0 | 1 | 2 | 3) => void;
   onTutorialHomelandAction?: (
     phase: 'HOMELAND_1' | 'HOMELAND_2' | 'HOMELAND_3_ENCOURAGE'
+  ) => void;
+  onStage5GuideAction?: (
+    phase: Stage5FailGuidePhase,
+    opts?: { clearPending?: boolean }
   ) => void;
 }
 
@@ -621,6 +627,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   onCutsceneActiveChange,
   onTutorialSubStepChange,
   onTutorialHomelandAction,
+  onStage5GuideAction,
 }) => {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [filterMode, setFilterMode] = useState<'all' | 'unlocked' | 'locked'>('all');
@@ -667,6 +674,10 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     resolveBubbleStep(save)
   );
   const [awaitingTutorialReward, setAwaitingTutorialReward] = useState(false);
+  const [earlyEncourageBeat, setEarlyEncourageBeat] = useState<0 | 1 | 2>(0);
+  const [earlyEncourageDismissed, setEarlyEncourageDismissed] = useState(false);
+  const [stage5DialogueBeat, setStage5DialogueBeat] = useState<0 | 1 | 2>(0);
+  const activeHeroClassId: HeroClassId = save.activeHeroClass || 'gun';
   const prevTutorialStepRef = useRef(save.tutorialStep);
   const [featureCutscene, setFeatureCutscene] = useState<{
     featureId: UnlockableFeatureId | 'upgrade';
@@ -706,8 +717,44 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
       prevTutorialStepRef.current = save.tutorialStep;
       setTutorialBubbleStep(resolveBubbleStep(saveRef.current));
       setAwaitingTutorialReward(false);
+      setEarlyEncourageBeat(0);
+      setEarlyEncourageDismissed(false);
     }
   }, [save.tutorialStep, resolveBubbleStep]);
+
+  const hasAnyUpgradeNow = hasStage5FailUpgradeAvailable(save);
+  const stage5Phase: Stage5FailGuidePhase = save.stage5FailGuidePhase || 'NONE';
+
+  useEffect(() => {
+    setStage5DialogueBeat(0);
+  }, [stage5Phase]);
+
+  useEffect(() => {
+    if (!onStage5GuideAction) return;
+    if (save.clearedStages.includes(5)) {
+      if (save.stage5LostPending || (stage5Phase !== 'NONE' && stage5Phase !== 'COMPLETED')) {
+        onStage5GuideAction('COMPLETED', { clearPending: true });
+      }
+      return;
+    }
+    if (stage5Phase === 'GUIDING_UPGRADES' && !hasAnyUpgradeNow) {
+      onStage5GuideAction('POST_UPGRADE_DIALOGUE');
+      return;
+    }
+    if (stage5Phase === 'PRE_UPGRADE_DIALOGUE' && !hasAnyUpgradeNow) {
+      onStage5GuideAction('NO_UPGRADE_DIALOGUE');
+      return;
+    }
+    if (save.stage5LostPending && stage5Phase === 'NONE') {
+      onStage5GuideAction(hasAnyUpgradeNow ? 'PRE_UPGRADE_DIALOGUE' : 'NO_UPGRADE_DIALOGUE');
+    }
+  }, [
+    save.clearedStages,
+    save.stage5LostPending,
+    stage5Phase,
+    hasAnyUpgradeNow,
+    onStage5GuideAction,
+  ]);
 
   // Viewport & spacious pannable 3:4 village map sizing (185% width, >=155% height & 3:4 aspect-safe)
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -1079,11 +1126,34 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
     save.tutorialStep === 'HOMELAND_1' ||
     save.tutorialStep === 'HOMELAND_2' ||
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
+  const isEarlyStageHeroEncourage =
+    (save.tutorialStep === 'STAGE_1' || save.tutorialStep === 'STAGE_2') &&
+    !earlyEncourageDismissed;
   const isHomelandUpgradeUnlocking =
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE' &&
     Boolean(featureCutscene?.featureId === 'upgrade' || unlockAnim?.featureId === 'upgrade');
+  const isStage5DialogueActive =
+    !isTutorialHomeland &&
+    !isEarlyStageHeroEncourage &&
+    !pendingUnlockHead &&
+    !pendingNpcWelcomeHead &&
+    !featureCutscene &&
+    !npcWelcomeCutscene &&
+    !unlockAnim &&
+    !hasOverlayOpen &&
+    !showRosterModal &&
+    !showRulesModal &&
+    !inspectNpc &&
+    !inspectLandmark &&
+    (stage5Phase === 'PRE_UPGRADE_DIALOGUE' ||
+      stage5Phase === 'POST_UPGRADE_DIALOGUE' ||
+      stage5Phase === 'NO_UPGRADE_DIALOGUE');
   const isAnyCutsceneActive =
-    isTutorialHomeland || Boolean(featureCutscene) || Boolean(npcWelcomeCutscene);
+    isTutorialHomeland ||
+    isEarlyStageHeroEncourage ||
+    isStage5DialogueActive ||
+    Boolean(featureCutscene) ||
+    Boolean(npcWelcomeCutscene);
 
   // Reveal Top HUD during FLYING/EMERGING and POST_BUBBLE so player clearly sees where the unlocked icon appeared
   const showTopHudBar =
@@ -1095,7 +1165,7 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
   const showBottomActionAndYield = !isAnyCutsceneActive;
   const showMapLabelsAndWell = !isAnyCutsceneActive;
 
-  // Interactive spotlight guide after unlock cutscene (or guiding upgrade/battle during FORCE_UPGRADE)
+  // Interactive spotlight guide after unlock cutscene (or guiding upgrade/battle during FORCE_UPGRADE or Stage 5 upgrade guide)
   const activeSpotlightTarget: UnlockableFeatureId | 'upgrade' | 'battle' | null =
     !hasOverlayOpen &&
     !isAnyCutsceneActive &&
@@ -1111,7 +1181,9 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
           ? save.tutorialUpgradedInForce
             ? 'battle'
             : 'upgrade'
-          : null
+          : stage5Phase === 'GUIDING_UPGRADES' && hasAnyUpgradeNow
+            ? 'upgrade'
+            : null
       : null;
 
   useEffect(() => {
@@ -1847,9 +1919,13 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
             }
             const label =
               activeSpotlightTarget === 'upgrade'
-                ? '上阵武器'
+                ? '英雄出阵'
                 : FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget].title;
-            onShowToast?.(`请点击上方高亮的「${label}」图标前往使用`);
+            onShowToast?.(
+              stage5Phase === 'GUIDING_UPGRADES'
+                ? '请先点击上方高亮的「英雄出阵」完成所有可强化项目'
+                : `请点击上方高亮的「${label}」图标前往使用`
+            );
           }}
           className="absolute inset-0 z-35 bg-slate-950/60"
         />
@@ -1883,7 +1959,9 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                   const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpgrade);
                   const showUpgradeRedDot =
                     !hideButton &&
-                    (hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save));
+                    (stage5Phase === 'GUIDING_UPGRADES'
+                      ? hasStage5FailUpgradeAvailable(save)
+                      : hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save));
                   return (
                     <div
                       ref={upgradeIconRef}
@@ -1931,7 +2009,9 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
                         <div className="pointer-events-none absolute left-0 top-full mt-1 z-50 flex flex-col items-start animate-bounce">
                           <ArrowUp className="w-5 h-5 ml-2 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] stroke-[3]" />
                           <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[11px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
-                            点击进入「英雄出阵」
+                            {stage5Phase === 'GUIDING_UPGRADES'
+                              ? '点击前往完成全部强化'
+                              : '点击进入「英雄出阵」'}
                           </span>
                         </div>
                       )}
@@ -2244,16 +2324,24 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
             {(() => {
               const guideLabel =
                 save.tutorialStep === 'STAGE_1'
-                  ? '点击出击 · 通关第 1 关营救村民'
+                  ? '点击继续闯关 · 第 1 关'
                   : save.tutorialStep === 'STAGE_2'
-                    ? '继续引导 · 点击出击第 2 关'
+                    ? '点击继续闯关 · 第 2 关'
                     : save.tutorialStep === 'STAGE_3_LOSS'
                       ? '继续引导 · 点击出击迎战第 3 关'
                       : save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
                         ? '战力提升！点击出击第 3 关救回村民'
                         : save.tutorialStep === 'STAGE_3_REMATCH'
                           ? '火力已强化！点击出击第 3 关救回村民'
-                          : null;
+                          : stage5Phase === 'READY_TO_CHALLENGE' &&
+                              save.selectedStage === 5 &&
+                              !save.clearedStages.includes(5)
+                            ? '战力已强化！点击出击再战第 5 关 Boss'
+                            : save.stage3VictoryGuidePending &&
+                                save.selectedStage === 4 &&
+                                !save.clearedStages.includes(4)
+                              ? '再接再厉！点击出击继续挑战第 4 关'
+                              : null;
 
               return (
                 <>
@@ -3066,6 +3154,118 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
           );
         })()}
 
+      {/* Early-Stage (Stage 1 & 2) Defeat / Re-Login Hero Encouragement Dialogue */}
+      {isEarlyStageHeroEncourage &&
+        !isTutorialHomeland &&
+        !featureCutscene &&
+        !npcWelcomeCutscene &&
+        !unlockAnim && (() => {
+          const isStage1 = save.tutorialStep === 'STAGE_1';
+          const stageNum = isStage1 ? 1 : 2;
+          const heroCfg = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
+          const fallbackWeaponId =
+            save.equippedSlots[0] || getHeroDefaultWeapon(activeHeroClassId);
+
+          const encourageBeats: Array<{ text: string; btnLabel: string }> = isStage1
+            ? [
+                {
+                  text: '指挥官，别气馁！刚才第 1 关的虫群只是突然袭来打了个措手不及，先回到家园喘口气，我一直都在您身边！',
+                  btnLabel: '点击继续',
+                },
+                {
+                  text: '左右滑动战车灵活走位，优先把火力集中在怪物最密集的一侧并击碎补给木箱，我们很快就能冲破防线救回村民！',
+                  btnLabel: '点击继续',
+                },
+                {
+                  text: '战车和弹药我已经替您重新校准完毕啦！准备好了就点击「继续闯关」，这次我们一定拿下第 1 关！',
+                  btnLabel: `继续闯关 · 第 ${stageNum} 关`,
+                },
+              ]
+            : [
+                {
+                  text: '辛苦啦指挥官！第 2 关的怪潮比之前更密集一些，回营地休整片刻调整好状态，我们随时都能再出发！',
+                  btnLabel: '点击继续',
+                },
+                {
+                  text: '别忘了我们现在已有「强光手电筒」协同开火，记得多用战车正面迎敌，让扇形光束横扫成群怪物！',
+                  btnLabel: '点击继续',
+                },
+                {
+                  text: '「阿木」也在营地后方为我们加油打气呢！点击「继续闯关」，一起突破第 2 关吧！',
+                  btnLabel: `继续闯关 · 第 ${stageNum} 关`,
+                },
+              ];
+
+          const beat = encourageBeats[earlyEncourageBeat] || encourageBeats[0];
+          const isLastBeat = earlyEncourageBeat >= encourageBeats.length - 1;
+
+          const handleAdvanceEncourage = () => {
+            if (!isLastBeat) {
+              soundFX.playClick();
+              setEarlyEncourageBeat((prev) => Math.min(2, prev + 1) as 0 | 1 | 2);
+              return;
+            }
+            soundFX.playChestUnlock();
+            setEarlyEncourageDismissed(true);
+            onGoToBattle();
+          };
+
+          return (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/42 flex items-end justify-center px-3 pb-24"
+            >
+              <div className="relative w-full max-w-[392px] flex flex-col gap-2 animate-comic-bubble">
+                <div className="flex items-end gap-2.5">
+                  {/* Hero Head Badge */}
+                  <div className="flex flex-col items-center shrink-0">
+                    <div className="w-14 h-14 rounded-2xl border-[3px] border-[#3b1e0a] bg-gradient-to-b from-sky-200 to-cyan-300 flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] overflow-hidden">
+                      <HeroClassHeadAvatar
+                        classId={activeHeroClassId}
+                        fallbackHeroId={fallbackWeaponId}
+                        size={48}
+                      />
+                    </div>
+                    <span className="mt-1 px-2 py-0.5 rounded-full border-[1.5px] border-[#3b1e0a] bg-sky-700 text-white text-[10px] font-extrabold leading-none shadow whitespace-nowrap">
+                      {heroCfg.name}
+                    </span>
+                  </div>
+
+                  {/* Hero Encouraging Speech Bubble */}
+                  <div
+                    onClick={handleAdvanceEncourage}
+                    className="relative flex-1 rounded-[22px] border-[3px] border-[#3b1e0a] bg-[#fffbeb] text-[#3b1e0a] p-3.5 shadow-[0_8px_22px_rgba(0,0,0,0.5)] cursor-pointer"
+                  >
+                    <span className="absolute bottom-5 -left-2 w-3.5 h-3.5 rotate-45 bg-[#fffbeb] border-b-[3px] border-l-[3px] border-[#3b1e0a]" />
+                    <p className="relative text-[12.5px] font-extrabold leading-relaxed">
+                      「{beat.text}」
+                    </p>
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold opacity-60">
+                        {earlyEncourageBeat + 1} / {encourageBeats.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAdvanceEncourage();
+                        }}
+                        className={`px-3.5 py-1.5 rounded-xl border-2 border-[#3b1e0a] font-display text-xs font-extrabold shadow-[0_2px_0_#3b1e0a] active:translate-y-0.5 transition cursor-pointer ${
+                          isLastBeat
+                            ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] text-white text-stroke-sm ring-2 ring-amber-300 animate-pulse'
+                            : 'bg-gradient-to-b from-amber-300 to-amber-400 text-[#3b1e0a]'
+                        }`}
+                      >
+                        {beat.btnLabel}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
       {/* Post-Tutorial NPC Rescue Feature-Unlock Speech Bubbles (Pre-Unlock -> Unlock Anim -> Post-Unlock) */}
       {featureCutscene &&
         featureCutscene.stage !== 'UNLOCK_ANIM' &&
@@ -3451,6 +3651,190 @@ export const IdleCampView: React.FC<IdleCampViewProps> = ({
             </div>
           );
         })()}
+
+      {/* Stage 5 Boss Defeat / Re-Login Guided Multi-Turn Dialogues */}
+      {isStage5DialogueActive && (() => {
+        const stage5GuideNpcId: NpcId = (save.unlockedNpcs || []).includes('npc_tinker')
+          ? 'npc_tinker'
+          : (save.unlockedNpcs || [])[0] || 'npc_scout';
+        const npcCfg = NPCS[stage5GuideNpcId] || NPCS.npc_scout;
+        const heroCfg = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
+        const fallbackWeaponId =
+          save.equippedSlots[0] || getHeroDefaultWeapon(activeHeroClassId);
+
+        const stage5Beats: Array<{
+          speaker: 'npc' | 'player';
+          text: string;
+          btnLabel: string;
+        }> =
+          stage5Phase === 'PRE_UPGRADE_DIALOGUE'
+            ? [
+                {
+                  speaker: 'npc',
+                  text: `指挥官、${heroCfg.name}，你们平安撤回来了！第 5 关的「蜂王柴犬领主」护甲厚实、攻势凶猛，硬拼确实太吃亏了。`,
+                  btnLabel: '点击继续',
+                },
+                {
+                  speaker: 'player',
+                  text: '确实如此！不过我刚核对了营地库存，咱们手头的金币和强化材料足够让当前出战英雄与装备再提升一截！',
+                  btnLabel: '点击继续',
+                },
+                {
+                  speaker: 'npc',
+                  text: '那正好！先去「英雄出阵」把当前出战英雄与所有带红点武器强化全部点满，筑牢战力后咱们再谈下一步！',
+                  btnLabel: '前往完成强化',
+                },
+              ]
+            : stage5Phase === 'POST_UPGRADE_DIALOGUE'
+              ? [
+                  {
+                    speaker: 'npc',
+                    text: '太棒了！当前出战英雄和能强化的武器都已经锤炼到位，这股火力提升简直脱胎换骨！',
+                    btnLabel: '点击继续',
+                  },
+                  {
+                    speaker: 'player',
+                    text: '不仅武器威力大涨，防线耐久也充实了许多！现在再碰上第 5 关的「蜂王柴犬领主」，我们一定能稳稳压制它！',
+                    btnLabel: '点击继续',
+                  },
+                  {
+                    speaker: 'npc',
+                    text: '我已在「出击」按钮旁为您做好标记啦！随时准备好了就可以出战第 5 关，或者先在家园转转，全凭指挥官决定！',
+                    btnLabel: '结束对话',
+                  },
+                ]
+              : [
+                  {
+                    speaker: 'npc',
+                    text: '指挥官辛苦了！第 5 关的「蜂王柴犬领主」确实很强，我查过工坊库存，目前暂时没有可强化的出战英雄或武器了。',
+                    btnLabel: '点击继续',
+                  },
+                  {
+                    speaker: 'npc',
+                    text: '建议您多去挑战前面已解锁的关卡，多收集一些金币、精铁零件与秘银核心，逐步把自身和武器等级养起来。',
+                    btnLabel: '点击继续',
+                  },
+                  {
+                    speaker: 'npc',
+                    text: '等攒够材料完成升级强化，再去挑战第 5 关 Boss 就能顺利攻克啦！随时挑喜欢的关卡出发积攒资源吧！',
+                    btnLabel: '知道了',
+                  },
+                ];
+
+        const beat = stage5Beats[stage5DialogueBeat] || stage5Beats[0];
+        const isLastBeat = stage5DialogueBeat >= stage5Beats.length - 1;
+        const isPlayerBeat = beat.speaker === 'player';
+
+        const handleAdvanceStage5Dialogue = () => {
+          if (!isLastBeat) {
+            soundFX.playClick();
+            setStage5DialogueBeat((prev) => Math.min(2, prev + 1) as 0 | 1 | 2);
+            return;
+          }
+          soundFX.playChestUnlock();
+          if (stage5Phase === 'PRE_UPGRADE_DIALOGUE') {
+            onStage5GuideAction?.('GUIDING_UPGRADES');
+          } else if (stage5Phase === 'POST_UPGRADE_DIALOGUE') {
+            onStage5GuideAction?.('READY_TO_CHALLENGE', { clearPending: true });
+          } else {
+            onStage5GuideAction?.('COMPLETED', { clearPending: true });
+          }
+        };
+
+        const bannerLabel =
+          stage5Phase === 'PRE_UPGRADE_DIALOGUE'
+            ? `战后整备 · ${npcCfg.name} × ${heroCfg.name}`
+            : stage5Phase === 'POST_UPGRADE_DIALOGUE'
+              ? `强化达成 · ${npcCfg.name} × ${heroCfg.name}`
+              : `工坊建议 · ${npcCfg.name}`;
+
+        return (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto absolute inset-0 z-45 bg-slate-950/42 flex flex-col items-center justify-end px-3 pb-28"
+          >
+            <div className="mb-auto mt-16 px-3.5 py-1 rounded-full bg-[#3b1e0a]/90 border-2 border-amber-300/85 text-amber-200 text-[11px] font-extrabold shadow-lg animate-comic-bubble">
+              {bannerLabel}
+            </div>
+
+            <div className="relative w-full max-w-[392px] flex flex-col gap-2 animate-comic-bubble">
+              <div
+                className={`flex items-end gap-2.5 ${
+                  isPlayerBeat ? 'flex-row-reverse' : 'flex-row'
+                }`}
+              >
+                <div className="flex flex-col items-center shrink-0">
+                  <div
+                    className={`w-16 h-16 rounded-2xl border-[3px] border-[#3b1e0a] flex items-center justify-center shadow-[0_4px_12px_rgba(0,0,0,0.45)] overflow-hidden ${
+                      isPlayerBeat
+                        ? 'bg-gradient-to-b from-sky-200 to-cyan-300'
+                        : 'bg-gradient-to-b from-[#fef3c7] to-[#fde68a]'
+                    }`}
+                  >
+                    {isPlayerBeat ? (
+                      <HeroClassHeadAvatar
+                        classId={activeHeroClassId}
+                        fallbackHeroId={fallbackWeaponId}
+                        size={56}
+                      />
+                    ) : (
+                      <NpcHeadAvatar npcId={stage5GuideNpcId} size={56} />
+                    )}
+                  </div>
+                  <span
+                    className={`mt-1 px-2 py-0.5 rounded-full border-[1.5px] border-[#3b1e0a] text-[10px] font-extrabold leading-none shadow whitespace-nowrap ${
+                      isPlayerBeat
+                        ? 'bg-sky-700 text-white'
+                        : 'bg-[#3b1e0a] text-[#fde047]'
+                    }`}
+                  >
+                    {isPlayerBeat ? heroCfg.name : npcCfg.name}
+                  </span>
+                </div>
+
+                <div
+                  onClick={handleAdvanceStage5Dialogue}
+                  className={`relative flex-1 rounded-[22px] border-[3px] border-[#3b1e0a] p-3.5 shadow-[0_8px_22px_rgba(0,0,0,0.5)] cursor-pointer ${
+                    isPlayerBeat
+                      ? 'bg-[#e0f2fe] text-[#0c4a6e]'
+                      : 'bg-[#fffbeb] text-[#3b1e0a]'
+                  }`}
+                >
+                  <span
+                    className={`absolute bottom-5 w-3.5 h-3.5 rotate-45 border-[#3b1e0a] ${
+                      isPlayerBeat
+                        ? '-right-2 bg-[#e0f2fe] border-t-[3px] border-r-[3px]'
+                        : '-left-2 bg-[#fffbeb] border-b-[3px] border-l-[3px]'
+                    }`}
+                  />
+                  <p className="relative text-[12.5px] font-extrabold leading-relaxed">
+                    「{beat.text}」
+                  </p>
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold opacity-60">
+                      {stage5DialogueBeat + 1} / {stage5Beats.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAdvanceStage5Dialogue();
+                      }}
+                      className={`px-3.5 py-1.5 rounded-xl border-2 border-[#3b1e0a] font-display text-xs font-extrabold shadow-[0_2px_0_#3b1e0a] active:translate-y-0.5 transition cursor-pointer ${
+                        isLastBeat
+                          ? 'bg-gradient-to-b from-[#4ade80] to-[#16a34a] text-white text-stroke-sm ring-2 ring-amber-300 animate-pulse'
+                          : 'bg-gradient-to-b from-amber-300 to-amber-400 text-[#3b1e0a]'
+                      }`}
+                    >
+                      {beat.btnLabel}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

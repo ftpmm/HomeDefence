@@ -413,6 +413,7 @@ __export(gameData_exports, {
   getWeaponUpgradeMaterialTier: () => getWeaponUpgradeMaterialTier,
   hasAnyHeroUpgradeAvailable: () => hasAnyHeroUpgradeAvailable,
   hasAnyWeaponUpgradeAvailable: () => hasAnyWeaponUpgradeAvailable,
+  hasStage5FailUpgradeAvailable: () => hasStage5FailUpgradeAvailable,
   isDefaultHeroWeapon: () => isDefaultHeroWeapon,
   isThirdWeaponSlotUnlocked: () => isThirdWeaponSlotUnlocked
 });
@@ -1826,6 +1827,10 @@ function hasAnyWeaponUpgradeAvailable(save) {
   const unlocked = (save.unlockedHeroes || []).filter((wid) => !isDefaultHeroWeapon(wid));
   return unlocked.some((wid) => canWeaponUpgradeOrBreakthrough(save, wid));
 }
+function hasStage5FailUpgradeAvailable(save) {
+  const activeHeroClass = save.activeHeroClass || "gun";
+  return canHeroClassUpgradeOrBreakthrough(save, activeHeroClass) || hasAnyWeaponUpgradeAvailable(save);
+}
 function getHeroAffixEffects(heroId, heroLevel, btRank) {
   const lv = Math.max(1, heroLevel);
   const bt = Math.max(0, btRank);
@@ -2254,7 +2259,10 @@ var DEFAULT_SAVE = {
   unlockedFeatures: [],
   pendingFeatureUnlocks: [],
   guidedFeature: null,
-  pendingNpcWelcomes: []
+  pendingNpcWelcomes: [],
+  stage5LostPending: false,
+  stage5FailGuidePhase: "NONE",
+  stage3VictoryGuidePending: false
 };
 var FEATURE_UNLOCK_ORDER = [
   "checkin",

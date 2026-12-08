@@ -192,6 +192,30 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   const save = lobby.save;
   const st = ensureState(lobby);
   const force = save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce;
+  const isStage5UpgradeGuide = !force && save.stage5FailGuidePhase === 'GUIDING_UPGRADES';
+
+  if (st._prevStage5Phase === undefined) {
+    st._prevStage5Phase = save.stage5FailGuidePhase;
+  } else {
+    const prevPhase = st._prevStage5Phase;
+    st._prevStage5Phase = save.stage5FailGuidePhase;
+    if (
+      prevPhase === 'GUIDING_UPGRADES' &&
+      save.stage5FailGuidePhase === 'POST_UPGRADE_DIALOGUE' &&
+      !st._stage5CloseScheduled
+    ) {
+      st._stage5CloseScheduled = true;
+      lobby.showToast && lobby.showToast('全部可强化项已完成！返回家园继续对话');
+      const finishStage5 = () => {
+        st._stage5CloseScheduled = false;
+        if (lobby.activeTab === 'UPGRADE') {
+          lobby.activeTab = 'IDLE';
+        }
+      };
+      if (typeof setTimeout !== 'undefined') setTimeout(finishStage5, 480);
+      else finishStage5();
+    }
+  }
 
   // 1) 工坊背景（对齐 H5: absolute inset-0 + bg-cover bg-bottom）
   //    从 y=0 铺满整屏（含状态栏/胶囊区）；严格等比放大，绝不拉伸/非等比缩放。
@@ -256,13 +280,73 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   drawTopResourcePill(ctx, 'gem', save.gems, barX + 4 * (chipW + chipGap), barY, chipW, barH);
   drawTopResourcePill(ctx, 'coin', save.coins, barX + 5 * (chipW + chipGap), barY, chipW, barH);
 
-  // 2b) 第二行 header：仅红色 X（立绘预览按钮已移至主舞台左上方）
+  // 3) 职业数据（提前计算以便第二行 header 显示 Stage 5 工匠指引横幅）
+  const classId = HERO_CLASS_ORDER.includes(st.viewingClass) ? st.viewingClass : (save.activeHeroClass || 'gun');
+  const cfg = HERO_CLASSES[classId] || HERO_CLASSES.gun;
+  const unlockedClasses = save.unlockedHeroClasses || ['gun'];
+  const isUnlocked = unlockedClasses.includes(classId);
+  const isActive = (save.activeHeroClass || 'gun') === classId;
+  const heroLv = (save.heroCharacterLevels && save.heroCharacterLevels[classId]) || 1;
+  const heroBt = (save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[classId]) || 0;
+  const loadout = getHeroActiveLoadout(save);
+  const maxSlots = getHeroMaxSlotCount(save);
+  const combat = getHeroCombatStats(
+    classId, heroLv, heroBt, loadout,
+    save.heroLevels || {}, save.weaponBreakthroughs || {}
+  );
+  const heroCanUpgradeOrBt = canHeroClassUpgradeOrBreakthrough(save, classId);
+  const anyWeaponCanUpgrade = hasAnyWeaponUpgradeAvailable(save);
+  const otherHeroCanUpgrade = unlockedClasses.some(
+    (cid) => cid !== classId && canHeroClassUpgradeOrBreakthrough(save, cid)
+  );
+  const activeHeroClassId = save.activeHeroClass || 'gun';
+  const isViewingActiveHero = classId === activeHeroClassId;
+  const activeHeroCanUpgrade = canHeroClassUpgradeOrBreakthrough(save, activeHeroClassId);
+  const activeHeroConfig = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
+  const showRightArrowDot = isStage5UpgradeGuide
+    ? !isViewingActiveHero && activeHeroCanUpgrade
+    : otherHeroCanUpgrade;
+
+  // 2b) 第二行 header：Stage 5 指引横幅（若激活） + 右侧红色 X
   const topY = barY + barH + 6; // 38
   const headerH = 32;
-
-  // 红色圆角 X（对齐 H5 header：w-8 h-8 rounded-xl bg-gradient from-#fb7185 to-#e11d48 border-2 #4a2b13）
   const closeSize = 32;
   const closeX = W - 12 - closeSize;
+
+  if (isStage5UpgradeGuide) {
+    const guideText =
+      !isViewingActiveHero && activeHeroCanUpgrade
+        ? anyWeaponCanUpgrade
+          ? `工匠指引：请切回出战英雄「${activeHeroConfig.name}」并完成英雄与武器强化`
+          : `工匠指引：请切回出战英雄「${activeHeroConfig.name}」完成强化`
+        : activeHeroCanUpgrade && anyWeaponCanUpgrade
+          ? '工匠指引：请完成当前出战英雄与所有带红点武器强化'
+          : activeHeroCanUpgrade
+            ? '工匠指引：请升级或突破当前出战英雄（带红点）'
+            : '工匠指引：请点击「强化」完成所有带红点武器';
+    const maxPillW = Math.max(120, closeX - 20);
+    ctx.font = `900 10.5px ${FONT_STACK}`;
+    const pillW = Math.min(maxPillW, Math.round(ctx.measureText(guideText).width + 32));
+    const pillH = 26;
+    const pillX = 12;
+    const pillY = topY + 3;
+    ctx.save();
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.96)';
+    ctx.strokeStyle = '#3b1e0a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
+    ctx.fill();
+    ctx.stroke();
+    drawVectorIcon(ctx, 'hammer', pillX + 14, pillY + pillH / 2, 13, '#7c2d12', 2);
+    ctx.fillStyle = '#2b180c';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(guideText, pillX + 24, pillY + pillH / 2 + 0.5, pillW - 32);
+    ctx.restore();
+  }
+
+  // 红色圆角 X（对齐 H5 header：w-8 h-8 rounded-xl bg-gradient from-#fb7185 to-#e11d48 border-2 #4a2b13）
   if (!force) {
     ctx.save();
     const cg = ctx.createLinearGradient(closeX, topY, closeX, topY + closeSize);
@@ -293,21 +377,6 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   // 「不下移组」从这里开始：立绘、左右箭头、战斗力卡片、面板、tab、抽屉均不跟随安全区下移。
   // （货币栏、关闭按钮在上方保持下移；立绘预览按钮在其后单独切回跟随）
   ctx.translate(0, -topInset);
-
-  // 3) 职业数据
-  const classId = HERO_CLASS_ORDER.includes(st.viewingClass) ? st.viewingClass : (save.activeHeroClass || 'gun');
-  const cfg = HERO_CLASSES[classId] || HERO_CLASSES.gun;
-  const unlockedClasses = save.unlockedHeroClasses || ['gun'];
-  const isUnlocked = unlockedClasses.includes(classId);
-  const isActive = (save.activeHeroClass || 'gun') === classId;
-  const heroLv = (save.heroCharacterLevels && save.heroCharacterLevels[classId]) || 1;
-  const heroBt = (save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[classId]) || 0;
-  const loadout = getHeroActiveLoadout(save);
-  const maxSlots = getHeroMaxSlotCount(save);
-  const combat = getHeroCombatStats(
-    classId, heroLv, heroBt, loadout,
-    save.heroLevels || {}, save.weaponBreakthroughs || {}
-  );
 
   const stageTop = topY + headerH + 6;
   const stageBottom = H - 8;
@@ -351,12 +420,18 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   if (!force) {
     const arrowW = 32, arrowH = 48;
     const arrowY = stageTop + stageH / 2 - arrowH / 2;
-    // H5: otherHeroCanUpgrade 时右箭头显示红点
-    const otherHeroCanUpgrade = (save.unlockedHeroClasses || ['gun']).some(
-      (cid) => cid !== classId && canHeroClassUpgradeOrBreakthrough(save, cid)
-    );
+    const pulseAlpha = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
     [-1, 1].forEach((dir) => {
       const ax = dir < 0 ? 6 : W - 6 - arrowW;
+      if (dir > 0 && isStage5UpgradeGuide && !isViewingActiveHero && activeHeroCanUpgrade) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${pulseAlpha.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(ax - 3, arrowY - 3, arrowW + 6, arrowH + 6, 13);
+        ctx.stroke();
+        ctx.restore();
+      }
       draw3DButton(ctx, ax, arrowY, arrowW, arrowH, {
         radius: 11, topColor: 'rgba(74,43,19,0.85)', midColor: '#4a2b13', bottomColor: '#3d2312',
         borderColor: '#fcd34d', borderWidth: 2, lipDepth: 2,
@@ -366,7 +441,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(dir < 0 ? '‹' : '›', ax + arrowW / 2, arrowY + arrowH / 2);
-      if (dir > 0 && otherHeroCanUpgrade) {
+      if (dir > 0 && showRightArrowDot) {
         ctx.fillStyle = '#ef4444';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1;
@@ -510,15 +585,18 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
         // 钻石解锁（对齐 H5 handleDeployOrUnlockHero）
         if (cfg.unlockGems > 0 && save.gems >= cfg.unlockGems) {
           soundFX.playChestUnlock();
-          lobby.onUpdateSave((prev) => ({
-            ...prev,
-            gems: prev.gems - cfg.unlockGems,
-            unlockedHeroClasses: [...new Set([...(prev.unlockedHeroClasses || ['gun']), classId])],
-            activeHeroClass: classId,
-            avatarHeroClass: classId,
-            heroCharacterLevels: { ...(prev.heroCharacterLevels || {}), [classId]: prev.heroCharacterLevels?.[classId] || 1 },
-            heroCharacterBreakthroughs: { ...(prev.heroCharacterBreakthroughs || {}), [classId]: prev.heroCharacterBreakthroughs?.[classId] ?? 0 },
-          }));
+          lobby.onUpdateSave((prev) => {
+            const next = {
+              ...prev,
+              gems: prev.gems - cfg.unlockGems,
+              unlockedHeroClasses: [...new Set([...(prev.unlockedHeroClasses || ['gun']), classId])],
+              activeHeroClass: classId,
+              avatarHeroClass: classId,
+              heroCharacterLevels: { ...(prev.heroCharacterLevels || {}), [classId]: prev.heroCharacterLevels?.[classId] || 1 },
+              heroCharacterBreakthroughs: { ...(prev.heroCharacterBreakthroughs || {}), [classId]: prev.heroCharacterBreakthroughs?.[classId] ?? 0 },
+            };
+            return lobby._applyStage5UpgradeCheck ? lobby._applyStage5UpgradeCheck(prev, next) : next;
+          });
           lobby.showToast(`已招募「${cfg.name}」！`);
         } else {
           lobby.showToast(`通关第 ${cfg.unlockStage} 关或消耗 ${cfg.unlockGems} 钻石解锁`);
@@ -536,20 +614,26 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     // 尺寸由内容撑开：py-2.5(10+10) + icon16 + gap-0.5(2) + 文字10 = 48px
     const tabH = 48, tabGap = 6;
     const tabBottom = contentBottom - 16; // bottom-4
-    const heroCanUpgradeOrBt =
-      (save.materials && Object.keys(save.materials).length > 0) &&
-      canHeroClassUpgradeOrBreakthrough(save, classId);
-    const anyWeaponCanUpgrade = hasAnyWeaponUpgradeAvailable(save);
     const tabs = [
-      { id: 'EQUIP', label: '装备', icon: 'shield', dot: heroCanUpgradeOrBt },
+      { id: 'EQUIP', label: '装备', icon: 'shield', dot: isStage5UpgradeGuide ? (isViewingActiveHero && activeHeroCanUpgrade) : heroCanUpgradeOrBt },
       { id: 'ENHANCE', label: '强化', icon: 'hammer', dot: anyWeaponCanUpgrade },
     ];
+    const tabPulseAlpha = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
     tabs.forEach((t, i) => {
       const active = st.sideTab === t.id;
       const tabW = active ? 46 : 41;
       const tabX = px - tabW + 2; // right-full + -mr-[2px]
       const ty = tabBottom - (tabs.length - i) * (tabH + tabGap) + tabGap;
       const lr = [12, 0, 0, 12]; // rounded-l-xl：左上/左下圆角 12，右侧直角
+      if (isStage5UpgradeGuide && t.dot && !active) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${tabPulseAlpha.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(tabX - 2, ty - 2, tabW + 2, tabH + 4, lr);
+        ctx.stroke();
+        ctx.restore();
+      }
       // shadow-[0_3px_0_rgba(43,24,12,0.7)]：底部 3px 硬阴影（非 3D 唇边）
       ctx.fillStyle = 'rgba(43,24,12,0.7)';
       ctx.beginPath(); ctx.roundRect(tabX, ty + 3, tabW, tabH, lr); ctx.fill();
@@ -602,7 +686,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     if (st.sideTab === 'EQUIP') {
       renderEquipTab(ctx, bodyX, bodyY, bodyW, bodyH, hitsNoInset, lobby, st, {
         classId, cfg, isUnlocked, isActive, heroLv, heroBt,
-        loadout, maxSlots, combat, force,
+        loadout, maxSlots, combat, force, isStage5UpgradeGuide,
       });
     } else {
       renderEnhanceTab(ctx, bodyX, bodyY, bodyW, bodyH, hitsNoInset, lobby, st, { force, canvasW: W });
@@ -816,7 +900,7 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
     drawResourceIcon(ctx, 'coin', startX + iconS + 3 + matW + 4 + iconS / 2, midY, iconS);
     ctx.fillText(coinStr, startX + iconS + 3 + matW + 4 + iconS + 2, midY + 0.5);
   }
-  if (canUp || canBt) {
+  if ((canUp || canBt) && (!info.isStage5UpgradeGuide || info.isActive)) {
     ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(btnX + innerW, cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }

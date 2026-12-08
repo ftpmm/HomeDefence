@@ -58,6 +58,7 @@ import {
   NpcId,
   NpcSurpriseBonus,
   PlayerSaveData,
+  Stage5FailGuidePhase,
   UnlockableFeatureId,
 } from '../types/game';
 import { soundFX } from '../utils/sound';
@@ -735,6 +736,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     showToast('「英雄出阵」已开放！请点击左上角高亮按钮升级武器');
   };
 
+  const handleStage5GuideAction = (
+    phase: Stage5FailGuidePhase,
+    opts?: { clearPending?: boolean }
+  ) => {
+    onUpdateSave((prev) => ({
+      ...prev,
+      stage5FailGuidePhase: phase,
+      ...(opts?.clearPending ? { stage5LostPending: false } : {}),
+    }));
+  };
+
   const applyShopReward = (item: DailyShopItem) => {
     const equippableUnlocked = save.unlockedHeroes.filter((id) => !isDefaultHeroWeapon(id));
     const pickedHero: HeroId =
@@ -1175,6 +1187,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           prev.tutorialStep === 'FORCE_UPGRADE' && prev.tutorialUpgradedInForce
             ? 'STAGE_3_REMATCH'
             : prev.tutorialStep,
+        stage5FailGuidePhase:
+          prev.stage5FailGuidePhase === 'READY_TO_CHALLENGE' && prev.selectedStage === 5
+            ? 'COMPLETED'
+            : prev.stage5FailGuidePhase,
+        stage3VictoryGuidePending:
+          prev.selectedStage >= 4 ? false : prev.stage3VictoryGuidePending,
       }));
       onStartBattle('normal');
     } else {
@@ -1420,6 +1438,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             onUpdateSave((prev) => ({ ...prev, tutorialSubStep: subStep }))
           }
           onTutorialHomelandAction={handleTutorialHomelandAction}
+          onStage5GuideAction={handleStage5GuideAction}
         />
 
         {/* SHOP POPUP MODAL: 珍宝商店 */}
@@ -1813,6 +1832,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           onForceUpgradeComplete={() => {
             setActivePopup('NONE');
             showToast('武器已强化！点击底部「出击」杀回第 3 关！');
+          }}
+          onStage5AllUpgradesComplete={() => {
+            setActivePopup('NONE');
+            showToast('全部强化已完成！');
           }}
         />
       )}

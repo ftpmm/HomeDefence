@@ -38,6 +38,7 @@ import {
   getWeaponMaxLevelForBreakthrough,
   getWeaponUpgradeCost,
   hasAnyWeaponUpgradeAvailable,
+  hasStage5FailUpgradeAvailable,
   HERO_CLASS_ORDER,
   HERO_CLASSES,
   HEROES,
@@ -66,6 +67,7 @@ interface HeroDeployModalProps {
   onUpdateSave: (updater: (prev: PlayerSaveData) => PlayerSaveData) => void;
   onClose: () => void;
   onForceUpgradeComplete?: () => void;
+  onStage5AllUpgradesComplete?: () => void;
 }
 
 type SideTab = 'EQUIP' | 'ENHANCE';
@@ -146,6 +148,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
   onUpdateSave,
   onClose,
   onForceUpgradeComplete,
+  onStage5AllUpgradesComplete,
 }) => {
   const activeClass = save.activeHeroClass || 'gun';
   const [viewingClass, setViewingClass] = useState<HeroClassId>(activeClass);
@@ -286,6 +289,48 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
     (cid) => cid !== viewingClass && canHeroClassUpgradeOrBreakthrough(save, cid)
   );
   const heroCanUpgradeOrBt = canAffordHeroUp || canAffordHeroBt;
+  const activeHeroClassId: HeroClassId = save.activeHeroClass || 'gun';
+  const isViewingActiveHero = viewingClass === activeHeroClassId;
+  const activeHeroCanUpgrade = canHeroClassUpgradeOrBreakthrough(save, activeHeroClassId);
+  const activeHeroConfig = HERO_CLASSES[activeHeroClassId];
+  const isStage5UpgradeGuide =
+    !isForceUpgradeTutorial && save.stage5FailGuidePhase === 'GUIDING_UPGRADES';
+  const showRightArrowDot = isStage5UpgradeGuide
+    ? !isViewingActiveHero && activeHeroCanUpgrade
+    : otherHeroCanUpgrade;
+  const prevStage5PhaseRef = useRef(save.stage5FailGuidePhase);
+
+  useEffect(() => {
+    const prevPhase = prevStage5PhaseRef.current;
+    prevStage5PhaseRef.current = save.stage5FailGuidePhase;
+    if (
+      prevPhase === 'GUIDING_UPGRADES' &&
+      save.stage5FailGuidePhase === 'POST_UPGRADE_DIALOGUE'
+    ) {
+      setToastMsg('全部可强化项已完成！返回家园继续对话');
+      const timer = window.setTimeout(() => {
+        onStage5AllUpgradesComplete?.();
+      }, 480);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [save.stage5FailGuidePhase, onStage5AllUpgradesComplete]);
+
+  const applyStage5UpgradeCheck = (
+    prev: PlayerSaveData,
+    next: PlayerSaveData
+  ): PlayerSaveData => {
+    if (
+      prev.stage5FailGuidePhase === 'GUIDING_UPGRADES' &&
+      !hasStage5FailUpgradeAvailable(next)
+    ) {
+      return {
+        ...next,
+        stage5FailGuidePhase: 'POST_UPGRADE_DIALOGUE',
+      };
+    }
+    return next;
+  };
 
   const filteredWeapons = useMemo(() => {
     const unlockedSet = new Set(
@@ -323,7 +368,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
           const nextClasses = Array.from(
             new Set<HeroClassId>([...(prev.unlockedHeroClasses || ['gun']), viewingClass])
           );
-          return {
+          return applyStage5UpgradeCheck(prev, {
             ...prev,
             gems: prev.gems - classConfig.unlockGems,
             unlockedHeroClasses: nextClasses,
@@ -336,7 +381,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
               ...(prev.heroCharacterBreakthroughs || {}),
               [viewingClass]: prev.heroCharacterBreakthroughs?.[viewingClass] ?? 0,
             },
-          };
+          });
         });
         setToastMsg(`已招募「${classConfig.name}」，解锁对应头像并设为主力出阵！`);
       } else {
@@ -348,10 +393,12 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
 
     if (isViewingClassActive) return;
     soundFX.playGateBuff();
-    onUpdateSave((prev) => ({
-      ...prev,
-      activeHeroClass: viewingClass,
-    }));
+    onUpdateSave((prev) =>
+      applyStage5UpgradeCheck(prev, {
+        ...prev,
+        activeHeroClass: viewingClass,
+      })
+    );
     setToastMsg(`已切换出阵英雄：${classConfig.name}`);
   };
 
@@ -379,7 +426,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
       const curLv = prev.heroCharacterLevels?.[viewingClass] || 1;
       const curMats = prev.materials?.[heroUpCost.tier] || 0;
       if (curMats < heroUpCost.amount || prev.coins < heroUpCost.coins) return prev;
-      return {
+      return applyStage5UpgradeCheck(prev, {
         ...prev,
         coins: prev.coins - heroUpCost.coins,
         materials: {
@@ -394,7 +441,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
           ...prev.heroLevels,
           [defaultWepId]: curLv + 1,
         },
-      };
+      });
     });
     setToastMsg(
       `${classConfig.name} 升至 Lv.${heroLevel + 1}！默认武器「${HEROES[defaultWepId].name}」与词条同步增强`
@@ -425,7 +472,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
     onUpdateSave((prev) => {
       const curMats = prev.materials?.[heroBtCost.tier] || 0;
       if (curMats < heroBtCost.amount || prev.coins < heroBtCost.coins) return prev;
-      return {
+      return applyStage5UpgradeCheck(prev, {
         ...prev,
         coins: prev.coins - heroBtCost.coins,
         materials: {
@@ -440,7 +487,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
           ...(prev.weaponBreakthroughs || {}),
           [defaultWepId]: nextRank,
         },
-      };
+      });
     });
     const newlyUnlockedAffix = classConfig.affixes.find((a) => a.unlockBreakthrough === nextRank);
     setToastMsg(
@@ -467,7 +514,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
       const curLv = prev.heroLevels[selectedWeapon.id] || 1;
       const curMats = prev.materials?.[upgradeCost.tier] || 0;
       if (curMats < upgradeCost.amount || prev.coins < upgradeCost.coins) return prev;
-      return {
+      return applyStage5UpgradeCheck(prev, {
         ...prev,
         coins: prev.coins - upgradeCost.coins,
         materials: {
@@ -487,7 +534,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
           shouldFinishTutorialUpgrade && prev.tutorialStep === 'FORCE_UPGRADE'
             ? 0
             : prev.tutorialSubStep,
-      };
+      });
     });
     setToastMsg(`${selectedWeapon.name} 升至 Lv.${selectedLevel + 1}！单发伤害 ${nextDamage}`);
     if (shouldFinishTutorialUpgrade) {
@@ -512,7 +559,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
     onUpdateSave((prev) => {
       const curMats = prev.materials?.[btCost.tier] || 0;
       if (curMats < btCost.amount || prev.coins < btCost.coins) return prev;
-      return {
+      return applyStage5UpgradeCheck(prev, {
         ...prev,
         coins: prev.coins - btCost.coins,
         materials: {
@@ -523,7 +570,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
           ...(prev.weaponBreakthroughs || {}),
           [selectedWeapon.id]: nextRank,
         },
-      };
+      });
     });
     setToastMsg(`${selectedWeapon.name} 突破至 ${nextRank} 阶！上限提升至 Lv.${btCost.nextCap}`);
   };
@@ -734,8 +781,26 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
         </div>
       </div>
 
-      {/* Second Row: Close (right) — 立绘预览按钮已移至主舞台左上角 */}
-      <header className="relative z-30 flex items-center justify-end gap-2 px-3 pt-1 pb-1.5 shrink-0">
+      {/* Second Row: Stage 5 Upgrade Guide Banner (if active) + Close (right) */}
+      <header className="relative z-30 flex items-center justify-between gap-2 px-3 pt-1 pb-1.5 shrink-0">
+        {isStage5UpgradeGuide ? (
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/95 border-2 border-[#3b1e0a] text-[#2b180c] text-[10.5px] font-black shadow-md">
+            <Hammer className="w-3.5 h-3.5 shrink-0 text-[#7c2d12]" />
+            <span>
+              {!isViewingActiveHero && activeHeroCanUpgrade
+                ? anyWeaponCanUpgrade
+                  ? `工匠指引：请切回出战英雄「${activeHeroConfig.name}」并完成英雄与武器强化`
+                  : `工匠指引：请切回出战英雄「${activeHeroConfig.name}」完成强化`
+                : activeHeroCanUpgrade && anyWeaponCanUpgrade
+                  ? '工匠指引：请完成当前出战英雄与所有带红点武器强化'
+                  : activeHeroCanUpgrade
+                    ? '工匠指引：请升级或突破当前出战英雄（带红点）'
+                    : '工匠指引：请点击「强化」完成所有带红点武器'}
+            </span>
+          </div>
+        ) : (
+          <div />
+        )}
         {!isForceUpgradeTutorial ? (
           <button
             type="button"
@@ -829,10 +894,14 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
               type="button"
               onClick={() => handleCycleHero(1)}
               aria-label="下一位英雄"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 z-40 w-8 h-12 rounded-xl bg-[#4a2b13]/85 hover:bg-[#5e381b] border-2 border-amber-300/80 text-amber-100 flex items-center justify-center shadow-[0_3px_0_#2b180c] active:scale-95 transition cursor-pointer"
+              className={`absolute right-1.5 top-1/2 -translate-y-1/2 z-40 w-8 h-12 rounded-xl bg-[#4a2b13]/85 hover:bg-[#5e381b] border-2 border-amber-300/80 text-amber-100 flex items-center justify-center shadow-[0_3px_0_#2b180c] active:scale-95 transition cursor-pointer ${
+                isStage5UpgradeGuide && !isViewingActiveHero && activeHeroCanUpgrade
+                  ? 'ring-3 ring-amber-300 animate-pulse'
+                  : ''
+              }`}
             >
               <ChevronRight className="w-5 h-5 stroke-[2.8]" />
-              {otherHeroCanUpgrade && (
+              {showRightArrowDot && (
                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
               )}
             </button>
@@ -909,11 +978,15 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                     activeTab === 'EQUIP'
                       ? 'w-[46px] bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c]'
                       : 'w-[41px] bg-[#4a2b13] text-amber-100 hover:bg-[#5e381b]'
+                  } ${
+                    isStage5UpgradeGuide && isViewingActiveHero && activeHeroCanUpgrade && activeTab !== 'EQUIP'
+                      ? 'ring-2 ring-amber-300 animate-pulse'
+                      : ''
                   }`}
                 >
                   <Shield className="w-4 h-4" />
                   <span className="text-[10px] font-black leading-none whitespace-nowrap">装备</span>
-                  {heroCanUpgradeOrBt && (
+                  {heroCanUpgradeOrBt && (!isStage5UpgradeGuide || isViewingActiveHero) && (
                     <span className="absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
                   )}
                 </button>
@@ -930,6 +1003,10 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                     activeTab === 'ENHANCE'
                       ? 'w-[46px] bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c]'
                       : 'w-[41px] bg-[#4a2b13] text-amber-100 hover:bg-[#5e381b]'
+                  } ${
+                    isStage5UpgradeGuide && anyWeaponCanUpgrade && activeTab !== 'ENHANCE'
+                      ? 'ring-2 ring-amber-300 animate-pulse'
+                      : ''
                   }`}
                 >
                   <Hammer className="w-4 h-4" />
@@ -1018,7 +1095,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                         </span>
                       )}
 
-                      {heroCanUpgradeOrBt && (
+                      {heroCanUpgradeOrBt && (!isStage5UpgradeGuide || isViewingActiveHero) && (
                         <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
                       )}
                     </button>
