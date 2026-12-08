@@ -31,6 +31,10 @@
         "type": "folder"
       },
       {
+        "value": "assets/hero_class",
+        "type": "folder"
+      },
+      {
         "value": "assets/textures/homeland_village_map.jpg",
         "type": "file"
       },

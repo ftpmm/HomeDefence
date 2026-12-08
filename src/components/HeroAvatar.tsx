@@ -2,6 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { HERO_CLASSES } from '../data/gameData';
 import { HeroClassId, HeroId, MaterialTier } from '../types/game';
 import { getCachedHeroAvatarUrl, loadHeroAvatarUrl } from '../utils/spriteLoader';
+// 货币/材料图标：模型生成，H5 与微信小游戏共用同一套 PNG
+import resMeatIcon from '../assets/icons/res_meat.png';
+import resCoinIcon from '../assets/icons/res_coin.png';
+import resGemIcon from '../assets/icons/res_gem.png';
+import resTicketIcon from '../assets/icons/res_ticket.png';
+import matGreenIcon from '../assets/icons/mat_green.png';
+import matBlueIcon from '../assets/icons/mat_blue.png';
+import matPurpleIcon from '../assets/icons/mat_purple.png';
+import matGoldIcon from '../assets/icons/mat_gold.png';
 
 interface HeroAvatarProps {
   heroId: HeroId;
@@ -718,44 +727,26 @@ export const ShardIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
   </svg>
 );
 
+const RESOURCE_ICON_SRC: Record<'meat' | 'coin' | 'gem' | 'ticket', string> = {
+  meat: resMeatIcon,
+  coin: resCoinIcon,
+  gem: resGemIcon,
+  ticket: resTicketIcon,
+};
+
 export const ResourceIcon: React.FC<{ type: 'meat' | 'coin' | 'gem' | 'ticket'; size?: number }> = ({
   type,
   size = 20,
-}) => {
-  if (type === 'meat') {
-    return (
-      <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-        <path d="M22 6C26 8 27 14 22 19C17 24 12 23 10 20C8 17 10 11 14 8C17 5 20 5 22 6Z" fill="#ea580c" stroke="#451a03" strokeWidth="2.2" />
-        <path d="M10 20L6 25C5 26 6 28 8 27L12 22" fill="#fef3c7" stroke="#451a03" strokeWidth="2" />
-        <ellipse cx="18" cy="11" rx="2.5" ry="1.4" transform="rotate(-35 18 11)" fill="#fdba74" />
-      </svg>
-    );
-  }
-  if (type === 'coin') {
-    return (
-      <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-        <circle cx="16" cy="16" r="12" fill="#facc15" stroke="#78350f" strokeWidth="2.4" />
-        <circle cx="16" cy="16" r="8" fill="#fde047" stroke="#b45309" strokeWidth="1.5" />
-        <path d="M16 11V21M13 13.5H19" stroke="#92400e" strokeWidth="2.2" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (type === 'gem') {
-    return (
-      <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-        <path d="M10 6H22L28 14L16 27L4 14L10 6Z" fill="#22c55e" stroke="#14532d" strokeWidth="2.3" strokeLinejoin="round" />
-        <path d="M10 6L13 14L16 27L19 14L22 6M4 14H28" stroke="#86efac" strokeWidth="1.5" />
-      </svg>
-    );
-  }
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-      <rect x="4" y="8" width="24" height="16" rx="3" fill="#fbbf24" stroke="#78350f" strokeWidth="2.2" />
-      <path d="M11 8V24" stroke="#78350f" strokeWidth="1.8" strokeDasharray="3 2" />
-      <circle cx="20" cy="16" r="3" fill="#fef08a" stroke="#78350f" strokeWidth="1.5" />
-    </svg>
-  );
-};
+}) => (
+  <img
+    src={RESOURCE_ICON_SRC[type]}
+    width={size}
+    height={size}
+    alt={type}
+    draggable={false}
+    style={{ width: size, height: size, objectFit: 'contain', display: 'block', userSelect: 'none' }}
+  />
+);
 
 export const ChestIcon: React.FC<{ tier: 'wood' | 'gold' | 'diamond'; size?: number }> = ({
   tier,
@@ -840,63 +831,26 @@ export const LockBadgeIcon: React.FC<{ size?: number }> = ({ size = 30 }) => (
   </svg>
 );
 
+const MATERIAL_ICON_SRC: Record<MaterialTier, string> = {
+  green: matGreenIcon,
+  blue: matBlueIcon,
+  purple: matPurpleIcon,
+  gold: matGoldIcon,
+};
+
 export const MaterialIcon: React.FC<{ tier: MaterialTier; size?: number }> = ({
   tier,
   size = 20,
-}) => {
-  const palette =
-    tier === 'green'
-      ? { outer: '#16a34a', mid: '#4ade80', hi: '#bbf7d0', shape: 'gear' as const }
-      : tier === 'blue'
-        ? { outer: '#0284c7', mid: '#38bdf8', hi: '#bae6fd', shape: 'core' as const }
-        : tier === 'purple'
-          ? { outer: '#9333ea', mid: '#c084fc', hi: '#f3e8ff', shape: 'crystal' as const }
-          : { outer: '#d97706', mid: '#facc15', hi: '#fef08a', shape: 'crown' as const };
-
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-      <circle cx="16" cy="16" r="13.5" fill={palette.outer} stroke="#1e293b" strokeWidth="2.2" />
-      <circle cx="16" cy="16" r="10.2" fill={palette.mid} />
-      {palette.shape === 'gear' && (
-        <path
-          d="M16 9L18 11.5L21 11L20.5 14L23 16L20.5 18L21 21L18 20.5L16 23L14 20.5L11 21L11.5 18L9 16L11.5 14L11 11L14 11.5L16 9Z"
-          fill={palette.hi}
-          stroke="#14532d"
-          strokeWidth="1.4"
-          strokeLinejoin="round"
-        />
-      )}
-      {palette.shape === 'core' && (
-        <path
-          d="M16 7.5L23.5 16L16 24.5L8.5 16L16 7.5Z"
-          fill={palette.hi}
-          stroke="#0c4a6e"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-      )}
-      {palette.shape === 'crystal' && (
-        <path
-          d="M16 7L22 12.5L19.5 24H12.5L10 12.5L16 7Z"
-          fill={palette.hi}
-          stroke="#581c87"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-      )}
-      {palette.shape === 'crown' && (
-        <path
-          d="M9.5 21L8.5 12L13 15.5L16 10L19 15.5L23.5 12L22.5 21H9.5Z"
-          fill={palette.hi}
-          stroke="#78350f"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-      )}
-      <circle cx="16" cy="16" r="2.6" fill="#ffffff" opacity="0.85" />
-    </svg>
-  );
-};
+}) => (
+  <img
+    src={MATERIAL_ICON_SRC[tier]}
+    width={size}
+    height={size}
+    alt={tier}
+    draggable={false}
+    style={{ width: size, height: size, objectFit: 'contain', display: 'block', userSelect: 'none' }}
+  />
+);
 
 export const HeroClassHeadAvatar: React.FC<{
   classId: HeroClassId;

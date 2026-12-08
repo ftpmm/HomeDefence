@@ -19,7 +19,7 @@ module.exports = {
   cdnBaseUrl: 'http://192.168.1.6:8000',
 
   // CDN 资源版本号（修改后会使本地缓存失效并重新从 CDN 下载）
-  assetVersion: '1.0.2',
+  assetVersion: '1.0.3',
 
   // 是否将 CDN 下载的资源持久化缓存到微信本地用户目录 (wx.env.USER_DATA_PATH)
   // 开启后二次启动秒开无需重复下载，且支持白底抠图与低延迟音效播放

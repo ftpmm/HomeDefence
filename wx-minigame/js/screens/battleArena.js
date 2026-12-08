@@ -1,4 +1,15 @@
-const { HEROES, MAPS, NPCS, STAGES } = require('../data/gameData');
+const {
+  HEROES,
+  MAPS,
+  NPCS,
+  STAGES,
+  getHeroActiveLoadout,
+  getHeroAffixEffects,
+  getHeroDefaultWeapon,
+  getHeroMaxSlotCount,
+  getStageMaterialDrops,
+  isDefaultHeroWeapon,
+} = require('../data/gameData');
 const { pickStageRescueNpc } = require('../utils/idleSystem');
 const { soundFX } = require('../utils/sound');
 const { getImage, preloadAsset, preloadBiomeSprites } = require('../utils/spriteLoader');
@@ -96,7 +107,10 @@ class BattleArena {
     this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
     this.mapCfg = MAPS.find((m) => m.id === this.stage.mapId) || MAPS[0];
 
-    this.maxBarricadeHp = 1000;
+    const hid = save.activeHeroClass || 'gun';
+    const hLv = (save.heroCharacterLevels && save.heroCharacterLevels[hid]) || 1;
+    const hBt = (save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[hid]) || 0;
+    this.maxBarricadeHp = 1000 + getHeroAffixEffects(hid, hLv, hBt).maxHpBonus;
     this.bgReady = Boolean(getImage(this.mapCfg.battleBg));
     if (!this.bgReady) {
       preloadAsset(this.mapCfg.battleBg).then(() => {
@@ -110,7 +124,9 @@ class BattleArena {
     this.barricadeHp = this.maxBarricadeHp;
     this.progressPct = 0;
     this.coinsEarned = 0;
-    this.activeSquad = [save.equippedSlots[0] || 'bullet'];
+    this.activeSquad = [getHeroDefaultWeapon(save.activeHeroClass || 'gun')];
+    this.equippedLoadout = [];
+    this.maxLoadoutSlots = getHeroMaxSlotCount(save);
     this.overdriveSec = 0;
     this.liveDps = 0;
     this.damageStats = [];
@@ -164,8 +180,17 @@ class BattleArena {
   initSimulation() {
     soundFX.setBgmDucked(false);
     const curSave = this.save;
-    const rawStart = curSave.equippedSlots[0];
-    const startHero = rawStart && HEROES[rawStart] && HEROES[rawStart].canStarter ? rawStart : 'bullet';
+    const activeHeroId = curSave.activeHeroClass || 'gun';
+    const heroLv = (curSave.heroCharacterLevels && curSave.heroCharacterLevels[activeHeroId]) || 1;
+    const heroBt = (curSave.heroCharacterBreakthroughs && curSave.heroCharacterBreakthroughs[activeHeroId]) || 0;
+    const affixFx = getHeroAffixEffects(activeHeroId, heroLv, heroBt);
+    const defaultWeapon = getHeroDefaultWeapon(activeHeroId);
+    const loadout = getHeroActiveLoadout(curSave);
+    const squad = [defaultWeapon, ...loadout.filter((id) => id !== defaultWeapon)];
+    this.activeSquad = [...squad];
+    // H5 新版 HUD：右侧显示配装槽（不含职业默认武器），含空位与槽位编号
+    this.equippedLoadout = [...loadout.filter((id) => id !== defaultWeapon)];
+    this.maxLoadoutSlots = getHeroMaxSlotCount(curSave);
     const isStage1Tutorial =
       this.stage.globalStage === 1 &&
       (curSave.tutorialStep === 'STAGE_1' || curSave.tutorialStep === 'INTRO_COMIC');
@@ -176,13 +201,13 @@ class BattleArena {
     const duration = this.mode === 'dungeon' ? 62 : isStage3LossTutorial ? 13 : this.stage.durationSec;
 
     const initialModifiers = {
-      damageMult: 1,
-      fireRateMult: 1,
-      extraStreams: 0,
-      pierceCount: 0,
-      critChance: 0.08,
-      critDamageMult: 1.75,
-      crateDamageMult: 1,
+      damageMult: affixFx.damageMult,
+      fireRateMult: affixFx.fireRateMult,
+      extraStreams: affixFx.extraStreamsBonus,
+      pierceCount: affixFx.pierceBonus,
+      critChance: 0.08 + affixFx.critChanceBonus,
+      critDamageMult: 1.75 + affixFx.critDamageBonus,
+      crateDamageMult: affixFx.crateDamageMult,
       spreadShot: false,
     };
 
@@ -205,12 +230,13 @@ class BattleArena {
       overdriveUntil: 0,
       muzzleFlash: 0,
       screenShake: 0,
-      squad: [startHero],
+      squad,
+      affixFx,
       heroLastFire: {},
-      heroDamage: { [startHero]: 0 },
-      lastSampledHeroDamage: { [startHero]: 0 },
+      heroDamage: Object.fromEntries(squad.map((id) => [id, 0])),
+      lastSampledHeroDamage: Object.fromEntries(squad.map((id) => [id, 0])),
       dpsSamples: [],
-      heroKills: { [startHero]: 0 },
+      heroKills: Object.fromEntries(squad.map((id) => [id, 0])),
       modifiers: initialModifiers,
       bullets: [],
       cudgels: [],
@@ -272,7 +298,7 @@ class BattleArena {
     }
 
     const recruitCandidate = !isStage1Tutorial
-      ? curSave.equippedSlots.find((id) => id !== startHero) || null
+      ? loadout.find((id) => id !== defaultWeapon && HEROES[id]) || null
       : null;
 
     s.crates.push({
@@ -332,7 +358,7 @@ class BattleArena {
     this.barricadeHp = this.maxBarricadeHp;
     this.progressPct = 0;
     this.coinsEarned = 0;
-    this.activeSquad = [startHero];
+    this.activeSquad = [...squad];
     this.overdriveSec = 0;
     this.liveDps = 0;
     this.damageStats = [];
@@ -378,7 +404,7 @@ class BattleArena {
       : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
     const curSave = this.save;
     const luckyCatBonus = s.squad.includes('luckycat') ? 1.2 : 1;
-    const lootMult = luckyCatBonus;
+    const lootMult = luckyCatBonus * ((s.affixFx && s.affixFx.lootMult) || 1);
     const baseWinCoins = Math.round(this.stage.rewardCoins * (this.mode === 'dungeon' ? 1.6 : 1));
     const totalCoins = Math.round(
       (victory ? s.coins + baseWinCoins : Math.round(s.coins * 0.65)) * lootMult
@@ -390,15 +416,26 @@ class BattleArena {
     const shardDrops = {};
     if (victory) {
       const dropCount = (this.mode === 'dungeon' ? 5 : 3) + this.stage.mapId;
-      const pool =
-        curSave.unlockedHeroes && curSave.unlockedHeroes.length > 0
-          ? curSave.unlockedHeroes
-          : ['bullet', 'wukong', 'needle', 'flashlight'];
+      const equippableOwned = (curSave.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
+      const pool = equippableOwned.length > 0
+        ? equippableOwned
+        : ['flashlight', 'sausage', 'wukong', 'pea'];
       for (let i = 0; i < dropCount; i++) {
         const pick = pool[Math.floor(Math.random() * pool.length)];
         shardDrops[pick] = (shardDrops[pick] || 0) + 1;
       }
     }
+
+    const rawMaterialDrops = getStageMaterialDrops(
+      this.stage.globalStage,
+      this.mode === 'dungeon' ? 'boss_dungeon' : 'campaign',
+      victory
+    );
+    const materialDrops = {};
+    Object.keys(rawMaterialDrops).forEach((t) => {
+      const amt = rawMaterialDrops[t];
+      if (amt > 0) materialDrops[t] = Math.max(1, Math.round(amt * lootMult));
+    });
 
     soundFX.setBgmDucked(true);
     if (victory) soundFX.playVictory();
@@ -412,6 +449,7 @@ class BattleArena {
       gemsEarned: gems,
       kills: s.kills,
       shardDrops: victory ? shardDrops : undefined,
+      materialDrops: victory || Object.keys(materialDrops).length > 0 ? materialDrops : undefined,
       rescuedNpcs: s.rescuedNpcs && s.rescuedNpcs.length > 0 ? [...s.rescuedNpcs] : undefined,
       npcShardDrops:
         s.npcShardDrops && Object.keys(s.npcShardDrops).length > 0
@@ -1066,6 +1104,9 @@ class BattleArena {
           if (!s.squad.includes(c.rewardHero) && s.squad.length < 4) {
             s.squad = [...s.squad, c.rewardHero];
             this.activeSquad = [...s.squad];
+            if (!this.equippedLoadout.includes(c.rewardHero)) {
+              this.equippedLoadout = [...this.equippedLoadout, c.rewardHero];
+            }
             this._addFloatingText(
               s,
               c.x,
@@ -1144,11 +1185,20 @@ class BattleArena {
         this._addFloatingText(s, e.x, e.y - 14, `${Math.round(damage)}!`, '#fde047', 1.15);
       }
       if (opts && opts.knockback && !isBoss) {
-        e.y = Math.max(24, e.y - opts.knockback);
+        e.y = Math.max(24, e.y - opts.knockback * ((s.affixFx && s.affixFx.knockbackMult) || 1));
       }
+      const affixFx = s.affixFx || {};
       if (opts && opts.slowSec) {
         e.slowUntil = Math.max(e.slowUntil || 0, now + opts.slowSec * 1000);
         e.slowMult = Math.min(e.slowMult || 1, opts.slowMult || 0.62);
+      } else if (affixFx.slowPct > 0) {
+        e.slowUntil = Math.max(e.slowUntil || 0, now + 2200);
+        e.slowMult = Math.min(e.slowMult || 1, 1 - affixFx.slowPct);
+      }
+      if (affixFx.burnRatio > 0) {
+        e.burnUntil = Math.max(e.burnUntil || 0, now + 2000);
+        e.burnDps = Math.max(e.burnDps || 0, damage * affixFx.burnRatio);
+        e.burnHeroId = heroId;
       }
       if (opts && opts.burnDps && opts.burnSec) {
         e.burnUntil = Math.max(e.burnUntil || 0, now + opts.burnSec * 1000);
@@ -1160,6 +1210,9 @@ class BattleArena {
         s.kills += 1;
         s.heroKills[heroId] = (s.heroKills[heroId] || 0) + 1;
         s.coins += e.coinValue;
+        if (affixFx.killHeal > 0) {
+          s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + affixFx.killHeal);
+        }
         soundFX.playPop();
         this._spawnParticles(
           s,
@@ -1210,7 +1263,7 @@ class BattleArena {
       if (!cfg) return;
       const lv = (this.save.heroLevels && this.save.heroLevels[heroId]) || 1;
       const intervalSec = cfg.fireIntervalMs / 1000 / Math.max(0.5, s.modifiers.fireRateMult);
-      const baseDmg = cfg.baseDamage * (1 + (lv - 1) * 0.2) * s.modifiers.damageMult;
+      const baseDmg = cfg.baseDamage * (1 + (lv - 1) * 0.28) * s.modifiers.damageMult;
       const critFactor = 1 + s.modifiers.critChance * (s.modifiers.critDamageMult - 1);
       const streams = slotIdx === 0 ? Math.min(3, 1 + s.modifiers.extraStreams) : 1;
       const spreadFactor = slotIdx === 0 && s.modifiers.spreadShot ? 1.35 : 1;

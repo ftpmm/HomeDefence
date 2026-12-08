@@ -3,6 +3,7 @@ const {
   EXPLORATION_LANDMARKS,
   FEATURE_UNLOCK_CONFIGS,
   GAME_IMAGES,
+  HERO_CLASSES,
   HEROES,
   MAX_IDLE_HOURS,
   NPCS,
@@ -10,13 +11,17 @@ const {
   NPC_ORDER,
   NPC_WELCOME_DIALOGUES,
   getNpcShardsRequired,
+  getHeroDefaultWeapon,
+  hasAnyHeroUpgradeAvailable,
+  hasAnyWeaponUpgradeAvailable,
+  isDefaultHeroWeapon,
 } = require('../data/gameData');
 const { soundFX } = require('../utils/sound');
 const {
   calculateAccumulatedIdleRewards,
   getNpcRarityLabel,
 } = require('../utils/idleSystem');
-const { getImage, getSprite } = require('../utils/spriteLoader');
+const { getImage, getSprite, getHeroClassAvatarImage } = require('../utils/spriteLoader');
 const {
   FONT_NUM,
   FONT_STACK,
@@ -24,6 +29,7 @@ const {
   draw3DButton,
   drawHeroIcon,
   drawNpcIcon,
+  drawNpcHeadIcon,
   drawOutlinedText,
   drawResourceIcon,
   drawShardIcon,
@@ -407,10 +413,10 @@ function createSurpriseBonus(npcId, save) {
     };
   }
   if (roll < 0.36) {
+    // H5: filter out default weapons; fallback to equippable pool
+    const equippablePool = (save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
     const pool =
-      save.unlockedHeroes && save.unlockedHeroes.length > 0
-        ? save.unlockedHeroes
-        : ['bullet'];
+      equippablePool.length > 0 ? equippablePool : ['flashlight', 'sausage', 'wukong'];
     const heroId = pool[Math.floor(Math.random() * pool.length)];
     const heroName = (HEROES[heroId] && HEROES[heroId].name) || '武器';
     return {
@@ -1231,6 +1237,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     if (pos.facingLeft && pos.moving) {
       ctx.scale(-1, 1);
     }
+    // H5 IdleCampView 1774: <NpcAvatar> 全身立绘（非 NpcHeadAvatar 头像）
     drawNpcIcon(ctx, npcId, 0, -iconSize / 2, iconSize);
     ctx.restore();
 
@@ -1499,6 +1506,9 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
         hs.featureCutscene.featureId === 'upgrade';
       const isGuidedUpg = !upgradeUnlocking && activeSpotlightTarget === 'upgrade';
       const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpg);
+      // H5: showUpgradeRedDot = hasAnyHeroUpgradeAvailable || hasAnyWeaponUpgradeAvailable
+      const showUpgradeRedDot =
+        hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save);
 
       const drawUpgradeBtn = () => {
         if (hideBtn) return;
@@ -1520,13 +1530,24 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           lipDepth: 2,
         });
         drawVectorIcon(ctx, 'shield', 0, 0, 18, '#fcd34d', 2.2);
+        // H5: absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white
+        // 按钮中心为原点；红点圆心相对中心 = (btnSize/2 - 1, -btnSize/2 + 1)，半径 5
+        if (showUpgradeRedDot) {
+          ctx.beginPath();
+          ctx.arc(btnSize / 2 - 1, -btnSize / 2 + 1, 5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ef4444';
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        }
         ctx.restore();
 
         if (isEmerging) {
           drawEmergingSparks(ctx, ux + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fde047');
         }
         if (isGuidedUpg && !isBlocking) {
-          drawTutorialGuideArrow(ctx, ux + btnSize / 2, hudY + btnSize + 4, '点击进入「上阵强化」', lobby.animTime, {
+          drawTutorialGuideArrow(ctx, ux + btnSize / 2, hudY + btnSize + 4, '点击进入「英雄出阵」', lobby.animTime, {
             maxW: W,
             direction: 'up',
           });
@@ -1534,6 +1555,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
         if (!isBlocking && !dimmed) {
           hits.add(ux, hudY, btnSize, btnSize, () => {
             soundFX.playClick();
+            lobby._heroDeploy = null; // 对齐 H5：每次打开上阵界面都重置为全新 state（默认 EQUIP）
             lobby.activeTab = 'UPGRADE';
           });
         }
@@ -2083,108 +2105,130 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
   }
 }
 
+// H5 IdleCampView.tsx 2367-2549：家园伙伴名录弹窗
+// 暖色羊皮纸 + 3 列 NPC 卡片网格 + 全身像 + 稀有度徽章
 function renderRosterModal(ctx, W, H, hits, lobby) {
   const hs = lobby.homelandState;
   const { save } = lobby;
   const unlockedSet = new Set(save.unlockedNpcs || []);
 
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+  ctx.fillStyle = 'rgba(36, 21, 12, 0.7)';
   ctx.fillRect(0, 0, W, H);
   hits.add(0, 0, W, H, () => {
     hs.showRosterModal = false;
   });
 
   const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
-  const { mx, my, mw, mh } = computeModalBox(W, H, 376, Math.round((maxBot - minTop) * 0.94), {
+  const { mx, my, mw, mh } = computeModalBox(W, H, 376, Math.round((maxBot - minTop) * 0.96), {
     minMarginX: 10,
     minTop,
     maxBot,
   });
   hits.add(mx, my, mw, mh, () => {});
 
-  ctx.fillStyle = '#1e2332';
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+  // H5: rounded-2xl bg-[#fff8ea]/95 border-2 border-[#5c3618] p-3 + 双层阴影
+  ctx.fillStyle = 'rgba(74, 43, 19, 0.55)';
+  ctx.beginPath();
+  ctx.roundRect(mx, my + 6, mw, mh, 20);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 248, 234, 0.96)';
+  ctx.strokeStyle = '#5c3618';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.roundRect(mx, my, mw, mh, 20);
   ctx.fill();
   ctx.stroke();
 
-  // Header
-  drawVectorIcon(ctx, 'users', mx + 24, my + 24, 16, '#fcd34d', 2);
-  ctx.font = `800 14px ${FONT_STACK}`;
-  ctx.fillStyle = '#fcd34d';
+  const pad = 12; // H5 p-3
+  // Header: border-b-2 border-[#dfc39b] pb-2
+  const headerY = my + pad;
+  const iconS = 28; // w-7 h-7 rounded-xl
+  ctx.fillStyle = makeLinearGradient(ctx, mx + pad, headerY, mx + pad, headerY + iconS, [
+    [0, '#6b4423'], [1, '#3d2312'],
+  ]);
+  ctx.strokeStyle = '#fcd34d';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(mx + pad, headerY, iconS, iconS, 11);
+  ctx.fill();
+  ctx.stroke();
+  drawVectorIcon(ctx, 'users', mx + pad + iconS / 2, headerY + iconS / 2, 16, '#fde68a', 2);
+
+  ctx.font = `900 14px ${FONT_STACK}`;
+  ctx.fillStyle = '#2b180c';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(
     `家园伙伴名录 (${(save.unlockedNpcs || []).length}/${NPC_ORDER.length})`,
-    mx + 38,
-    my + 24.5
+    mx + pad + iconS + 8,
+    headerY + 10
   );
+  ctx.font = `700 10px ${FONT_STACK}`;
+  ctx.fillStyle = '#7c4d25';
+  ctx.fillText('点击卡片查看详情或碎片升级', mx + pad + iconS + 8, headerY + 23);
 
-  const closeX = mx + mw - 40;
-  const closeY = my + 10;
-  ctx.fillStyle = '#1e293b';
-  ctx.strokeStyle = '#475569';
-  ctx.lineWidth = 1;
+  // 关闭按钮：w-8 h-8 rounded-xl rose→red 渐变 + 白 X
+  const closeS = 32;
+  const closeX = mx + mw - pad - closeS;
+  const closeY = headerY;
+  ctx.fillStyle = makeLinearGradient(ctx, closeX, closeY, closeX, closeY + closeS, [
+    [0, '#fb7185'], [1, '#e11d48'],
+  ]);
+  ctx.strokeStyle = '#4a2b13';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(closeX, closeY, 28, 28, 8);
+  ctx.roundRect(closeX, closeY, closeS, closeS, 11);
   ctx.fill();
   ctx.stroke();
-  drawVectorIcon(ctx, 'close', closeX + 14, closeY + 14, 15, '#cbd5e1', 2.2);
-  hits.add(closeX - 4, closeY - 4, 36, 36, () => {
+  drawVectorIcon(ctx, 'close', closeX + closeS / 2, closeY + closeS / 2, 15, '#ffffff', 2.6);
+  hits.add(closeX - 4, closeY - 4, closeS + 8, closeS + 8, () => {
     hs.showRosterModal = false;
   });
 
-  ctx.fillStyle = 'rgba(51, 65, 85, 0.8)';
-  ctx.fillRect(mx + 12, my + 44, mw - 24, 1);
-
-  // Filter Row
-  ctx.font = `700 11px ${FONT_STACK}`;
-  ctx.fillStyle = '#cbd5e1';
-  ctx.textAlign = 'left';
-  ctx.fillText('点击伙伴可查看或升级', mx + 14, my + 60);
-
-  const tabs = [
-    { id: 'all', label: '全部' },
-    { id: 'unlocked', label: '已获救' },
-    { id: 'locked', label: '待营救' },
-  ];
-  const pillW = 132;
-  const pillX = mx + mw - 12 - pillW;
-  const pillY = my + 50;
-  ctx.fillStyle = '#141722';
-  ctx.strokeStyle = '#334155';
+  ctx.strokeStyle = '#dfc39b';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(pillX, pillY, pillW, 22, 8);
-  ctx.fill();
+  ctx.moveTo(mx + pad, headerY + iconS + 8);
+  ctx.lineTo(mx + mw - pad, headerY + iconS + 8);
   ctx.stroke();
-  const tw = (pillW - 6) / 3;
+
+  // Filter tabs: flex gap-1.5，每项 flex-1
+  const tabY = headerY + iconS + 16;
+  const tabH = 30;
+  const tabGap = 6;
+  const tabs = [
+    { id: 'all', label: `全部 (${NPC_ORDER.length})` },
+    { id: 'unlocked', label: `已获救 (${(save.unlockedNpcs || []).length})` },
+    { id: 'locked', label: `待营救 (${NPC_ORDER.length - (save.unlockedNpcs || []).length})` },
+  ];
+  const tabW = (mw - pad * 2 - tabGap * 2) / 3;
   tabs.forEach((t, ti) => {
+    const tx = mx + pad + ti * (tabW + tabGap);
     const active = hs.filterMode === t.id;
-    const tx = pillX + 3 + ti * tw;
-    if (active) {
-      ctx.fillStyle = '#fbbf24';
-      ctx.beginPath();
-      ctx.roundRect(tx, pillY + 2, tw, 18, 6);
-      ctx.fill();
-    }
-    ctx.font = `800 9.5px ${FONT_STACK}`;
-    ctx.fillStyle = active ? '#020617' : '#94a3b8';
+    ctx.fillStyle = active ? '#4a2b13' : '#fffdf7';
+    ctx.strokeStyle = active ? '#4a2b13' : '#cfa97c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(tx, tabY, tabW, tabH, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = `900 11px ${FONT_STACK}`;
+    ctx.fillStyle = active ? '#fde68a' : '#6b4423';
     ctx.textAlign = 'center';
-    ctx.fillText(t.label, tx + tw / 2, pillY + 11.5);
-    hits.add(tx, pillY, tw, 22, () => {
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t.label, tx + tabW / 2, tabY + tabH / 2, tabW - 4);
+    hits.add(tx, tabY, tabW, tabH, () => {
       soundFX.playClick();
       hs.filterMode = t.id;
       hs.rosterScroll.offset = 0;
     });
   });
 
-  // Scrollable NPC cards
-  const viewX = mx + 12;
-  const viewY = my + 80;
-  const viewW = mw - 24;
-  const viewH = Math.max(80, my + mh - viewY - 12);
+  // Scrollable 3-col grid
+  const viewX = mx + pad;
+  const viewY = tabY + tabH + 10;
+  const viewW = mw - pad * 2;
+  const viewH = Math.max(80, my + mh - viewY - pad);
 
   const list = NPC_ORDER.filter((id) => {
     const un = unlockedSet.has(id);
@@ -2198,8 +2242,11 @@ function renderRosterModal(ctx, W, H, hits, lobby) {
     return NPCS[b].unlockStage - NPCS[a].unlockStage;
   });
 
-  const rowH = 74;
-  const totalH = Math.max(80, list.length * rowH);
+  const cardGap = 8; // H5 gap-2
+  const cardW = (viewW - cardGap * 2) / 3;
+  const cardH = 168;
+  const rowH = cardH + cardGap;
+  const totalH = Math.max(80, Math.ceil(list.length / 3) * rowH);
   const offset = hs.rosterScroll.offset;
 
   ctx.save();
@@ -2208,14 +2255,15 @@ function renderRosterModal(ctx, W, H, hits, lobby) {
   ctx.clip();
 
   if (list.length === 0) {
-    ctx.fillStyle = '#252a3a';
-    ctx.strokeStyle = '#334155';
+    ctx.fillStyle = '#fffdf7';
+    ctx.strokeStyle = '#b78958';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(viewX, viewY + 8, viewW, 50, 14);
+    ctx.roundRect(viewX, viewY + 8, viewW, 50, 11);
     ctx.fill();
     ctx.stroke();
-    ctx.font = `600 12px ${FONT_STACK}`;
-    ctx.fillStyle = '#94a3b8';
+    ctx.font = `700 12px ${FONT_STACK}`;
+    ctx.fillStyle = '#7c4d25';
     ctx.textAlign = 'center';
     ctx.fillText('当前筛选下暂无伙伴', viewX + viewW / 2, viewY + 33);
   } else {
@@ -2225,9 +2273,21 @@ function renderRosterModal(ctx, W, H, hits, lobby) {
       if (b > t) hits.add(hx, t, hw, b - t, fn);
     };
 
+    // H5 RARITY_STYLES：徽章色 + 边框色 + 图标底色渐变
+    const rarityStyle = (rarity) => {
+      if (rarity === 'uncommon') return { badge: '#059669', border: '#10b981', glow: ['#064e3b', '#022c22'], label: '精良' };
+      if (rarity === 'epic') return { badge: '#9333ea', border: '#c084fc', glow: ['#581c87', '#3b0764'], label: '史诗' };
+      if (rarity === 'rare') return { badge: '#f59e0b', border: '#fbbf24', glow: ['#92400e', '#451a03'], label: '稀有' };
+      if (rarity === 'mythic') return { badge: '#e11d48', border: '#fb7185', glow: ['#881337', '#4c0519'], label: '神话' };
+      return { badge: '#57534e', border: '#8a6a4b', glow: ['#4a3728', '#2e2016'], label: '普通' };
+    };
+
     for (let i = 0; i < list.length; i++) {
-      const ry = viewY + i * rowH - offset;
-      if (ry + rowH < viewY || ry > viewY + viewH) continue;
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const cx = viewX + col * (cardW + cardGap);
+      const cy = viewY + row * rowH - offset;
+      if (cy + cardH < viewY || cy > viewY + viewH) continue;
       const npcId = list[i];
       const cfg = NPCS[npcId];
       const unlocked = unlockedSet.has(npcId);
@@ -2236,99 +2296,138 @@ function renderRosterModal(ctx, W, H, hits, lobby) {
       const isMax = lv >= NPC_MAX_LEVEL;
       const req = getNpcShardsRequired(lv);
       const canUpgrade = unlocked && !isMax && shards >= req;
-      const st = RARITY_STYLES[cfg.rarity] || RARITY_STYLES.common;
+      const st = rarityStyle(cfg.rarity);
       const stName = getStationName(cfg.stationId);
 
-      ctx.save();
-      if (!unlocked) ctx.globalAlpha = 0.8;
-      ctx.fillStyle = unlocked ? st.bg : '#191d29';
-      ctx.strokeStyle = unlocked ? st.border : '#1e293b';
-      ctx.lineWidth = 1.6;
+      // H5: rounded-xl border-2 p-1.5，已获救 bg-[#fffdf7]，未解锁 bg-[#e6d5bc] border-[#b99c74]
+      ctx.fillStyle = unlocked ? '#fffdf7' : '#e6d5bc';
+      ctx.strokeStyle = unlocked ? st.border : '#b99c74';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(viewX, ry, viewW, rowH - 8, 14);
+      ctx.roundRect(cx, cy, cardW, cardH, 12);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#11141e';
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1;
+      // 左上等级/关卡徽章
+      const tagFont = `900 8px ${FONT_NUM}`;
+      ctx.font = tagFont;
+      const lvText = unlocked ? `Lv.${lv}` : `${cfg.unlockStage}关`;
+      ctx.fillStyle = unlocked ? '#059669' : '#7c5e3c';
       ctx.beginPath();
-      ctx.roundRect(viewX + 8, ry + 8, 48, 48, 11);
+      ctx.roundRect(cx + 4, cy + 4, ctx.measureText(lvText).width + 8, 13, 3);
       ctx.fill();
-      ctx.stroke();
-      drawNpcIcon(ctx, npcId, viewX + 32, ry + 32, 42, unlocked ? 1 : 0.5);
-      if (!unlocked) {
-        ctx.fillStyle = '#0f172a';
-        ctx.strokeStyle = '#475569';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lvText, cx + 8, cy + 10.5);
+
+      // 右上稀有度徽章
+      ctx.font = `900 8px ${FONT_STACK}`;
+      const badgeW = ctx.measureText(st.label).width + 8;
+      ctx.fillStyle = st.badge;
+      ctx.beginPath();
+      ctx.roundRect(cx + cardW - badgeW - 4, cy + 4, badgeW, 13, 3);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(st.label, cx + cardW - badgeW / 2 - 4, cy + 10.5);
+
+      // 可升级红点
+      if (canUpgrade) {
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(viewX + 51, ry + 51, 8, 0, Math.PI * 2);
+        ctx.arc(cx + cardW - 3, cy + 1, 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        drawVectorIcon(ctx, 'lock', viewX + 51, ry + 51, 9, '#94a3b8', 2);
       }
 
-      const tx = viewX + 64;
-      const actW = unlocked && !isMax ? 54 : 0;
-      const maxTw = viewW - 72 - actW;
-      ctx.textAlign = 'left';
-      ctx.font = `800 12px ${FONT_STACK}`;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(cfg.name, tx, ry + 18, maxTw);
-      const nw = ctx.measureText(cfg.name).width;
-      ctx.font = `800 9.5px ${FONT_STACK}`;
-      ctx.fillStyle = st.badgeColor;
-      ctx.fillText(
-        `${getNpcRarityLabel(cfg.rarity)} · ${cfg.roleCategory}`,
-        tx + nw + 6,
-        ry + 18,
-        maxTw - nw - 6
-      );
-      if (unlocked) {
-        ctx.font = `800 9.5px ${FONT_NUM}`;
-        ctx.fillStyle = '#fcd34d';
-        ctx.fillText(`Lv.${lv}/${NPC_MAX_LEVEL}`, tx + maxTw - 38, ry + 18);
+      // 头像框：w-13 h-13(52px) rounded-xl，H5 已解锁 border 稀有度色 + 渐变，未解锁灰底
+      const avS = 52;
+      const avX = cx + (cardW - avS) / 2;
+      const avY = cy + 26;
+      ctx.fillStyle = unlocked
+        ? makeLinearGradient(ctx, avX, avY, avX, avY + avS, [[0, st.glow[0]], [1, st.glow[1]]])
+        : '#d2bc9a';
+      ctx.strokeStyle = unlocked ? st.border : '#a88e6d';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(avX, avY, avS, avS, 11);
+      ctx.fill();
+      ctx.stroke();
+      if (!unlocked) ctx.globalAlpha = 0.6;
+      // H5: <NpcAvatar size={44}> 全身像
+      drawNpcIcon(ctx, npcId, avX + avS / 2, avY + avS / 2, 44);
+      ctx.globalAlpha = 1;
+      if (!unlocked) {
+        // 锁定徽章：w-4.5 h-4.5 rounded-full bg-[#4a2b13] border-amber-300
+        const lk = 18;
+        ctx.fillStyle = '#4a2b13';
+        ctx.strokeStyle = '#fcd34d';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(avX + avS - 2, avY + avS - 2, lk / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        drawVectorIcon(ctx, 'lock', avX + avS - 2, avY + avS - 2, 10, '#fde68a', 2);
       }
 
-      ctx.font = `600 10px ${FONT_STACK}`;
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillText(`${cfg.title} · 「${stName}」 · ${cfg.specialty}`, tx, ry + 34, maxTw);
+      // 名字 + 岗位·角色
+      ctx.textAlign = 'center';
+      ctx.font = `900 11px ${FONT_STACK}`;
+      ctx.fillStyle = '#2b180c';
+      ctx.fillText(cfg.name, cx + cardW / 2, cy + 91, cardW - 6);
+      ctx.font = `700 9px ${FONT_STACK}`;
+      ctx.fillStyle = '#7c4d25';
+      ctx.fillText(`${stName} · ${cfg.roleCategory}`, cx + cardW / 2, cy + 104, cardW - 6);
 
-      ctx.font = `700 9.5px ${FONT_STACK}`;
-      if (unlocked) {
-        ctx.fillStyle = '#6ee7b7';
-        const statusStr = `城镇生活劳作中 (${cfg.workVerb}) · ${isMax ? '已满级' : `碎片 ${shards}/${req}`}`;
-        ctx.fillText(statusStr, tx, ry + 50, maxTw);
+      // 底部状态条
+      const barY = cy + cardH - 26;
+      const barH = 20;
+      const barX = cx + 5;
+      const barW = cardW - 10;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (!unlocked) {
+        ctx.fillStyle = '#d9c4a3';
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 7);
+        ctx.fill();
+        ctx.font = `800 9px ${FONT_STACK}`;
+        ctx.fillStyle = '#5c3618';
+        ctx.fillText(shards > 0 ? `碎片 ${shards}` : '击碎囚笼营救', cx + cardW / 2, barY + barH / 2, barW - 4);
+      } else if (isMax) {
+        ctx.fillStyle = '#faeed6';
+        ctx.strokeStyle = '#cfa97c';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = `900 9px ${FONT_STACK}`;
+        ctx.fillStyle = '#059669';
+        ctx.fillText('已满级', cx + cardW / 2, barY + barH / 2);
       } else {
-        ctx.fillStyle = '#fcd34d';
-        ctx.fillText(
-          `第 ${cfg.unlockStage} 关起击碎囚笼营救${shards > 0 ? ` · 碎片 ${shards}` : ''}`,
-          tx,
-          ry + 50,
-          maxTw
-        );
+        ctx.fillStyle = canUpgrade
+          ? makeLinearGradient(ctx, barX, barY, barX, barY + barH, [[0, '#fbbf24'], [1, '#f59e0b']])
+          : '#faeed6';
+        ctx.strokeStyle = canUpgrade ? '#3d2312' : '#dfc39b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = `900 9px ${FONT_NUM}`;
+        ctx.fillStyle = canUpgrade ? '#2b180c' : '#7c4d25';
+        ctx.fillText(`碎片 ${shards}/${req}`, cx + cardW / 2, barY + barH / 2, barW - 4);
+        if (canUpgrade) {
+          hitIfVisible(barX, barY, barW, barH, () => lobby.handleUpgradeNpc(npcId));
+        }
       }
+      ctx.textBaseline = 'alphabetic';
 
-      if (unlocked && !isMax) {
-        const upgX = viewX + viewW - 58;
-        const upgY = ry + 19;
-        draw3DButton(ctx, upgX, upgY, 50, 26, {
-          radius: 8,
-          topColor: canUpgrade ? '#fbbf24' : '#1e293b',
-          bottomColor: canUpgrade ? '#f59e0b' : '#1e293b',
-          borderColor: canUpgrade ? '#fef08a' : '#334155',
-          borderWidth: 1,
-          lipColor: null,
-          lipDepth: 0,
-        });
-        ctx.font = `800 10px ${FONT_STACK}`;
-        ctx.fillStyle = canUpgrade ? '#020617' : '#94a3b8';
-        ctx.textAlign = 'center';
-        ctx.fillText('升级', upgX + 25, upgY + 13.5);
-        hitIfVisible(upgX, upgY, 50, 26, () => lobby.handleUpgradeNpc(npcId));
-      }
-      ctx.restore();
-
-      hitIfVisible(viewX, ry, viewW - (unlocked && !isMax ? 62 : 0), rowH - 8, () => {
+      hitIfVisible(cx, cy, cardW, cardH, () => {
         soundFX.playClick();
         hs.inspectNpc = npcId;
       });
@@ -2349,146 +2448,201 @@ function renderInspectNpcModal(ctx, W, H, hits, lobby) {
   const shards = (save.npcShards && save.npcShards[npcId]) || 0;
   const req = getNpcShardsRequired(lv);
 
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+  const isMax = lv >= NPC_MAX_LEVEL;
+
+  // H5 RARITY_STYLES（IdleCampView.tsx 538-572）
+  const inspectRarity = (r) => {
+    if (r === 'common') return { label: '普通', border: '#8a6a4b', badge: '#57534e', badgeText: '#ffffff', glow: ['#4a3728', '#2e2016'] };
+    if (r === 'uncommon') return { label: '精良', border: '#10b981', badge: '#059669', badgeText: '#ffffff', glow: ['#064e3b', '#022c22'] };
+    if (r === 'epic') return { label: '史诗', border: '#c084fc', badge: '#9333ea', badgeText: '#ffffff', glow: ['#581c87', '#3b0764'] };
+    if (r === 'rare') return { label: '稀有', border: '#fbbf24', badge: '#f59e0b', badgeText: '#2b180c', glow: ['#92400e', '#451a03'] };
+    return { label: '神话', border: '#fb7185', badge: '#e11d48', badgeText: '#ffffff', glow: ['#881337', '#4c0519'] };
+  };
+  const rst = inspectRarity(cfg.rarity);
+
+  ctx.fillStyle = 'rgba(36, 21, 12, 0.75)';
   ctx.fillRect(0, 0, W, H);
   hits.add(0, 0, W, H, () => {
     hs.inspectNpc = null;
   });
 
   const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
-  const { mx, my, mw, mh } = computeModalBox(W, H, 326, 270, {
+  const preMw = Math.min(320, Math.max(200, W - 32));
+  const preBw = preMw - 32;
+  ctx.font = `500 12px ${FONT_STACK}`;
+  const preLines = wrapLines(ctx, cfg.description, preBw - 20);
+  const descH = 20 + preLines.length * 19 + 3;
+  const desiredH = 16 + 72 + 12 + descH + 12 + 44 + 12 + 44 + 16;
+  const { mx, my, mw, mh } = computeModalBox(W, H, 320, desiredH, {
     minMarginX: 16,
     minTop,
     maxBot,
   });
   hits.add(mx, my, mw, mh, () => {});
 
-  ctx.fillStyle = makeLinearGradient(ctx, mx, my, mx, my + mh, [
-    [0, '#1e293b'],
-    [0.5, '#0f172a'],
-    [1, '#020617'],
-  ]);
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+  // H5 IdleCampView 2562: rounded-2xl bg-[#fff8ea]/95 border-2 border-[#5c3618] p-4
+  //   shadow-[0_6px_0_rgba(74,43,19,0.55),0_20px_48px_rgba(0,0,0,0.55)]
+  ctx.fillStyle = 'rgba(74, 43, 19, 0.55)';
+  ctx.beginPath();
+  ctx.roundRect(mx, my + 6, mw, mh, 18);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 248, 234, 0.96)';
+  ctx.strokeStyle = '#5c3618';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(mx, my, mw, mh, 20);
+  ctx.roundRect(mx, my, mw, mh, 16);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 1;
+  const bx = mx + 16;
+  const bw = mw - 32;
+  let by = my + 16;
+
+  // H5 2567: w-15 h-15(60px) rounded-xl border-2 + <NpcAvatar size={52}> 全身像
+  const avS = 60;
+  ctx.fillStyle = unlocked
+    ? makeLinearGradient(ctx, bx, by, bx, by + avS, [[0, rst.glow[0]], [1, rst.glow[1]]])
+    : '#d2bc9a';
+  ctx.strokeStyle = unlocked ? rst.border : '#a88e6d';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(mx + 14, my + 14, 58, 58, 14);
+  ctx.roundRect(bx, by, avS, avS, 12);
   ctx.fill();
   ctx.stroke();
-  drawNpcIcon(ctx, npcId, mx + 43, my + 43, 52, unlocked ? 1 : 0.5);
+  if (!unlocked) ctx.globalAlpha = 0.55;
+  drawNpcIcon(ctx, npcId, bx + avS / 2, by + avS / 2, 52);
+  ctx.globalAlpha = 1;
 
+  const tx = bx + avS + 10;
   ctx.textAlign = 'left';
-  ctx.font = `800 15px ${FONT_STACK}`;
-  ctx.fillStyle = '#fcd34d';
-  ctx.fillText(cfg.name, mx + 82, my + 24);
-  const nw = ctx.measureText(cfg.name).width;
-  ctx.font = `700 11px ${FONT_STACK}`;
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillText(cfg.title, mx + 88 + nw, my + 24, mw - 140 - nw);
-
-  ctx.font = `700 10.5px ${FONT_STACK}`;
-  ctx.fillStyle = '#6ee7b7';
-  ctx.fillText(
-    `${getNpcRarityLabel(cfg.rarity)} · ${cfg.roleCategory} · 「${getStationName(cfg.stationId)}」`,
-    mx + 82,
-    my + 43,
-    mw - 126
-  );
-
-  ctx.font = `800 10.5px ${FONT_NUM}`;
-  ctx.fillStyle = unlocked ? '#67e8f9' : '#fde68a';
-  ctx.fillText(
-    unlocked ? `Lv.${lv}/${NPC_MAX_LEVEL} · 已驻留城镇自动产出` : `第 ${cfg.unlockStage} 关起击碎囚笼营救`,
-    mx + 82,
-    my + 61,
-    mw - 102
-  );
-
-  const cx = mx + mw - 38;
-  const cy = my + 12;
-  ctx.fillStyle = '#1e293b';
-  ctx.strokeStyle = '#334155';
+  ctx.textBaseline = 'alphabetic';
+  // H5 2579: text-base font-black text-[#2b180c] + 稀有度徽章
+  ctx.font = `900 16px ${FONT_STACK}`;
+  ctx.fillStyle = '#2b180c';
+  ctx.fillText(cfg.name, tx, by + 19, bw - avS - 50);
+  const nameW = ctx.measureText(cfg.name).width;
+  ctx.font = `900 9px ${FONT_STACK}`;
+  const badgeW = ctx.measureText(rst.label).width + 12;
+  const badgeX = Math.min(tx + nameW + 6, bx + bw - 38 - badgeW);
+  ctx.fillStyle = rst.badge;
   ctx.beginPath();
-  ctx.roundRect(cx, cy, 26, 26, 8);
+  ctx.roundRect(badgeX, by + 5, badgeW, 14, 4);
+  ctx.fill();
+  ctx.fillStyle = rst.badgeText;
+  ctx.textAlign = 'center';
+  ctx.fillText(rst.label, badgeX + badgeW / 2, by + 15.5);
+  ctx.textAlign = 'left';
+  // H5 2588: text-[11px] font-bold text-[#7c4d25] mt-0.5
+  ctx.font = `700 11px ${FONT_STACK}`;
+  ctx.fillStyle = '#7c4d25';
+  ctx.fillText(`${cfg.title} · 「${getStationName(cfg.stationId)}」`, tx, by + 38, bw - avS - 10);
+  // H5 2592/2596: text-[11px] font-black
+  ctx.font = `900 11px ${FONT_NUM}`;
+  ctx.fillStyle = unlocked ? '#059669' : '#c2410c';
+  ctx.fillText(
+    unlocked ? `Lv.${lv}/${NPC_MAX_LEVEL} · 已驻留城镇产出` : `第 ${cfg.unlockStage} 关起击碎囚笼营救`,
+    tx,
+    by + 56,
+    bw - avS - 10
+  );
+
+  // H5 2605: w-8 h-8 rounded-xl rose→red 渐变 + border-2 border-[#4a2b13]
+  const closeX = mx + mw - 16 - 32;
+  ctx.fillStyle = makeLinearGradient(ctx, closeX, by, closeX, by + 32, [[0, '#fb7185'], [1, '#e11d48']]);
+  ctx.strokeStyle = '#4a2b13';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(closeX, by, 32, 32, 10);
   ctx.fill();
   ctx.stroke();
-  drawVectorIcon(ctx, 'close', cx + 13, cy + 13, 14, '#cbd5e1', 2.2);
-  hits.add(cx - 4, cy - 4, 34, 34, () => {
+  drawVectorIcon(ctx, 'close', closeX + 16, by + 16, 15, '#ffffff', 2.4);
+  hits.add(closeX - 4, by - 4, 40, 40, () => {
     hs.inspectNpc = null;
   });
 
-  ctx.font = `500 11.5px ${FONT_STACK}`;
-  const descLines = wrapLines(ctx, cfg.description, mw - 52);
-  const descH = Math.max(46, descLines.length * 17 + 16);
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.6)';
-  ctx.strokeStyle = '#1e293b';
+  // H5 2564: border-b-2 border-[#dfc39b] pb-2.5
+  const headLineY = by + 60 + 10;
+  ctx.fillStyle = '#dfc39b';
+  ctx.fillRect(bx, headLineY, bw, 2);
+  by = headLineY + 2 + 12; // space-y-3
+
+  // H5 2611: text-xs font-bold text-[#4a2b13] bg-[#fffdf7] border-[1.5px] border-[#b78958] rounded-xl p-2.5
+  ctx.font = `700 12px ${FONT_STACK}`;
+  const descLines = wrapLines(ctx, cfg.description, bw - 20);
+  ctx.fillStyle = '#fffdf7';
+  ctx.strokeStyle = '#b78958';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.roundRect(mx + 14, my + 84, mw - 28, descH, 12);
+  ctx.roundRect(bx, by, bw, descH, 12);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#cbd5e1';
+  ctx.fillStyle = '#4a2b13';
   ctx.textAlign = 'left';
-  descLines.forEach((ln, li) => ctx.fillText(ln, mx + 24, my + 98 + li * 17));
+  descLines.forEach((ln, li) => ctx.fillText(ln, bx + 10, by + 10 + 12 + li * 19));
+  by += descH + 12;
 
-  const statY = my + 84 + descH + 14;
-  ctx.font = `600 11px ${FONT_STACK}`;
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText(`专长：${cfg.specialty}`, mx + 16, statY);
-  ctx.font = `800 11px ${FONT_NUM}`;
-  ctx.fillStyle = '#fcd34d';
-  ctx.textAlign = 'right';
-  ctx.fillText(
-    lv >= NPC_MAX_LEVEL ? '已达满级' : `升级碎片：${shards}/${req}`,
-    mx + mw - 16,
-    statY
-  );
+  // H5 2615: grid grid-cols-2 gap-1.5 text-[11px]
+  const statGap = 6;
+  const statW = (bw - statGap) / 2;
+  const statH = 44;
+  const drawStatCard = (sx, label, value, valueColor, valueNum) => {
+    ctx.fillStyle = '#faeed6';
+    ctx.strokeStyle = '#dfc39b';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(sx, by, statW, statH, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.font = `700 9px ${FONT_STACK}`;
+    ctx.fillStyle = '#7c4d25';
+    ctx.fillText(label, sx + 10, by + 16);
+    ctx.font = `900 11px ${valueNum ? FONT_NUM : FONT_STACK}`;
+    ctx.fillStyle = valueColor;
+    ctx.fillText(value, sx + 10, by + 34, statW - 16);
+  };
+  drawStatCard(bx, '岗位专长', cfg.specialty, '#2b180c', false);
+  drawStatCard(bx + statW + statGap, '升级进度',
+    isMax ? '已达满级' : `碎片 ${shards}/${req}`, '#c2410c', true);
+  by += statH + 12;
 
-  const btnY = my + mh - 50;
-  const bw = mw - 28;
+  // H5 2631/2646: w-full py-2.5 rounded-xl text-xs font-black border-2 border-[#3d2312]
+  const btnH = 44;
   if (unlocked) {
-    const canUp = lv < NPC_MAX_LEVEL && shards >= req;
-    const py = draw3DButton(ctx, mx + 14, btnY, bw, 38, {
+    const canUp = !isMax && shards >= req;
+    const py = draw3DButton(ctx, bx, by, bw, btnH, {
       radius: 12,
-      topColor: lv >= NPC_MAX_LEVEL ? '#1e293b' : canUp ? '#fcd34d' : '#1e293b',
-      bottomColor: lv >= NPC_MAX_LEVEL ? '#1e293b' : canUp ? '#f59e0b' : '#1e293b',
-      borderColor: canUp ? '#0b0d14' : '#334155',
-      borderWidth: canUp ? 2 : 1,
-      lipColor: canUp ? '#78350f' : null,
+      topColor: isMax ? '#8d7964' : canUp ? '#fbbf24' : '#6b523e',
+      bottomColor: isMax ? '#8d7964' : canUp ? '#f59e0b' : '#6b523e',
+      borderColor: '#3d2312',
+      borderWidth: 2,
+      lipColor: canUp ? '#b45309' : null,
       lipDepth: canUp ? 3 : 0,
     });
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = lv >= NPC_MAX_LEVEL ? '#64748b' : canUp ? '#020617' : '#94a3b8';
+    ctx.font = `900 12px ${FONT_STACK}`;
+    ctx.fillStyle = canUp ? '#2b180c' : '#fde68a';
     ctx.textAlign = 'center';
     ctx.fillText(
-      lv >= NPC_MAX_LEVEL ? '已满级' : `消耗 ${req} 碎片升级`,
-      mx + 14 + bw / 2,
-      py + 19.5
+      isMax ? '已满级' : `消耗 ${req} 碎片升级`,
+      bx + bw / 2,
+      py + btnH / 2
     );
-    if (lv < NPC_MAX_LEVEL) {
-      hits.add(mx + 14, btnY, bw, 38, () => lobby.handleUpgradeNpc(npcId));
-    }
+    if (!isMax) hits.add(bx, by, bw, btnH, () => lobby.handleUpgradeNpc(npcId));
   } else {
-    const py = draw3DButton(ctx, mx + 14, btnY, bw, 38, {
+    const py = draw3DButton(ctx, bx, by, bw, btnH, {
       radius: 12,
-      topColor: '#fcd34d',
+      topColor: '#fbbf24',
       bottomColor: '#f59e0b',
-      borderColor: '#0b0d14',
+      borderColor: '#3d2312',
       borderWidth: 2,
-      lipColor: '#78350f',
-      lipDepth: 2,
+      lipColor: '#b45309',
+      lipDepth: 3,
     });
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = '#020617';
+    ctx.font = `900 12px ${FONT_STACK}`;
+    ctx.fillStyle = '#2b180c';
     ctx.textAlign = 'center';
-    ctx.fillText('前往关卡营救', mx + 14 + bw / 2, py + 19.5);
-    hits.add(mx + 14, btnY, bw, 38, () => {
+    ctx.fillText('前往关卡营救', bx + bw / 2, py + btnH / 2);
+    hits.add(bx, by, bw, btnH, () => {
       hs.inspectNpc = null;
       hs.showRosterModal = false;
       lobby.handleLaunchGame('normal');
@@ -2781,7 +2935,7 @@ function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    drawNpcIcon(ctx, meta.npcId, npcBx, npcBy, 36);
+    drawNpcHeadIcon(ctx, meta.npcId, npcBx, npcBy, 36);
 
     drawOutlinedText(ctx, meta.title, W / 2, by + boxSize + 30, {
       font: `800 24px ${FONT_STACK}`,
@@ -2836,6 +2990,7 @@ function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
     isPlayerBeat,
     speakerName,
     playerStarterId,
+    heroClassId,
     npcId,
     text,
     progressLabel,
@@ -2919,9 +3074,15 @@ function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
   ctx.restore();
 
   if (isPlayerBeat) {
-    drawHeroIcon(ctx, playerStarterId, avX + avatarW / 2, avY + avatarW / 2, 48);
+    // 与 H5 HeroClassHeadAvatar 一致：优先当前上阵职业头像，加载失败回退默认英雄头像
+    const classAvatar = heroClassId ? getHeroClassAvatarImage(heroClassId) : null;
+    if (classAvatar) {
+      ctx.drawImage(classAvatar, avX + avatarW / 2 - 28, avY + avatarW / 2 - 28, 56, 56);
+    } else {
+      drawHeroIcon(ctx, playerStarterId, avX + avatarW / 2, avY + avatarW / 2, 48);
+    }
   } else {
-    drawNpcIcon(ctx, npcId, avX + avatarW / 2, avY + avatarW / 2, 52);
+    drawNpcHeadIcon(ctx, npcId, avX + avatarW / 2, avY + avatarW / 2, 52);
   }
 
   // Name badge pill
@@ -3037,7 +3198,15 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
       ? unlockedNpcs[unlockedNpcs.length - 1] || 'npc_forager'
       : unlockedNpcs[0] || 'npc_scout';
   const speakerCfg = NPCS[primaryNpc] || NPCS.npc_scout;
-  const playerStarterId = (save.equippedSlots && save.equippedSlots[0]) || 'bullet';
+  // 与 H5 一致：玩家头像用「救下该 NPC 的英雄职业」，回退当前职业，再回退 gun
+  const rescuingHeroClass =
+    (save.npcRescuedByHero && save.npcRescuedByHero[primaryNpc]) ||
+    save.activeHeroClass ||
+    'gun';
+  const rescuingHeroCfg = HERO_CLASSES[rescuingHeroClass] || HERO_CLASSES.gun;
+  const playerStarterId = save.equippedSlots && save.equippedSlots[0]
+      ? save.equippedSlots[0]
+      : getHeroDefaultWeapon(rescuingHeroClass);
   const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
 
   const dialogueBeats = isH1
@@ -3153,8 +3322,9 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
 
   renderComicDialogueBubbleCard(ctx, W, H, hits, {
     isPlayerBeat,
-    speakerName: isPlayerBeat ? '战车指挥官' : speakerCfg.name,
+    speakerName: isPlayerBeat ? rescuingHeroCfg.name : speakerCfg.name,
     playerStarterId,
+    heroClassId: rescuingHeroClass,
     npcId: primaryNpc,
     text: beat.text,
     progressLabel: `${stepIdx + 1} / ${dialogueBeats.length}`,
@@ -3177,7 +3347,14 @@ function renderFeatureCutsceneBubble(ctx, W, H, hits, lobby) {
       ? (save.unlockedNpcs && save.unlockedNpcs[0]) || 'npc_scout'
       : (FEATURE_UNLOCK_CONFIGS[fid] && FEATURE_UNLOCK_CONFIGS[fid].npcId) || 'npc_scout';
   const npcCfg = NPCS[npcIdForFeature] || NPCS.npc_scout;
-  const playerStarterId = (save.equippedSlots && save.equippedSlots[0]) || 'bullet';
+  const rescuingHeroClass =
+    (save.npcRescuedByHero && save.npcRescuedByHero[npcIdForFeature]) ||
+    save.activeHeroClass ||
+    'gun';
+  const rescuingHeroCfg = HERO_CLASSES[rescuingHeroClass] || HERO_CLASSES.gun;
+  const playerStarterId = save.equippedSlots && save.equippedSlots[0]
+      ? save.equippedSlots[0]
+      : getHeroDefaultWeapon(rescuingHeroClass);
   const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
 
   const FEATURE_SCRIPTS = {
@@ -3340,8 +3517,9 @@ function renderFeatureCutsceneBubble(ctx, W, H, hits, lobby) {
 
   renderComicDialogueBubbleCard(ctx, W, H, hits, {
     isPlayerBeat,
-    speakerName: isPlayerBeat ? '战车指挥官' : npcCfg.name,
+    speakerName: isPlayerBeat ? rescuingHeroCfg.name : npcCfg.name,
     playerStarterId,
+    heroClassId: rescuingHeroClass,
     npcId: npcIdForFeature,
     text: beat.text,
     progressLabel: `${isPre ? '归乡对话' : '指引说明'} · ${idx + 1}/${list.length}`,
@@ -3360,7 +3538,15 @@ function renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby) {
   if (!wc) return;
   const npcId = wc.npcId;
   const npcCfg = NPCS[npcId] || NPCS.npc_scout;
-  const playerStarterId = (save.equippedSlots && save.equippedSlots[0]) || 'bullet';
+  // 战斗结束回家园的欢迎对话：玩家头像用救下该 NPC 的英雄职业
+  const rescuingHeroClass =
+    (save.npcRescuedByHero && save.npcRescuedByHero[npcId]) ||
+    save.activeHeroClass ||
+    'gun';
+  const rescuingHeroCfg = HERO_CLASSES[rescuingHeroClass] || HERO_CLASSES.gun;
+  const playerStarterId = save.equippedSlots && save.equippedSlots[0]
+      ? save.equippedSlots[0]
+      : getHeroDefaultWeapon(rescuingHeroClass);
   const list = NPC_WELCOME_DIALOGUES[npcId] || NPC_WELCOME_DIALOGUES.npc_scout;
   const idx = Math.min(wc.bubbleIdx || 0, list.length - 1);
   const beat = list[idx];
@@ -3385,8 +3571,9 @@ function renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby) {
   renderComicDialogueBubbleCard(ctx, W, H, hits, {
     topPillText: `新伙伴加入家园 · ${npcCfg.name}（${npcCfg.title}）`,
     isPlayerBeat,
-    speakerName: isPlayerBeat ? '战车指挥官' : npcCfg.name,
+    speakerName: isPlayerBeat ? rescuingHeroCfg.name : npcCfg.name,
     playerStarterId,
+    heroClassId: rescuingHeroClass,
     npcId,
     text: beat.text,
     progressLabel: `伙伴归乡 · ${idx + 1}/${list.length}`,

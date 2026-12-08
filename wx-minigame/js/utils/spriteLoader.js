@@ -1,4 +1,14 @@
-const { HERO_ORDER, MAPS, NPC_AVATAR_SHEETS, NPC_ORDER, STAGES } = require('../data/gameData');
+const {
+  GAME_IMAGES,
+  HERO_ORDER,
+  HERO_CLASS_POSE_IMAGES,
+  HERO_CLASS_AVATAR_IMAGES,
+  MAPS,
+  NPC_AVATAR_SHEETS,
+  NPC_HEAD_AVATAR_SHEETS,
+  NPC_ORDER,
+  STAGES,
+} = require('../data/gameData');
 const { createCanvasElement, createImageElement } = require('./adapter');
 const {
   cdnConfig,
@@ -36,6 +46,11 @@ const ICON_FILES = {
   res_coin: 'assets/icons/res_coin.png',
   res_gem: 'assets/icons/res_gem.png',
   res_ticket: 'assets/icons/res_ticket.png',
+  // 4 档材料图标（模型生成，H5/微信共用同一套）
+  mat_green: 'assets/icons/mat_green.png',
+  mat_blue: 'assets/icons/mat_blue.png',
+  mat_purple: 'assets/icons/mat_purple.png',
+  mat_gold: 'assets/icons/mat_gold.png',
   chest_wood: 'assets/icons/chest_wood.png',
   chest_gold: 'assets/icons/chest_gold.png',
   chest_diamond: 'assets/icons/chest_diamond.png',
@@ -44,7 +59,7 @@ const ICON_FILES = {
 };
 
 const SHOP_FILES = {
-  sunset_banner: 'assets/shop/sunset_banner.png',
+  sunset_banner: 'assets/shop/sunset_banner.jpg',
   workshop_banner: 'assets/shop/workshop_banner.jpg',
   chest_normal: 'assets/shop/chest_normal.png',
   chest_epic: 'assets/shop/chest_epic.png',
@@ -71,6 +86,22 @@ const COMIC_FILES = [
   'assets/comics/comic_cta_button.jpg',
 ];
 
+// H5 职业立绘 / 头像 / 舞台背景及补充素材（fc9d7c0 新增）
+const HERO_CLASS_POSE_FILES = Object.values(HERO_CLASS_POSE_IMAGES);
+const HERO_CLASS_AVATAR_FILES = Object.values(HERO_CLASS_AVATAR_IMAGES);
+const HERO_CLASS_EXTRA_FILES = [
+  GAME_IMAGES.armoryStageBackdrop,
+  GAME_IMAGES.uiWoodFramePanel,
+  GAME_IMAGES.armoryStageBackdropLegacy,
+  GAME_IMAGES.legacyGunnerUiPose,
+  GAME_IMAGES.legacyMageUiPose,
+  GAME_IMAGES.legacyArcherUiPose,
+  GAME_IMAGES.legacyCannonUiPose,
+  GAME_IMAGES.heroBattleFront,
+  GAME_IMAGES.heroChibiAnime,
+  GAME_IMAGES.heroNpcStyleFront,
+].filter(Boolean);
+
 const WHITE_KEY_SPRITES = new Set([
   'rescue_cage',
   'wooden_trap_cage',
@@ -85,7 +116,8 @@ const imageLoadPromises = new Map();
 const processedSpriteCache = new Map();
 const flashCache = new Map();
 const darkCache = new Map();
-const npcIconCache = new Map();
+const npcIconCache = new Map(); // 全身图（战斗场景求救 NPC）
+const npcHeadIconCache = new Map(); // 头像图（大厅 / 家园 / 结算卡片）
 const npcSheetPromises = new Map();
 
 function buildTintCanvas(img, overlayColor) {
@@ -219,7 +251,7 @@ function buildWhiteKeyCanvas(img, targetW, targetH, removeInteriorWhite = false)
   }
 }
 
-function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256) {
+function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256, headCropRatio = 1) {
   try {
     const srcW = sheetImg.naturalWidth || sheetImg.width;
     const srcH = sheetImg.naturalHeight || sheetImg.height;
@@ -281,7 +313,8 @@ function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256) {
     }
 
     const bw = maxX - minX + 1;
-    const bh = maxY - minY + 1;
+    const fullBh = maxY - minY + 1;
+    const bh = headCropRatio < 1 ? Math.max(1, Math.round(fullBh * headCropRatio)) : fullBh;
     const pad = 12;
     const maxDraw = outSize - pad * 2;
     const scale = Math.min(maxDraw / bw, maxDraw / bh);
@@ -297,16 +330,28 @@ function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256) {
   }
 }
 
-function buildNpcIconsFromSheet(sheetUrl, sheetImg) {
+function buildNpcIconsFromSheet(sheetUrl, sheetImg, sheets = NPC_AVATAR_SHEETS, cache = npcIconCache) {
   const normalizedUrl = normalizeRelPath(sheetUrl);
   NPC_ORDER.forEach((npcId) => {
-    const spec = NPC_AVATAR_SHEETS[npcId];
-    if (!spec || normalizeRelPath(spec.url) !== normalizedUrl || npcIconCache.has(npcId)) return;
-    const cut = cropAndCenterNpcCell(sheetImg, spec.cols, spec.rows, spec.col, spec.row, 256);
+    const spec = sheets[npcId];
+    if (!spec || normalizeRelPath(spec.url) !== normalizedUrl || cache.has(npcId)) return;
+    const cut = cropAndCenterNpcCell(
+      sheetImg,
+      spec.cols,
+      spec.rows,
+      spec.col,
+      spec.row,
+      256,
+      spec.headCropRatio ?? 1
+    );
     if (cut) {
-      npcIconCache.set(npcId, cut);
+      cache.set(npcId, cut);
     }
   });
+}
+
+function buildNpcHeadIconsFromSheet(sheetUrl, sheetImg) {
+  buildNpcIconsFromSheet(sheetUrl, sheetImg, NPC_HEAD_AVATAR_SHEETS, npcHeadIconCache);
 }
 
 function loadImage(src, onLoadExtras) {
@@ -362,17 +407,59 @@ function loadImage(src, onLoadExtras) {
   return p;
 }
 
-function loadNpcSheet(sheetUrl) {
+function loadNpcSheet(sheetUrl, builder = buildNpcIconsFromSheet) {
   const key = normalizeRelPath(sheetUrl);
   if (!key) return Promise.resolve(null);
   const existing = npcSheetPromises.get(key);
   if (existing) return existing;
-  const p = loadImage(key, (img) => buildNpcIconsFromSheet(key, img)).then((img) => {
+  const p = loadImage(key, (img) => builder(key, img)).then((img) => {
     if (!img) npcSheetPromises.delete(key);
     return img;
   });
   npcSheetPromises.set(key, p);
   return p;
+}
+
+function loadNpcHeadSheet(sheetUrl) {
+  return loadNpcSheet(sheetUrl, buildNpcHeadIconsFromSheet);
+}
+
+function processHeroClassPose(src, img) {
+  const key = normalizeRelPath(src);
+  if (!key || !img || processedSpriteCache.has(key)) return;
+  const natW = img.naturalWidth || img.width || 600;
+  const natH = img.naturalHeight || img.height || 800;
+  // 保持原生分辨率：立绘在 dpr=2/3 设备上会按 ~900+ 物理像素绘制，
+  // 之前压到 600px 宽再放大是角色发虚的主要原因之一。
+  const targetW = Math.max(1, natW);
+  const targetH = Math.max(1, natH);
+  processedSpriteCache.set(key, buildWhiteKeyCanvas(img, targetW, targetH, false));
+}
+
+function processHeroClassAvatar(src, img) {
+  const key = normalizeRelPath(src);
+  if (!key || !img || processedSpriteCache.has(key)) return;
+  processedSpriteCache.set(key, buildWhiteKeyCanvas(img, 256, 256, false));
+}
+
+function getHeroClassPoseImage(classId) {
+  const src = HERO_CLASS_POSE_IMAGES[classId];
+  if (!src) return null;
+  const key = normalizeRelPath(src);
+  if (processedSpriteCache.has(key)) return processedSpriteCache.get(key) || null;
+  const raw = getImage(src);
+  if (raw) processHeroClassPose(src, raw);
+  return processedSpriteCache.get(key) || raw || null;
+}
+
+function getHeroClassAvatarImage(classId) {
+  const src = HERO_CLASS_AVATAR_IMAGES[classId];
+  if (!src) return null;
+  const key = normalizeRelPath(src);
+  if (processedSpriteCache.has(key)) return processedSpriteCache.get(key) || null;
+  const raw = getImage(src);
+  if (raw) processHeroClassAvatar(src, raw);
+  return processedSpriteCache.get(key) || raw || null;
 }
 
 function processComicCtaButton(img) {
@@ -423,11 +510,23 @@ function getHeroIcon(heroId) {
 }
 
 function getNpcIcon(npcId) {
+  // 全身图（战斗场景求救 NPC）
   const cached = npcIconCache.get(npcId);
   if (cached) return cached;
   const spec = NPC_AVATAR_SHEETS[npcId];
   if (spec && spec.url) {
     loadNpcSheet(spec.url);
+  }
+  return null;
+}
+
+function getNpcHeadIcon(npcId) {
+  // 头像图（大厅 / 家园 / 结算卡片）
+  const cached = npcHeadIconCache.get(npcId);
+  if (cached) return cached;
+  const spec = NPC_HEAD_AVATAR_SHEETS[npcId];
+  if (spec && spec.url) {
+    loadNpcHeadSheet(spec.url);
   }
   return null;
 }
@@ -501,6 +600,13 @@ function getAllImageTaskEntries(options = {}) {
   Object.values(NPC_AVATAR_SHEETS).forEach((spec) => {
     if (spec && spec.url) addTask(spec.url, () => loadNpcSheet(spec.url));
   });
+  Object.values(NPC_HEAD_AVATAR_SHEETS).forEach((spec) => {
+    if (spec && spec.url) addTask(spec.url, () => loadNpcHeadSheet(spec.url));
+  });
+  // 职业立绘 / 头像 / 舞台背景常驻预载（大厅职业弹窗随时可打开）
+  HERO_CLASS_POSE_FILES.forEach((src) => addTask(src, () => loadImage(src, (img) => processHeroClassPose(src, img))));
+  HERO_CLASS_AVATAR_FILES.forEach((src) => addTask(src, () => loadImage(src, (img) => processHeroClassAvatar(src, img))));
+  HERO_CLASS_EXTRA_FILES.forEach((src) => addTask(src));
   addTask('assets/textures/loading_forest_bee.jpg');
   addTask('assets/textures/homeland_village_map.jpg');
   COMIC_FILES.forEach((src) => {
@@ -564,6 +670,10 @@ function preloadBiomeSprites(bossType) {
     new Set(Object.values(NPC_AVATAR_SHEETS).map((s) => s.url))
   );
   uniqueSheets.forEach((url) => tasks.push(loadNpcSheet(url)));
+  const uniqueHeadSheets = Array.from(
+    new Set(Object.values(NPC_HEAD_AVATAR_SHEETS).map((s) => s.url))
+  );
+  uniqueHeadSheets.forEach((url) => tasks.push(loadNpcHeadSheet(url)));
   return Promise.all(tasks);
 }
 
@@ -654,9 +764,12 @@ module.exports = {
   getDarkSprite,
   getHeroIcon,
   getNpcIcon,
+  getNpcHeadIcon,
   getUiIcon,
   getShopGraphic,
   getComicCtaButton,
+  getHeroClassPoseImage,
+  getHeroClassAvatarImage,
   preloadAsset,
   preloadCoreAssets,
   preloadBiomeSprites,

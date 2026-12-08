@@ -1,4 +1,4 @@
-const { getHeroIcon, getNpcIcon, getUiIcon } = require('./spriteLoader');
+const { getHeroIcon, getNpcIcon, getNpcHeadIcon, getUiIcon } = require('./spriteLoader');
 
 const FONT_STACK = '"PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif';
 const FONT_NUM = '"Arial Rounded MT Bold", "Helvetica Neue", sans-serif';
@@ -779,6 +779,17 @@ function drawVectorIcon(ctx, name, cx, cy, size = 18, color = '#ffffff', lineWid
       ctx.arc(12, 12, 3, 0, Math.PI * 2);
       ctx.fill();
       break;
+    case 'eyeOff':
+      ctx.beginPath();
+      ctx.moveTo(3, 12);
+      ctx.quadraticCurveTo(12, 5, 21, 12);
+      ctx.quadraticCurveTo(12, 19, 3, 12);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(3, 21);
+      ctx.lineTo(21, 3);
+      ctx.stroke();
+      break;
     case 'heartPulse':
       ctx.beginPath();
       ctx.moveTo(12, 20);
@@ -853,8 +864,8 @@ const NPC_PALETTE_MAP = {
   npc_pharaoh: { top: '#fef08a', mid: '#fbbf24', bot: '#b45309', cheek: '#fb7185', acc: 'pharaoh' },
 };
 
-function drawNpcIcon(ctx, npcId, cx, cy, size = 48) {
-  const sprite = getNpcIcon(npcId);
+function drawNpcIconWith(ctx, npcId, cx, cy, size = 48, iconGetter = getNpcIcon) {
+  const sprite = iconGetter(npcId);
   if (sprite) {
     ctx.drawImage(sprite, cx - size / 2, cy - size / 2, size, size);
     return;
@@ -1180,6 +1191,16 @@ function drawNpcIcon(ctx, npcId, cx, cy, size = 48) {
   ctx.restore();
 }
 
+function drawNpcIcon(ctx, npcId, cx, cy, size = 48) {
+  // 战斗场景：全身图（H5 drawNpcCanvasIcon → NPC_AVATAR_SHEETS）
+  return drawNpcIconWith(ctx, npcId, cx, cy, size, getNpcIcon);
+}
+
+function drawNpcHeadIcon(ctx, npcId, cx, cy, size = 48) {
+  // 大厅 / 家园 / 结算卡片：头像图（H5 NpcAvatar → NPC_HEAD_AVATAR_SHEETS）
+  return drawNpcIconWith(ctx, npcId, cx, cy, size, getNpcHeadIcon);
+}
+
 function wrapLines(ctx, text, maxWidth) {
   const chars = String(text || '').split('');
   const lines = [];
@@ -1278,6 +1299,54 @@ function drawTutorialGuideArrow(ctx, cx, tipY, label, animTime, opts = {}) {
   ctx.restore();
 }
 
+// H5 MaterialIcon（HeroAvatar.tsx 843-899）：四档材料图标
+// 优先使用模型生成的 PNG（H5/微信共用同一套），未加载时回退到矢量绘制。
+function drawMaterialIcon(ctx, tier, cx, cy, size) {
+  const tierToKey = { green: 'mat_green', blue: 'mat_blue', purple: 'mat_purple', gold: 'mat_gold' };
+  const img = getUiIcon(tierToKey[tier] || 'mat_green');
+  if (img) {
+    ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+    return;
+  }
+  const palettes = {
+    green: { outer: '#16a34a', mid: '#4ade80', hi: '#bbf7d0', stroke: '#14532d', shape: 'gear' },
+    blue: { outer: '#0284c7', mid: '#38bdf8', hi: '#bae6fd', stroke: '#0c4a6e', shape: 'core' },
+    purple: { outer: '#9333ea', mid: '#c084fc', hi: '#f3e8ff', stroke: '#581c87', shape: 'crystal' },
+    gold: { outer: '#d97706', mid: '#facc15', hi: '#fef08a', stroke: '#78350f', shape: 'crown' },
+  };
+  const p = palettes[tier] || palettes.green;
+  const r = size / 2;
+  ctx.save();
+  ctx.fillStyle = p.outer;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = Math.max(1, size * 0.11);
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.96, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = p.mid;
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.74, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(cx, cy); ctx.scale(size / 32, size / 32);
+  ctx.fillStyle = p.hi; ctx.strokeStyle = p.stroke; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+  if (p.shape === 'gear') {
+    ctx.beginPath();
+    ctx.moveTo(16, 9); ctx.lineTo(18, 11.5); ctx.lineTo(21, 11); ctx.lineTo(20.5, 14);
+    ctx.lineTo(23, 16); ctx.lineTo(20.5, 18); ctx.lineTo(21, 21); ctx.lineTo(18, 20.5);
+    ctx.lineTo(16, 23); ctx.lineTo(14, 20.5); ctx.lineTo(11, 21); ctx.lineTo(11.5, 18);
+    ctx.lineTo(9, 16); ctx.lineTo(11.5, 14); ctx.lineTo(11, 11); ctx.lineTo(14, 11.5);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (p.shape === 'core') {
+    ctx.beginPath(); ctx.moveTo(16, 7.5); ctx.lineTo(23.5, 16); ctx.lineTo(16, 24.5); ctx.lineTo(8.5, 16);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (p.shape === 'crystal') {
+    ctx.beginPath(); ctx.moveTo(16, 7); ctx.lineTo(22, 12.5); ctx.lineTo(19.5, 24); ctx.lineTo(12.5, 24); ctx.lineTo(10, 12.5);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(9.5, 21); ctx.lineTo(8.5, 12); ctx.lineTo(13, 15.5); ctx.lineTo(16, 10);
+    ctx.lineTo(19, 15.5); ctx.lineTo(23.5, 12); ctx.lineTo(22.5, 21); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 module.exports = {
   FONT_STACK,
   FONT_NUM,
@@ -1290,8 +1359,10 @@ module.exports = {
   drawResourceIcon,
   drawHeroIcon,
   drawNpcIcon,
+  drawNpcHeadIcon,
   drawChestGraphic,
   drawShardIcon,
+  drawMaterialIcon,
   drawLockBadgeIcon,
   drawPlusBadge,
   drawVectorIcon,

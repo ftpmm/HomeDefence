@@ -1446,31 +1446,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
               {/* Scrollable Shop Shelves */}
               <div className="flex-1 overflow-y-auto game-scroll pb-5">
-              {/* Post-Unlock Shop Usage Guide */}
-              {showShopGuideHint && (
-                <div className="mx-3 mt-2.5 rounded-xl border-2 border-[#b78958] bg-[#faeed6] px-3 py-2.5 shadow-sm flex items-center justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-[#9a3412] font-black text-xs">
-                      <Sparkles className="w-3.5 h-3.5 text-[#c2410c] shrink-0" />
-                      <span>珍宝商铺初次开张！</span>
-                    </div>
-                    <p className="text-[11px] font-semibold text-[#5c3618] mt-0.5 leading-snug">
-                      点击下方「普通宝箱」可用钻石抽取武器碎片与金币，还可前往每日特惠兑换补给。
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setShowShopGuideHint(false);
-                    }}
-                    className="shrink-0 px-2.5 py-1 rounded-xl bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] hover:brightness-105 text-[#2b180c] font-black text-[11px] border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312] active:translate-y-0.5 transition cursor-pointer"
-                  >
-                    知道了
-                  </button>
-                </div>
-              )}
-
               {/* 宝箱商店 Section */}
               <div className="mt-2.5 mb-2 py-1.5 bg-[#3d2312] border-y-2 border-[#5c3618] text-center shadow-sm">
                 <h2 className="font-display text-sm font-black text-amber-200 tracking-wider">
@@ -1953,16 +1928,32 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   )}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setLockedAvatarHint(null);
-                  setModal('NONE');
-                }}
-                className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 border-2 border-[#4a2b13] text-white flex items-center justify-center shadow-[0_2px_0_#4a2b13] active:translate-y-0.5 transition cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4 stroke-[2.6]" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {modal === 'PROFILE' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playClick();
+                      setModal('SETTINGS');
+                    }}
+                    aria-label="音频与存档设置"
+                    title="音频与存档设置"
+                    className="w-8 h-8 rounded-xl bg-[#faeed6] hover:bg-[#f2dfb8] border-2 border-[#5c3618] text-[#4a2b13] flex items-center justify-center shadow-[0_2px_0_#5c3618] active:translate-y-0.5 transition cursor-pointer shrink-0"
+                  >
+                    <Settings className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLockedAvatarHint(null);
+                    setModal('NONE');
+                  }}
+                  className="w-8 h-8 rounded-xl bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:brightness-105 border-2 border-[#4a2b13] text-white flex items-center justify-center shadow-[0_2px_0_#4a2b13] active:translate-y-0.5 transition cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4 stroke-[2.6]" />
+                </button>
+              </div>
             </div>
 
             <div className="mt-3 overflow-y-auto game-scroll space-y-3">
@@ -2663,21 +2654,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         : `每 ${STAMINA_REGEN_MINUTES} 分钟 +1（${staminaRegenStatus.nextLabel}）`}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#fffdf7] border-[1.5px] border-[#b78958] flex justify-between items-center">
-                    <span className="font-bold text-[#7c4d25]">操作方式</span>
-                    <span className="font-extrabold text-[#2b180c]">拖拽/鼠标滑移 或 A/D 方向键</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playClick();
-                      setModal('SETTINGS');
-                    }}
-                    className="w-full py-2.5 rounded-xl bg-[#4a2b13] hover:bg-[#5e381b] border-2 border-[#3d2312] shadow-[0_3px_0_#2b180c] active:translate-y-0.5 text-amber-100 font-black flex items-center justify-center gap-2 transition cursor-pointer"
-                  >
-                    <Settings className="w-4 h-4" />
-                    <span>音频与存档设置</span>
-                  </button>
                 </div>
                 );
               })()}

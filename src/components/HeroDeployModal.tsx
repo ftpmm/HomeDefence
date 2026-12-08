@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowUpCircle,
   ChevronLeft,
   ChevronRight,
@@ -707,36 +708,34 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
         );
       })()}
 
-      {/* Single Clean Cartoon Top Bar */}
-      <header className="relative z-30 flex items-center justify-between gap-2 px-3 pt-2.5 pb-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            soundFX.playClick();
-            setPortraitOnly((v) => !v);
-            setFocusedAffixIdx(null);
-          }}
-          className="h-8 px-2.5 rounded-xl bg-[#4a2b13] hover:bg-[#5e381b] border-2 border-[#fbbf24] text-amber-100 text-[11px] font-black flex items-center gap-1 shadow-[0_2px_0_#2b180c] cursor-pointer whitespace-nowrap shrink-0 active:translate-y-0.5 transition"
-        >
-          {portraitOnly ? (
-            <Eye className="w-3.5 h-3.5 text-amber-300" />
-          ) : (
-            <EyeOff className="w-3.5 h-3.5 text-amber-300" />
-          )}
-          <span>{portraitOnly ? '显示面板' : '立绘预览'}</span>
-        </button>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#3d2312]/90 border-[1.5px] border-[#8b5a2b] text-white text-[11px] font-black font-num tabular-nums shrink-0 shadow-sm">
-            <ResourceIcon type="gem" size={14} />
-            <span className="text-emerald-300">{save.gems}</span>
-          </div>
-          <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#3d2312]/90 border-[1.5px] border-[#8b5a2b] text-white text-[11px] font-black font-num tabular-nums shrink-0 shadow-sm">
-            <ResourceIcon type="coin" size={14} />
-            <span className="text-amber-300">{save.coins}</span>
-          </div>
+      {/* Top Currency Bar — 4 材料 + gem + coin 合并为同一行，水平居中 */}
+      <div className="relative z-30 flex items-center justify-center gap-1.5 px-2 pt-2 pb-0.5 shrink-0">
+        {MATERIAL_TIER_ORDER.map((tier) => {
+          const cfg = MATERIAL_TIERS[tier];
+          return (
+            <div
+              key={tier}
+              title={`${cfg.name}：${cfg.dropDesc}`}
+              aria-label={`${cfg.name} ${save.materials?.[tier] || 0}`}
+              className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#3d2312]/90 border-[1.5px] border-[#8b5a2b] text-white text-[11px] font-black font-num tabular-nums shrink-0 shadow-sm"
+            >
+              <MaterialIcon tier={tier} size={14} />
+              <span>{save.materials?.[tier] || 0}</span>
+            </div>
+          );
+        })}
+        <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#3d2312]/90 border-[1.5px] border-[#8b5a2b] text-white text-[11px] font-black font-num tabular-nums shrink-0 shadow-sm">
+          <ResourceIcon type="gem" size={14} />
+          <span className="text-emerald-300">{save.gems}</span>
         </div>
+        <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#3d2312]/90 border-[1.5px] border-[#8b5a2b] text-white text-[11px] font-black font-num tabular-nums shrink-0 shadow-sm">
+          <ResourceIcon type="coin" size={14} />
+          <span className="text-amber-300">{save.coins}</span>
+        </div>
+      </div>
 
+      {/* Second Row: Close (right) — 立绘预览按钮已移至主舞台左上角 */}
+      <header className="relative z-30 flex items-center justify-end gap-2 px-3 pt-1 pb-1.5 shrink-0">
         {!isForceUpgradeTutorial ? (
           <button
             type="button"
@@ -756,6 +755,24 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
 
       {/* Main Showcase Stage */}
       <div className="relative flex-1 overflow-hidden">
+        {/* Portrait Preview Toggle — 主舞台左上方（避开手机底部触控区） */}
+        <button
+          type="button"
+          onClick={() => {
+            soundFX.playClick();
+            setPortraitOnly((v) => !v);
+            setFocusedAffixIdx(null);
+          }}
+          className="absolute left-2 top-3 z-40 h-8 px-2.5 rounded-xl bg-[#4a2b13] hover:bg-[#5e381b] border-2 border-[#fbbf24] text-amber-100 text-[11px] font-black flex items-center gap-1 shadow-[0_2px_0_#2b180c] cursor-pointer whitespace-nowrap active:translate-y-0.5 transition"
+        >
+          {portraitOnly ? (
+            <Eye className="w-3.5 h-3.5 text-amber-300" />
+          ) : (
+            <EyeOff className="w-3.5 h-3.5 text-amber-300" />
+          )}
+          <span>{portraitOnly ? '显示面板' : '立绘预览'}</span>
+        </button>
+
         {/* Large Genshin-Style Anime Hero Portrait — Over 2/3 Screen Height, Centered in Preview */}
         <div
           className={`pointer-events-none absolute -translate-x-1/2 transition-all duration-300 flex items-end justify-center ${
@@ -834,9 +851,9 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
 
         {/* Right HUD Stack — Vertically Centered So Upper & Lower Margins Stay Balanced */}
         {!portraitOnly && (
-          <div className="relative z-20 h-full flex flex-col items-end justify-center pl-[136px] pr-10 py-2 pointer-events-none">
+          <div className="relative z-20 h-full flex flex-col items-end justify-center pl-[95px] pr-10 py-2 pointer-events-none">
             {/* Upper-Right Cartoon Hero Combat Power Block */}
-            <div className="w-full max-w-[244px] pointer-events-auto space-y-1 shrink-0">
+            <div className="w-full max-w-[195px] pointer-events-auto space-y-1 shrink-0 -translate-y-2">
               {/* Semi-Transparent Cartoon Combat Power Card */}
               <div className="flex items-center justify-between gap-1.5 bg-[#fff8ea]/70 backdrop-blur-md rounded-2xl border-2 border-[#5c3618] px-2.5 py-1.5 shadow-[0_3px_0_rgba(74,43,19,0.65)]">
                 <div className="flex items-center gap-1.5 min-w-0">
@@ -877,7 +894,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
             </div>
 
             {/* Semi-Transparent Cartoon Main Panel WITH Vertical Lower-Left Tabs (装备 / 强化) */}
-            <div className="relative w-full max-w-[244px] h-[376px] max-h-[calc(100%-54px)] min-h-0 mt-1.5 pointer-events-auto flex flex-col">
+            <div className="relative w-full max-w-[285px] h-[376px] max-h-[calc(100%-54px)] min-h-0 mt-1.5 pointer-events-auto flex flex-col">
               {/* Vertical 2-Tab Bar Attached to Lower-Left Edge of Main Panel */}
               <div className="absolute right-full -mr-[2px] bottom-4 z-30 flex flex-col items-end gap-1.5">
                 <button
@@ -985,16 +1002,19 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                       </span>
 
                       {!heroMaxed && (
-                        <span className="text-[9px] font-extrabold flex items-center gap-1 font-num shrink-0">
+                        <span className="text-[11px] font-extrabold flex items-center gap-1 font-num shrink-0">
                           <MaterialIcon
                             tier={heroAtBtWall ? heroBtCost.tier : heroUpCost.tier}
-                            size={11}
+                            size={13}
                           />
                           <span>
                             {save.materials?.[heroAtBtWall ? heroBtCost.tier : heroUpCost.tier] || 0}/
                             {heroAtBtWall ? heroBtCost.amount : heroUpCost.amount}
                           </span>
-                          <span>· 💰{heroAtBtWall ? heroBtCost.coins : heroUpCost.coins}</span>
+                          <span className="inline-flex items-center gap-0.5">
+                            <ResourceIcon type="coin" size={13} />
+                            {heroAtBtWall ? heroBtCost.coins : heroUpCost.coins}
+                          </span>
                         </span>
                       )}
 
@@ -1150,26 +1170,10 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                 {/* TAB 2: EQUIPMENT ENHANCE UI (强化) */}
                 {activeTab === 'ENHANCE' && (
                   <div className="flex-1 flex flex-col min-h-0 space-y-1.5">
-                    {/* Material Pouch Strip */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
-                      {MATERIAL_TIER_ORDER.map((tier) => {
-                        const cfg = MATERIAL_TIERS[tier];
-                        return (
-                          <div
-                            key={tier}
-                            title={`${cfg.name}：${cfg.dropDesc}`}
-                            aria-label={`${cfg.name} ${save.materials?.[tier] || 0}`}
-                            className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#3d2312] border border-[#7c4d25] text-white text-[10px] font-black font-num tabular-nums shrink-0"
-                          >
-                            <MaterialIcon tier={tier} size={13} />
-                            <span>{save.materials?.[tier] || 0}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    {/* Material Pouch Strip 已移至顶部货币栏，此处不再重复 */}
 
-                    {/* Selected Weapon Upgrade / Breakthrough Card */}
-                    <div className="rounded-xl bg-[#3d2312] border-2 border-[#8b5a2b] text-white p-2 space-y-1.5 shrink-0 shadow">
+                    {/* Selected Weapon Upgrade / Breakthrough Card — 浅米色羊皮纸，与面板统一 */}
+                    <div className="rounded-xl bg-[#fffdf7] border-2 border-[#b78958] text-[#4a2b13] p-2 space-y-1.5 shrink-0 shadow-sm">
                       <div className="flex items-center gap-2">
                         <div
                           className={`w-10 h-10 rounded-xl border-2 ${
@@ -1196,29 +1200,29 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                               {WEAPON_RARITY_META[selectedWeapon.rarity].label}
                             </span>
                             {selectedUnlocked && (
-                              <span className="ml-auto text-[9px] font-black text-amber-300 font-num">
+                              <span className="ml-auto text-[9px] font-black text-[#b45309] font-num">
                                 Lv.{selectedLevel}/{selectedCap}
                               </span>
                             )}
                           </div>
-                          <div className="text-[9px] text-amber-100/85 mt-0.5 flex items-center gap-1.5 font-num">
+                          <div className="text-[9px] text-[#7c4d25] mt-0.5 flex items-center gap-1.5 font-num">
                             <span>
-                              伤害 <b className="text-rose-300">{currentDamage}</b>
-                              {!isMaxedOut && <b className="text-emerald-300"> → {nextDamage}</b>}
+                              伤害 <b className="text-rose-600">{currentDamage}</b>
+                              {!isMaxedOut && <b className="text-emerald-600"> → {nextDamage}</b>}
                             </span>
-                            <span className="text-amber-200/70">破{selectedBt}/3</span>
+                            <span className="text-[#9a6332]">破{selectedBt}/3</span>
                           </div>
                         </div>
                       </div>
 
                       {!selectedUnlocked ? (
-                        <div className="rounded-lg bg-[#2b180c] px-2 py-1 text-[9px] font-bold text-amber-200/90 text-center">
+                        <div className="rounded-lg bg-[#faeed6] border border-[#dfc39b] px-2 py-1 text-[9px] font-bold text-[#7c4d25] text-center">
                           解锁：{selectedWeapon.unlockNote}
                         </div>
                       ) : (
                         <div className="flex items-center gap-1">
                           {isMaxedOut ? (
-                            <div className="flex-1 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/60 text-center text-[10px] font-black text-amber-200">
+                            <div className="flex-1 py-1.5 rounded-lg bg-[#faeed6] border border-[#dfc39b] text-center text-[10px] font-black text-[#9a6332]">
                               已满级 Lv.{MAX_WEAPON_LEVEL}
                             </div>
                           ) : isAtBreakthroughWall ? (
@@ -1227,16 +1231,19 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                               onClick={handleBreakthroughWeapon}
                               className={`relative flex-1 py-1.5 px-2 rounded-lg text-[10px] font-black flex items-center justify-center gap-1 transition cursor-pointer ${
                                 canAffordBreakthrough
-                                  ? 'bg-gradient-to-b from-amber-300 to-orange-500 text-[#2b180c] border border-[#2b180c]'
-                                  : 'bg-[#6b4423] text-amber-100'
+                                  ? 'bg-gradient-to-b from-amber-300 to-orange-500 text-[#2b180c] border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312]'
+                                  : 'bg-[#e6d5bc] text-[#7c5e3c] border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312]'
                               }`}
                             >
                               <span>突破{selectedBt + 1}阶</span>
-                              <span className="inline-flex items-center gap-0.5">
-                                <MaterialIcon tier={btCost.tier} size={10} />
+                              <span className="inline-flex items-center gap-0.5 text-[11px]">
+                                <MaterialIcon tier={btCost.tier} size={13} />
                                 {btCost.amount}
                               </span>
-                              <span>💰{btCost.coins}</span>
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-num">
+                                <ResourceIcon type="coin" size={13} />
+                                {btCost.coins}
+                              </span>
                               {canAffordBreakthrough && (
                                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
                               )}
@@ -1247,20 +1254,31 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                               onClick={handleUpgradeWeapon}
                               className={`relative flex-1 py-1.5 px-2 rounded-lg text-[10px] font-black flex items-center justify-center gap-1 transition cursor-pointer ${
                                 isForceUpgradeTutorial
-                                  ? 'bg-gradient-to-b from-emerald-400 to-green-500 text-slate-950 animate-pulse ring-2 ring-white'
+                                  ? 'bg-gradient-to-b from-emerald-400 to-green-500 text-slate-950 animate-pulse ring-2 ring-white border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312]'
                                   : canAffordUpgrade
-                                    ? 'bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c]'
-                                    : 'bg-[#6b4423] text-amber-100'
+                                    ? 'bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] text-[#2b180c] border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312]'
+                                    : 'bg-[#e6d5bc] text-[#7c5e3c] border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312]'
                               }`}
                             >
                               <span>{isForceUpgradeTutorial ? '点击强化！' : '强化'}</span>
-                              <span className="inline-flex items-center gap-0.5 font-num">
-                                <MaterialIcon tier={upgradeCost.tier} size={10} />
+                              <span className="inline-flex items-center gap-0.5 font-num text-[11px]">
+                                <MaterialIcon tier={upgradeCost.tier} size={13} />
                                 {save.materials?.[upgradeCost.tier] || 0}/{upgradeCost.amount}
                               </span>
-                              <span className="font-num">💰{upgradeCost.coins}</span>
+                              <span className="inline-flex items-center gap-0.5 font-num text-[11px]">
+                                <ResourceIcon type="coin" size={13} />
+                                {upgradeCost.coins}
+                              </span>
                               {canAffordUpgrade && (
                                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white pointer-events-none" />
+                              )}
+                              {isForceUpgradeTutorial && (
+                                <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-50 flex flex-col items-center animate-bounce">
+                                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400 border-2 border-[#3b1e0a] text-[10px] font-extrabold text-[#3b1e0a] shadow-lg whitespace-nowrap">
+                                    点击这里强化武器！
+                                  </span>
+                                  <ArrowDown className="w-5 h-5 text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] stroke-[3]" />
+                                </span>
                               )}
                             </button>
                           )}
@@ -1280,7 +1298,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                                   handleEquipWeaponToSlot(selectedWeapon.id, nextSlot);
                                 }
                               }}
-                              className={`px-2 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap shrink-0 cursor-pointer ${
+                              className={`px-2 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap shrink-0 cursor-pointer border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312] ${
                                 loadout.includes(selectedWeapon.id)
                                   ? 'bg-rose-600 hover:bg-rose-500 text-white'
                                   : 'bg-emerald-600 hover:bg-emerald-500 text-white'
@@ -1314,8 +1332,9 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                       ))}
                     </div>
 
-                    {/* Scrollable All-Weapons Grid */}
-                    <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 game-scroll">
+                    {/* Scrollable All-Weapons Grid — 米白背板 rounded-xl border-[1.5px] border-[#b78958] bg-[#fffdf7] p-1.5 */}
+                    <div className="flex-1 min-h-0 overflow-hidden rounded-xl border-[1.5px] border-[#b78958] bg-[#fffdf7] p-1.5">
+                      <div className="h-full overflow-y-auto pr-0.5 game-scroll">
                       {filteredWeapons.length === 0 ? (
                         <div className="h-full min-h-[110px] flex items-center justify-center text-center px-3 text-[11px] font-bold text-[#7c4d25]">
                           {weaponFilter === 'equipped'
@@ -1376,6 +1395,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                           })}
                         </div>
                       )}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1389,27 +1409,24 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
       {pickingSlotIdx !== null && (
         <div
           onClick={() => setPickingSlotIdx(null)}
-          className="absolute inset-0 z-[70] bg-[#2b180c]/65 backdrop-blur-[2px] flex items-end justify-center p-3"
+          className="absolute inset-0 z-[70] bg-[#2b180c]/65 backdrop-blur-[2px] flex items-center justify-center p-3"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[390px] max-h-[72%] rounded-2xl bg-[#fff8ea] border-[2.5px] border-[#4a2b13] shadow-[0_12px_30px_rgba(0,0,0,0.5)] p-3 flex flex-col overflow-hidden"
+            className="w-full max-w-[410px] max-h-[72%] rounded-2xl bg-[#fff8ea] border-[2.5px] border-[#4a2b13] shadow-[0_12px_30px_rgba(0,0,0,0.5)] p-3 flex flex-col overflow-hidden"
           >
             <div className="flex items-center justify-between pb-2 border-b border-[#dfc39b]">
               <div>
                 <h4 className="text-sm font-black text-[#2b180c]">
                   装配 0{pickingSlotIdx + 1} 号位武器
                 </h4>
-                <p className="text-[10px] font-bold text-[#7c4d25]">
-                  无武器系别限制 · 可自由搭配任意已解锁武器
-                </p>
               </div>
               <div className="flex items-center gap-1.5">
                 {loadout[pickingSlotIdx] && (
                   <button
                     type="button"
                     onClick={() => handleUnequipSlot(pickingSlotIdx)}
-                    className="px-2.5 py-1 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-[10px] font-black cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-rose-100 border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312] text-rose-700 text-[10px] font-black cursor-pointer active:translate-y-0.5 active:shadow-none"
                   >
                     卸下当前
                   </button>
@@ -1417,7 +1434,7 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setPickingSlotIdx(null)}
-                  className="w-7 h-7 rounded-lg bg-[#faeed6] border border-[#cfa97c] text-[#4a2b13] flex items-center justify-center cursor-pointer"
+                  className="w-7 h-7 rounded-lg bg-[#faeed6] border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312] text-[#4a2b13] flex items-center justify-center cursor-pointer active:translate-y-0.5 active:shadow-none"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1454,8 +1471,8 @@ export const HeroDeployModal: React.FC<HeroDeployModalProps> = ({
                     }`}
                   >
                     {curSlot >= 0 && (
-                      <span className="absolute top-1 left-1 px-1 rounded bg-emerald-600 text-white text-[8px] font-black">
-                        {curSlot + 1}号
+                      <span className="absolute top-1 left-1 px-1 rounded bg-emerald-600 text-white text-[8px] font-black whitespace-nowrap">
+                        已装配 {curSlot + 1}号
                       </span>
                     )}
                     <span

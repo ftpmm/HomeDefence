@@ -1811,7 +1811,7 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
 
     const earlyEase = globalStage <= 3 ? 0.82 + (globalStage - 1) * 0.08 : 1;
     const bossSpike = isMajorBoss ? 2.35 : 1.0;
-    const bossTierScale = isMajorBoss ? 15 : 10;
+    const bossTierScale = isMajorBoss ? 4 : 10;
 
     let mobHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.45 : 1.2)).toFixed(2));
     let mobSpeedMult = Number((Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03)).toFixed(2));

@@ -1,4 +1,9 @@
-const { HEROES } = require('../data/gameData');
+const {
+  HEROES,
+  getHeroClassForDefaultWeapon,
+  getWeaponDamageAtLevel,
+  isDefaultHeroWeapon,
+} = require('../data/gameData');
 const { soundFX } = require('../utils/sound');
 
 const WORLD_W = 420;
@@ -22,12 +27,26 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
   const { s, save, now, applyEnemyHit, applyCrateHit, spawnParticles } = ctxObj;
   const cfg = HEROES[heroId];
   if (!cfg) return;
-  const lv = (save.heroLevels && save.heroLevels[heroId]) || 1;
+  const activeHeroClass = save.activeHeroClass || 'gun';
+  const ownerHeroClass = isDefaultHeroWeapon(heroId)
+    ? getHeroClassForDefaultWeapon(heroId) || activeHeroClass
+    : null;
+  const lv = ownerHeroClass
+    ? (save.heroCharacterLevels && save.heroCharacterLevels[ownerHeroClass]) || 1
+    : (save.heroLevels && save.heroLevels[heroId]) || 1;
+  const btRank = ownerHeroClass
+    ? (save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[ownerHeroClass]) || 0
+    : (save.weaponBreakthroughs && save.weaponBreakthroughs[heroId]) || 0;
+  const affixFx = s.affixFx || {};
   const origin = SLOT_OFFSETS[slotIdx] || SLOT_OFFSETS[0];
   const baseX = s.vehicleX + origin.dx;
   const baseY = VEHICLE_Y + origin.dy - 18;
-  const heroBaseDmg = cfg.baseDamage * (1 + (lv - 1) * 0.2) * s.modifiers.damageMult;
-  const extraTurretStreams = slotIdx === 0 ? Math.min(2, s.modifiers.extraStreams) : 0;
+  const lowHpBonus = affixFx.lowHpDamageBonus > 0 && s.barricadeHp <= s.maxBarricadeHp * 0.65
+    ? 1 + affixFx.lowHpDamageBonus
+    : 1;
+  const heroBaseDmg = getWeaponDamageAtLevel(heroId, lv, btRank) * s.modifiers.damageMult * lowHpBonus;
+  const extraTurretStreams = slotIdx === 0 ? Math.min(3, s.modifiers.extraStreams) : 0;
+  const projSpeed = cfg.projectileSpeed * (affixFx.projSpeedMult || 1);
 
   const makeBullet = (overrides) => {
     const critChance = Math.min(
@@ -63,7 +82,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           behavior: 'normal',
           radius: 6,
         });
@@ -88,7 +107,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         y: baseY,
         targetX,
         targetY,
-        speed: cfg.projectileSpeed,
+        speed: projSpeed,
         arrived: false,
         radius: 46 + Math.min(28, (lv - 1) * 4),
         damage: heroBaseDmg * 0.85,
@@ -110,7 +129,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: (i - (needleCount - 1) / 2) * 18,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: needlePierce,
           behavior: 'needle',
           radius: 6,
@@ -161,8 +180,8 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         makeBullet({
           x: baseX,
           y: baseY,
-          vx: Math.sin(angleOffset) * cfg.projectileSpeed,
-          vy: -Math.cos(angleOffset) * cfg.projectileSpeed,
+          vx: Math.sin(angleOffset) * projSpeed,
+          vy: -Math.cos(angleOffset) * projSpeed,
           pierceLeft: 0 + s.modifiers.pierceCount,
           behavior: 'caishen',
           radius: 8,
@@ -180,7 +199,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: ox * 2.5,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 2 + Math.floor((lv - 1) / 2) + s.modifiers.pierceCount,
           behavior: 'sword',
           radius: 7,
@@ -197,7 +216,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 4 + lv + s.modifiers.pierceCount,
           behavior: 'icepalm',
           radius: 24 + Math.min(10, (lv - 1) * 2),
@@ -215,7 +234,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX,
           y: baseY,
           vx: dir * (220 + i * 40),
-          vy: -cfg.projectileSpeed * 0.85,
+          vy: -projSpeed * 0.85,
           pierceLeft: 6 + lv + s.modifiers.pierceCount,
           bouncesLeft: 3 + Math.floor(lv / 2),
           behavior: 'wheel',
@@ -233,7 +252,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX,
           y: baseY,
           vx,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 10 + lv + s.modifiers.pierceCount,
           behavior: 'boomerang',
           radius: 13,
@@ -253,7 +272,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 1 + s.modifiers.pierceCount,
           behavior: 'cleaver',
           radius: 12,
@@ -271,7 +290,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: s.modifiers.pierceCount,
           behavior: 'droplet',
           radius: 8,
@@ -289,7 +308,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 1 + s.modifiers.pierceCount,
           behavior: 'fist',
           radius: 14,
@@ -304,7 +323,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         x: baseX,
         y: baseY,
         vx: (Math.random() - 0.5) * 35,
-        vy: -cfg.projectileSpeed,
+        vy: -projSpeed,
         pierceLeft: 0,
         behavior: 'capsule',
         radius: 9,
@@ -320,7 +339,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 0,
           behavior: 'plug',
           radius: 8,
@@ -337,8 +356,8 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         makeBullet({
           x: baseX + (i - (streams - 1) / 2) * 8,
           y: baseY,
-          vx: Math.sin(spread) * cfg.projectileSpeed,
-          vy: -Math.cos(spread) * cfg.projectileSpeed,
+          vx: Math.sin(spread) * projSpeed,
+          vy: -Math.cos(spread) * projSpeed,
           pierceLeft: 3 + Math.floor(lv / 2) + s.modifiers.pierceCount,
           behavior: 'wanbing',
           radius: 7,
@@ -447,7 +466,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: s.modifiers.pierceCount,
           behavior: 'luckycat',
           radius: 10,
@@ -461,7 +480,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         x: baseX,
         y: baseY,
         vx: (Math.random() - 0.5) * 30,
-        vy: -cfg.projectileSpeed,
+        vy: -projSpeed,
         pierceLeft: 0,
         behavior: 'poop',
         radius: 9,
@@ -479,7 +498,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: (i - (count - 1) / 2) * 28,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 1 + s.modifiers.pierceCount,
           behavior: 'fireman',
           radius: 10,
@@ -498,7 +517,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY - (i % 2) * 8,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: s.modifiers.pierceCount,
           behavior: 'pea',
           radius: 6.5,
@@ -515,7 +534,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 2 + Math.floor(lv / 2) + s.modifiers.pierceCount,
           behavior: 'sausage',
           radius: 10,
@@ -562,7 +581,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 6 + lv + s.modifiers.pierceCount,
           behavior: 'fan',
           radius: 26 + Math.min(14, (lv - 1) * 2),
@@ -581,8 +600,8 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         makeBullet({
           x: baseX,
           y: baseY,
-          vx: Math.sin(spread) * cfg.projectileSpeed,
-          vy: -Math.cos(spread) * cfg.projectileSpeed,
+          vx: Math.sin(spread) * projSpeed,
+          vy: -Math.cos(spread) * projSpeed,
           pierceLeft: 2 + Math.floor((lv - 1) / 2) + s.modifiers.pierceCount,
           behavior: 'icicle',
           radius: 7,
@@ -618,7 +637,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         x: baseX,
         y: baseY,
         vx: (Math.random() - 0.5) * 24,
-        vy: -cfg.projectileSpeed,
+        vy: -projSpeed,
         pierceLeft: 0,
         behavior: 'icetea',
         radius: 10,
@@ -635,7 +654,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + (i - (count - 1) / 2) * 18,
           y: baseY,
           vx: (i % 2 === 0 ? 1 : -1) * 90,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 4 + Math.floor(lv / 2) + s.modifiers.pierceCount,
           behavior: 'paperplane',
           radius: 9,
@@ -653,7 +672,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + (i - (count - 1) / 2) * 16,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 0,
           behavior: 'battery',
           radius: 9,
@@ -670,7 +689,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX,
           y: baseY,
           vx,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 8 + lv + s.modifiers.pierceCount,
           behavior: 'banana',
           radius: 12,
@@ -691,7 +710,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + (i - (count - 1) / 2) * 32,
           y: baseY,
           vx: 0,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 12 + lv * 2 + s.modifiers.pierceCount,
           behavior: 'tianlong',
           radius: 22 + Math.min(10, (lv - 1) * 2),
@@ -709,7 +728,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX,
           y: baseY,
           vx: dir * (210 + i * 35),
-          vy: -cfg.projectileSpeed * 0.9,
+          vy: -projSpeed * 0.9,
           pierceLeft: 5 + lv + s.modifiers.pierceCount,
           bouncesLeft: 4 + Math.floor(lv / 2),
           behavior: 'basketball',
@@ -727,7 +746,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           x: baseX + ox,
           y: baseY,
           vx: ox * 2.5,
-          vy: -cfg.projectileSpeed,
+          vy: -projSpeed,
           pierceLeft: 0,
           behavior: 'monstereye',
           radius: 10,
@@ -742,8 +761,8 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         makeBullet({
           x: baseX,
           y: baseY,
-          vx: Math.sin(ang) * cfg.projectileSpeed,
-          vy: -Math.cos(ang) * cfg.projectileSpeed,
+          vx: Math.sin(ang) * projSpeed,
+          vy: -Math.cos(ang) * projSpeed,
           pierceLeft: 3 + Math.floor((lv - 1) / 2) + s.modifiers.pierceCount,
           behavior: 'trieye',
           radius: 8,
@@ -757,7 +776,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         x: baseX,
         y: baseY,
         vx: 0,
-        vy: -cfg.projectileSpeed,
+        vy: -projSpeed,
         behavior: 'normal',
         radius: 6,
       });
@@ -781,7 +800,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         x: baseX,
         y: baseY,
         vx,
-        vy: -cfg.projectileSpeed * 0.92,
+        vy: -projSpeed * 0.92,
         damage: heroBaseDmg * 0.72,
         pierceLeft: s.modifiers.pierceCount,
         behavior: 'normal',
