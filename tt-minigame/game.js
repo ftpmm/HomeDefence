@@ -1,7 +1,7 @@
 try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e) {}
 (() => {
   // <define:__BUNDLED_ASSET_MANIFEST__>
-  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-11T15:04:59.239Z", totalFiles: 124, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "9020e26b62c1", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
+  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-11T16:10:04.710Z", totalFiles: 124, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "9020e26b62c1", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
 
   // <define:import.meta.env>
   var define_import_meta_env_default = {};
@@ -5233,7 +5233,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     return g;
   }
-  function drawOutlinedText(ctx, text, x, y, opts2 = {}) {
+  function drawOutlinedText(ctx, text, x, y, opts = {}) {
     const {
       font = `800 14px ${FONT_STACK}`,
       fill = "#ffffff",
@@ -5242,7 +5242,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       align = "center",
       baseline = "middle",
       maxWidth
-    } = opts2;
+    } = opts;
     ctx.save();
     ctx.font = font;
     ctx.textAlign = align;
@@ -5260,7 +5260,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     else ctx.fillText(text, x, y);
     ctx.restore();
   }
-  function draw3DButton(ctx, x, y, w, h, opts2 = {}) {
+  function draw3DButton(ctx, x, y, w, h, opts = {}) {
     const {
       radius = 12,
       topColor = "#fde047",
@@ -5272,7 +5272,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       lipDepth = 4,
       pressed = false,
       gloss = false
-    } = opts2;
+    } = opts;
     const py = pressed ? y + Math.max(1, lipDepth - 2) : y;
     const activeLip = pressed ? 1 : lipDepth;
     ctx.save();
@@ -6300,8 +6300,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const availH = Math.max(200, maxBot - minTop);
     return { minTop, maxBot, availH };
   }
-  function computeModalBox(W, H, desiredW, desiredH, opts2) {
-    const o = opts2 || {};
+  function computeModalBox(W, H, desiredW, desiredH, opts) {
+    const o = opts || {};
     const minMarginX = typeof o.minMarginX === "number" ? o.minMarginX : 13;
     const minTop = typeof o.minTop === "number" ? o.minTop : 12;
     const maxBot = typeof o.maxBot === "number" ? o.maxBot : H - 12;
@@ -6312,11 +6312,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const my = Math.round(minTop + Math.max(0, (availH - mh) / 2));
     return { mx, my, mw, mh, minTop, maxBot, availH };
   }
-  function drawTutorialGuideArrow(ctx, cx, tipY, label, animTime, opts2 = {}) {
-    const maxW = opts2.maxW || 420;
+  function drawTutorialGuideArrow(ctx, cx, tipY, label, animTime, opts = {}) {
+    const maxW = opts.maxW || 420;
     const bounce = Math.sin((animTime || 0) * 6.5) * 4.5;
     const ay = tipY + bounce;
-    const isUp = opts2.direction === "up";
+    const isUp = opts.direction === "up";
     ctx.save();
     ctx.fillStyle = "#fbbf24";
     ctx.strokeStyle = "#0b0d14";
@@ -6349,14 +6349,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const pillH = 24;
       const pillX = Math.max(8, Math.min(maxW - pillW - 8, Math.round(cx - pillW / 2)));
       const pillY = isUp ? Math.max(4, ay + 24) : Math.max(4, ay - 20 - pillH - 4);
-      ctx.fillStyle = opts2.bgColor || "#fde047";
+      ctx.fillStyle = opts.bgColor || "#fde047";
       ctx.strokeStyle = "#0b0d14";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.roundRect(pillX, pillY, pillW, pillH, 12);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = opts2.textColor || "#0b0d14";
+      ctx.fillStyle = opts.textColor || "#0b0d14";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(label, pillX + pillW / 2, pillY + pillH / 2 + 0.5, pillW - 10);
@@ -10582,7 +10582,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     drawFeatureHudIcon(ctx, anim.featureId, 0, 0, 32, "#ffffff");
     ctx.restore();
   }
-  function renderComicDialogueBubbleCard(ctx, W, H, hits, opts2) {
+  function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
     const {
       hs,
       topPillText,
@@ -10598,7 +10598,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       safeBottom,
       scrimAlpha = 0.36,
       onAdvance
-    } = opts2;
+    } = opts;
     const dialogueKey = `${isPlayerBeat ? "player" : "npc"}::${speakerName || ""}::${progressLabel || ""}::${text || ""}`;
     let tw = null;
     if (hs) {
@@ -12194,7 +12194,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const cloudH = Math.round(104 * k);
       const gap3 = Math.max(6, Math.round(12 * k));
       const resetH = Math.max(30, Math.round(40 * k));
-      const drawAudioSliderCard = (opts2) => {
+      const drawAudioSliderCard = (opts) => {
         const {
           cardY,
           iconName,
@@ -12204,7 +12204,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           accentColor,
           onToggle,
           onSlidePct
-        } = opts2;
+        } = opts;
         ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
         ctx.strokeStyle = "rgba(51, 65, 85, 0.8)";
         ctx.lineWidth = 1;
@@ -14437,7 +14437,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     ctx.fillText("\u81EA\u7531\u6DF7\u642D", x + pad + equipInset + equipInnerW - 2, cy + equipInset + headerH / 2);
     const equipGridTop = cy + equipInset + headerH + headerMb;
     const slotW = (equipInnerW - slotGap) / 2;
-    const needsEquipSausage = Boolean(opts && opts.needsEquipSausage);
+    const needsEquipSausage = Boolean(info && info.needsEquipSausage);
     const foundEmptyIdx = [0, 1, 2, 3].find((idx) => idx < maxSlots && !loadout[idx]);
     const targetGuideSlotIdx = foundEmptyIdx !== void 0 ? foundEmptyIdx : Math.min(1, maxSlots - 1);
     const guidePulse = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
@@ -14536,9 +14536,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     };
     return map[rarity] || map.common;
   }
-  function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts2) {
+  function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
     var _a, _b, _c, _d;
-    const { force, canvasW } = opts2;
+    const { force, canvasW } = opts;
     const save = lobby.save;
     const pad = 8;
     const innerW = w - pad * 2;
@@ -14920,10 +14920,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       );
     }
   }
-  function renderPickDrawer(ctx, W, H, hits, lobby, st, opts2 = {}) {
+  function renderPickDrawer(ctx, W, H, hits, lobby, st, opts = {}) {
     const save = lobby.save;
     const idx = st.pickingSlotIdx;
-    const needsEquipSausage = Boolean(opts2 && opts2.needsEquipSausage);
+    const needsEquipSausage = Boolean(opts && opts.needsEquipSausage);
     const loadout = getHeroActiveLoadout(save);
     hits.add(0, 0, W, H, () => {
       st.pickingSlotIdx = null;
@@ -15654,11 +15654,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         });
       });
     }
-    handleStage5GuideAction(phase, opts2) {
+    handleStage5GuideAction(phase, opts) {
       this.onUpdateSave((prev) => ({
         ...prev,
         stage5FailGuidePhase: phase,
-        ...opts2 && opts2.clearPending ? { stage5LostPending: false } : {}
+        ...opts && opts.clearPending ? { stage5LostPending: false } : {}
       }));
     }
     _applyStage5UpgradeCheck(prev, next) {
@@ -22242,7 +22242,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           }
         }
       };
-      const applyEnemyHit = (enemyIdx, damage, heroId, isCrit, opts2) => {
+      const applyEnemyHit = (enemyIdx, damage, heroId, isCrit, opts) => {
         const e = s.enemies[enemyIdx];
         if (!e) return { killed: false, bossDefeated: false };
         const isBoss = e.kind === "boss" || e.kind === "miniboss";
@@ -22303,13 +22303,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         if (isCrit) {
           this._addFloatingText(s, e.x, e.y - 14, `${Math.round(damage)}!`, "#fde047", 1.15);
         }
-        if (opts2 && opts2.knockback && !isBoss) {
-          e.y = Math.max(24, e.y - opts2.knockback * (s.affixFx && s.affixFx.knockbackMult || 1));
+        if (opts && opts.knockback && !isBoss) {
+          e.y = Math.max(24, e.y - opts.knockback * (s.affixFx && s.affixFx.knockbackMult || 1));
         }
         const affixFx = s.affixFx || {};
-        if (opts2 && opts2.slowSec) {
-          e.slowUntil = Math.max(e.slowUntil || 0, now + opts2.slowSec * 1e3);
-          e.slowMult = Math.min(e.slowMult || 1, opts2.slowMult || 0.62);
+        if (opts && opts.slowSec) {
+          e.slowUntil = Math.max(e.slowUntil || 0, now + opts.slowSec * 1e3);
+          e.slowMult = Math.min(e.slowMult || 1, opts.slowMult || 0.62);
         } else if (affixFx.slowPct > 0) {
           e.slowUntil = Math.max(e.slowUntil || 0, now + 2200);
           e.slowMult = Math.min(e.slowMult || 1, 1 - affixFx.slowPct);
@@ -22319,9 +22319,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           e.burnDps = Math.max(e.burnDps || 0, damage * affixFx.burnRatio);
           e.burnHeroId = heroId;
         }
-        if (opts2 && opts2.burnDps && opts2.burnSec) {
-          e.burnUntil = Math.max(e.burnUntil || 0, now + opts2.burnSec * 1e3);
-          e.burnDps = Math.max(e.burnDps || 0, opts2.burnDps);
+        if (opts && opts.burnDps && opts.burnSec) {
+          e.burnUntil = Math.max(e.burnUntil || 0, now + opts.burnSec * 1e3);
+          e.burnDps = Math.max(e.burnDps || 0, opts.burnDps);
           e.burnHeroId = heroId;
         }
         if (e.hp <= 0) {
