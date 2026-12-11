@@ -9,3 +9,4 @@ coverage/
 generated-icons/
 wx-minigame/*.exe
 wx-minigame/project.private.config.json
+cdn-release/

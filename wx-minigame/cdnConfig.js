@@ -2,7 +2,7 @@
  * 微信小游戏 CDN 远程资源配置
  *
  * 使用步骤：
- * 1. 将 wx-minigame/assets/ 目录完整上传到你的 CDN / 对象存储（COS / OSS / 七牛 / Nginx 等），
+ * 1. 将项目根目录 assets/ 文件夹完整上传到你的 CDN / 对象存储（COS / OSS / 七牛 / Nginx 等），
  *    保持原有子目录结构不变，例如：
  *      https://your-cdn.example.com/home-defence/assets/sprites/boss_forest.png
  *      https://your-cdn.example.com/home-defence/assets/audio/bgm_lobby.mp3
@@ -18,8 +18,17 @@ module.exports = {
   // 填入你的 CDN 根地址，例如：'https://cdn.example.com/wx-game'
   cdnBaseUrl: 'http://tong2ar38.hn-bkt.clouddn.com',
 
-  // CDN 资源版本号（修改后会使本地缓存失效并重新从 CDN 下载）
+  // CDN 资源版本号（作为保底默认值；若 CDN 根目录上传了 version.json，启动会自动检查并升级到远端最新版本）
   assetVersion: '1.0.3',
+
+  // 远端版本清单文件名（相对 cdnBaseUrl，使用 npm run build:cdn 可自动生成 version.json）
+  versionManifestPath: 'version.json',
+
+  // 启动时是否先向 CDN 请求 version.json 检查资源更新
+  enableRemoteVersionCheck: true,
+
+  // 版本检查超时时间（毫秒），超时自动降级使用当前缓存/本地资源不卡启动
+  versionCheckTimeoutMs: 3500,
 
   // 是否将 CDN 下载的资源持久化缓存到微信本地用户目录 (wx.env.USER_DATA_PATH)
   // 开启后二次启动秒开无需重复下载，且支持白底抠图与低延迟音效播放

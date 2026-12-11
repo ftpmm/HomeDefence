@@ -3,27 +3,65 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {buildAssetManifest} from './scripts/assetManifest.mjs';
 
 export default defineConfig(() => {
+  const bundledManifest = buildAssetManifest(__dirname);
+
   return {
+    define: {
+      __BUNDLED_ASSET_MANIFEST__: JSON.stringify(bundledManifest),
+    },
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Serves unified game assets from root assets/ at /assets/* in dev
+      // and copies them into dist/assets/ + dist/version.json on build so Web & Capacitor Google Play
+      // load bundled assets offline and perform version update checks against remote CDN.
       {
-        name: 'copy-unbundled-src-assets',
-        apply: 'build',
+        name: 'unified-game-assets',
+        configureServer(server) {
+          const assetsRoot = path.resolve(__dirname, 'assets');
+          const mimeTypes: Record<string, string> = {
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.webp': 'image/webp',
+            '.mp3': 'audio/mpeg',
+            '.json': 'application/json',
+          };
+          server.middlewares.use('/version.json', (_req, res) => {
+            const manifest = buildAssetManifest(__dirname);
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store');
+            res.end(JSON.stringify(manifest, null, 2));
+          });
+          server.middlewares.use('/assets', (req, res, next) => {
+            const urlPath = (req.url || '/').split('?')[0];
+            const safeRel = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, '');
+            const filePath = path.join(assetsRoot, safeRel);
+            if (filePath.startsWith(assetsRoot) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+              const ext = path.extname(filePath).toLowerCase();
+              if (mimeTypes[ext]) res.setHeader('Content-Type', mimeTypes[ext]);
+              fs.createReadStream(filePath).pipe(res);
+              return;
+            }
+            next();
+          });
+        },
         closeBundle(error?: Error): void {
-          if (error) {
-            return;
-          }
+          if (error) return;
           const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          const unifiedAssets = path.resolve(__dirname, 'assets');
+          const distAssets = path.resolve(distDir, 'assets');
+          if (fs.existsSync(distDir) && fs.existsSync(unifiedAssets)) {
+            fs.cpSync(unifiedAssets, distAssets, {recursive: true, force: true});
+            const latestManifest = buildAssetManifest(__dirname);
+            fs.writeFileSync(
+              path.join(distDir, 'version.json'),
+              JSON.stringify(latestManifest, null, 2) + '\n',
+              'utf8'
+            );
           }
         },
       },

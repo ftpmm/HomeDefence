@@ -1,0 +1,111 @@
+{
+  "description": "怪物别想靠近 - 抖音小游戏统一内核版",
+  "packOptions": {
+    "ignore": [
+      {
+        "value": "README.md",
+        "type": "file"
+      },
+      {
+        "value": "assets/audio",
+        "type": "folder"
+      },
+      {
+        "value": "assets/comics",
+        "type": "folder"
+      },
+      {
+        "value": "assets/heroes",
+        "type": "folder"
+      },
+      {
+        "value": "assets/icons",
+        "type": "folder"
+      },
+      {
+        "value": "assets/shop",
+        "type": "folder"
+      },
+      {
+        "value": "assets/sprites",
+        "type": "folder"
+      },
+      {
+        "value": "assets/hero_class",
+        "type": "folder"
+      },
+      {
+        "value": "assets/textures/homeland_village_map.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/textures/loading_forest_bee.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/textures/map_forest.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/textures/map_ocean.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/textures/map_desert.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/textures/map_forest_dark.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/textures/map_ocean_abyss.jpg",
+        "type": "file"
+      },
+      {
+        "value": "assets/textures/map_desert_tomb.jpg",
+        "type": "file"
+      }
+    ],
+    "include": []
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": false,
+    "minified": true,
+    "newFeature": true,
+    "coverView": true,
+    "nodeModules": false,
+    "autoAudits": false,
+    "showShadowRootInWxmlPanel": false,
+    "compileHotReLoad": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    },
+    "useIsolateContext": true,
+    "useCompilerModule": true,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false
+  },
+  "compileType": "game",
+  "libVersion": "3.6.5",
+  "appid": "tt0000000000000000",
+  "projectname": "home-defence-tt",
+  "condition": {},
+  "simulatorPluginLibVersion": {},
+  "isGameTourist": false,
+  "editorSetting": {}
+}

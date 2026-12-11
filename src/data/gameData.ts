@@ -1,55 +1,54 @@
-import battleDesertBg from '../assets/images/map_desert_q_1796290088829.jpg';
-import battleForestBg from '../assets/images/map_forest_q_1796290086878.jpg';
-import battleUnderwaterBg from '../assets/images/map_ocean_q_1796290088754.jpg';
-import bossDesertPharaoh from '../assets/images/boss_desert_q_1796290084640.jpg';
-import bossForestBee from '../assets/images/boss_forest_q_1796358134827.jpg';
-import bossOceanLeviathan from '../assets/images/boss_ocean_q_1796358135144.jpg';
-import loadingForestBee from '../assets/images/loading_forest_bee_q_1796358135341.jpg';
-import lobbyUnderwaterBg from '../assets/images/battle_underwater_bg_1796183812966.jpg';
-import monsterDesertScarab from '../assets/images/monster_desert_scarab_1796203780429.jpg';
-import monsterDesertScorpion from '../assets/images/mob_desert_agile_round_1796289420849.jpg';
-import monsterDesertSprite from '../assets/images/mob_desert_round_1796289420229.jpg';
-import monsterForestBeetle from '../assets/images/mob_forest_beetle_round_1796289419979.jpg';
-import monsterForestSprite from '../assets/images/mob_forest_round_1796289419635.jpg';
-import monsterForestWasp from '../assets/images/monster_forest_wasp_1796357424966.jpg';
-import monsterOceanCrab from '../assets/images/mob_ocean_crab_round_1796289421145.jpg';
-import monsterOceanJelly from '../assets/images/monster_ocean_jelly_1796357424185.jpg';
-import monsterOceanSprite from '../assets/images/mob_ocean_round_1796289421194.jpg';
-import campWorldMap from '../assets/images/homeland_village_map_v3_1796399866267.jpg';
-import npcSheetWitch1 from '../assets/images/npc_sheet_witch_1_1796397887713.jpg';
-import npcSheetWitch2 from '../assets/images/npc_sheet_witch_2_1796397888484.jpg';
-import npcSheetWitch3 from '../assets/images/npc_sheet_witch_3_1796397890554.jpg';
-import npcSheetWitch4 from '../assets/images/npc_sheet_witch_4_1796397891249.jpg';
-import npcHeadSheet1 from '../assets/images/npc_head_sheet_1_1796641725562.jpg';
-import npcHeadSheet2 from '../assets/images/npc_head_sheet_2_1796641726488.jpg';
-import npcHeadSheet3 from '../assets/images/npc_head_sheet_3_1796641727430.jpg';
-import npcHeadSheet4 from '../assets/images/npc_head_sheet_4_1796641727738.jpg';
-import bossWarningArt from '../assets/images/boss_warning_art_1796396621870.jpg';
-import rescueCageSprite from '../assets/images/rescue_cage_q_1796396622195.jpg';
-import splashKeyArt from '../assets/images/splash_key_art_clean_1796377396483.jpg';
-import comicIntroPage from '../assets/images/comic_intro_full_1_1796487478137.jpg';
-import comicIntroPage2 from '../assets/images/comic_intro_full_2_1796487479761.jpg';
-import comicRescuePage from '../assets/images/comic_rescue_full_1_1796487480957.jpg';
-import comicCtaButton from '../assets/images/comic_cta_button_1796487479527.jpg';
-import chariotBattleVehicle from '../assets/images/chariot_battle_q_1796546480175.jpg';
-import heroBattleSprite from '../assets/images/hero_battle.png';
-import magicTrapCageSprite from '../assets/images/wooden_trap_cage_q_1796553702129.jpg';
-import claimChestIcon from '../assets/images/claim_chest_icon_q_1796546480304.jpg';
-import shopHeaderBanner from '../assets/images/shop_banner_cartoon_q_1796546481921.jpg';
-import upgradeHeaderBanner from '../assets/images/upgrade_banner_cartoon_q_1796546483426.jpg';
-import rewardPopupPanel from '../assets/images/reward_popup_panel_1796551543939.jpg';
-import rewardRibbonHeader from '../assets/images/reward_ribbon_header_1796553059375.jpg';
-import homelandYieldBtn from '../assets/images/homeland_yield_btn_1796722135315.jpg';
-import heroGunnerUiPose from '../assets/images/hero_erin_anime_1796640622428.jpg';
-import heroMageUiPose from '../assets/images/hero_fena_anime_1796640622907.jpg';
-import heroArcherUiPose from '../assets/images/hero_yuxi_anime_1796640622526.jpg';
-import heroCannonUiPose from '../assets/images/hero_lorin_anime_1796640623906.jpg';
-import heroGunnerAvatar from '../assets/images/hero_erin_avatar_q_1796641424527.jpg';
-import heroMageAvatar from '../assets/images/hero_fena_avatar_q_1796641423494.jpg';
-import heroArcherAvatar from '../assets/images/hero_yuxi_avatar_q_1796641425688.jpg';
-import heroCannonAvatar from '../assets/images/hero_lorin_avatar_q_1796641425091.jpg';
-import armoryStageBackdrop from '../assets/images/hero_armory_stage_bg_1796642337417.jpg';
-import uiWoodFramePanel from '../assets/images/ui_wood_frame_panel_1796636812740.jpg';
+const battleDesertBg = 'assets/textures/map_desert.jpg';
+const battleForestBg = 'assets/textures/map_forest.jpg';
+const battleUnderwaterBg = 'assets/textures/map_ocean.jpg';
+const bossDesertPharaoh = 'assets/sprites/boss_desert.png';
+const bossForestBee = 'assets/sprites/boss_forest.png';
+const bossOceanLeviathan = 'assets/sprites/boss_ocean.png';
+const loadingForestBee = 'assets/textures/loading_forest_bee.jpg';
+const lobbyUnderwaterBg = 'assets/textures/map_ocean.jpg';
+const monsterDesertScarab = 'assets/sprites/monster_desert_scarab.png';
+const monsterDesertScorpion = 'assets/sprites/monster_desert_scorpion.png';
+const monsterDesertSprite = 'assets/sprites/monster_desert.png';
+const monsterForestBeetle = 'assets/sprites/monster_forest_beetle.png';
+const monsterForestSprite = 'assets/sprites/monster_forest.png';
+const monsterForestWasp = 'assets/sprites/monster_forest_wasp.png';
+const monsterOceanCrab = 'assets/sprites/monster_ocean_crab.png';
+const monsterOceanJelly = 'assets/sprites/monster_ocean_jelly.png';
+const monsterOceanSprite = 'assets/sprites/monster_ocean.png';
+const campWorldMap = 'assets/textures/homeland_village_map.jpg';
+const npcSheetWitch1 = 'assets/sprites/npc_sheet_witch_1.jpg';
+const npcSheetWitch2 = 'assets/sprites/npc_sheet_witch_2.jpg';
+const npcSheetWitch3 = 'assets/sprites/npc_sheet_witch_3.jpg';
+const npcSheetWitch4 = 'assets/sprites/npc_sheet_witch_4.jpg';
+const npcHeadSheet1 = 'assets/sprites/npc_head_sheet_1.jpg';
+const npcHeadSheet2 = 'assets/sprites/npc_head_sheet_2.jpg';
+const npcHeadSheet3 = 'assets/sprites/npc_head_sheet_3.jpg';
+const npcHeadSheet4 = 'assets/sprites/npc_head_sheet_4.jpg';
+const bossWarningArt = 'assets/sprites/boss_warning_art.jpg';
+const rescueCageSprite = 'assets/sprites/rescue_cage_q.jpg';
+const splashKeyArt = 'assets/textures/splash_key_art.jpg';
+const comicIntroPage = 'assets/comics/comic_intro_full_1.jpg';
+const comicIntroPage2 = 'assets/comics/comic_intro_full_2.jpg';
+const comicRescuePage = 'assets/comics/comic_rescue_full_1.jpg';
+const comicCtaButton = 'assets/comics/comic_cta_button.jpg';
+const heroBattleSprite = 'assets/sprites/hero_battle.png';
+const magicTrapCageSprite = 'assets/sprites/wooden_trap_cage_q.jpg';
+const claimChestIcon = 'assets/icons/chest_gold.png';
+const shopHeaderBanner = 'assets/shop/sunset_banner.jpg';
+const upgradeHeaderBanner = 'assets/shop/workshop_banner.jpg';
+const rewardPopupPanel = 'assets/hero_class/ui_wood_frame_panel.jpg';
+const rewardRibbonHeader = 'assets/sprites/reward_ribbon_header.jpg';
+const homelandYieldBtn = 'assets/sprites/homeland_yield_btn.jpg';
+const heroGunnerUiPose = 'assets/hero_class/hero_gunner_ui_pose.jpg';
+const heroMageUiPose = 'assets/hero_class/hero_mage_ui_pose.jpg';
+const heroArcherUiPose = 'assets/hero_class/hero_archer_ui_pose.jpg';
+const heroCannonUiPose = 'assets/hero_class/hero_cannon_ui_pose.jpg';
+const heroGunnerAvatar = 'assets/hero_class/hero_gunner_avatar.jpg';
+const heroMageAvatar = 'assets/hero_class/hero_mage_avatar.jpg';
+const heroArcherAvatar = 'assets/hero_class/hero_archer_avatar.jpg';
+const heroCannonAvatar = 'assets/hero_class/hero_cannon_avatar.jpg';
+const armoryStageBackdrop = 'assets/hero_class/armory_stage_bg.jpg';
+const uiWoodFramePanel = 'assets/hero_class/ui_wood_frame_panel.jpg';
 import {
   CampLandmarkConfig,
   CampStationConfig,
@@ -102,7 +101,6 @@ export const GAME_IMAGES = {
   bossForestBee,
   bossOceanLeviathan,
   bossDesertPharaoh,
-  chariotBattleVehicle,
   heroBattleSprite,
   chestSupplyWood,
   chestSupplyGold,

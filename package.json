@@ -6,6 +6,13 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "build:wx": "node scripts/build-minigames.mjs wx",
+    "build:tt": "node scripts/build-minigames.mjs tt",
+    "build:minigames": "node scripts/build-minigames.mjs all",
+    "build:android": "vite build && npx cap sync android && node scripts/configure-android.mjs",
+    "build:all": "node scripts/build-all-platforms.mjs",
+    "build:assets": "node scripts/build-version-assets.mjs",
+    "build:cdn": "node scripts/build-version-assets.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
