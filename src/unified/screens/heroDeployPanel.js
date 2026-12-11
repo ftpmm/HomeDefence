@@ -1004,7 +1004,7 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
 
   const equipGridTop = cy + equipInset + headerH + headerMb;
   const slotW = (equipInnerW - slotGap) / 2;
-  const needsEquipSausage = Boolean(opts && opts.needsEquipSausage);
+  const needsEquipSausage = Boolean(info && info.needsEquipSausage);
   const foundEmptyIdx = [0, 1, 2, 3].find((idx) => idx < maxSlots && !loadout[idx]);
   const targetGuideSlotIdx = foundEmptyIdx !== undefined ? foundEmptyIdx : Math.min(1, maxSlots - 1);
   const guidePulse = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
