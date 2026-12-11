@@ -246,13 +246,22 @@ function initBaselineMeta(): StoredAssetMeta {
 
   if (isMiniGameRuntime()) {
     const baseVer =
-      stored && compareAssetVersions(stored.assetVersion, cfg.assetVersion) > 0
+      stored && compareAssetVersions(stored.assetVersion, cfg.assetVersion) >= 0
         ? stored.assetVersion
         : cfg.assetVersion;
+    const localFiles: Record<string, string> = {};
+    getLocalAssetSet().forEach((rel) => {
+      if (bundled.files && bundled.files[rel]) {
+        localFiles[rel] = String(bundled.files[rel]);
+      }
+    });
     activeBaselineMeta = {
       assetVersion: baseVer,
       cdnBaseUrl: (stored && stored.cdnBaseUrl) || cfg.cdnBaseUrl,
-      files: stored && stored.assetVersion === baseVer ? { ...stored.files } : {},
+      files:
+        stored && stored.assetVersion === baseVer
+          ? { ...localFiles, ...stored.files }
+          : { ...localFiles },
     };
     activeVersionOverride = baseVer;
     return activeBaselineMeta;
@@ -656,32 +665,57 @@ export async function checkForAssetUpdates(): Promise<AssetUpdateCheckResult> {
   if (remoteFiles && Object.keys(remoteFiles).length > 0) {
     allRemoteUpdateMode = false;
     outdatedPathSet = new Set(changedByHash.length > 0 ? changedByHash : Object.keys(remoteFiles).map(normalizeRelPath));
-    // If Mini Game version folder changed, preserve nothing unless copied, or mark all remote files to ensure cached under new version
     if (isMiniGameRuntime()) {
       const fs = getFs();
+      const bundled = getBundledAssetManifest();
       const prevVerDir = getVersionCacheDir(currentVersion);
       const nextVerDir = getVersionCacheDir(remoteVersion);
-      Object.keys(remoteFiles).forEach((rawPath) => {
+      const remoteEntries = Object.entries(remoteFiles);
+      for (const [rawPath, hash] of remoteEntries) {
         const rel = normalizeRelPath(rawPath);
-        if (!rel) return;
-        if (outdatedPathSet.has(rel)) return;
-        // Try migrating unchanged cached file from previous version directory on Mini Game
+        if (!rel) continue;
+        if (getLocalAssetSet().has(rel) && bundled.files && bundled.files[rel] === String(hash)) {
+          outdatedPathSet.delete(rel);
+          continue;
+        }
+        // If already downloaded during an interrupted update attempt under nextVerDir, skip re-downloading
+        if (fs && nextVerDir && outdatedPathSet.has(rel)) {
+          const targetPath = getCachedFilePath(rel, remoteVersion);
+          try {
+            fs.accessSync(targetPath);
+            // Only trust nextVerDir file if hash was already unchanged OR previously recorded
+            if (baseline.files[rel] === String(hash)) {
+              outdatedPathSet.delete(rel);
+              continue;
+            }
+          } catch {
+            // not present
+          }
+        }
+        if (outdatedPathSet.has(rel)) continue;
+        // Migrate unchanged cached file from previous version directory on Mini Game
         if (fs && prevVerDir && nextVerDir && prevVerDir !== nextVerDir && !getLocalAssetSet().has(rel)) {
           const oldPath = getCachedFilePath(rel, currentVersion);
           const newPath = getCachedFilePath(rel, remoteVersion);
+          try {
+            fs.accessSync(newPath);
+            continue;
+          } catch {
+            // not in nextVerDir yet
+          }
           try {
             fs.accessSync(oldPath);
             ensureDirRecursive(fs, newPath.slice(0, newPath.lastIndexOf('/')));
             if (typeof fs.copyFileSync === 'function') {
               fs.copyFileSync(oldPath, newPath);
-              return;
+              continue;
             }
           } catch {
             // not in previous cache; mark to fetch
           }
           outdatedPathSet.add(rel);
         }
-      });
+      }
     }
     return {
       checked: true,
@@ -737,9 +771,20 @@ export function commitAssetUpdateState(): void {
 }
 
 export function clearPendingUpdatesForFallback(): void {
+  const baseline = initBaselineMeta();
   outdatedPathSet.clear();
   allRemoteUpdateMode = false;
   pendingRemoteManifest = null;
+  activeVersionOverride = baseline.assetVersion || getCdnConfig().assetVersion;
+  activeBaseUrlOverride = baseline.cdnBaseUrl || '';
+}
+
+export function areAssetsReadyLocally(assetPaths: string[]): boolean {
+  initBaselineMeta();
+  if (allRemoteUpdateMode || outdatedPathSet.size > 0) return false;
+  if (!isMiniGameRuntime()) return true;
+  if (!isCdnEnabled()) return true;
+  return (assetPaths || []).every((p) => hasCachedLocalAsset(p));
 }
 
 export function getImmediateAssetSrc(assetPath: string): string {
@@ -851,6 +896,15 @@ function persistTempFile(tempFilePath: string, targetPath: string): string {
   const lastSlash = targetPath.lastIndexOf('/');
   const parentDir = lastSlash > 0 ? targetPath.slice(0, lastSlash) : '';
   ensureDirRecursive(fs, parentDir);
+
+  try {
+    fs.accessSync(targetPath);
+    if (typeof fs.unlinkSync === 'function') {
+      fs.unlinkSync(targetPath);
+    }
+  } catch {
+    // target does not exist yet
+  }
 
   try {
     if (typeof fs.saveFileSync === 'function') {
@@ -966,8 +1020,6 @@ export function ensureAsset(
   if (inFlightMap.has(rel)) {
     return inFlightMap.get(rel)!;
   }
-
-  cleanupStaleVersionsOnce();
 
   const cfg = getCdnConfig();
   const base = getCdnBaseUrl();

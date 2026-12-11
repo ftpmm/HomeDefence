@@ -1,7 +1,7 @@
 try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e) {}
 (() => {
   // <define:__BUNDLED_ASSET_MANIFEST__>
-  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-11T12:01:45.592Z", totalFiles: 121, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "9020e26b62c1", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
+  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-11T15:04:58.876Z", totalFiles: 124, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "9020e26b62c1", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
 
   // <define:import.meta.env>
   var define_import_meta_env_default = {};
@@ -1758,9 +1758,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     {
       id: "coin_stamina",
       title: "\u8425\u5730\u4F53\u529B\u9910 (+15)",
-      subtitle: "\u82B1\u8D39\u5C11\u91CF\u91D1\u5E01\u5FEB\u901F\u56DE\u590D\u4F53\u529B",
+      subtitle: "\u6BCF\u65E5\u53EF\u514D\u8D39\u9886\u53D6 2 \u6B21\uFF0C\u4E4B\u540E\u82B1\u8D39\u5C11\u91CF\u91D1\u5E01\u5FEB\u901F\u56DE\u590D\u4F53\u529B",
       currency: "coins",
       price: 80,
+      freeDailyLimit: 2,
       dailyLimit: 5,
       rewardType: "stamina",
       rewardAmount: 15
@@ -1935,8 +1936,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const s = step || "DONE";
     const isTutorial = s !== "DONE";
     const showShopTab = s === "DONE";
-    const showUpgradeTab = s === "FORCE_UPGRADE" || s === "STAGE_3_REMATCH" || s === "DONE";
-    const showIdleTab = s === "HOMELAND_1" || s === "STAGE_2" || s === "HOMELAND_2" || s === "STAGE_3_LOSS" || s === "HOMELAND_3_ENCOURAGE" || s === "FORCE_UPGRADE" || s === "STAGE_3_REMATCH" || s === "DONE";
+    const showUpgradeTab = s === "HOMELAND_2_EQUIP" || s === "FORCE_UPGRADE" || s === "STAGE_3_REMATCH" || s === "DONE";
+    const showIdleTab = s === "HOMELAND_1" || s === "STAGE_2" || s === "HOMELAND_2" || s === "HOMELAND_2_EQUIP" || s === "STAGE_3_LOSS" || s === "HOMELAND_3_ENCOURAGE" || s === "FORCE_UPGRADE" || s === "STAGE_3_REMATCH" || s === "DONE";
     const showBattleTab = s !== "INTRO_COMIC" && s !== "POST_1_RESCUE_COMIC";
     return {
       isTutorial,
@@ -3188,11 +3189,17 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const bundled = getBundledAssetManifest();
     const stored = readStoredMeta();
     if (isMiniGameRuntime()) {
-      const baseVer = stored && compareAssetVersions(stored.assetVersion, cfg.assetVersion) > 0 ? stored.assetVersion : cfg.assetVersion;
+      const baseVer = stored && compareAssetVersions(stored.assetVersion, cfg.assetVersion) >= 0 ? stored.assetVersion : cfg.assetVersion;
+      const localFiles = {};
+      getLocalAssetSet().forEach((rel) => {
+        if (bundled.files && bundled.files[rel]) {
+          localFiles[rel] = String(bundled.files[rel]);
+        }
+      });
       activeBaselineMeta = {
         assetVersion: baseVer,
         cdnBaseUrl: stored && stored.cdnBaseUrl || cfg.cdnBaseUrl,
-        files: stored && stored.assetVersion === baseVer ? { ...stored.files } : {}
+        files: stored && stored.assetVersion === baseVer ? { ...localFiles, ...stored.files } : { ...localFiles }
       };
       activeVersionOverride = baseVer;
       return activeBaselineMeta;
@@ -3538,27 +3545,49 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       outdatedPathSet = new Set(changedByHash.length > 0 ? changedByHash : Object.keys(remoteFiles).map(normalizeRelPath));
       if (isMiniGameRuntime()) {
         const fs = getFs();
+        const bundled = getBundledAssetManifest();
         const prevVerDir = getVersionCacheDir(currentVersion);
         const nextVerDir = getVersionCacheDir(remoteVersion);
-        Object.keys(remoteFiles).forEach((rawPath) => {
+        const remoteEntries = Object.entries(remoteFiles);
+        for (const [rawPath, hash] of remoteEntries) {
           const rel = normalizeRelPath(rawPath);
-          if (!rel) return;
-          if (outdatedPathSet.has(rel)) return;
+          if (!rel) continue;
+          if (getLocalAssetSet().has(rel) && bundled.files && bundled.files[rel] === String(hash)) {
+            outdatedPathSet.delete(rel);
+            continue;
+          }
+          if (fs && nextVerDir && outdatedPathSet.has(rel)) {
+            const targetPath = getCachedFilePath(rel, remoteVersion);
+            try {
+              fs.accessSync(targetPath);
+              if (baseline.files[rel] === String(hash)) {
+                outdatedPathSet.delete(rel);
+                continue;
+              }
+            } catch (e) {
+            }
+          }
+          if (outdatedPathSet.has(rel)) continue;
           if (fs && prevVerDir && nextVerDir && prevVerDir !== nextVerDir && !getLocalAssetSet().has(rel)) {
             const oldPath = getCachedFilePath(rel, currentVersion);
             const newPath = getCachedFilePath(rel, remoteVersion);
+            try {
+              fs.accessSync(newPath);
+              continue;
+            } catch (e) {
+            }
             try {
               fs.accessSync(oldPath);
               ensureDirRecursive(fs, newPath.slice(0, newPath.lastIndexOf("/")));
               if (typeof fs.copyFileSync === "function") {
                 fs.copyFileSync(oldPath, newPath);
-                return;
+                continue;
               }
             } catch (e) {
             }
             outdatedPathSet.add(rel);
           }
-        });
+        }
       }
       return {
         checked: true,
@@ -3610,9 +3639,19 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     cleanupStaleVersionsOnce();
   }
   function clearPendingUpdatesForFallback() {
+    const baseline = initBaselineMeta();
     outdatedPathSet.clear();
     allRemoteUpdateMode = false;
     pendingRemoteManifest = null;
+    activeVersionOverride = baseline.assetVersion || getCdnConfig().assetVersion;
+    activeBaseUrlOverride = baseline.cdnBaseUrl || "";
+  }
+  function areAssetsReadyLocally(assetPaths) {
+    initBaselineMeta();
+    if (allRemoteUpdateMode || outdatedPathSet.size > 0) return false;
+    if (!isMiniGameRuntime()) return true;
+    if (!isCdnEnabled()) return true;
+    return (assetPaths || []).every((p) => hasCachedLocalAsset(p));
   }
   function getImmediateAssetSrc(assetPath) {
     const rel = normalizeRelPath(assetPath);
@@ -3713,6 +3752,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const parentDir = lastSlash > 0 ? targetPath.slice(0, lastSlash) : "";
     ensureDirRecursive(fs, parentDir);
     try {
+      fs.accessSync(targetPath);
+      if (typeof fs.unlinkSync === "function") {
+        fs.unlinkSync(targetPath);
+      }
+    } catch (e) {
+    }
+    try {
       if (typeof fs.saveFileSync === "function") {
         fs.saveFileSync(tempFilePath, targetPath);
         return targetPath;
@@ -3811,7 +3857,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     if (inFlightMap.has(rel)) {
       return inFlightMap.get(rel);
     }
-    cleanupStaleVersionsOnce();
     const cfg = getCdnConfig();
     const base = getCdnBaseUrl();
     const remoteUrl = buildVersionedUrl(`${base}/${rel}`, rel);
@@ -3884,7 +3929,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     explosion: "assets/audio/explosion.mp3",
     explosion_heavy: "assets/audio/explosion_heavy.mp3",
     boss_shatter: "assets/audio/boss_shatter.mp3",
-    boss_warning: "assets/audio/boss_warning.mp3"
+    boss_warning: "assets/audio/boss_warning.mp3",
+    talk_hero: "assets/audio/talk_hero.mp3",
+    talk_npc: "assets/audio/talk_npc.mp3",
+    talk_boss: "assets/audio/talk_boss.mp3"
   };
   var BGM_FILES = {
     lobby: "assets/audio/bgm_lobby.mp3",
@@ -3918,6 +3966,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.bgmDucked = false;
       this.appHidden = false;
       this.audioOptionReady = false;
+      this.webAudioCtx = null;
+      this.webAudioFailed = false;
     }
     getAudioAssetPaths() {
       return AUDIO_ASSET_PATHS.slice();
@@ -3969,6 +4019,36 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         }
       } catch (e) {
       }
+    }
+    _getWebAudioContext() {
+      if (this.webAudioFailed) return null;
+      if (this.webAudioCtx) {
+        if (this.webAudioCtx.state === "suspended" && typeof this.webAudioCtx.resume === "function") {
+          try {
+            const r = this.webAudioCtx.resume();
+            if (r && typeof r.catch === "function") r.catch(() => {
+            });
+          } catch (e) {
+          }
+        }
+        return this.webAudioCtx;
+      }
+      try {
+        const mg = getMiniGameApi();
+        if (mg && typeof mg.createWebAudioContext === "function") {
+          this.webAudioCtx = mg.createWebAudioContext();
+          return this.webAudioCtx;
+        }
+        const g = typeof globalThis !== "undefined" ? globalThis : null;
+        const Ctor = g && (g.AudioContext || g.webkitAudioContext);
+        if (typeof Ctor === "function") {
+          this.webAudioCtx = new Ctor();
+          return this.webAudioCtx;
+        }
+      } catch (e) {
+        this.webAudioFailed = true;
+      }
+      return null;
     }
     _getBgmVolume(track) {
       if (!this.musicEnabled || this.musicVolume <= 1e-3) return 0;
@@ -4168,6 +4248,15 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this._applyBgmVolumes();
     }
     unlock() {
+      const wa = this._getWebAudioContext();
+      if (wa && wa.state === "suspended" && typeof wa.resume === "function") {
+        try {
+          const r = wa.resume();
+          if (r && typeof r.catch === "function") r.catch(() => {
+          });
+        } catch (e) {
+        }
+      }
       if (this.musicEnabled && this.musicVolume > 1e-3 && this.currentBgm && !this.appHidden && !this.bgmPlaying[this.currentBgm]) {
         this._startTrack(this.currentBgm);
       }
@@ -4203,7 +4292,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         if (mg && mg.createInnerAudioContext) {
           this._ensureAudioOption();
           if (!this.pools[key]) {
-            const poolSize = key === "shoot" || key === "hit" ? 3 : 1;
+            const poolSize = key === "shoot" || key === "hit" || key.startsWith("talk_") ? 3 : 1;
             this.pools[key] = [];
             this.poolIdx[key] = 0;
             for (let i = 0; i < poolSize; i++) {
@@ -4294,6 +4383,64 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     playBossWarning() {
       this._play("boss_warning", 1, 350);
+    }
+    playTalkBlip(role = "npc", charIndex = 0) {
+      if (!this.enabled || this.appHidden) return;
+      const baseVol = clamp01(this.soundVolume);
+      if (baseVol <= 1e-3) return;
+      const now = Date.now();
+      const cooldownMs = role === "boss" ? 68 : 54;
+      if (this.lastPlayed.talk_blip && now - this.lastPlayed.talk_blip < cooldownMs) return;
+      this.lastPlayed.talk_blip = now;
+      const stepPattern = [0, 2, 4, 1, 5, 3, 2, 4, 0, 3];
+      const step = stepPattern[Math.abs(Math.floor(charIndex)) % stepPattern.length];
+      const semitoneRatio = Math.pow(2, step / 12);
+      const wa = this._getWebAudioContext();
+      if (wa && wa.state !== "closed" && typeof wa.createOscillator === "function" && typeof wa.createGain === "function") {
+        try {
+          if (wa.state === "suspended" && typeof wa.resume === "function") {
+            const r = wa.resume();
+            if (r && typeof r.catch === "function") r.catch(() => {
+            });
+          }
+          const t0 = wa.currentTime || 0;
+          const osc = wa.createOscillator();
+          const gain = wa.createGain();
+          const dur = role === "boss" ? 0.062 : role === "hero" || role === "player" ? 0.052 : 0.046;
+          let startFreq = 580 * semitoneRatio;
+          let endFreq = startFreq * 1.16;
+          let peakGain = 0.16 * baseVol;
+          if (role === "hero" || role === "player") {
+            osc.type = "triangle";
+            startFreq = 450 * semitoneRatio;
+            endFreq = startFreq * 1.22;
+            peakGain = 0.2 * baseVol;
+          } else if (role === "boss") {
+            osc.type = "sawtooth";
+            startFreq = 195 * (0.94 + step * 0.035);
+            endFreq = startFreq * 0.78;
+            peakGain = 0.15 * baseVol;
+          } else {
+            osc.type = "square";
+            startFreq = 610 * semitoneRatio;
+            endFreq = startFreq * 1.14;
+            peakGain = 0.1 * baseVol;
+          }
+          osc.frequency.setValueAtTime(startFreq, t0);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
+          gain.gain.setValueAtTime(1e-4, t0);
+          gain.gain.linearRampToValueAtTime(Math.max(1e-3, peakGain), t0 + 6e-3);
+          gain.gain.exponentialRampToValueAtTime(1e-4, t0 + dur);
+          osc.connect(gain);
+          gain.connect(wa.destination);
+          osc.start(t0);
+          osc.stop(t0 + dur + 8e-3);
+          return;
+        } catch (e) {
+        }
+      }
+      const fileKey = role === "hero" || role === "player" ? "talk_hero" : role === "boss" ? "talk_boss" : "talk_npc";
+      this._play(fileKey, 0.42, 0);
     }
   };
   var soundFX = new SoundEngine();
@@ -4841,6 +4988,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     HERO_CLASS_EXTRA_FILES.forEach((src) => addTask(src));
     addTask("assets/textures/loading_forest_bee.jpg");
     addTask("assets/textures/homeland_village_map.jpg");
+    ["reward_ribbon_header", "homeland_yield_btn"].forEach((key) => {
+      if (SPRITE_FILES[key]) {
+        addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
+      }
+    });
     COMIC_FILES.forEach((src) => {
       if (normalizeRelPath(src) === "assets/comics/comic_cta_button.jpg") {
         addTask(src, () => loadImage(src, processComicCtaButton));
@@ -4903,9 +5055,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       selectedStage = 1,
       audioPaths = [],
       onlyPaths = null,
+      preloadAll,
       onProgress = null
     } = options;
-    const imageEntries = getAllImageTaskEntries({ selectedStage });
+    const imageEntries = getAllImageTaskEntries({ selectedStage, preloadAll });
     const taskMap = /* @__PURE__ */ new Map();
     imageEntries.forEach((entry) => {
       taskMap.set(entry.path, async () => {
@@ -5080,7 +5233,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     return g;
   }
-  function drawOutlinedText(ctx, text, x, y, opts = {}) {
+  function drawOutlinedText(ctx, text, x, y, opts2 = {}) {
     const {
       font = `800 14px ${FONT_STACK}`,
       fill = "#ffffff",
@@ -5089,7 +5242,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       align = "center",
       baseline = "middle",
       maxWidth
-    } = opts;
+    } = opts2;
     ctx.save();
     ctx.font = font;
     ctx.textAlign = align;
@@ -5107,7 +5260,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     else ctx.fillText(text, x, y);
     ctx.restore();
   }
-  function draw3DButton(ctx, x, y, w, h, opts = {}) {
+  function draw3DButton(ctx, x, y, w, h, opts2 = {}) {
     const {
       radius = 12,
       topColor = "#fde047",
@@ -5119,7 +5272,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       lipDepth = 4,
       pressed = false,
       gloss = false
-    } = opts;
+    } = opts2;
     const py = pressed ? y + Math.max(1, lipDepth - 2) : y;
     const activeLip = pressed ? 1 : lipDepth;
     ctx.save();
@@ -6147,8 +6300,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const availH = Math.max(200, maxBot - minTop);
     return { minTop, maxBot, availH };
   }
-  function computeModalBox(W, H, desiredW, desiredH, opts) {
-    const o = opts || {};
+  function computeModalBox(W, H, desiredW, desiredH, opts2) {
+    const o = opts2 || {};
     const minMarginX = typeof o.minMarginX === "number" ? o.minMarginX : 13;
     const minTop = typeof o.minTop === "number" ? o.minTop : 12;
     const maxBot = typeof o.maxBot === "number" ? o.maxBot : H - 12;
@@ -6159,11 +6312,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const my = Math.round(minTop + Math.max(0, (availH - mh) / 2));
     return { mx, my, mw, mh, minTop, maxBot, availH };
   }
-  function drawTutorialGuideArrow(ctx, cx, tipY, label, animTime, opts = {}) {
-    const maxW = opts.maxW || 420;
+  function drawTutorialGuideArrow(ctx, cx, tipY, label, animTime, opts2 = {}) {
+    const maxW = opts2.maxW || 420;
     const bounce = Math.sin((animTime || 0) * 6.5) * 4.5;
     const ay = tipY + bounce;
-    const isUp = opts.direction === "up";
+    const isUp = opts2.direction === "up";
     ctx.save();
     ctx.fillStyle = "#fbbf24";
     ctx.strokeStyle = "#0b0d14";
@@ -6196,14 +6349,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const pillH = 24;
       const pillX = Math.max(8, Math.min(maxW - pillW - 8, Math.round(cx - pillW / 2)));
       const pillY = isUp ? Math.max(4, ay + 24) : Math.max(4, ay - 20 - pillH - 4);
-      ctx.fillStyle = opts.bgColor || "#fde047";
+      ctx.fillStyle = opts2.bgColor || "#fde047";
       ctx.strokeStyle = "#0b0d14";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.roundRect(pillX, pillY, pillW, pillH, 12);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = opts.textColor || "#0b0d14";
+      ctx.fillStyle = opts2.textColor || "#0b0d14";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(label, pillX + pillW / 2, pillY + pillH / 2 + 0.5, pillW - 10);
@@ -6398,6 +6551,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.visualPct = 0.08;
       this.readyHoldTimer = 0;
       this.hasRemoteUpdate = false;
+      this.isLocalOnlyLoad = !isMiniGameRuntime();
       this.updateVersion = "";
       this.updatedPaths = null;
       this._loadSessionId = 0;
@@ -6407,18 +6561,27 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     async _checkAndStartResourceLoad() {
       const sessionId = ++this._loadSessionId;
       this.loadState = "CHECKING";
-      this.visualPct = 0.06;
+      this.visualPct = 0.08;
       try {
         const updateRes = await checkForAssetUpdates();
         if (sessionId !== this._loadSessionId || this.done) return;
         if (updateRes && updateRes.hasUpdate) {
           this.hasRemoteUpdate = true;
+          this.isLocalOnlyLoad = false;
           this.updateVersion = updateRes.remoteVersion || "";
           this.updatedPaths = updateRes.outdatedPaths;
           invalidateCachedAssets(updateRes.outdatedPaths);
           preloadAsset(GAME_IMAGES2.splashKeyArt);
+        } else {
+          const coreCached = areAssetsReadyLocally([
+            GAME_IMAGES2.homelandVillageMap,
+            GAME_IMAGES2.loadingForestBee,
+            ...soundFX.getAudioAssetPaths() || []
+          ]);
+          this.isLocalOnlyLoad = !isMiniGameRuntime() || coreCached;
         }
       } catch (e) {
+        this.isLocalOnlyLoad = !isMiniGameRuntime();
       }
       if (sessionId !== this._loadSessionId || this.done) return;
       this._startResourceLoad(null, sessionId);
@@ -6431,12 +6594,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.completedCount = 0;
       this.totalCount = onlyPaths ? onlyPaths.length : 0;
       if (!onlyPaths) {
-        this.visualPct = 0.1;
+        this.visualPct = this.isLocalOnlyLoad ? 0.35 : 0.12;
       }
+      const usePreloadAll = isMiniGameRuntime() && !this.isLocalOnlyLoad;
       preloadGameResourcesWithProgress({
         selectedStage: this.selectedStage,
         audioPaths: soundFX.getAudioAssetPaths(),
         onlyPaths,
+        preloadAll: usePreloadAll,
         onProgress: (info) => {
           if (sessionId !== this._loadSessionId || this.done) return;
           this.completedCount = info.completed;
@@ -6485,13 +6650,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       } else if (this.totalCount > 0) {
         targetPct = Math.max(0.1, Math.min(0.96, 0.1 + this.completedCount / this.totalCount * 0.86));
       }
-      const lerpSpeed = this.loadState === "READY" ? 6.5 : 4.5;
+      const lerpSpeed = this.loadState === "READY" ? 9.5 : this.isLocalOnlyLoad ? 7.5 : 4.5;
       this.visualPct += (targetPct - this.visualPct) * Math.min(1, dt * lerpSpeed);
+      const minElapsed = this.isLocalOnlyLoad && !this.hasRemoteUpdate ? 0.45 : 1.05;
       if (this.loadState === "READY") {
         if (this.visualPct >= 0.985) {
           this.visualPct = 1;
           this.readyHoldTimer += dt;
-          if (this.elapsed >= 1.1 && this.readyHoldTimer >= 0.15) {
+          if (this.elapsed >= minElapsed && this.readyHoldTimer >= 0.1) {
             this.done = true;
             this.onContinue();
           }
@@ -6662,34 +6828,38 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           borderColor: "#451a03",
           borderWidth: 2,
           lipColor: "#451a03",
-          lipDepth: 2
+          lipDepth: 3,
+          gloss: true
         });
-        ctx.font = `800 12px ${FONT_STACK}`;
-        ctx.fillStyle = "#451a03";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("\u91CD\u8BD5\u52A0\u8F7D", startX + btnW / 2, pyRetry + btnH / 2 + 0.5);
-        hits.add(startX, btnY, btnW, btnH, () => {
+        drawOutlinedText(ctx, "\u91CD\u8BD5\u52A0\u8F7D", startX + btnW / 2, pyRetry + btnH / 2 + 0.5, {
+          font: `800 12px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: "#78350f",
+          lineWidth: 2.5
+        });
+        hits.add(startX, btnY, btnW, btnH + 3, () => {
           soundFX.playClick();
           this._startResourceLoad(this.failedPaths);
         });
         const enterX = startX + btnW + gap;
         const pyEnter = draw3DButton(ctx, enterX, btnY, btnW, btnH, {
           radius: 10,
-          topColor: "#475569",
+          topColor: "#64748b",
           midColor: null,
-          bottomColor: "#1e293b",
+          bottomColor: "#334155",
           borderColor: "#020617",
           borderWidth: 2,
           lipColor: "#020617",
-          lipDepth: 2
+          lipDepth: 3,
+          gloss: true
         });
-        ctx.font = `800 12px ${FONT_STACK}`;
-        ctx.fillStyle = "#f8fafc";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("\u76F4\u63A5\u8FDB\u5165", enterX + btnW / 2, pyEnter + btnH / 2 + 0.5);
-        hits.add(enterX, btnY, btnW, btnH, () => this._triggerContinue());
+        drawOutlinedText(ctx, "\u76F4\u63A5\u8FDB\u5165", enterX + btnW / 2, pyEnter + btnH / 2 + 0.5, {
+          font: `800 12px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: "#0f172a",
+          lineWidth: 2.5
+        });
+        hits.add(enterX, btnY, btnW, btnH + 3, () => this._triggerContinue());
         return;
       }
       const barW = 200;
@@ -6715,7 +6885,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.fill();
       const pctNum = Math.min(100, Math.max(0, Math.round(pct * 100)));
       const dots = ".".repeat(this.dotCount);
-      const statusText = this.loadState === "CHECKING" ? `\u6B63\u5728\u68C0\u67E5\u7248\u672C\u66F4\u65B0${dots}` : this.loadState === "READY" ? this.hasRemoteUpdate ? `\u8D44\u6E90\u5DF2\u66F4\u65B0\u81F3 v${this.updateVersion}` : "\u8D44\u6E90\u8F7D\u5165\u5B8C\u6210" : this.hasRemoteUpdate && this.updateVersion ? `\u53D1\u73B0\u65B0\u7248\u672C v${this.updateVersion}\uFF0C\u66F4\u65B0\u8D44\u6E90\u4E2D${dots} ${pctNum}%` : `\u6B63\u5728\u8F7D\u5165\u8D44\u6E90${dots} ${pctNum}%`;
+      const statusText = this.loadState === "CHECKING" ? `\u6B63\u5728\u68C0\u67E5\u7248\u672C\u66F4\u65B0${dots}` : this.loadState === "READY" ? this.hasRemoteUpdate ? `\u8D44\u6E90\u5DF2\u66F4\u65B0\u81F3 v${this.updateVersion}` : "\u51C6\u5907\u5C31\u7EEA" : this.hasRemoteUpdate && this.updateVersion ? `\u53D1\u73B0\u65B0\u7248\u672C v${this.updateVersion}\uFF0C\u66F4\u65B0\u8D44\u6E90\u4E2D${dots} ${pctNum}%` : this.isLocalOnlyLoad ? `\u6B63\u5728\u8FDB\u5165\u6E38\u620F${dots} ${pctNum}%` : `\u6B63\u5728\u4E0B\u8F7D\u6E38\u620F\u8D44\u6E90${dots} ${pctNum}%`;
       drawOutlinedText(ctx, statusText, W / 2, H - 25 - botOffset, {
         font: `700 12px ${FONT_NUM}`,
         fill: "rgba(241, 245, 249, 0.96)",
@@ -6866,6 +7036,102 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
   };
 
+  // src/unified/utils/typewriter.ts
+  var SILENT_CHAR_RE = /^[\s「」『』（）()《》【】\[\]，。！？、：；…,.!?·—\-~～·"']$/;
+  var SHORT_PAUSE_RE = /^[，、：；,;·]$/;
+  var LONG_PAUSE_RE = /^[。！？…!?]$/;
+  function createTypewriterState(key, text, startCompleted = false) {
+    const safeText = String(text || "");
+    const chars = Array.from(safeText);
+    const completed = startCompleted || chars.length === 0;
+    return {
+      key,
+      text: safeText,
+      chars,
+      revealedCount: completed ? chars.length : 0,
+      charAccum: 0,
+      pauseTimer: 0,
+      completed
+    };
+  }
+  function completeTypewriter(state) {
+    if (!state || state.completed) return false;
+    state.revealedCount = state.chars.length;
+    state.charAccum = 0;
+    state.pauseTimer = 0;
+    state.completed = true;
+    return true;
+  }
+  function advanceTypewriter(state, dt, options) {
+    var _a;
+    if (!state || state.completed) return false;
+    const charsPerSec = (_a = options == null ? void 0 : options.charsPerSec) != null ? _a : 34;
+    const charInterval = 1 / Math.max(1, charsPerSec);
+    const playSound = (options == null ? void 0 : options.playSound) !== false;
+    const role = (options == null ? void 0 : options.role) || "npc";
+    let stepDt = Math.max(0, dt);
+    if (state.pauseTimer > 0) {
+      if (stepDt <= state.pauseTimer) {
+        state.pauseTimer -= stepDt;
+        return false;
+      }
+      stepDt -= state.pauseTimer;
+      state.pauseTimer = 0;
+    }
+    state.charAccum += stepDt;
+    let voicedCharIdx = null;
+    while (state.charAccum >= charInterval && !state.completed) {
+      state.charAccum -= charInterval;
+      const ch = state.chars[state.revealedCount] || "";
+      state.revealedCount += 1;
+      if (playSound && ch && !SILENT_CHAR_RE.test(ch)) {
+        voicedCharIdx = state.revealedCount - 1;
+      }
+      if (state.revealedCount >= state.chars.length) {
+        state.revealedCount = state.chars.length;
+        state.completed = true;
+        state.charAccum = 0;
+        state.pauseTimer = 0;
+        break;
+      }
+      if (LONG_PAUSE_RE.test(ch)) {
+        state.pauseTimer = 0.14;
+        break;
+      }
+      if (SHORT_PAUSE_RE.test(ch)) {
+        state.pauseTimer = 0.08;
+        break;
+      }
+    }
+    if (voicedCharIdx !== null) {
+      soundFX.playTalkBlip(role, voicedCharIdx);
+    }
+    return voicedCharIdx !== null;
+  }
+  function sliceWrappedLinesByCount(fullLines, visibleChars) {
+    if (!Array.isArray(fullLines) || fullLines.length === 0) return [];
+    let remaining = Math.max(0, Math.floor(visibleChars));
+    if (remaining === 0) return [];
+    const out = [];
+    for (let i = 0; i < fullLines.length; i++) {
+      if (remaining <= 0) break;
+      const lineChars = Array.from(fullLines[i] || "");
+      if (remaining >= lineChars.length) {
+        out.push(fullLines[i]);
+        remaining -= lineChars.length;
+      } else {
+        out.push(lineChars.slice(0, remaining).join(""));
+        remaining = 0;
+      }
+    }
+    return out;
+  }
+  function sliceQuotedWrappedLines(fullLines, revealedBodyChars, totalBodyChars) {
+    const isComplete = revealedBodyChars >= totalBodyChars;
+    const visibleTotal = isComplete ? totalBodyChars + 2 : Math.max(1, 1 + Math.max(0, revealedBodyChars));
+    return sliceWrappedLinesByCount(fullLines, visibleTotal);
+  }
+
   // src/unified/screens/comicScreen.js
   function parseClipPolygon(clipPath) {
     if (!clipPath || typeof clipPath !== "string") return null;
@@ -6901,6 +7167,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.bubblePopTimer = 0;
       this.ctaPopTimer = 0;
       this.animTime = 0;
+      this.bubbleTypewriters = {};
     }
     get currentPage() {
       return this.story.pages[this.pageIdx] || this.story.pages[0];
@@ -6908,9 +7175,35 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     get isLastPage() {
       return this.pageIdx >= this.story.pages.length - 1;
     }
+    _bubbleKey(idx) {
+      return `${this.pageIdx}_${idx}`;
+    }
+    _getBubbleTypewriter(idx, createIfMissing = true) {
+      const panel = (this.currentPage.panels || [])[idx];
+      if (!panel || !panel.bubble) return null;
+      const key = this._bubbleKey(idx);
+      if (!this.bubbleTypewriters[key] && createIfMissing) {
+        this.bubbleTypewriters[key] = createTypewriterState(key, panel.bubble.text || "");
+      }
+      return this.bubbleTypewriters[key] || null;
+    }
+    _completeOlderBubbles(upToExclusive) {
+      for (let i = 0; i < upToExclusive; i++) {
+        const tw = this._getBubbleTypewriter(i, true);
+        if (tw && !tw.completed) completeTypewriter(tw);
+      }
+    }
+    get _isLatestBubbleTyped() {
+      if (this.revealedBubbles <= 0) return false;
+      const idx = this.revealedBubbles - 1;
+      const panel = (this.currentPage.panels || [])[idx];
+      if (!panel || !panel.bubble) return true;
+      const tw = this._getBubbleTypewriter(idx, false);
+      return Boolean(tw && tw.completed);
+    }
     get isPageComplete() {
       const total = this.currentPage.panels.length;
-      return this.revealedPanels >= total && this.revealedBubbles >= total;
+      return this.revealedPanels >= total && this.revealedBubbles >= total && this._isLatestBubbleTyped;
     }
     update(dt) {
       this.animTime += dt;
@@ -6925,10 +7218,22 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           this.autoBubbleTimer = 0;
           this.revealedBubbles = this.revealedPanels;
           this.bubblePopTimer = 0;
-          soundFX.playPop();
+          this._completeOlderBubbles(this.revealedBubbles - 1);
+          this._getBubbleTypewriter(this.revealedBubbles - 1, true);
         }
       } else {
         this.autoBubbleTimer = 0;
+      }
+      if (this.revealedBubbles > 0) {
+        const idx = this.revealedBubbles - 1;
+        const panel = (this.currentPage.panels || [])[idx];
+        const tw = this._getBubbleTypewriter(idx, true);
+        if (tw && !tw.completed && panel && panel.bubble) {
+          advanceTypewriter(tw, dt, {
+            role: panel.bubble.role || "villager",
+            charsPerSec: 34
+          });
+        }
       }
     }
     handleStageTap() {
@@ -6937,7 +7242,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         this.revealedBubbles = this.revealedPanels;
         this.autoBubbleTimer = 0;
         this.bubblePopTimer = 0;
-        soundFX.playPop();
+        this._completeOlderBubbles(this.revealedBubbles - 1);
+        this._getBubbleTypewriter(this.revealedBubbles - 1, true);
+        return;
+      }
+      if (!this._isLatestBubbleTyped) {
+        const tw = this._getBubbleTypewriter(this.revealedBubbles - 1, true);
+        if (tw && !tw.completed) {
+          completeTypewriter(tw);
+          soundFX.playClick();
+        }
         return;
       }
       if (this.revealedPanels < total) {
@@ -6961,13 +7275,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         this.panelPopTimer = 0;
         this.bubblePopTimer = 0;
         this.ctaPopTimer = 0;
+        this.bubbleTypewriters = {};
         if (this.onPageChange) this.onPageChange(this.pageIdx);
         return;
       }
       soundFX.playChestUnlock();
       if (this.onComplete) this.onComplete();
     }
-    _drawBubble(ctx, W, H, bubble, isLatestBubble, safeTop = 0) {
+    _drawBubble(ctx, W, H, bubble, isLatestBubble, safeTop = 0, panelIdx = 0) {
       const maxBoxW = Math.max(110, Math.min(Math.round(W * (bubble.maxWidthPct || 48) / 100), W - 16));
       ctx.font = `800 11px ${FONT_STACK}`;
       const lines = wrapLines(ctx, bubble.text || "", maxBoxW - 20);
@@ -7083,12 +7398,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(bubble.speaker || "", tagX + speakerW / 2, tagY + tagH / 2 + 0.5);
+      const tw = this._getBubbleTypewriter(panelIdx, true);
+      const visibleLines = isLatestBubble && tw && !tw.completed ? sliceWrappedLinesByCount(lines, tw.revealedCount) : lines;
       ctx.font = `800 11px ${FONT_STACK}`;
       ctx.fillStyle = "#241105";
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      for (let i = 0; i < lines.length; i++) {
-        ctx.fillText(lines[i], bx + 10, by + 11 + i * lineH);
+      for (let i = 0; i < visibleLines.length; i++) {
+        ctx.fillText(visibleLines[i], bx + 10, by + 11 + i * lineH);
       }
       ctx.restore();
     }
@@ -7151,7 +7468,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             H,
             panel.bubble,
             idx === this.revealedBubbles - 1,
-            safeTop
+            safeTop,
+            idx
           );
         }
       }
@@ -8356,6 +8674,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const save = lobby.save;
     const dtMs = dt * 1e3;
     hs.simClockMs = (hs.simClockMs || 0) + dtMs;
+    if (hs._dialogueRenderedThisFrame && hs.dialogueTypewriter && !hs.dialogueTypewriter.completed) {
+      advanceTypewriter(hs.dialogueTypewriter, dt, {
+        role: hs.dialogueTypewriter.role || "npc",
+        charsPerSec: 34
+      });
+    } else if (!hs._dialogueRenderedThisFrame && hs.dialogueTypewriter) {
+      hs.dialogueTypewriter = null;
+    }
     if (hs.lastTutorialStep !== save.tutorialStep) {
       hs.lastTutorialStep = save.tutorialStep;
       hs.tutorialBubbleStep = resolveTutorialBubbleStep(save);
@@ -8715,7 +9041,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const showTopHudBar = (!inTutorialOverlay || isHomelandUpgradeUnlocking) && (!hs.featureCutscene || hs.featureCutscene.stage === "POST_BUBBLE" || hs.featureCutscene.stage === "UNLOCK_ANIM" && Boolean(hs.unlockAnim && hs.unlockAnim.phase !== "POPUP"));
     const showBottomActionAndYield = !isAnyCutsceneActive;
     const showMapLabelsAndWell = !isAnyCutsceneActive;
-    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene ? save.guidedFeature ? save.guidedFeature : save.tutorialStep === "FORCE_UPGRADE" ? save.tutorialUpgradedInForce ? "battle" : "upgrade" : stage5Phase === "GUIDING_UPGRADES" && hasAnyUpgradeNow ? "upgrade" : null : null;
+    const isSausageEquippedInH2 = save.tutorialStep === "HOMELAND_2_EQUIP" && (save.equippedSlots || []).includes("sausage");
+    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene ? save.guidedFeature ? save.guidedFeature : save.tutorialStep === "HOMELAND_2_EQUIP" ? isSausageEquippedInH2 ? "battle" : "upgrade" : save.tutorialStep === "FORCE_UPGRADE" ? save.tutorialUpgradedInForce ? "battle" : "upgrade" : stage5Phase === "GUIDING_UPGRADES" && hasAnyUpgradeNow ? "upgrade" : null : null;
     const addMapHit = (hx, hy, hw, hh, fn) => {
       if (isBlocking || activeSpotlightTarget) return;
       const cy = hy + hh / 2;
@@ -9119,12 +9446,12 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       hits.add(0, 0, W, H, () => {
         soundFX.playClick();
         if (activeSpotlightTarget === "battle") {
-          lobby.showToast("\u8BF7\u70B9\u51FB\u4E0B\u65B9\u9AD8\u4EAE\u7684\u300C\u51FA\u51FB\u300D\u6309\u94AE\u524D\u5F80\u7B2C 3 \u5173");
+          lobby.showToast(`\u8BF7\u70B9\u51FB\u4E0B\u65B9\u9AD8\u4EAE\u7684\u300C\u51FA\u51FB\u300D\u6309\u94AE\u524D\u5F80\u7B2C ${save.selectedStage} \u5173`);
           return;
         }
         const label = activeSpotlightTarget === "upgrade" ? "\u82F1\u96C4\u51FA\u9635" : FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget] && FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget].title || "\u529F\u80FD";
         lobby.showToast(
-          stage5Phase === "GUIDING_UPGRADES" ? "\u8BF7\u5148\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u300C\u82F1\u96C4\u51FA\u9635\u300D\u5B8C\u6210\u6240\u6709\u53EF\u5F3A\u5316\u9879\u76EE" : `\u8BF7\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u300C${label}\u300D\u56FE\u6807\u524D\u5F80\u4F7F\u7528`
+          save.tutorialStep === "HOMELAND_2_EQUIP" ? "\u8BF7\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u5F3A\u5316\u5165\u53E3\u88C5\u5907\u300C\u9999\u80A0\u300D" : stage5Phase === "GUIDING_UPGRADES" ? "\u8BF7\u5148\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u300C\u82F1\u96C4\u51FA\u9635\u300D\u5B8C\u6210\u6240\u6709\u53EF\u5F3A\u5316\u9879\u76EE" : `\u8BF7\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u300C${label}\u300D\u56FE\u6807\u524D\u5F80\u4F7F\u7528`
         );
       });
     };
@@ -9136,7 +9463,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       let lx = 10;
       const upgradeUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === "upgrade";
       const upgradeCutscene = hs.featureCutscene && hs.featureCutscene.featureId === "upgrade";
-      if (save.tutorialStep === "FORCE_UPGRADE" || save.tutorialStep === "STAGE_3_REMATCH" || save.tutorialStep === "DONE" || upgradeUnlocking || upgradeCutscene) {
+      if (save.tutorialStep === "HOMELAND_2_EQUIP" || save.tutorialStep === "FORCE_UPGRADE" || save.tutorialStep === "STAGE_3_REMATCH" || save.tutorialStep === "DONE" || upgradeUnlocking || upgradeCutscene) {
         const ux = lx;
         hs.hudAnchors.upgrade = { x: ux + btnSize / 2, y: hudY + btnSize / 2 };
         const hideBtn = upgradeUnlocking && (hs.unlockAnim.phase === "POPUP" || hs.unlockAnim.phase === "FLYING");
@@ -9144,7 +9471,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const isPostBubbleGlow = hs.featureCutscene && hs.featureCutscene.stage === "POST_BUBBLE" && hs.featureCutscene.featureId === "upgrade";
         const isGuidedUpg = !upgradeUnlocking && activeSpotlightTarget === "upgrade";
         const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpg);
-        const showUpgradeRedDot = stage5Phase === "GUIDING_UPGRADES" ? hasStage5FailUpgradeAvailable(save) : hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save);
+        const showUpgradeRedDot = save.tutorialStep === "HOMELAND_2_EQUIP" && !isSausageEquippedInH2 || (stage5Phase === "GUIDING_UPGRADES" ? hasStage5FailUpgradeAvailable(save) : hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save));
         const drawUpgradeBtn = () => {
           if (hideBtn) return;
           const uScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
@@ -9180,7 +9507,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
               ctx,
               ux + btnSize / 2,
               hudY + btnSize + 4,
-              stage5Phase === "GUIDING_UPGRADES" ? "\u70B9\u51FB\u524D\u5F80\u5B8C\u6210\u5168\u90E8\u5F3A\u5316" : "\u70B9\u51FB\u8FDB\u5165\u300C\u82F1\u96C4\u51FA\u9635\u300D",
+              save.tutorialStep === "HOMELAND_2_EQUIP" ? "\u70B9\u51FB\u8FDB\u5165\u5F3A\u5316\u88C5\u5907\u300C\u9999\u80A0\u300D" : stage5Phase === "GUIDING_UPGRADES" ? "\u70B9\u51FB\u524D\u5F80\u5B8C\u6210\u5168\u90E8\u5F3A\u5316" : "\u70B9\u51FB\u8FDB\u5165\u300C\u82F1\u96C4\u51FA\u9635\u300D",
               lobby.animTime,
               {
                 maxW: W,
@@ -9210,6 +9537,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const isPostBubbleGlow = hs.featureCutscene && hs.featureCutscene.stage === "POST_BUBBLE" && hs.featureCutscene.featureId === "shop";
         const isGuided = !shopUnlocking && save.guidedFeature === "shop";
         const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== "shop");
+        const showShopFreeDot = Boolean(lobby.hasFreeShopClaims) && !shopUnlocking && !shopCutscene;
         const drawShopBtn = () => {
           if (hideBtn) return;
           const sScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
@@ -9227,6 +9555,15 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             lipDepth: 2
           });
           drawVectorIcon(ctx, "shop", 0, 0, 18, "#fda4af", 2.2);
+          if (showShopFreeDot) {
+            ctx.beginPath();
+            ctx.arc(btnSize / 2 - 1, -btnSize / 2 + 1, 5, 0, Math.PI * 2);
+            ctx.fillStyle = "#ef4444";
+            ctx.fill();
+            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+          }
           ctx.restore();
           if (isEmerging) {
             drawEmergingSparks(ctx, sx + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, "#fde047");
@@ -9418,7 +9755,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       });
       ctx.restore();
       const drawBattleBtn = () => {
-        const battleGuideLabel = save.tutorialStep === "STAGE_1" ? "\u70B9\u51FB\u7EE7\u7EED\u95EF\u5173 \xB7 \u7B2C 1 \u5173" : save.tutorialStep === "STAGE_2" ? "\u70B9\u51FB\u7EE7\u7EED\u95EF\u5173 \xB7 \u7B2C 2 \u5173" : save.tutorialStep === "STAGE_3_LOSS" ? "\u7EE7\u7EED\u5F15\u5BFC \xB7 \u70B9\u51FB\u51FA\u51FB\u8FCE\u6218\u7B2C 3 \u5173" : save.tutorialStep === "FORCE_UPGRADE" && save.tutorialUpgradedInForce ? "\u6218\u529B\u63D0\u5347\uFF01\u70B9\u51FB\u51FA\u51FB\u7B2C 3 \u5173\u6551\u56DE\u6751\u6C11" : save.tutorialStep === "STAGE_3_REMATCH" ? "\u706B\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u7B2C 3 \u5173\u6551\u56DE\u6751\u6C11" : stage5Phase === "READY_TO_CHALLENGE" && save.selectedStage === 5 && !(save.clearedStages || []).includes(5) ? "\u6218\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u518D\u6218\u7B2C 5 \u5173 Boss" : save.stage3VictoryGuidePending && save.selectedStage === 4 && !(save.clearedStages || []).includes(4) ? "\u518D\u63A5\u518D\u5389\uFF01\u70B9\u51FB\u51FA\u51FB\u7EE7\u7EED\u6311\u6218\u7B2C 4 \u5173" : null;
+        const battleGuideLabel = save.tutorialStep === "STAGE_1" ? "\u70B9\u51FB\u7EE7\u7EED\u95EF\u5173 \xB7 \u7B2C 1 \u5173" : save.tutorialStep === "STAGE_2" ? "\u70B9\u51FB\u7EE7\u7EED\u95EF\u5173 \xB7 \u7B2C 2 \u5173" : save.tutorialStep === "HOMELAND_2_EQUIP" && isSausageEquippedInH2 ? "\u9999\u80A0\u5DF2\u4E0A\u9635\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 3 \u5173" : save.tutorialStep === "STAGE_3_LOSS" ? "\u70B9\u51FB\u51FA\u51FB\u8FCE\u6218\u7B2C 3 \u5173" : save.tutorialStep === "FORCE_UPGRADE" && save.tutorialUpgradedInForce ? "\u6218\u529B\u63D0\u5347\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 4 \u5173" : save.tutorialStep === "STAGE_3_REMATCH" ? "\u706B\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 4 \u5173" : stage5Phase === "READY_TO_CHALLENGE" && save.selectedStage === 5 && !(save.clearedStages || []).includes(5) ? "\u6218\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u518D\u6218\u7B2C 5 \u5173 Boss" : save.stage3VictoryGuidePending && save.selectedStage === 4 && !(save.clearedStages || []).includes(4) ? "\u518D\u63A5\u518D\u5389\uFF01\u70B9\u51FB\u51FA\u51FB\u7EE7\u7EED\u6311\u6218\u7B2C 4 \u5173" : null;
         const dimmedBattle = Boolean(activeSpotlightTarget && activeSpotlightTarget !== "battle");
         ctx.save();
         if (dimmedBattle) ctx.globalAlpha = 0.25;
@@ -9489,6 +9826,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const hs = lobby.homelandState;
     const save = lobby.save;
     if (!hs) return;
+    hs._dialogueRenderedThisFrame = false;
     const isTutOverlay = save.tutorialStep === "HOMELAND_1" || save.tutorialStep === "HOMELAND_2" || save.tutorialStep === "HOMELAND_3_ENCOURAGE";
     const isEarlyStageHeroEncourage = (save.tutorialStep === "STAGE_1" || save.tutorialStep === "STAGE_2") && !hs.earlyEncourageDismissed;
     const hasOtherOverlay = Boolean(
@@ -9583,18 +9921,18 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const closeS = 32;
     const closeX = mx + mw - pad - closeS;
     const closeY = headerY;
-    ctx.fillStyle = makeLinearGradient(ctx, closeX, closeY, closeX, closeY + closeS, [
-      [0, "#fb7185"],
-      [1, "#e11d48"]
-    ]);
-    ctx.strokeStyle = "#4a2b13";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(closeX, closeY, closeS, closeS, 11);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, "close", closeX + closeS / 2, closeY + closeS / 2, 15, "#ffffff", 2.6);
-    hits.add(closeX - 4, closeY - 4, closeS + 8, closeS + 8, () => {
+    const rClosePy = draw3DButton(ctx, closeX, closeY, closeS, closeS, {
+      radius: 11,
+      topColor: "#fb7185",
+      bottomColor: "#e11d48",
+      borderColor: "#4a2b13",
+      borderWidth: 2,
+      lipColor: "#4a2b13",
+      lipDepth: 2.5,
+      gloss: true
+    });
+    drawVectorIcon(ctx, "close", closeX + closeS / 2, rClosePy + closeS / 2, 15, "#ffffff", 2.6);
+    hits.add(closeX - 4, closeY - 4, closeS + 8, closeS + 10, () => {
       hs.showRosterModal = false;
     });
     ctx.strokeStyle = "#dfc39b";
@@ -9615,19 +9953,24 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     tabs.forEach((t, ti) => {
       const tx = mx + pad + ti * (tabW + tabGap);
       const active = hs.filterMode === t.id;
-      ctx.fillStyle = active ? "#4a2b13" : "#fffdf7";
-      ctx.strokeStyle = active ? "#4a2b13" : "#cfa97c";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(tx, tabY, tabW, tabH, 11);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = `900 11px ${FONT_STACK}`;
-      ctx.fillStyle = active ? "#fde68a" : "#6b4423";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(t.label, tx + tabW / 2, tabY + tabH / 2, tabW - 4);
-      hits.add(tx, tabY, tabW, tabH, () => {
+      const tPy = draw3DButton(ctx, tx, tabY, tabW, tabH, {
+        radius: 11,
+        topColor: active ? "#fbbf24" : "#a8845c",
+        bottomColor: active ? "#d97706" : "#7c5836",
+        borderColor: "#4a2b13",
+        borderWidth: 2,
+        lipColor: "#4a2b13",
+        lipDepth: 2.5,
+        gloss: true
+      });
+      drawOutlinedText(ctx, t.label, tx + tabW / 2, tPy + tabH / 2 + 0.5, {
+        font: `900 11px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: active ? "#78350f" : "#3b1e0a",
+        lineWidth: 2.5,
+        maxWidth: tabW - 6
+      });
+      hits.add(tx, tabY, tabW, tabH + 3, () => {
         soundFX.playClick();
         hs.filterMode = t.id;
         hs.rosterScroll.offset = 0;
@@ -9909,15 +10252,18 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       bw - avS - 10
     );
     const closeX = mx + mw - 16 - 32;
-    ctx.fillStyle = makeLinearGradient(ctx, closeX, by, closeX, by + 32, [[0, "#fb7185"], [1, "#e11d48"]]);
-    ctx.strokeStyle = "#4a2b13";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(closeX, by, 32, 32, 10);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, "close", closeX + 16, by + 16, 15, "#ffffff", 2.4);
-    hits.add(closeX - 4, by - 4, 40, 40, () => {
+    const npcClosePy = draw3DButton(ctx, closeX, by, 32, 32, {
+      radius: 10,
+      topColor: "#fb7185",
+      bottomColor: "#e11d48",
+      borderColor: "#4a2b13",
+      borderWidth: 2,
+      lipColor: "#4a2b13",
+      lipDepth: 2.5,
+      gloss: true
+    });
+    drawVectorIcon(ctx, "close", closeX + 16, npcClosePy + 16, 15, "#ffffff", 2.4);
+    hits.add(closeX - 4, by - 4, 40, 42, () => {
       hs.inspectNpc = null;
     });
     const headLineY = by + 60 + 10;
@@ -9970,37 +10316,45 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const canUp = !isMax && shards >= req;
       const py = draw3DButton(ctx, bx, by, bw, btnH, {
         radius: 12,
-        topColor: isMax ? "#8d7964" : canUp ? "#fbbf24" : "#6b523e",
-        bottomColor: isMax ? "#8d7964" : canUp ? "#f59e0b" : "#6b523e",
-        borderColor: "#3d2312",
-        borderWidth: 2,
-        lipColor: canUp ? "#b45309" : null,
-        lipDepth: canUp ? 3 : 0
+        topColor: isMax ? "#9ca3af" : canUp ? "#fbbf24" : "#8b6239",
+        bottomColor: isMax ? "#6b7280" : canUp ? "#f59e0b" : "#5c3618",
+        borderColor: "#4a2b13",
+        borderWidth: 2.2,
+        lipColor: "#4a2b13",
+        lipDepth: 3,
+        gloss: true
       });
-      ctx.font = `900 12px ${FONT_STACK}`;
-      ctx.fillStyle = canUp ? "#2b180c" : "#fde68a";
-      ctx.textAlign = "center";
-      ctx.fillText(
+      drawOutlinedText(
+        ctx,
         isMax ? "\u5DF2\u6EE1\u7EA7" : `\u6D88\u8017 ${req} \u788E\u7247\u5347\u7EA7`,
         bx + bw / 2,
-        py + btnH / 2
+        py + btnH / 2 + 0.5,
+        {
+          font: `800 13px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: canUp ? "#78350f" : "#3b1e0a",
+          lineWidth: 2.8
+        }
       );
-      if (!isMax) hits.add(bx, by, bw, btnH, () => lobby.handleUpgradeNpc(npcId));
+      if (!isMax) hits.add(bx, by, bw, btnH + 3, () => lobby.handleUpgradeNpc(npcId));
     } else {
       const py = draw3DButton(ctx, bx, by, bw, btnH, {
         radius: 12,
         topColor: "#fbbf24",
         bottomColor: "#f59e0b",
-        borderColor: "#3d2312",
-        borderWidth: 2,
-        lipColor: "#b45309",
-        lipDepth: 3
+        borderColor: "#4a2b13",
+        borderWidth: 2.2,
+        lipColor: "#4a2b13",
+        lipDepth: 3,
+        gloss: true
       });
-      ctx.font = `900 12px ${FONT_STACK}`;
-      ctx.fillStyle = "#2b180c";
-      ctx.textAlign = "center";
-      ctx.fillText("\u524D\u5F80\u5173\u5361\u8425\u6551", bx + bw / 2, py + btnH / 2);
-      hits.add(bx, by, bw, btnH, () => {
+      drawOutlinedText(ctx, "\u524D\u5F80\u5173\u5361\u8425\u6551", bx + bw / 2, py + btnH / 2 + 0.5, {
+        font: `800 13px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: "#78350f",
+        lineWidth: 2.8
+      });
+      hits.add(bx, by, bw, btnH + 3, () => {
         hs.inspectNpc = null;
         hs.showRosterModal = false;
         lobby.handleLaunchGame("normal");
@@ -10050,16 +10404,20 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     ctx.font = `700 11px ${FONT_STACK}`;
     ctx.fillStyle = "#67e8f9";
     ctx.fillText(lm.subtitle, mx + 68, my + 45);
-    const cx = mx + mw - 40;
-    const cy = my + 14;
-    ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = "#334155";
-    ctx.beginPath();
-    ctx.roundRect(cx, cy, 26, 26, 8);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, "close", cx + 13, cy + 13, 14, "#cbd5e1", 2.2);
-    hits.add(cx - 4, cy - 4, 34, 34, () => {
+    const cx = mx + mw - 42;
+    const cy = my + 12;
+    const lmClosePy = draw3DButton(ctx, cx, cy, 28, 28, {
+      radius: 9,
+      topColor: "#fb7185",
+      bottomColor: "#e11d48",
+      borderColor: "#0b0d14",
+      borderWidth: 2,
+      lipColor: "#0b0d14",
+      lipDepth: 2,
+      gloss: true
+    });
+    drawVectorIcon(ctx, "close", cx + 14, lmClosePy + 14, 14, "#ffffff", 2.4);
+    hits.add(cx - 4, cy - 4, 36, 38, () => {
       hs.inspectLandmark = null;
     });
     ctx.fillStyle = "rgba(51, 65, 85, 0.8)";
@@ -10096,18 +10454,21 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const btnY = my + mh - 48;
     const py = draw3DButton(ctx, mx + 16, btnY, mw - 32, 36, {
       radius: 12,
-      topColor: "#22d3ee",
+      topColor: "#38bdf8",
       bottomColor: "#0284c7",
       borderColor: "#0b0d14",
-      borderWidth: 2,
-      lipColor: null,
-      lipDepth: 0
+      borderWidth: 2.2,
+      lipColor: "#0b0d14",
+      lipDepth: 3,
+      gloss: true
     });
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = "#020617";
-    ctx.textAlign = "center";
-    ctx.fillText("\u63A2\u7D22\u533A\u57DF\u5373\u5C06\u5F00\u653E \xB7 \u656C\u8BF7\u671F\u5F85", mx + mw / 2, py + 18.5);
-    hits.add(mx + 16, btnY, mw - 32, 36, () => {
+    drawOutlinedText(ctx, "\u63A2\u7D22\u533A\u57DF\u5373\u5C06\u5F00\u653E \xB7 \u656C\u8BF7\u671F\u5F85", mx + mw / 2, py + 18.5, {
+      font: `800 12.5px ${FONT_STACK}`,
+      fill: "#ffffff",
+      stroke: "#0c4a6e",
+      lineWidth: 2.8
+    });
+    hits.add(mx + 16, btnY, mw - 32, 39, () => {
       hs.inspectLandmark = null;
     });
   }
@@ -10221,8 +10582,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     drawFeatureHudIcon(ctx, anim.featureId, 0, 0, 32, "#ffffff");
     ctx.restore();
   }
-  function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
+  function renderComicDialogueBubbleCard(ctx, W, H, hits, opts2) {
     const {
+      hs,
       topPillText,
       isPlayerBeat,
       speakerName,
@@ -10236,7 +10598,17 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       safeBottom,
       scrimAlpha = 0.36,
       onAdvance
-    } = opts;
+    } = opts2;
+    const dialogueKey = `${isPlayerBeat ? "player" : "npc"}::${speakerName || ""}::${progressLabel || ""}::${text || ""}`;
+    let tw = null;
+    if (hs) {
+      hs._dialogueRenderedThisFrame = true;
+      if (!hs.dialogueTypewriter || hs.dialogueTypewriter.key !== dialogueKey) {
+        hs.dialogueTypewriter = createTypewriterState(dialogueKey, text || "", false);
+        hs.dialogueTypewriter.role = isPlayerBeat ? "hero" : "npc";
+      }
+      tw = hs.dialogueTypewriter;
+    }
     hits.add(0, 0, W, H, () => {
     });
     ctx.fillStyle = `rgba(2, 6, 23, ${scrimAlpha})`;
@@ -10355,13 +10727,24 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+    const visibleLines = tw && !tw.completed ? sliceQuotedWrappedLines(lines, tw.revealedCount, tw.chars.length) : lines;
     ctx.font = `800 12.5px ${FONT_STACK}`;
     ctx.fillStyle = bubbleTextColor;
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    lines.forEach((ln, li) => {
+    visibleLines.forEach((ln, li) => {
       ctx.fillText(ln, bubbleX + 14, bubbleY + 13 + li * 19);
     });
+    if (tw && !tw.completed && visibleLines.length > 0 && (hs && hs.simClockMs || 0) % 480 < 260) {
+      const lastIdx = visibleLines.length - 1;
+      const caretX = bubbleX + 14 + ctx.measureText(visibleLines[lastIdx]).width + 1.5;
+      const caretY = bubbleY + 13 + lastIdx * 19 + 1;
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = bubbleTextColor;
+      ctx.fillRect(Math.min(bubbleX + bubbleW - 14, caretX), caretY, 2, 12.5);
+      ctx.restore();
+    }
     ctx.font = `700 10px ${FONT_STACK}`;
     ctx.fillStyle = isPlayerBeat ? "rgba(12, 74, 110, 0.65)" : "rgba(59, 30, 10, 0.6)";
     ctx.textAlign = "left";
@@ -10376,26 +10759,28 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       radius: 10,
       topColor: isActionBtnGreen ? "#4ade80" : "#fcd34d",
       bottomColor: isActionBtnGreen ? "#16a34a" : "#f59e0b",
-      borderColor: "#3b1e0a",
+      borderColor: "#4a2b13",
       borderWidth: 2,
-      lipColor: "#3b1e0a",
-      lipDepth: 2
+      lipColor: "#4a2b13",
+      lipDepth: 2.5,
+      gloss: true
     });
-    if (isActionBtnGreen) {
-      drawOutlinedText(ctx, btnLabel, btnX + btnW / 2, py + btnH / 2 + 0.5, {
-        font: `800 11.5px ${FONT_STACK}`,
-        stroke: "#14532d",
-        lineWidth: 2.5,
-        maxWidth: btnW - 10
-      });
-    } else {
-      ctx.font = `800 11.5px ${FONT_STACK}`;
-      ctx.fillStyle = "#3b1e0a";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(btnLabel, btnX + btnW / 2, py + btnH / 2 + 0.5, btnW - 10);
-    }
-    hits.add(bubbleX, bubbleY, bubbleW, bubbleH, onAdvance);
+    drawOutlinedText(ctx, btnLabel, btnX + btnW / 2, py + btnH / 2 + 0.5, {
+      font: `800 11.5px ${FONT_STACK}`,
+      fill: "#ffffff",
+      stroke: isActionBtnGreen ? "#14532d" : "#78350f",
+      lineWidth: 2.5,
+      maxWidth: btnW - 10
+    });
+    const handleBubbleTap = () => {
+      if (tw && !tw.completed) {
+        completeTypewriter(tw);
+        soundFX.playClick();
+        return;
+      }
+      if (onAdvance) onAdvance();
+    };
+    hits.add(bubbleX, bubbleY, bubbleW, bubbleH, handleBubbleTap);
   }
   function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
     const { save } = lobby;
@@ -10439,38 +10824,38 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       },
       {
         speaker: "player",
-        text: "\u592A\u597D\u4E86\uFF01\u542C\u8BF4\u524D\u9762\u7B2C 3 \u5173\u51FA\u73B0\u4E86\u4E00\u4E2A\u8EAB\u62AB\u91CD\u7532\u7684\u602A\u5934\u9886\uFF0C\u6211\u5F97\u6293\u7D27\u524D\u53BB\u8FCE\u6218\uFF01",
+        text: "\u592A\u597D\u4E86\uFF01\u542C\u8BF4\u524D\u9762\u7B2C 3 \u5173\u51FA\u73B0\u4E86\u4E00\u4E2A\u8EAB\u62AB\u91CD\u7532\u7684\u602A\u5934\u9886\uFF0C\u6211\u5F97\u6293\u7D27\u6574\u5907\u8FCE\u6218\uFF01",
         btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
       },
       {
         speaker: "npc",
-        text: "\u60A8\u5FEB\u7B49\u7B49\uFF01\u8FD9\u662F\u5927\u4F19\u51D1\u51FA\u6765\u7684\u538B\u7BB1\u5E95\u8C22\u793C\u2014\u2014\u300C\u8FDE\u53D1\u8C4C\u8C46\u70AE\u300D\u548C\u5DE1\u903B\u6512\u4E0B\u7684\u91D1\u5E01\uFF0C\u8D76\u7D27\u6536\u597D\uFF01",
+        text: "\u60A8\u5FEB\u7B49\u7B49\uFF01\u8FD9\u662F\u5927\u4F19\u51D1\u51FA\u6765\u7684\u538B\u7BB1\u5E95\u8C22\u793C\u2014\u2014\u300C\u9738\u738B\u70E4\u80A0\u300D\u548C\u5DE1\u903B\u6512\u4E0B\u7684\u91D1\u5E01\uFF0C\u8D76\u7D27\u6536\u597D\uFF01",
         btnLabel: "\u6253\u5F00\u8C22\u793C"
       },
       {
         speaker: "npc",
-        text: "\u8C4C\u8C46\u70AE\u53EF\u4EE5\u53CC\u53D1\u5E76\u5C04\u538B\u5236\u602A\u7FA4\uFF01\u5148\u6536\u4E0B\u4E0A\u9635\uFF0C\u6211\u4EEC\u5C31\u5728\u9547\u53E3\u7B49\u60A8\u51EF\u65CB\uFF01",
-        btnLabel: "\u7ACB\u5373\u8FCE\u6218 \xB7 \u7B2C 3 \u5173"
+        text: "\u70E4\u80A0\u98DE\u5F39\u81EA\u5E26\u7A7F\u523A\u4E0E\u51FB\u9000\u6548\u679C\uFF01\u6211\u5DF2\u7ECF\u4E3A\u60A8\u5F00\u653E\u5DE6\u4E0A\u89D2\u300C\u5F3A\u5316\u300D\u5165\u53E3\uFF0C\u5148\u628A\u300C\u9999\u80A0\u300D\u88C5\u8FDB\u6218\u8F66\u7A7A\u69FD\u4F4D\u5427\uFF01",
+        btnLabel: "\u53BB\u88C5\u5907\u9999\u80A0"
       }
     ] : [
       {
         speaker: "npc",
-        text: "\u5FEB\u6276\u4F4F\uFF01\u521A\u624D\u7B2C 3 \u5173\u90A3\u5934\u9886\u4E3B\u7684\u786C\u7532\u592A\u90AA\u95E8\u4E86\uFF0C\u8FDE\u7A81\u51FB\u51B2\u649E\u90FD\u8FD9\u4E48\u731B\u2026\u2026\u60A8\u6CA1\u53D7\u4F24\u5427\uFF1F",
+        text: "\u592A\u68D2\u4E86\uFF01\u60A8\u7ADF\u7136\u6B63\u9762\u51FB\u6E83\u4E86\u7B2C 3 \u5173\u7684\u91CD\u7532\u5934\u9886\uFF0C\u8FD8\u5E73\u5B89\u5E26\u56DE\u4E86\u88AB\u56F0\u7684\u4E61\u4EB2\uFF0C\u5927\u5BB6\u90FD\u5728\u4E3A\u60A8\u6B22\u547C\u5462\uFF01",
         btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
       },
       {
         speaker: "player",
-        text: "\u6218\u8F66\u6321\u677F\u88AB\u649E\u788E\u4E86\uFF0C\u73B0\u5728\u7684\u706B\u529B\u8FD8\u7A7F\u4E0D\u900F\u5B83\u7684\u91CD\u7532\u2026\u2026\u5F97\u60F3\u529E\u6CD5\u5F3A\u5316\u6B66\u5668\uFF01",
+        text: "\u591A\u4E8F\u4E86\u5927\u4F19\u5E2E\u5FD9\u5907\u9F50\u7684\u65B0\u6B66\u5668\uFF01\u4E0D\u8FC7\u524D\u9762\u7B2C 4 \u5173\u4E00\u5B9A\u8FD8\u6709\u66F4\u68D8\u624B\u7684\u602A\u7269\uFF0C\u6218\u8F66\u706B\u529B\u8FD8\u5F97\u7EE7\u7EED\u63D0\u5347\u624D\u884C\uFF01",
         btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
       },
       {
         speaker: "npc",
-        text: "\u522B\u7070\u5FC3\uFF01\u8D81\u60A8\u4E0D\u5728\u7684\u8FD9\u6BB5\u65F6\u95F4\uFF0C\u6211\u5DF2\u7ECF\u628A\u4E4B\u524D\u7834\u635F\u7684\u6B66\u5668\u5E97\u4FEE\u597D\u4E86\uFF0C\u73B0\u5728\u6211\u80FD\u5E2E\u60A8\u5F3A\u5316\u5B50\u5F39\u4E86\uFF01\u8FD8\u4ECE\u5E9F\u589F\u7FFB\u51FA\u4E86\u6574\u5957\u5B50\u5F39\u788E\u7247\u4E0E\u91D1\u5E01\uFF0C\u5FEB\u6536\u4E0B\u5427\uFF01",
+        text: "\u6B63\u597D\uFF01\u8D81\u60A8\u51FA\u6218\u7684\u8FD9\u6BB5\u65F6\u95F4\uFF0C\u6211\u5DF2\u7ECF\u628A\u4E4B\u524D\u7834\u635F\u7684\u6B66\u5668\u5E97\u4FEE\u597D\u4E86\uFF0C\u73B0\u5728\u53EF\u4EE5\u5E2E\u60A8\u5F3A\u5316\u6B66\u5668\u5566\uFF01\u8FD8\u4ECE\u5DE5\u574A\u7FFB\u51FA\u4E86\u5F3A\u5316\u788E\u7247\u4E0E\u91D1\u5E01\uFF0C\u5FEB\u6536\u4E0B\u5427\uFF01",
         btnLabel: "\u6536\u4E0B\u5F3A\u5316\u8865\u7ED9"
       },
       {
         speaker: "npc",
-        text: "\u6B66\u5668\u5E97\u548C\u5F3A\u5316\u53F0\u90FD\u5DF2\u7ECF\u4FEE\u7F2E\u5B8C\u6BD5\u5566\uFF01\u6211\u73B0\u5728\u5C31\u628A\u300C\u4E0A\u9635\u6B66\u5668\u300D\u7684\u5165\u53E3\u5E2E\u60A8\u653E\u5230\u5DE6\u4E0A\u89D2\uFF0C\u5F85\u4F1A\u5C31\u4E00\u8D77\u5F3A\u5316\u5B50\u5F39\u53BB\u6740\u56DE\u7B2C 3 \u5173\uFF01",
+        text: "\u6B66\u5668\u5E97\u548C\u5F3A\u5316\u53F0\u90FD\u5DF2\u7ECF\u4FEE\u7F2E\u5B8C\u6BD5\u5566\uFF01\u6211\u73B0\u5728\u5C31\u628A\u300C\u4E0A\u9635\u6B66\u5668\u300D\u7684\u5165\u53E3\u653E\u5230\u5DE6\u4E0A\u89D2\uFF0C\u5148\u5F3A\u5316\u4E00\u4E0B\u706B\u529B\u518D\u53BB\u8FCE\u6218\u7B2C 4 \u5173\u5427\uFF01",
         btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
       }
     ];
@@ -10515,6 +10900,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       lobby.handleTutorialHomelandAction(phase);
     };
     renderComicDialogueBubbleCard(ctx, W, H, hits, {
+      hs,
       isPlayerBeat,
       speakerName: isPlayerBeat ? rescuingHeroCfg.name : speakerCfg.name,
       playerStarterId,
@@ -10546,17 +10932,17 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         pre: [
           {
             speaker: "npc",
-            text: "\u8D81\u60A8\u4E0D\u5728\u7684\u8FD9\u6BB5\u65F6\u95F4\uFF0C\u6211\u5DF2\u7ECF\u628A\u4E4B\u524D\u7834\u635F\u7684\u6B66\u5668\u5E97\u4FEE\u597D\u4E86\uFF0C\u73B0\u5728\u6211\u80FD\u5E2E\u60A8\u5F3A\u5316\u5B50\u5F39\u4E86\uFF01"
+            text: "\u8D81\u60A8\u51FA\u6218\u7684\u8FD9\u6BB5\u65F6\u95F4\uFF0C\u6211\u5DF2\u7ECF\u628A\u4E4B\u524D\u7834\u635F\u7684\u6B66\u5668\u5E97\u4FEE\u597D\u4E86\uFF0C\u73B0\u5728\u53EF\u4EE5\u5E2E\u60A8\u5F3A\u5316\u6B66\u5668\u4E86\uFF01"
           }
         ],
         post: [
           {
             speaker: "npc",
-            text: "\u300C\u4E0A\u9635\u6B66\u5668\u300D\u56FE\u6807\u5DF2\u7ECF\u5728\u5DE6\u4E0A\u89D2\u4EAE\u8D77\u5566\uFF01\u6750\u6599\u5168\u90FD\u5907\u9F50\u4E86\uFF0C\u5FEB\u70B9\u5F00\u5B83\u628A\u5B50\u5F39\u5347\u4E00\u7EA7\u518D\u53BB\u8FCE\u6218\u7B2C 3 \u5173\u5427\uFF01"
+            text: "\u300C\u4E0A\u9635\u6B66\u5668\u300D\u56FE\u6807\u5DF2\u7ECF\u5728\u5DE6\u4E0A\u89D2\u4EAE\u8D77\u5566\uFF01\u6750\u6599\u5168\u90FD\u5907\u9F50\u4E86\uFF0C\u5FEB\u70B9\u5F00\u5B83\u628A\u6B66\u5668\u5347\u4E00\u7EA7\u518D\u53BB\u8FCE\u6218\u7B2C 4 \u5173\u5427\uFF01"
           }
         ],
         unlockBtn: "\u70B9\u51FB\u7EE7\u7EED",
-        finishBtn: "\u53BB\u5F3A\u5316\u5B50\u5F39\uFF01"
+        finishBtn: "\u53BB\u5F3A\u5316\u6B66\u5668\uFF01"
       },
       checkin: {
         pre: [
@@ -10649,6 +11035,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       }
     };
     renderComicDialogueBubbleCard(ctx, W, H, hits, {
+      hs,
       isPlayerBeat,
       speakerName: isPlayerBeat ? rescuingHeroCfg.name : npcCfg.name,
       playerStarterId,
@@ -10693,6 +11080,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       lobby.handleCompleteNpcWelcome(npcId);
     };
     renderComicDialogueBubbleCard(ctx, W, H, hits, {
+      hs,
       topPillText: `\u65B0\u4F19\u4F34\u52A0\u5165\u5BB6\u56ED \xB7 ${npcCfg.name}\uFF08${npcCfg.title}\uFF09`,
       isPlayerBeat,
       speakerName: isPlayerBeat ? rescuingHeroCfg.name : npcCfg.name,
@@ -10758,6 +11146,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       lobby.handleLaunchGame("normal");
     };
     renderComicDialogueBubbleCard(ctx, W, H, hits, {
+      hs,
       isPlayerBeat: true,
       speakerName: heroCfg.name,
       playerStarterId: fallbackWeaponId,
@@ -10852,6 +11241,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       }
     };
     renderComicDialogueBubbleCard(ctx, W, H, hits, {
+      hs,
       topPillText: bannerLabel,
       isPlayerBeat,
       speakerName: isPlayerBeat ? heroCfg.name : npcCfg.name,
@@ -10980,15 +11370,22 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       font: `800 15px ${FONT_STACK}`,
       fill: "#fcd34d"
     });
-    const closeX = mx + mw - 34;
-    hits.add(closeX - 14, my + 10, 28, 28, () => {
+    const closeX = mx + mw - 42;
+    const closeY = my + 9;
+    draw3DButton(ctx, closeX, closeY, 28, 28, {
+      radius: 9,
+      topColor: "#fb7185",
+      bottomColor: "#e11d48",
+      borderColor: "#0b0d14",
+      borderWidth: 2,
+      lipColor: "#0b0d14",
+      lipDepth: 2.5,
+      gloss: true
+    });
+    drawVectorIcon(ctx, "close", closeX + 14, closeY + 14, 14, "#ffffff", 2.4);
+    hits.add(closeX - 4, closeY - 4, 36, 36, () => {
       lobby.modal = "NONE";
     });
-    ctx.fillStyle = "#334155";
-    ctx.beginPath();
-    ctx.roundRect(closeX - 13, my + 11, 26, 26, 8);
-    ctx.fill();
-    drawOutlinedText(ctx, "\xD7", closeX, my + 24, { font: `800 17px ${FONT_NUM}` });
     const tabY = my + 48;
     const tabW = (mw - 32 - 18) / 4;
     HERO_CLASS_ORDER.forEach((cid, idx) => {
@@ -10997,26 +11394,36 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const isActive = cid === classId;
       const tx = mx + 16 + idx * (tabW + 6);
       const ty = tabY;
-      draw3DButton(ctx, tx, ty, tabW, 38, {
+      const tPy = draw3DButton(ctx, tx, ty, tabW, 38, {
         radius: 10,
-        topColor: isActive ? "#fde047" : isUnlocked ? "#64748b" : "#334155",
-        midColor: isActive ? "#fbbf24" : isUnlocked ? "#475569" : "#1e293b",
-        bottomColor: isActive ? "#f59e0b" : isUnlocked ? "#334155" : "#0f172a",
-        lipDepth: 2
+        topColor: isActive ? "#fde047" : isUnlocked ? "#64748b" : "#475569",
+        midColor: isActive ? "#fbbf24" : isUnlocked ? "#475569" : "#334155",
+        bottomColor: isActive ? "#f59e0b" : isUnlocked ? "#334155" : "#1e293b",
+        borderColor: "#0b0d14",
+        borderWidth: 2,
+        lipColor: "#0b0d14",
+        lipDepth: 2.5,
+        gloss: true
       });
       const tabAvatar = getHeroClassAvatarImage(cid);
-      if (tabAvatar) drawCoverImage(ctx, tabAvatar, tx + 4, ty + 9, 20, 20);
-      drawOutlinedText(ctx, c.name, tx + tabW / 2 + 8, ty + 14, {
+      if (tabAvatar) drawCoverImage(ctx, tabAvatar, tx + 4, tPy + 9, 20, 20);
+      drawOutlinedText(ctx, c.name, tx + tabW / 2 + 8, tPy + 14, {
         font: `800 12px ${FONT_STACK}`,
-        fill: isUnlocked ? "#ffffff" : "#94a3b8",
+        fill: isUnlocked ? "#ffffff" : "#cbd5e1",
+        stroke: isActive ? "#78350f" : "#0f172a",
         lineWidth: 2.5
       });
       drawOutlinedText(
         ctx,
         isUnlocked ? `Lv.${save.heroCharacterLevels && save.heroCharacterLevels[cid] || 1}` : `${c.unlockStage}\u5173`,
         tx + tabW / 2 + 8,
-        ty + 30,
-        { font: `700 10px ${FONT_NUM}`, fill: isUnlocked ? "#fef08a" : "#64748b", lineWidth: 2 }
+        tPy + 30,
+        {
+          font: `700 10px ${FONT_NUM}`,
+          fill: isUnlocked ? "#fef08a" : "#94a3b8",
+          stroke: isActive ? "#78350f" : "#0f172a",
+          lineWidth: 2.2
+        }
       );
       hits.add(tx, ty, tabW, 38, () => {
         var _a2;
@@ -11078,21 +11485,30 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const btnY = sumY + 100;
     const btnW = mw - 32;
     const enough = (((_a = save.materials) == null ? void 0 : _a[upCost.tier]) || 0) >= upCost.amount && save.coins >= upCost.coins;
-    draw3DButton(ctx, mx + 16, btnY, btnW, 34, {
+    const upPy = draw3DButton(ctx, mx + 16, btnY, btnW, 34, {
       radius: 11,
       topColor: enough ? "#fde047" : "#64748b",
       midColor: enough ? "#fbbf24" : "#475569",
       bottomColor: enough ? "#f59e0b" : "#334155",
-      lipDepth: 3
+      borderColor: "#0b0d14",
+      borderWidth: 2,
+      lipColor: "#0b0d14",
+      lipDepth: 3,
+      gloss: true
     });
     drawOutlinedText(
       ctx,
       atWall ? `\u6781\u9650\u7A81\u7834 ${classBt}\u2192${classBt + 1} \xB7 ${MATERIAL_TIERS[upCost.tier].shortName}\xD7${upCost.amount} / ${upCost.coins}\u91D1\u5E01` : `\u5347\u7EA7 Lv.${classLv}\u2192${classLv + 1} \xB7 ${MATERIAL_TIERS[upCost.tier].shortName}\xD7${upCost.amount} / ${upCost.coins}\u91D1\u5E01`,
       mx + mw / 2,
-      btnY + 17,
-      { font: `800 12px ${FONT_STACK}` }
+      upPy + 17,
+      {
+        font: `800 12px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: enough ? "#78350f" : "#0f172a",
+        lineWidth: 2.8
+      }
     );
-    hits.add(mx + 16, btnY, btnW, 34, () => {
+    hits.add(mx + 16, btnY, btnW, 37, () => {
       var _a2;
       return (_a2 = lobby.handleUpgradeHeroClass) == null ? void 0 : _a2.call(lobby, classId);
     });
@@ -11109,28 +11525,38 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const wid = loadout[i];
       const locked = i >= maxSlots;
       const selected = i === (lobby.classSlotIdx || 0);
-      draw3DButton(ctx, sx, slotY, slotW, 62, {
+      const sPy = draw3DButton(ctx, sx, slotY, slotW, 62, {
         radius: 10,
-        topColor: selected ? "#fde047" : locked ? "#334155" : "#64748b",
-        midColor: selected ? "#fbbf24" : locked ? "#1e293b" : "#475569",
-        bottomColor: selected ? "#f59e0b" : locked ? "#0f172a" : "#334155",
-        lipDepth: 2
+        topColor: selected ? "#fde047" : locked ? "#475569" : "#64748b",
+        midColor: selected ? "#fbbf24" : locked ? "#334155" : "#475569",
+        bottomColor: selected ? "#f59e0b" : locked ? "#1e293b" : "#334155",
+        borderColor: "#0b0d14",
+        borderWidth: 2,
+        lipColor: "#0b0d14",
+        lipDepth: 2.5,
+        gloss: true
       });
       if (locked) {
-        drawOutlinedText(ctx, i === 2 ? "4\u5173/\u7834I" : "6\u5173/\u7834II", sx + slotW / 2, slotY + 31, {
+        drawOutlinedText(ctx, i === 2 ? "4\u5173/\u7834I" : "6\u5173/\u7834II", sx + slotW / 2, sPy + 31, {
           font: `700 10px ${FONT_NUM}`,
-          fill: "#94a3b8"
+          fill: "#cbd5e1",
+          stroke: "#0f172a",
+          lineWidth: 2.2
         });
       } else if (wid && HEROES[wid]) {
-        drawHeroIcon(ctx, wid, sx + slotW / 2, slotY + 25, 30);
-        drawOutlinedText(ctx, HEROES[wid].name, sx + slotW / 2, slotY + 51, {
+        drawHeroIcon(ctx, wid, sx + slotW / 2, sPy + 25, 30);
+        drawOutlinedText(ctx, HEROES[wid].name, sx + slotW / 2, sPy + 51, {
           font: `700 10px ${FONT_STACK}`,
-          lineWidth: 2
+          fill: "#ffffff",
+          stroke: selected ? "#78350f" : "#0f172a",
+          lineWidth: 2.2
         });
       } else {
-        drawOutlinedText(ctx, "\u7A7A", sx + slotW / 2, slotY + 31, {
+        drawOutlinedText(ctx, "\u7A7A", sx + slotW / 2, sPy + 31, {
           font: `800 12px ${FONT_STACK}`,
-          fill: "#cbd5e1"
+          fill: "#ffffff",
+          stroke: selected ? "#78350f" : "#0f172a",
+          lineWidth: 2.4
         });
       }
       hits.add(sx, slotY, slotW, 62, () => {
@@ -11185,18 +11611,48 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.fillText("\u6682\u65E0\u53EF\u88C5\u5907\u6B66\u5668\uFF0C\u901A\u5173\u6216\u5F00\u7BB1\u89E3\u9501\u540E\u518D\u6765\u914D\u7F6E", mx + mw / 2, listY + 20);
     }
     const pageY = listY + perPage / 2 * rowH + 6;
-    drawOutlinedText(ctx, `${page + 1}/${pageCount}`, mx + mw / 2, pageY + 10, {
+    drawOutlinedText(ctx, `${page + 1}/${pageCount}`, mx + mw / 2, pageY + 12, {
       font: `800 11px ${FONT_NUM}`,
       fill: "#fcd34d"
     });
-    hits.add(mx + 28, pageY, 42, 22, () => {
+    const prevPy = draw3DButton(ctx, mx + 20, pageY, 58, 24, {
+      radius: 9,
+      topColor: page > 0 ? "#64748b" : "#475569",
+      bottomColor: page > 0 ? "#334155" : "#1e293b",
+      borderColor: "#0b0d14",
+      borderWidth: 1.8,
+      lipColor: "#0b0d14",
+      lipDepth: 2,
+      gloss: true
+    });
+    drawOutlinedText(ctx, "\u4E0A\u4E00\u9875", mx + 49, prevPy + 12, {
+      font: `800 10px ${FONT_STACK}`,
+      fill: "#ffffff",
+      stroke: "#0f172a",
+      lineWidth: 2.2
+    });
+    hits.add(mx + 20, pageY, 58, 26, () => {
       lobby.classModalPage = Math.max(0, page - 1);
     });
-    drawOutlinedText(ctx, "\u4E0A\u4E00\u9875", mx + 49, pageY + 11, { font: `700 10px ${FONT_STACK}`, fill: "#cbd5e1" });
-    hits.add(mx + mw - 70, pageY, 42, 22, () => {
+    const nextPy = draw3DButton(ctx, mx + mw - 78, pageY, 58, 24, {
+      radius: 9,
+      topColor: page < pageCount - 1 ? "#64748b" : "#475569",
+      bottomColor: page < pageCount - 1 ? "#334155" : "#1e293b",
+      borderColor: "#0b0d14",
+      borderWidth: 1.8,
+      lipColor: "#0b0d14",
+      lipDepth: 2,
+      gloss: true
+    });
+    drawOutlinedText(ctx, "\u4E0B\u4E00\u9875", mx + mw - 49, nextPy + 12, {
+      font: `800 10px ${FONT_STACK}`,
+      fill: "#ffffff",
+      stroke: "#0f172a",
+      lineWidth: 2.2
+    });
+    hits.add(mx + mw - 78, pageY, 58, 26, () => {
       lobby.classModalPage = Math.min(pageCount - 1, page + 1);
     });
-    drawOutlinedText(ctx, "\u4E0B\u4E00\u9875", mx + mw - 49, pageY + 11, { font: `700 10px ${FONT_STACK}`, fill: "#cbd5e1" });
     drawOutlinedText(
       ctx,
       `\u5F53\u524D\u82F1\u96C4\u9ED8\u8BA4\u6B66\u5668\uFF1A${HEROES[defaultWeapon].name}\uFF08\u81EA\u52A8\u51FA\u9635\uFF0C\u4E0D\u5360\u88C5\u5907\u69FD\uFF09`,
@@ -11322,11 +11778,17 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.restore();
       drawVectorIcon(ctx, "close", cx + 14, cy + 14, 15, "#fde68a", 2.4);
     } else {
-      ctx.fillStyle = "#1e293b";
-      ctx.beginPath();
-      ctx.roundRect(cx, cy, 28, 28, 8);
-      ctx.fill();
-      drawVectorIcon(ctx, "close", cx + 14, cy + 14, 15, "#94a3b8", 2.2);
+      const closePy = draw3DButton(ctx, cx, cy, 28, 28, {
+        radius: 9,
+        topColor: "#fb7185",
+        bottomColor: "#e11d48",
+        borderColor: "#0b0d14",
+        borderWidth: 2,
+        lipColor: "#0b0d14",
+        lipDepth: 2.5,
+        gloss: true
+      });
+      drawVectorIcon(ctx, "close", cx + 14, closePy + 14, 14, "#ffffff", 2.4);
     }
     hits.add(cx - 4, cy - 4, 36, 36, () => {
       lobby.selectedHeroInspect = null;
@@ -11421,22 +11883,29 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const targetId = save.equippedSlots[sIdx];
         const blockedSwap = curSlotIdx === 0 && sIdx > 0 && !!targetId && !HEROES[targetId].canStarter;
         const isBlocked = blockedStarter || blockedSwap;
-        ctx.fillStyle = isHere ? "#10b981" : isBlocked ? "rgba(15,23,42,0.75)" : "#1e293b";
-        ctx.strokeStyle = isHere ? "#6ee7b7" : isBlocked ? "#334155" : "#475569";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(sx, y, slotW, 28, 8);
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = `800 11px ${FONT_STACK}`;
-        ctx.fillStyle = isHere ? "#020617" : isBlocked ? "#64748b" : "#e2e8f0";
-        ctx.textAlign = "center";
-        ctx.fillText(
+        const slotPy = draw3DButton(ctx, sx, y, slotW, 28, {
+          radius: 9,
+          topColor: isHere ? "#34d399" : isBlocked ? "#334155" : "#64748b",
+          bottomColor: isHere ? "#059669" : isBlocked ? "#1e293b" : "#334155",
+          borderColor: "#0b0d14",
+          borderWidth: 1.8,
+          lipColor: "#0b0d14",
+          lipDepth: 2.5,
+          gloss: true
+        });
+        drawOutlinedText(
+          ctx,
           blockedStarter ? "\u4E0D\u53EF\u9996\u53D1" : sIdx === 0 ? "1\u53F7\u9996\u53D1" : `${sIdx + 1}\u53F7\u4F4D`,
           sx + slotW / 2,
-          y + 14
+          slotPy + 14.5,
+          {
+            font: `800 11px ${FONT_STACK}`,
+            fill: isBlocked ? "#94a3b8" : "#ffffff",
+            stroke: isHere ? "#064e3b" : "#0f172a",
+            lineWidth: 2.4
+          }
         );
-        hitIfBodyVisible(sx, y, slotW, 28, () => lobby.handleEquipToSlot(heroId, sIdx));
+        hitIfBodyVisible(sx, y, slotW, 30, () => lobby.handleEquipToSlot(heroId, sIdx));
       }
       y += 40;
       const btnX = mx + 16;
@@ -11446,26 +11915,25 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         radius: 12,
         topColor: canUpgrade ? "#4ade80" : "#fcd34d",
         bottomColor: canUpgrade ? "#16a34a" : "#f59e0b",
-        borderColor: canUpgrade ? "#0b0d14" : "#451a03",
-        borderWidth: 2,
-        lipColor: canUpgrade ? "#14532d" : "#78350f",
-        lipDepth: 3
+        borderColor: "#0b0d14",
+        borderWidth: 2.2,
+        lipColor: "#0b0d14",
+        lipDepth: 3,
+        gloss: true
       });
-      if (canUpgrade) {
-        drawOutlinedText(
-          ctx,
-          `${atWall ? "\u6781\u9650\u7A81\u7834" : "\u5347\u7EA7\u6B66\u5668"}  (${upCost ? MATERIAL_TIERS[upCost.tier].shortName + "\xD7" + upCost.amount : "\u5DF2\u6EE1\u7EA7"} / ${coinCost}\u91D1\u5E01)`,
-          btnX + btnW / 2,
-          py + btnH / 2,
-          { font: `800 13px ${FONT_STACK}`, lineWidth: 3 }
-        );
-      } else {
-        ctx.font = `800 13px ${FONT_STACK}`;
-        ctx.fillStyle = "#020617";
-        ctx.textAlign = "center";
-        ctx.fillText(`${atWall ? "\u6781\u9650\u7A81\u7834" : "\u5347\u7EA7\u6B66\u5668"}  (${upCost ? MATERIAL_TIERS[upCost.tier].shortName + "\xD7" + upCost.amount : "\u5DF2\u6EE1\u7EA7"} / ${coinCost}\u91D1\u5E01)`, btnX + btnW / 2, py + btnH / 2);
-      }
-      hitIfBodyVisible(btnX, y, btnW, btnH, () => lobby.handleUpgradeHero(heroId));
+      drawOutlinedText(
+        ctx,
+        `${atWall ? "\u6781\u9650\u7A81\u7834" : "\u5347\u7EA7\u6B66\u5668"}  (${upCost ? MATERIAL_TIERS[upCost.tier].shortName + "\xD7" + upCost.amount : "\u5DF2\u6EE1\u7EA7"} / ${coinCost}\u91D1\u5E01)`,
+        btnX + btnW / 2,
+        py + btnH / 2 + 0.5,
+        {
+          font: `800 13px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: canUpgrade ? "#14532d" : "#78350f",
+          lineWidth: 2.8
+        }
+      );
+      hitIfBodyVisible(btnX, y, btnW, btnH + 3, () => lobby.handleUpgradeHero(heroId));
       const showUpgradeArrow = save.tutorialStep === "FORCE_UPGRADE" && !save.tutorialUpgradedInForce && canUpgrade;
       if (showUpgradeArrow) {
         ctx.save();
@@ -11494,30 +11962,40 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           topColor: "#4ade80",
           bottomColor: "#16a34a",
           borderColor: "#0b0d14",
-          borderWidth: 2,
-          lipColor: "#14532d",
-          lipDepth: 3
+          borderWidth: 2.2,
+          lipColor: "#0b0d14",
+          lipDepth: 3,
+          gloss: true
         });
-        drawOutlinedText(ctx, `\u6D88\u8017 ${reqShards} \u788E\u7247\u7ACB\u5373\u89E3\u9501`, btnX + btnW / 2, py + btnH / 2, {
-          font: `800 14px ${FONT_STACK}`
+        drawOutlinedText(ctx, `\u6D88\u8017 ${reqShards} \u788E\u7247\u7ACB\u5373\u89E3\u9501`, btnX + btnW / 2, py + btnH / 2 + 0.5, {
+          font: `800 14px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: "#14532d",
+          lineWidth: 2.8
         });
-        hitIfBodyVisible(btnX, y, btnW, btnH, () => lobby.handleUnlockByShards(heroId));
+        hitIfBodyVisible(btnX, y, btnW, btnH + 3, () => lobby.handleUnlockByShards(heroId));
       } else {
         const py = draw3DButton(ctx, btnX, y, btnW, btnH, {
           radius: 12,
           topColor: "#38bdf8",
           bottomColor: "#2563eb",
           borderColor: "#0b0d14",
-          borderWidth: 2,
-          lipColor: "#1e3a8a",
-          lipDepth: 3
+          borderWidth: 2.2,
+          lipColor: "#0b0d14",
+          lipDepth: 3,
+          gloss: true
         });
         drawOutlinedText(
           ctx,
           hero.unlockStage ? `\u8FD4\u56DE\u5BB6\u56ED\u51FA\u51FB\u7B2C ${hero.unlockStage} \u5173` : lobby.hasShopUnlocked ? "\u524D\u5F80\u5B9D\u7BB1\u5546\u5E97\u62BD\u5361\u89E3\u9501" : "\u901A\u5173\u7B2C 5 \u5173\u89E3\u9501\u73CD\u5B9D\u5546\u5E97\u62BD\u5361",
           btnX + btnW / 2,
-          py + btnH / 2,
-          { font: `800 13px ${FONT_STACK}` }
+          py + btnH / 2 + 0.5,
+          {
+            font: `800 13px ${FONT_STACK}`,
+            fill: "#ffffff",
+            stroke: "#1e3a8a",
+            lineWidth: 2.8
+          }
         );
         hitIfBodyVisible(btnX, y, btnW, btnH, () => {
           if (!hero.unlockStage && !lobby.hasShopUnlocked) {
@@ -11572,7 +12050,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         },
         {
           title: "\u666E\u901A\u5B9D\u7BB1 \xB7 \u5FC5\u51FA\u4F18\u79C0\u8865\u7ED9",
-          text: ADS_ENABLED ? "\u5F00\u542F\u53EF\u5F97\u91D1\u5E01\u3001\u8BD5\u70BC\u5165\u573A\u5238\u53CA\u591A\u6B3E\u6B66\u5668\u788E\u7247\uFF0C\u5E76\u6709\u6982\u7387\u76F4\u63A5\u89E3\u9501\u7A00\u6709\u91D1\u8272\u6B66\u5668\uFF08\u6BCF\u65E5\u53EF\u514D\u8D39\u770B\u5E7F\u544A\u5F00\u542F 3 \u6B21\uFF09\u3002" : "\u5F00\u542F\u53EF\u5F97\u91D1\u5E01\u3001\u8BD5\u70BC\u5165\u573A\u5238\u53CA\u591A\u6B3E\u6B66\u5668\u788E\u7247\uFF0C\u5E76\u6709\u6982\u7387\u76F4\u63A5\u89E3\u9501\u7A00\u6709\u91D1\u8272\u6B66\u5668\u3002",
+          text: ADS_ENABLED ? "\u5F00\u542F\u53EF\u5F97\u91D1\u5E01\u3001\u8BD5\u70BC\u5165\u573A\u5238\u53CA\u591A\u6B3E\u6B66\u5668\u788E\u7247\uFF0C\u5E76\u6709\u6982\u7387\u76F4\u63A5\u89E3\u9501\u7A00\u6709\u91D1\u8272\u6B66\u5668\uFF08\u6BCF\u65E5\u53EF\u514D\u8D39\u5F00\u542F 1 \u6B21\uFF0C\u53E6\u53EF\u770B\u5E7F\u544A\u5F00\u542F 3 \u6B21\uFF09\u3002" : "\u5F00\u542F\u53EF\u5F97\u91D1\u5E01\u3001\u8BD5\u70BC\u5165\u573A\u5238\u53CA\u591A\u6B3E\u6B66\u5668\u788E\u7247\uFF0C\u5E76\u6709\u6982\u7387\u76F4\u63A5\u89E3\u9501\u7A00\u6709\u91D1\u8272\u6B66\u5668\uFF08\u6BCF\u65E5\u53EF\u514D\u8D39\u9886\u53D6\u5F00\u542F 1 \u6B21\uFF09\u3002",
           bg: "rgba(8, 47, 73, 0.55)",
           border: "rgba(14, 165, 233, 0.45)",
           tc: "#7dd3fc",
@@ -11665,38 +12143,35 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const closeY = my + 16;
     if (modal === "PROFILE") {
       const setIconX = closeX - 38;
-      ctx.fillStyle = "#5c3618";
-      ctx.beginPath();
-      ctx.roundRect(setIconX, closeY + 2, 30, 30, 10);
-      ctx.fill();
-      ctx.fillStyle = "#faeed6";
-      ctx.beginPath();
-      ctx.roundRect(setIconX, closeY, 30, 30, 10);
-      ctx.fill();
-      ctx.strokeStyle = "#5c3618";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(setIconX, closeY, 30, 30, 10);
-      ctx.stroke();
-      drawVectorIcon(ctx, "settings", setIconX + 15, closeY + 15, 16, "#4a2b13", 2);
-      hits.add(setIconX - 4, closeY - 4, 38, 38, () => {
+      const setPy = draw3DButton(ctx, setIconX, closeY, 30, 30, {
+        radius: 10,
+        topColor: "#fffdf7",
+        bottomColor: "#f5e3c3",
+        borderColor: "#4a2b13",
+        borderWidth: 2,
+        lipColor: "#4a2b13",
+        lipDepth: 2.5,
+        gloss: true
+      });
+      drawVectorIcon(ctx, "settings", setIconX + 15, setPy + 15, 16, "#4a2b13", 2);
+      hits.add(setIconX - 4, closeY - 4, 38, 40, () => {
         soundFX.playClick();
         lobby.modal = "SETTINGS";
         lobby.refreshCloudMeta && lobby.refreshCloudMeta();
       });
     }
-    ctx.fillStyle = makeLinearGradient(ctx, closeX, closeY, closeX, closeY + 30, [
-      [0, "#fb7185"],
-      [1, "#e11d48"]
-    ]);
-    ctx.strokeStyle = "#4a2b13";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(closeX, closeY, 30, 30, 10);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, "close", closeX + 15, closeY + 15, 15, "#ffffff", 2.4);
-    hits.add(closeX - 4, closeY - 4, 38, 38, () => {
+    const utilClosePy = draw3DButton(ctx, closeX, closeY, 30, 30, {
+      radius: 10,
+      topColor: "#fb7185",
+      bottomColor: "#e11d48",
+      borderColor: "#4a2b13",
+      borderWidth: 2,
+      lipColor: "#4a2b13",
+      lipDepth: 2.5,
+      gloss: true
+    });
+    drawVectorIcon(ctx, "close", closeX + 15, utilClosePy + 15, 15, "#ffffff", 2.4);
+    hits.add(closeX - 4, closeY - 4, 38, 40, () => {
       lobby.modal = "NONE";
     });
     ctx.fillStyle = "#dfc39b";
@@ -11719,7 +12194,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const cloudH = Math.round(104 * k);
       const gap3 = Math.max(6, Math.round(12 * k));
       const resetH = Math.max(30, Math.round(40 * k));
-      const drawAudioSliderCard = (opts) => {
+      const drawAudioSliderCard = (opts2) => {
         const {
           cardY,
           iconName,
@@ -11729,7 +12204,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           accentColor,
           onToggle,
           onSlidePct
-        } = opts;
+        } = opts2;
         ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
         ctx.strokeStyle = "rgba(51, 65, 85, 0.8)";
         ctx.lineWidth = 1;
@@ -11757,19 +12232,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const tX = bx + bw - 74;
         const tH = Math.max(24, Math.round(28 * k));
         const tY = cardY + Math.round(10 * k);
-        draw3DButton(ctx, tX, tY, 60, tH, {
+        const togglePy = draw3DButton(ctx, tX, tY, 60, tH, {
           radius: 10,
-          topColor: active ? "#10b981" : "#334155",
+          topColor: active ? "#34d399" : "#64748b",
           bottomColor: active ? "#059669" : "#334155",
-          borderWidth: 0,
-          lipColor: active ? "#065f46" : null,
-          lipDepth: active ? 2 : 0
+          borderColor: "#0b0d14",
+          borderWidth: 2,
+          lipColor: "#0b0d14",
+          lipDepth: 2.5,
+          gloss: true
         });
-        ctx.font = `800 12px ${FONT_STACK}`;
-        ctx.fillStyle = active ? "#020617" : "#cbd5e1";
-        ctx.textAlign = "center";
-        ctx.fillText(active ? "\u5F00\u542F" : "\u5173\u95ED", tX + 30, tY + tH / 2);
-        hits.add(tX, tY, 60, tH, onToggle);
+        drawOutlinedText(ctx, active ? "\u5F00\u542F" : "\u5173\u95ED", tX + 30, togglePy + tH / 2 + 0.5, {
+          font: `800 12px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: active ? "#064e3b" : "#0f172a",
+          lineWidth: 2.5
+        });
+        hits.add(tX, tY, 60, tH + 3, onToggle);
         const trackX = bx + 16;
         const trackW = bw - 32;
         const trackY = cardY + Math.round(58 * k);
@@ -11892,34 +12371,42 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const cBtnH = Math.max(28, Math.round(34 * k));
       const upBusy = lobby.cloudBusy === "upload";
       const dlBusy = lobby.cloudBusy === "download";
-      draw3DButton(ctx, upX, cBtnY, halfW, cBtnH, {
-        radius: 10,
+      const upPy = draw3DButton(ctx, upX, cBtnY, halfW, cBtnH, {
+        radius: 12,
         topColor: upBusy ? "#64748b" : "#38bdf8",
-        bottomColor: upBusy ? "#475569" : "#0891b2",
-        borderWidth: 0,
-        lipColor: upBusy ? "#334155" : "#0e7490",
-        lipDepth: 2
+        bottomColor: upBusy ? "#475569" : "#0284c7",
+        borderColor: "#0b0d14",
+        borderWidth: 2,
+        lipColor: "#0b0d14",
+        lipDepth: 3,
+        gloss: true
       });
-      ctx.font = `800 12px ${FONT_STACK}`;
-      ctx.fillStyle = "#020617";
-      ctx.textAlign = "center";
-      ctx.fillText(upBusy ? "\u4E0A\u4F20\u4E2D..." : "\u4E0A\u4F20\u81F3\u4E91\u7AEF", upX + halfW / 2, cBtnY + cBtnH / 2);
-      hits.add(upX, cBtnY, halfW, cBtnH, () => {
+      drawOutlinedText(ctx, upBusy ? "\u4E0A\u4F20\u4E2D..." : "\u4E0A\u4F20\u81F3\u4E91\u7AEF", upX + halfW / 2, upPy + cBtnH / 2 + 0.5, {
+        font: `800 12.5px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: upBusy ? "#1e293b" : "#0c4a6e",
+        lineWidth: 2.8
+      });
+      hits.add(upX, cBtnY, halfW, cBtnH + 3, () => {
         if (lobby.syncUploadCloud) lobby.syncUploadCloud();
       });
-      draw3DButton(ctx, dlX, cBtnY, halfW, cBtnH, {
-        radius: 10,
+      const dlPy = draw3DButton(ctx, dlX, cBtnY, halfW, cBtnH, {
+        radius: 12,
         topColor: dlBusy ? "#64748b" : "#fcd34d",
         bottomColor: dlBusy ? "#475569" : "#f59e0b",
-        borderWidth: 0,
-        lipColor: dlBusy ? "#334155" : "#b45309",
-        lipDepth: 2
+        borderColor: "#0b0d14",
+        borderWidth: 2,
+        lipColor: "#0b0d14",
+        lipDepth: 3,
+        gloss: true
       });
-      ctx.font = `800 12px ${FONT_STACK}`;
-      ctx.fillStyle = "#020617";
-      ctx.textAlign = "center";
-      ctx.fillText(dlBusy ? "\u62C9\u53D6\u4E2D..." : "\u4ECE\u4E91\u7AEF\u62C9\u53D6", dlX + halfW / 2, cBtnY + cBtnH / 2);
-      hits.add(dlX, cBtnY, halfW, cBtnH, () => {
+      drawOutlinedText(ctx, dlBusy ? "\u62C9\u53D6\u4E2D..." : "\u4ECE\u4E91\u7AEF\u62C9\u53D6", dlX + halfW / 2, dlPy + cBtnH / 2 + 0.5, {
+        font: `800 12.5px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: dlBusy ? "#1e293b" : "#78350f",
+        lineWidth: 2.8
+      });
+      hits.add(dlX, cBtnY, halfW, cBtnH + 3, () => {
         if (lobby.syncDownloadCloud) lobby.syncDownloadCloud();
       });
       ctx.font = `600 10.5px ${FONT_STACK}`;
@@ -11932,18 +12419,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         bw - 24
       );
       by += cloudH + gap3;
-      ctx.fillStyle = "rgba(136, 19, 55, 0.55)";
-      ctx.strokeStyle = "rgba(244, 63, 94, 0.5)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, resetH, 14);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = `700 12px ${FONT_STACK}`;
-      ctx.fillStyle = "#fecdd3";
-      ctx.textAlign = "center";
-      ctx.fillText("\u91CD\u7F6E\u672C\u5730\u5B58\u6863\u8FDB\u5EA6", bx + bw / 2, by + resetH / 2);
-      hits.add(bx, by, bw, resetH, () => {
+      const resetPy = draw3DButton(ctx, bx, by, bw, resetH, {
+        radius: 14,
+        topColor: "#fb7185",
+        bottomColor: "#e11d48",
+        borderColor: "#4a2b13",
+        borderWidth: 2.2,
+        lipColor: "#4a2b13",
+        lipDepth: 3,
+        gloss: true
+      });
+      drawOutlinedText(ctx, "\u91CD\u7F6E\u672C\u5730\u5B58\u6863\u8FDB\u5EA6", bx + bw / 2, resetPy + resetH / 2 + 0.5, {
+        font: `800 12.5px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: "#4c0519",
+        lineWidth: 2.8
+      });
+      hits.add(bx, by, bw, resetH + 3, () => {
         lobby.onResetSave();
       });
     } else if (modal === "CHECKIN") {
@@ -12083,17 +12575,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.font = `900 14px ${FONT_STACK}`;
       ctx.fillStyle = d7Today ? "#fcd34d" : "#4a2b13";
       ctx.fillText("\u7B2C 7 \u5929", d7Tx, by + 40);
-      const gLabel = "\u7EC8\u6781\u5927\u5956";
-      ctx.font = `900 10px ${FONT_STACK}`;
-      const gW = ctx.measureText(gLabel).width + 14;
-      ctx.fillStyle = makeLinearGradient(ctx, d7Tx + 54, by + 27, d7Tx + 54 + gW, by + 27, [[0, "#fbbf24"], [1, "#f59e0b"]]);
-      ctx.beginPath();
-      ctx.roundRect(d7Tx + 54, by + 27, gW, 17, 5);
-      ctx.fill();
-      ctx.fillStyle = "#2b180c";
-      ctx.textAlign = "center";
-      ctx.fillText(gLabel, d7Tx + 54 + gW / 2, by + 39);
-      ctx.textAlign = "left";
       ctx.font = `700 12px ${FONT_STACK}`;
       ctx.fillStyle = d7Today ? "rgba(254,243,199,0.95)" : "#5c3618";
       ctx.fillText(`\u6D77\u91CF${typeNameOf(d7.type)}\u8865\u7ED9 \xB7 \u52A9\u6218\u51B2\u5173`, d7Tx, by + 64);
@@ -12565,14 +13046,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     const by = my + mh - 56;
     const bw = (mw - 50) / 2;
-    ctx.fillStyle = "#334155";
-    ctx.beginPath();
-    ctx.roundRect(mx + 20, by, bw, 38, 12);
-    ctx.fill();
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = "#e2e8f0";
-    ctx.fillText("\u53D6\u6D88", mx + 20 + bw / 2, by + 19);
-    hits.add(mx + 20, by, bw, 38, () => {
+    const cancelPy = draw3DButton(ctx, mx + 20, by, bw, 38, {
+      radius: 12,
+      topColor: "#64748b",
+      bottomColor: "#334155",
+      borderColor: "#0b0d14",
+      borderWidth: 2,
+      lipColor: "#0b0d14",
+      lipDepth: 3,
+      gloss: true
+    });
+    drawOutlinedText(ctx, "\u53D6\u6D88", mx + 20 + bw / 2, cancelPy + 19.5, {
+      font: `800 12.5px ${FONT_STACK}`,
+      fill: "#ffffff",
+      stroke: "#0f172a",
+      lineWidth: 2.8
+    });
+    hits.add(mx + 20, by, bw, 41, () => {
       lobby.pendingDiamondPack = null;
     });
     const bx2 = mx + 30 + bw;
@@ -12582,13 +13072,17 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       bottomColor: "#16a34a",
       borderColor: "#0b0d14",
       borderWidth: 2,
-      lipColor: "#14532d",
-      lipDepth: 3
+      lipColor: "#0b0d14",
+      lipDepth: 3,
+      gloss: true
     });
-    drawOutlinedText(ctx, `${pack.priceYuan}\u5143 \xB7 \u7ACB\u5373\u9886\u53D6`, bx2 + bw / 2, py + 19, {
-      font: `800 12px ${FONT_STACK}`
+    drawOutlinedText(ctx, `${pack.priceYuan}\u5143 \xB7 \u7ACB\u5373\u9886\u53D6`, bx2 + bw / 2, py + 19.5, {
+      font: `800 12.5px ${FONT_STACK}`,
+      fill: "#ffffff",
+      stroke: "#14532d",
+      lineWidth: 2.8
     });
-    hits.add(bx2, by, bw, 38, () => lobby.handleConfirmDiamondPack(pack));
+    hits.add(bx2, by, bw, 41, () => lobby.handleConfirmDiamondPack(pack));
   }
   function renderAdModal(ctx, W, H, hits, lobby) {
     const ad = lobby.pendingAdAction;
@@ -12615,8 +13109,20 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     ctx.fillStyle = "#67e8f9";
     ctx.textAlign = "left";
     ctx.fillText(ad.title, mx + 16, my + 24);
-    drawVectorIcon(ctx, "close", mx + mw - 24, my + 24, 16, "#94a3b8", 2.2);
-    hits.add(mx + mw - 42, my + 6, 36, 36, () => {
+    const adCloseX = mx + mw - 40;
+    const adCloseY = my + 10;
+    const adClosePy = draw3DButton(ctx, adCloseX, adCloseY, 26, 26, {
+      radius: 8,
+      topColor: "#fb7185",
+      bottomColor: "#e11d48",
+      borderColor: "#0b0d14",
+      borderWidth: 2,
+      lipColor: "#0b0d14",
+      lipDepth: 2,
+      gloss: true
+    });
+    drawVectorIcon(ctx, "close", adCloseX + 13, adClosePy + 13, 13, "#ffffff", 2.4);
+    hits.add(adCloseX - 4, adCloseY - 4, 34, 36, () => {
       lobby.pendingAdAction = null;
     });
     const stageH = Math.max(96, mh - 134);
@@ -12655,25 +13161,31 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.fillText(ad.rewardText, W / 2, my + 168, mw - 52);
     }
     const by = my + mh - 58;
-    draw3DButton(ctx, mx + 16, by, mw - 32, 42, {
+    const adBtnPy = draw3DButton(ctx, mx + 16, by, mw - 32, 42, {
       radius: 12,
-      topColor: finished ? "#fcd34d" : "#334155",
+      topColor: finished ? "#fcd34d" : "#64748b",
       bottomColor: finished ? "#f59e0b" : "#334155",
-      borderWidth: 0,
-      lipColor: finished ? "#92400e" : null,
-      lipDepth: finished ? 3 : 0
+      borderColor: "#0b0d14",
+      borderWidth: 2.2,
+      lipColor: "#0b0d14",
+      lipDepth: 3,
+      gloss: true
     });
-    ctx.font = `800 13px ${FONT_STACK}`;
-    ctx.fillStyle = finished ? "#020617" : "#94a3b8";
-    ctx.textAlign = "center";
-    ctx.fillText(
+    drawOutlinedText(
+      ctx,
       finished ? `\u7ACB\u5373\u9886\u53D6\uFF08${ad.rewardText}\uFF09` : `\u8BF7\u7B49\u5F85 ${secLeft}s`,
       W / 2,
-      by + 21,
-      mw - 48
+      adBtnPy + 21.5,
+      {
+        font: `800 13px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: finished ? "#78350f" : "#0f172a",
+        lineWidth: 2.8,
+        maxWidth: mw - 48
+      }
     );
     if (finished) {
-      hits.add(mx + 16, by, mw - 32, 42, () => {
+      hits.add(mx + 16, by, mw - 32, 45, () => {
         soundFX.playChestUnlock();
         const fn = ad.onClaim;
         lobby.pendingAdAction = null;
@@ -13096,7 +13608,20 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const save = lobby.save;
     const st = ensureState(lobby);
     const force = save.tutorialStep === "FORCE_UPGRADE" && !save.tutorialUpgradedInForce;
-    const isStage5UpgradeGuide = !force && save.stage5FailGuidePhase === "GUIDING_UPGRADES";
+    const isSausageEquipGuide = save.tutorialStep === "HOMELAND_2_EQUIP";
+    const currentLoadoutForGuide = getHeroActiveLoadout(save);
+    const sausageEquipped = currentLoadoutForGuide.includes("sausage");
+    const needsEquipSausage = isSausageEquipGuide && !sausageEquipped;
+    const finishedEquipSausage = isSausageEquipGuide && sausageEquipped;
+    if (force || isSausageEquipGuide) {
+      st.portraitOnly = false;
+      st.viewingClass = "gun";
+    }
+    if (needsEquipSausage) {
+      st.sideTab = "EQUIP";
+    }
+    st._guideEquipSlotAnchor = null;
+    const isStage5UpgradeGuide = !force && !isSausageEquipGuide && save.stage5FailGuidePhase === "GUIDING_UPGRADES";
     if (st._prevStage5Phase === void 0) {
       st._prevStage5Phase = save.stage5FailGuidePhase;
     } else {
@@ -13229,29 +13754,28 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.restore();
     }
     if (!force) {
-      ctx.save();
-      const cg = ctx.createLinearGradient(closeX, topY, closeX, topY + closeSize);
-      cg.addColorStop(0, "#fb7185");
-      cg.addColorStop(1, "#e11d48");
-      ctx.fillStyle = cg;
-      ctx.strokeStyle = "#4a2b13";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(closeX, topY, closeSize, closeSize, 11);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3;
-      ctx.lineCap = "round";
-      const ccx = closeX + closeSize / 2, ccy = topY + closeSize / 2;
-      ctx.beginPath();
-      ctx.moveTo(ccx - 5, ccy - 5);
-      ctx.lineTo(ccx + 5, ccy + 5);
-      ctx.moveTo(ccx + 5, ccy - 5);
-      ctx.lineTo(ccx - 5, ccy + 5);
-      ctx.stroke();
-      ctx.restore();
-      hits.add(closeX, topY, closeSize, closeSize, () => {
+      if (finishedEquipSausage && st.pickingSlotIdx === null) {
+        const pulseClose = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${pulseClose.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(closeX - 3, topY - 3, closeSize + 6, closeSize + 6, 13);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const closePy = draw3DButton(ctx, closeX, topY, closeSize, closeSize, {
+        radius: 11,
+        topColor: "#fb7185",
+        bottomColor: "#e11d48",
+        borderColor: "#4a2b13",
+        borderWidth: 2,
+        lipColor: "#4a2b13",
+        lipDepth: 2.5,
+        gloss: true
+      });
+      drawVectorIcon(ctx, "close", closeX + closeSize / 2, closePy + closeSize / 2, 15, "#ffffff", 2.6);
+      hits.add(closeX - 2, topY - 2, closeSize + 4, closeSize + 6, () => {
         soundFX.playClick();
         lobby.activeTab = "IDLE";
       });
@@ -13290,7 +13814,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.drawImage(pose, px, py, pw, ph);
       ctx.restore();
     }
-    if (!force) {
+    if (!force && !isSausageEquipGuide) {
       const arrowW = 32, arrowH = 48;
       const arrowY = stageTop + stageH / 2 - arrowH / 2;
       const pulseAlpha = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
@@ -13305,20 +13829,22 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ctx.stroke();
           ctx.restore();
         }
-        draw3DButton(ctx, ax, arrowY, arrowW, arrowH, {
+        const arrPy = draw3DButton(ctx, ax, arrowY, arrowW, arrowH, {
           radius: 11,
-          topColor: "rgba(74,43,19,0.85)",
-          midColor: "#4a2b13",
-          bottomColor: "#3d2312",
-          borderColor: "#fcd34d",
+          topColor: "#784824",
+          bottomColor: "#4a2b13",
+          borderColor: "#4a2b13",
           borderWidth: 2,
-          lipDepth: 2
+          lipColor: "#2b180c",
+          lipDepth: 2.5,
+          gloss: true
         });
-        ctx.font = `800 24px ${FONT_NUM}`;
-        ctx.fillStyle = "#fef3c7";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(dir < 0 ? "\u2039" : "\u203A", ax + arrowW / 2, arrowY + arrowH / 2);
+        drawOutlinedText(ctx, dir < 0 ? "\u2039" : "\u203A", ax + arrowW / 2, arrPy + arrowH / 2, {
+          font: `800 22px ${FONT_NUM}`,
+          fill: "#ffffff",
+          stroke: "#2b180c",
+          lineWidth: 2.6
+        });
         if (dir > 0 && showRightArrowDot) {
           ctx.fillStyle = "#ef4444";
           ctx.strokeStyle = "#ffffff";
@@ -13328,7 +13854,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ctx.fill();
           ctx.stroke();
         }
-        hitsNoInset.add(ax - 2, arrowY - 2, arrowW + 4, arrowH + 4, () => {
+        hitsNoInset.add(ax - 2, arrowY - 2, arrowW + 4, arrowH + 6, () => {
           soundFX.playClick();
           const idx = HERO_CLASS_ORDER.indexOf(classId);
           st.viewingClass = HERO_CLASS_ORDER[(idx + dir + HERO_CLASS_ORDER.length) % HERO_CLASS_ORDER.length];
@@ -13338,29 +13864,34 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       });
     }
     ctx.translate(0, topInset);
-    const previewW = 92, previewH = 32;
-    const previewX = 8;
-    const previewY = stageTop + 12;
-    draw3DButton(ctx, previewX, previewY, previewW, previewH, {
-      radius: 11,
-      topColor: "#5e381b",
-      midColor: "#4a2b13",
-      bottomColor: "#3d2312",
-      borderColor: "#fbbf24",
-      borderWidth: 2,
-      lipDepth: 2
-    });
-    drawVectorIcon(ctx, st.portraitOnly ? "eye" : "eyeOff", previewX + 12, previewY + previewH / 2, 13, "#fcd34d", 2);
-    ctx.font = `800 11px ${FONT_STACK}`;
-    ctx.fillStyle = "#fef3c7";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(st.portraitOnly ? "\u663E\u793A\u9762\u677F" : "\u7ACB\u7ED8\u9884\u89C8", previewX + 21, previewY + previewH / 2 + 0.5);
-    hits.add(previewX, previewY, previewW, previewH, () => {
-      soundFX.playClick();
-      st.portraitOnly = !st.portraitOnly;
-      clearAffixTip(st);
-    });
+    if (!force && !isSausageEquipGuide) {
+      const previewW = 92, previewH = 32;
+      const previewX = 8;
+      const previewY = stageTop + 12;
+      const prePy = draw3DButton(ctx, previewX, previewY, previewW, previewH, {
+        radius: 11,
+        topColor: "#784824",
+        bottomColor: "#4a2b13",
+        borderColor: "#4a2b13",
+        borderWidth: 2,
+        lipColor: "#2b180c",
+        lipDepth: 2.5,
+        gloss: true
+      });
+      drawVectorIcon(ctx, st.portraitOnly ? "eye" : "eyeOff", previewX + 14, prePy + previewH / 2, 13, "#ffffff", 2.2);
+      drawOutlinedText(ctx, st.portraitOnly ? "\u663E\u793A\u9762\u677F" : "\u7ACB\u7ED8\u9884\u89C8", previewX + 24, prePy + previewH / 2 + 0.5, {
+        font: `800 11px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: "#2b180c",
+        lineWidth: 2.4,
+        align: "left"
+      });
+      hits.add(previewX, previewY, previewW, previewH + 3, () => {
+        soundFX.playClick();
+        st.portraitOnly = !st.portraitOnly;
+        clearAffixTip(st);
+      });
+    }
     ctx.translate(0, -topInset);
     if (!st.portraitOnly) {
       const panelRight = W - 40;
@@ -13427,20 +13958,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.font = `900 16px ${FONT_NUM}`;
       ctx.fillStyle = "#2b180c";
       ctx.fillText(fmtStat(combat.combatPower), statX, cardDrawY + 28, statMaxW);
-      draw3DButton(ctx, depX, depY, depW, depH, {
+      const depPy = draw3DButton(ctx, depX, depY, depW, depH, {
         radius: 10,
-        topColor: isActive ? "#4ade80" : isUnlocked ? "#38bdf8" : save.gems >= (cfg.unlockGems || 0) ? "#a855f7" : "#6b523e",
-        midColor: isActive ? "#16a34a" : isUnlocked ? "#0284c7" : "#7e22ce",
-        bottomColor: isActive ? "#15803d" : isUnlocked ? "#0369a1" : "#6b21a8",
-        borderColor: "#3d2312",
-        borderWidth: 1.8,
-        lipDepth: 2
+        topColor: isActive ? "#4ade80" : isUnlocked ? "#38bdf8" : save.gems >= (cfg.unlockGems || 0) ? "#c084fc" : "#8b6239",
+        bottomColor: isActive ? "#16a34a" : isUnlocked ? "#0284c7" : save.gems >= (cfg.unlockGems || 0) ? "#7e22ce" : "#5c3618",
+        borderColor: "#4a2b13",
+        borderWidth: 2,
+        lipColor: "#4a2b13",
+        lipDepth: 2.5,
+        gloss: true
       });
-      ctx.font = `900 10px ${FONT_STACK}`;
-      ctx.fillStyle = "#ffffff";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(depText, depX + depW / 2, depY + depH / 2, depW - 10);
+      drawOutlinedText(ctx, depText, depX + depW / 2, depPy + depH / 2 + 0.5, {
+        font: `900 10px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: isActive ? "#14532d" : isUnlocked ? "#0c4a6e" : "#3b1e0a",
+        lineWidth: 2.4,
+        maxWidth: depW - 8
+      });
       hitsNoInset.add(depX, depY, depW, depH, () => {
         if (isActive) return;
         if (!isUnlocked) {
@@ -13529,6 +14063,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         }
         hitsNoInset.add(tabX - 2, ty - 2, tabW + 4, tabH + 4, () => {
           soundFX.playClick();
+          if (needsEquipSausage && t.id !== "EQUIP") {
+            lobby.showToast("\u8BF7\u5148\u70B9\u51FB\u53F3\u4FA7\u7A7A\u88C5\u5907\u69FD\uFF0C\u88C5\u914D\u65B0\u83B7\u5F97\u7684\u300C\u9999\u80A0\u300D\uFF01");
+            return;
+          }
           st.sideTab = t.id;
           st.pickingSlotIdx = null;
           clearAffixTip(st);
@@ -13556,7 +14094,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           maxSlots,
           combat,
           force,
-          isStage5UpgradeGuide
+          isStage5UpgradeGuide,
+          needsEquipSausage
         });
       } else {
         renderEnhanceTab(ctx, bodyX, bodyY, bodyW, bodyH, hitsNoInset, lobby, st, { force, canvasW: W });
@@ -13586,7 +14125,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       }
     }
     if (st.pickingSlotIdx !== null) {
-      renderPickDrawer(ctx, W, H, hitsNoInset, lobby, st);
+      renderPickDrawer(ctx, W, H, hitsNoInset, lobby, st, { needsEquipSausage });
+    } else if (needsEquipSausage && st._guideEquipSlotAnchor) {
+      drawTutorialGuideArrow(
+        ctx,
+        st._guideEquipSlotAnchor.x,
+        st._guideEquipSlotAnchor.y,
+        "\u70B9\u51FB\u7A7A\u88C5\u5907\u69FD\u88C5\u914D\u6B66\u5668",
+        lobby.animTime || 0,
+        { maxW: W }
+      );
     }
     ctx.restore();
   }
@@ -13724,29 +14272,26 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const canBt = isUnlocked && atWall && canAfford;
     const rainbow = atWall && canBt;
     const btnX = x + pad, btnH = 30;
-    ctx.fillStyle = "#3d2312";
-    ctx.beginPath();
-    ctx.roundRect(btnX, cy + 2, innerW, btnH, 10);
-    ctx.fill();
-    ctx.fillStyle = maxed ? "#8d7964" : atWall ? canBt ? makeLinearGradient(ctx, btnX, cy, btnX + innerW, cy, [
-      [0, "#38bdf8"],
-      [0.5, "#6366f1"],
-      [1, "#8b5cf6"]
-    ]) : makeLinearGradient(ctx, btnX, cy, btnX + innerW, cy, [[0, "#6366f1"], [1, "#4f46e5"]]) : canUp ? makeLinearGradient(ctx, btnX, cy, btnX, cy + btnH, [[0, "#fbbf24"], [1, "#f59e0b"]]) : "#6b523e";
-    ctx.beginPath();
-    ctx.roundRect(btnX, cy, innerW, btnH, 10);
-    ctx.fill();
-    ctx.strokeStyle = "#3d2312";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    const btnTextColor = maxed || atWall ? "#ffffff" : canUp ? "#2b180c" : "#fde68a";
+    const heroBtnPy = draw3DButton(ctx, btnX, cy, innerW, btnH, {
+      radius: 10,
+      topColor: maxed ? "#9ca3af" : atWall ? canBt ? "#38bdf8" : "#818cf8" : canUp ? "#fbbf24" : "#8b6239",
+      bottomColor: maxed ? "#6b7280" : atWall ? canBt ? "#7c3aed" : "#4338ca" : canUp ? "#f59e0b" : "#5c3618",
+      borderColor: "#4a2b13",
+      borderWidth: 2,
+      lipColor: "#4a2b13",
+      lipDepth: 2.5,
+      gloss: true
+    });
+    const btnStroke = maxed ? "#374151" : atWall ? "#1e1b4b" : canUp ? "#78350f" : "#3b1e0a";
     const btnLabel = maxed ? `\u5DF2\u6EE1\u7EA7 LV.${MAX_HERO_LEVEL}` : atWall ? `\u6781\u9650\u7A81\u7834 \xB7 ${ROMAN[Math.min(3, heroBt + 1)]}\u9636` : "LV. \u5347\u7EA7";
-    drawArrowUpCircle(ctx, btnX + 17, cy + btnH / 2, 14, btnTextColor);
-    ctx.font = `900 11px ${FONT_STACK}`;
-    ctx.fillStyle = btnTextColor;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(btnLabel, btnX + 28, cy + btnH / 2 + 0.5);
+    drawArrowUpCircle(ctx, btnX + 17, heroBtnPy + btnH / 2, 14, "#ffffff");
+    drawOutlinedText(ctx, btnLabel, btnX + 28, heroBtnPy + btnH / 2 + 0.5, {
+      font: `900 11px ${FONT_STACK}`,
+      fill: "#ffffff",
+      stroke: btnStroke,
+      lineWidth: 2.5,
+      align: "left"
+    });
     if (!maxed) {
       const matStr = `${((_b = save.materials) == null ? void 0 : _b[cost.tier]) || 0}/${cost.amount}`;
       const coinStr = `${cost.coins}`;
@@ -13756,14 +14301,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const iconS = 13;
       const totalW = iconS + 3 + matW + 4 + iconS + 2 + coinW;
       const startX = btnX + innerW - 10 - totalW;
-      const midY = cy + btnH / 2;
+      const midY = heroBtnPy + btnH / 2;
       drawMaterialChip(ctx, cost.tier, startX + iconS / 2, midY, iconS);
-      ctx.fillStyle = btnTextColor;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(matStr, startX + iconS + 3, midY + 0.5);
+      drawOutlinedText(ctx, matStr, startX + iconS + 3, midY + 0.5, {
+        font: `800 11px ${FONT_NUM}`,
+        fill: "#ffffff",
+        stroke: btnStroke,
+        lineWidth: 2.2,
+        align: "left"
+      });
       drawResourceIcon(ctx, "coin", startX + iconS + 3 + matW + 4 + iconS / 2, midY, iconS);
-      ctx.fillText(coinStr, startX + iconS + 3 + matW + 4 + iconS + 2, midY + 0.5);
+      drawOutlinedText(ctx, coinStr, startX + iconS + 3 + matW + 4 + iconS + 2, midY + 0.5, {
+        font: `800 11px ${FONT_NUM}`,
+        fill: "#ffffff",
+        stroke: btnStroke,
+        lineWidth: 2.2,
+        align: "left"
+      });
     }
     if ((canUp || canBt) && (!info.isStage5UpgradeGuide || info.isActive)) {
       ctx.fillStyle = "#ef4444";
@@ -13774,7 +14328,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.fill();
       ctx.stroke();
     }
-    hits.add(btnX, cy, innerW, btnH, () => {
+    hits.add(btnX, cy, innerW, btnH + 3, () => {
       soundFX.playClick();
       lobby.handleUpgradeHeroClass(info.classId);
     });
@@ -13883,21 +14437,36 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     ctx.fillText("\u81EA\u7531\u6DF7\u642D", x + pad + equipInset + equipInnerW - 2, cy + equipInset + headerH / 2);
     const equipGridTop = cy + equipInset + headerH + headerMb;
     const slotW = (equipInnerW - slotGap) / 2;
+    const needsEquipSausage = Boolean(opts && opts.needsEquipSausage);
+    const foundEmptyIdx = [0, 1, 2, 3].find((idx) => idx < maxSlots && !loadout[idx]);
+    const targetGuideSlotIdx = foundEmptyIdx !== void 0 ? foundEmptyIdx : Math.min(1, maxSlots - 1);
+    const guidePulse = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
     for (let i = 0; i < 4; i++) {
       const isLocked = i >= maxSlots;
       const sx = x + pad + equipInset + i % 2 * (slotW + slotGap);
       const sy = equipGridTop + Math.floor(i / 2) * (slotH + slotGap);
       const weaponId = !isLocked ? loadout[i] : void 0;
       const wcfg = weaponId ? HEROES[weaponId] : null;
+      const isGuideEmptySlot = needsEquipSausage && i === targetGuideSlotIdx;
+      if (isGuideEmptySlot) {
+        st._guideEquipSlotAnchor = { x: sx + slotW / 2, y: sy - 4 };
+      }
       ctx.save();
-      ctx.fillStyle = isLocked ? "#e6d5bc" : wcfg ? "#ffffff" : "#f8ebd5";
-      ctx.strokeStyle = isLocked ? "#b99c74" : wcfg ? "#d97706" : "#b78958";
-      ctx.lineWidth = 2;
-      if (!wcfg && !isLocked) ctx.setLineDash([4, 3]);
+      ctx.fillStyle = isLocked ? "#e6d5bc" : wcfg ? "#ffffff" : isGuideEmptySlot ? "#fef9c3" : "#f8ebd5";
+      ctx.strokeStyle = isLocked ? "#b99c74" : isGuideEmptySlot ? "#f59e0b" : wcfg ? "#d97706" : "#b78958";
+      ctx.lineWidth = isGuideEmptySlot ? 2.5 : 2;
+      if (!wcfg && !isLocked && !isGuideEmptySlot) ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.roundRect(sx, sy, slotW, slotH, 12);
       ctx.fill();
       ctx.stroke();
+      if (isGuideEmptySlot) {
+        ctx.strokeStyle = `rgba(253, 224, 71, ${guidePulse.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(sx - 2, sy - 2, slotW + 4, slotH + 4, 14);
+        ctx.stroke();
+      }
       ctx.restore();
       const badgeText = `0${i + 1}`;
       ctx.font = `900 7px ${FONT_NUM}`;
@@ -13938,7 +14507,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         ctx.fillText(`Lv.${wLv}${wBt > 0 ? `\xB7\u7834${wBt}` : ""}`, iconX + 38, sy + 38, slotW - 50);
       } else {
         ctx.font = `900 10px ${FONT_STACK}`;
-        ctx.fillStyle = "#7c4d25";
+        ctx.fillStyle = isGuideEmptySlot ? "#b45309" : "#7c4d25";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("+ \u88C5\u914D", sx + slotW / 2, sy + slotH / 2);
@@ -13947,6 +14516,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         soundFX.playClick();
         if (isLocked) {
           lobby.showToast(i === 2 ? "\u7B2C3\u88C5\u5907\u69FD\uFF1A\u901A\u5173\u7B2C4\u5173\u6216\u4EFB\u610F\u7A81\u7834 I \u9636\u89E3\u9501" : "\u7B2C4\u88C5\u5907\u69FD\uFF1A\u901A\u5173\u7B2C6\u5173\u6216\u4EFB\u610F\u7A81\u7834 II \u9636\u89E3\u9501");
+          return;
+        }
+        if (needsEquipSausage && i !== targetGuideSlotIdx) {
+          lobby.showToast("\u8BF7\u70B9\u51FB\u95EA\u70C1\u7684\u7A7A\u88C5\u5907\u69FD\u88C5\u914D\u300C\u9999\u80A0\u300D\uFF01");
           return;
         }
         st.pickingSlotIdx = i;
@@ -13963,9 +14536,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     };
     return map[rarity] || map.common;
   }
-  function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
+  function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts2) {
     var _a, _b, _c, _d;
-    const { force, canvasW } = opts;
+    const { force, canvasW } = opts2;
     const save = lobby.save;
     const pad = 8;
     const innerW = w - pad * 2;
@@ -14064,37 +14637,34 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     } else {
       const uBtnX = cardX + 8;
       const uBtnW = innerW - 16 - (showEquipBtn ? eqBtnW + btnGap : 0);
-      let c0, c1, textColor;
+      let c0, c1, uStroke;
       if (force) {
         c0 = "#4ade80";
         c1 = "#16a34a";
-        textColor = "#0b2b12";
+        uStroke = "#14532d";
       } else if (maxed) {
-        c0 = "#faeed6";
-        c1 = "#faeed6";
-        textColor = "#9a6332";
+        c0 = "#9ca3af";
+        c1 = "#6b7280";
+        uStroke = "#374151";
       } else if (atWall) {
-        c0 = canBt ? "#fbbf24" : "#e6d5bc";
-        c1 = canBt ? "#f97316" : "#e6d5bc";
-        textColor = canBt ? "#2b180c" : "#7c5e3c";
+        c0 = canBt ? "#fbbf24" : "#8b6239";
+        c1 = canBt ? "#f97316" : "#5c3618";
+        uStroke = canBt ? "#7c2d12" : "#3b1e0a";
       } else {
-        c0 = canUp ? "#fbbf24" : "#e6d5bc";
-        c1 = canUp ? "#f59e0b" : "#e6d5bc";
-        textColor = canUp ? "#2b180c" : "#7c5e3c";
+        c0 = canUp ? "#fbbf24" : "#8b6239";
+        c1 = canUp ? "#f59e0b" : "#5c3618";
+        uStroke = canUp ? "#78350f" : "#3b1e0a";
       }
-      if (!maxed) {
-        ctx.fillStyle = "#3d2312";
-        ctx.beginPath();
-        ctx.roundRect(uBtnX, uBtnY + 2, uBtnW, uBtnH, 8);
-        ctx.fill();
-      }
-      ctx.fillStyle = makeLinearGradient(ctx, uBtnX, uBtnY, uBtnX, uBtnY + uBtnH, [[0, c0], [1, c1]]);
-      ctx.strokeStyle = maxed ? "#dfc39b" : "#3d2312";
-      ctx.lineWidth = maxed ? 1 : 2;
-      ctx.beginPath();
-      ctx.roundRect(uBtnX, uBtnY, uBtnW, uBtnH, 8);
-      ctx.fill();
-      ctx.stroke();
+      const uBtnPy = draw3DButton(ctx, uBtnX, uBtnY, uBtnW, uBtnH, {
+        radius: 9,
+        topColor: c0,
+        bottomColor: c1,
+        borderColor: "#4a2b13",
+        borderWidth: 2,
+        lipColor: "#4a2b13",
+        lipDepth: 2.5,
+        gloss: true
+      });
       const label = force ? "\u70B9\u51FB\u5F3A\u5316\uFF01" : maxed ? `\u5DF2\u6EE1\u7EA7 Lv.${MAX_WEAPON_LEVEL}` : atWall ? `\u7A81\u7834${bt + 1}\u9636` : "\u5F3A\u5316";
       const matStr = maxed ? "" : `${((_d = save.materials) == null ? void 0 : _d[cost.tier]) || 0}/${cost.amount}`;
       const coinStr = maxed ? "" : `${cost.coins}`;
@@ -14107,20 +14677,33 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const costW = maxed ? 0 : iconS + 3 + matW + 6 + iconS + 2 + coinW;
       const totalW = labelW + (maxed ? 0 : 8 + costW);
       let tx = uBtnX + Math.max(4, (uBtnW - totalW) / 2);
-      const midY = uBtnY + uBtnH / 2;
-      ctx.font = `900 10px ${FONT_STACK}`;
-      ctx.fillStyle = textColor;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, tx, midY);
+      const midY = uBtnPy + uBtnH / 2;
+      drawOutlinedText(ctx, label, tx, midY + 0.5, {
+        font: `900 10px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: uStroke,
+        lineWidth: 2.3,
+        align: "left"
+      });
       tx += labelW + 8;
       if (!maxed) {
         drawMaterialChip(ctx, cost.tier, tx + iconS / 2, midY, iconS);
-        ctx.font = `800 11px ${FONT_NUM}`;
-        ctx.fillText(matStr, tx + iconS + 3, midY);
+        drawOutlinedText(ctx, matStr, tx + iconS + 3, midY + 0.5, {
+          font: `800 11px ${FONT_NUM}`,
+          fill: "#ffffff",
+          stroke: uStroke,
+          lineWidth: 2.2,
+          align: "left"
+        });
         tx += iconS + 3 + matW + 6;
         drawResourceIcon(ctx, "coin", tx + iconS / 2, midY, iconS);
-        ctx.fillText(coinStr, tx + iconS + 2, midY);
+        drawOutlinedText(ctx, coinStr, tx + iconS + 2, midY + 0.5, {
+          font: `800 11px ${FONT_NUM}`,
+          fill: "#ffffff",
+          stroke: uStroke,
+          lineWidth: 2.2,
+          align: "left"
+        });
       }
       if (force) {
         ctx.strokeStyle = "#ffffff";
@@ -14140,14 +14723,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         ctx.stroke();
       }
       if (!maxed) {
-        hits.add(uBtnX, uBtnY, uBtnW, uBtnH, () => {
+        hits.add(uBtnX, uBtnY, uBtnW, uBtnH + 3, () => {
           soundFX.playClick();
           const wasForce = save.tutorialStep === "FORCE_UPGRADE" && !save.tutorialUpgradedInForce;
           lobby.handleUpgradeHero(sel.id);
           if (wasForce && !atWall && canUp) {
             const finish = () => {
               lobby.activeTab = "IDLE";
-              lobby.showToast && lobby.showToast("\u6B66\u5668\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u5E95\u90E8\u300C\u51FA\u51FB\u300D\u6740\u56DE\u7B2C 3 \u5173\uFF01");
+              lobby.showToast && lobby.showToast("\u6B66\u5668\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u5E95\u90E8\u300C\u51FA\u51FB\u300D\u6311\u6218\u7B2C 4 \u5173\uFF01");
             };
             if (typeof setTimeout !== "undefined") setTimeout(finish, 420);
             else finish();
@@ -14158,23 +14741,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const curLoadout = getHeroActiveLoadout(save);
         const isEquipped = curLoadout.includes(sel.id);
         const ebX = uBtnX + uBtnW + btnGap;
-        ctx.fillStyle = "#3d2312";
-        ctx.beginPath();
-        ctx.roundRect(ebX, uBtnY + 2, eqBtnW, uBtnH, 8);
-        ctx.fill();
-        ctx.fillStyle = isEquipped ? "#e11d48" : "#059669";
-        ctx.strokeStyle = "#3d2312";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(ebX, uBtnY, eqBtnW, uBtnH, 8);
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = `900 10px ${FONT_STACK}`;
-        ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(isEquipped ? "\u5378\u4E0B" : "\u88C5\u5907", ebX + eqBtnW / 2, uBtnY + uBtnH / 2);
-        hits.add(ebX, uBtnY, eqBtnW, uBtnH, () => {
+        const ebPy = draw3DButton(ctx, ebX, uBtnY, eqBtnW, uBtnH, {
+          radius: 9,
+          topColor: isEquipped ? "#fb7185" : "#34d399",
+          bottomColor: isEquipped ? "#e11d48" : "#059669",
+          borderColor: "#4a2b13",
+          borderWidth: 2,
+          lipColor: "#4a2b13",
+          lipDepth: 2.5,
+          gloss: true
+        });
+        drawOutlinedText(ctx, isEquipped ? "\u5378\u4E0B" : "\u88C5\u5907", ebX + eqBtnW / 2, ebPy + uBtnH / 2 + 0.5, {
+          font: `900 10px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: isEquipped ? "#4c0519" : "#064e3b",
+          lineWidth: 2.3
+        });
+        hits.add(ebX, uBtnY, eqBtnW, uBtnH + 3, () => {
           soundFX.playClick();
           const eqIdx = curLoadout.indexOf(sel.id);
           if (eqIdx >= 0) {
@@ -14337,9 +14920,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       );
     }
   }
-  function renderPickDrawer(ctx, W, H, hits, lobby, st) {
+  function renderPickDrawer(ctx, W, H, hits, lobby, st, opts2 = {}) {
     const save = lobby.save;
     const idx = st.pickingSlotIdx;
+    const needsEquipSausage = Boolean(opts2 && opts2.needsEquipSausage);
     const loadout = getHeroActiveLoadout(save);
     hits.add(0, 0, W, H, () => {
       st.pickingSlotIdx = null;
@@ -14376,42 +14960,39 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     ctx.lineTo(dx + dw - pad, dy + headerH);
     ctx.stroke();
     const cS = 28, cx = dx + dw - pad - cS, cy = dy + pad;
-    ctx.fillStyle = "#3d2312";
-    ctx.beginPath();
-    ctx.roundRect(cx, cy + 2, cS, cS, 8);
-    ctx.fill();
-    ctx.fillStyle = "#faeed6";
-    ctx.strokeStyle = "#3d2312";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(cx, cy, cS, cS, 8);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `800 14px ${FONT_NUM}`;
-    ctx.fillStyle = "#4a2b13";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("\xD7", cx + cS / 2, cy + cS / 2);
-    hits.add(cx, cy, cS, cS, () => {
+    const pickClosePy = draw3DButton(ctx, cx, cy, cS, cS, {
+      radius: 9,
+      topColor: "#fb7185",
+      bottomColor: "#e11d48",
+      borderColor: "#4a2b13",
+      borderWidth: 2,
+      lipColor: "#4a2b13",
+      lipDepth: 2,
+      gloss: true
+    });
+    drawVectorIcon(ctx, "close", cx + cS / 2, pickClosePy + cS / 2, 13, "#ffffff", 2.4);
+    hits.add(cx - 2, cy - 2, cS + 4, cS + 6, () => {
       st.pickingSlotIdx = null;
     });
     if (loadout[idx]) {
       const uW = 62, ux = cx - 6 - uW;
-      ctx.fillStyle = "#3d2312";
-      ctx.beginPath();
-      ctx.roundRect(ux, cy + 2, uW, cS, 8);
-      ctx.fill();
-      ctx.fillStyle = "#ffe4e6";
-      ctx.strokeStyle = "#3d2312";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(ux, cy, uW, cS, 8);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = `900 10px ${FONT_STACK}`;
-      ctx.fillStyle = "#be123c";
-      ctx.fillText("\u5378\u4E0B\u5F53\u524D", ux + uW / 2, cy + cS / 2);
-      hits.add(ux, cy, uW, cS, () => {
+      const uPy = draw3DButton(ctx, ux, cy, uW, cS, {
+        radius: 9,
+        topColor: "#fb7185",
+        bottomColor: "#e11d48",
+        borderColor: "#4a2b13",
+        borderWidth: 2,
+        lipColor: "#4a2b13",
+        lipDepth: 2,
+        gloss: true
+      });
+      drawOutlinedText(ctx, "\u5378\u4E0B\u5F53\u524D", ux + uW / 2, uPy + cS / 2 + 0.5, {
+        font: `800 10px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: "#4c0519",
+        lineWidth: 2.3
+      });
+      hits.add(ux, cy, uW, cS + 3, () => {
         soundFX.playClick();
         lobby.handleUnequipClassSlot(idx);
         st.pickingSlotIdx = null;
@@ -14432,6 +15013,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     if (!lobby._heroDeployDrawerScroll) lobby._heroDeployDrawerScroll = { offset: 0, maxScroll: 0 };
     const scrollState = lobby._heroDeployDrawerScroll;
     scrollState.offset = Math.max(0, Math.min(maxScroll, scrollState.offset || 0));
+    let sausageGuideAnchor = null;
+    const pulseDrawer = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
     ctx.save();
     ctx.beginPath();
     ctx.rect(gx, gy, gw, viewH);
@@ -14445,13 +15028,26 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const wcfg = HEROES[id];
       const curSlot = loadout.indexOf(id);
       const wm = rarityMeta(wcfg.rarity);
-      ctx.fillStyle = curSlot === idx ? "#fef3c7" : "#ffffff";
-      ctx.strokeStyle = curSlot === idx ? "#d97706" : wm.border;
-      ctx.lineWidth = curSlot === idx ? 2 : 1.5;
+      const isSausageGuideCard = needsEquipSausage && id === "sausage";
+      if (isSausageGuideCard) {
+        sausageGuideAnchor = { x: bx + colW / 2, y: by - 4 };
+      }
+      ctx.fillStyle = isSausageGuideCard ? "#fef9c3" : curSlot === idx ? "#fef3c7" : "#ffffff";
+      ctx.strokeStyle = isSausageGuideCard ? "#f59e0b" : curSlot === idx ? "#d97706" : wm.border;
+      ctx.lineWidth = isSausageGuideCard || curSlot === idx ? 2.5 : 1.5;
       ctx.beginPath();
       ctx.roundRect(bx, by, colW, cellH, 10);
       ctx.fill();
       ctx.stroke();
+      if (isSausageGuideCard) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${pulseDrawer.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(bx - 2, by - 2, colW + 4, cellH + 4, 12);
+        ctx.stroke();
+        ctx.restore();
+      }
       if (curSlot >= 0) {
         const eqTag = `\u5DF2\u88C5\u914D ${curSlot + 1}\u53F7`;
         ctx.font = `900 8px ${FONT_STACK}`;
@@ -14484,6 +15080,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const tapTop = Math.max(gy, by), tapBot = Math.min(gy + viewH, by + cellH);
       if (tapBot > tapTop) {
         hits.add(bx, tapTop, colW, tapBot - tapTop, () => {
+          if (needsEquipSausage && id !== "sausage") {
+            soundFX.playDamage();
+            lobby.showToast("\u8BF7\u5148\u9009\u62E9\u300C\u9999\u80A0\u300D\u88C5\u5907\u5230\u7A7A\u69FD\u4F4D\uFF01");
+            return;
+          }
           soundFX.playClick();
           lobby.handleEquipClassWeapon(id, idx);
           st.pickingSlotIdx = null;
@@ -14492,6 +15093,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     });
     ctx.restore();
     if (maxScroll > 0) hits.addScroll(gx, gy, gw, viewH, scrollState, maxScroll);
+    if (needsEquipSausage && sausageGuideAnchor) {
+      drawTutorialGuideArrow(
+        ctx,
+        sausageGuideAnchor.x,
+        sausageGuideAnchor.y,
+        "\u9009\u62E9\u300C\u9999\u80A0\u300D\u88C5\u5907\u4E0A\uFF01",
+        lobby.animTime || 0,
+        { maxW: W }
+      );
+    }
   }
 
   // src/unified/screens/lobbyScreen.js
@@ -14602,6 +15213,18 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     get dailyBought() {
       return this.save.dailyDate === this.todayKey ? this.save.dailyShopBought || {} : {};
+    }
+    get hasFreeShopClaims() {
+      if (!this.hasShopUnlocked) return false;
+      const bought = this.dailyBought;
+      if ((bought.chest_normal_free || 0) < 1) return true;
+      return DAILY_SHOP_ITEMS.some((item) => {
+        if (item.id === "ad_gems_pack" || item.id === "ad_coins_pack" || item.id === "gem_coins_chest" || !ADS_ENABLED && item.currency === "ad") {
+          return false;
+        }
+        const freeLimit = item.freeDailyLimit || 0;
+        return freeLimit > 0 && (bought[item.id] || 0) < Math.min(freeLimit, item.dailyLimit);
+      });
     }
     get shopLevel() {
       return this.save.shopLevel || 1;
@@ -14872,27 +15495,25 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           const claimed = prev.tutorialRewardClaimedSteps || [];
           const alreadyClaimed = claimed.includes("HOMELAND_2");
           const unlocked = prev.unlockedHeroes.includes("sausage") ? prev.unlockedHeroes : [...prev.unlockedHeroes, "sausage"];
-          const equipped = prev.equippedSlots.includes("sausage") ? prev.equippedSlots : [...prev.equippedSlots, "sausage"].slice(0, 4);
           return {
             ...prev,
             coins: alreadyClaimed ? prev.coins : prev.coins + 180,
             unlockedHeroes: unlocked,
-            equippedSlots: equipped,
-            heroLevels: { ...prev.heroLevels, pea: prev.heroLevels.pea || 1 },
+            heroLevels: { ...prev.heroLevels, sausage: prev.heroLevels.sausage || 1 },
             tutorialSubStep: 3,
             tutorialRewardClaimedSteps: alreadyClaimed ? claimed : [...claimed, "HOMELAND_2"]
           };
         });
         this.rewardShowcase = {
           title: "\u83B7\u5F97\u98CE\u8F66\u9547\u8C22\u793C",
-          subtitle: "\u6735\u62C9\u9001\u6765\u8FDE\u53D1\u6B66\u5668\u4E0E\u5DE1\u903B\u8865\u7ED9",
+          subtitle: "\u5C0F\u827E\u9001\u6765\u5168\u65B0\u7A7F\u523A\u6B66\u5668\u4E0E\u5DE1\u903B\u8865\u7ED9",
           giverNpcId: this.save.unlockedNpcs && this.save.unlockedNpcs[this.save.unlockedNpcs.length - 1] || "npc_forager",
           items: [
             {
               type: "hero",
               heroId: "sausage",
-              label: HEROES.pea.name,
-              amountText: "\u65B0\u6B66\u5668\u4E0A\u9635"
+              label: HEROES.sausage.name,
+              amountText: "\u89E3\u9501\u65B0\u6B66\u5668"
             },
             { type: "coin", label: "\u91D1\u5E01", amountText: "+180" }
           ],
@@ -14962,23 +15583,18 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       if (phase === "HOMELAND_2") {
         this.onUpdateSave((prev) => {
           const unlocked = prev.unlockedHeroes.includes("sausage") ? prev.unlockedHeroes : [...prev.unlockedHeroes, "sausage"];
-          const equipped = prev.equippedSlots.includes("sausage") ? prev.equippedSlots : [...prev.equippedSlots, "sausage"].slice(0, 4);
           return {
             ...prev,
-            tutorialStep: "STAGE_3_LOSS",
+            tutorialStep: "HOMELAND_2_EQUIP",
             tutorialSubStep: 0,
             selectedStage: 3,
             maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
             unlockedHeroes: unlocked,
-            equippedSlots: equipped,
-            heroLevels: { ...prev.heroLevels, pea: prev.heroLevels.pea || 1 }
+            heroLevels: { ...prev.heroLevels, sausage: prev.heroLevels.sausage || 1 }
           };
         });
-        if (this.onLaunchTutorialStage) {
-          this.onLaunchTutorialStage(3);
-        } else {
-          this.onStartBattle("normal");
-        }
+        this.activeTab = "IDLE";
+        this.showToast("\u8BF7\u70B9\u51FB\u5DE6\u4E0A\u89D2\u5F3A\u5316\u5165\u53E3\uFF0C\u5C06\u300C\u9999\u80A0\u300D\u88C5\u5907\u4E0A\u9635\uFF01");
         return;
       }
       this.onUpdateSave((prev) => {
@@ -15000,8 +15616,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           materials,
           equippedSlots: equipped.slice(0, 4),
           coins: Math.max(prev.coins, 240),
-          selectedStage: 3,
-          maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
+          selectedStage: Math.max(4, prev.selectedStage),
+          maxUnlockedStage: Math.max(4, prev.maxUnlockedStage),
           tutorialStep: "FORCE_UPGRADE",
           tutorialSubStep: 0,
           tutorialUpgradedInForce: false
@@ -15038,11 +15654,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         });
       });
     }
-    handleStage5GuideAction(phase, opts) {
+    handleStage5GuideAction(phase, opts2) {
       this.onUpdateSave((prev) => ({
         ...prev,
         stage5FailGuidePhase: phase,
-        ...opts && opts.clearPending ? { stage5LostPending: false } : {}
+        ...opts2 && opts2.clearPending ? { stage5LostPending: false } : {}
       }));
     }
     _applyStage5UpgradeCheck(prev, next) {
@@ -15263,6 +15879,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const today = this.todayKey;
       this.onUpdateSave((prev) => {
         const prevBought = prev.dailyDate === today ? prev.dailyShopBought || {} : {};
+        const freeLimit = item.freeDailyLimit || 0;
+        const isFreeClaim = freeLimit > 0 && (prevBought[item.id] || 0) < freeLimit;
         const nextBought = {
           ...prevBought,
           [item.id]: (prevBought[item.id] || 0) + 1
@@ -15272,8 +15890,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           dailyDate: today,
           dailyShopBought: nextBought
         };
-        if (item.currency === "coins") next.coins -= item.price;
-        if (item.currency === "gems") next.gems -= item.price;
+        if (!isFreeClaim && item.currency === "coins") next.coins -= item.price;
+        if (!isFreeClaim && item.currency === "gems") next.gems -= item.price;
         if (item.rewardType === "coins") {
           next.coins += item.rewardAmount;
         } else if (item.rewardType === "gems") {
@@ -15326,23 +15944,25 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     handleBuyDailyItem(item) {
       this.showShopGuideHint = false;
       const bought = this.dailyBought[item.id] || 0;
+      const freeLimit = item.freeDailyLimit || 0;
+      const isFreeClaim = freeLimit > 0 && bought < freeLimit;
       if (bought >= item.dailyLimit) {
         soundFX.playDamage();
         this.showToast("\u4ECA\u65E5\u9650\u8D2D\u6B21\u6570\u5DF2\u7528\u5B8C");
         return;
       }
-      if (item.currency === "ad") {
+      if (!isFreeClaim && item.currency === "ad") {
         if (!ADS_ENABLED) return;
         soundFX.playClick();
         this.openAdShopItem(item);
         return;
       }
-      if (item.currency === "coins" && this.save.coins < item.price) {
+      if (!isFreeClaim && item.currency === "coins" && this.save.coins < item.price) {
         soundFX.playDamage();
         this.showToast(`\u91D1\u5E01\u4E0D\u8DB3\uFF08\u9700\u8981 ${item.price}\uFF09`);
         return;
       }
-      if (item.currency === "gems" && this.save.gems < item.price) {
+      if (!isFreeClaim && item.currency === "gems" && this.save.gems < item.price) {
         soundFX.playDamage();
         this.showToast(
           ADS_ENABLED ? `\u94BB\u77F3\u4E0D\u8DB3\uFF08\u9700\u8981 ${item.price}\uFF0C\u53EF\u770B\u5E7F\u544A\u514D\u8D39\u9886\uFF09` : `\u94BB\u77F3\u4E0D\u8DB3\uFF08\u9700\u8981 ${item.price}\uFF09`
@@ -15352,10 +15972,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       soundFX.playChestUnlock();
       this.applyShopReward(item);
     }
-    executeOpenChest(variant, viaAd) {
+    executeOpenChest(variant, viaAd, viaFree = false) {
       const gemCost = variant === "normal" ? 100 : 300;
       const expGain = variant === "normal" ? 100 : 300;
       const adKey = variant === "normal" ? "chest_normal_ad" : "chest_epic_ad";
+      const freeKey = "chest_normal_free";
       const coinBonus = variant === "normal" ? 220 + this.shopLevel * 40 : 520 + this.shopLevel * 80;
       const ticketBonus = variant === "normal" ? 1 : 3;
       const lockedPool = HERO_ORDER.filter((id) => !this.save.unlockedHeroes.includes(id));
@@ -15392,7 +16013,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           nextLv += 1;
         }
         const prevBought = prev.dailyDate === today ? prev.dailyShopBought || {} : {};
-        const nextBought = viaAd ? { ...prevBought, [adKey]: (prevBought[adKey] || 0) + 1 } : prevBought;
+        const nextBought = viaAd ? { ...prevBought, [adKey]: (prevBought[adKey] || 0) + 1 } : viaFree ? { ...prevBought, [freeKey]: (prevBought[freeKey] || 0) + 1 } : prevBought;
         const nextShards = { ...prev.weaponShards || {} };
         nextShards[shardPick1] = (nextShards[shardPick1] || 0) + shardAmt1;
         if (!unlockedWeapon) {
@@ -15400,7 +16021,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         }
         const next = {
           ...prev,
-          gems: viaAd ? prev.gems : Math.max(0, prev.gems - gemCost),
+          gems: viaAd || viaFree ? prev.gems : Math.max(0, prev.gems - gemCost),
           coins: prev.coins + coinBonus,
           tickets: prev.tickets + ticketBonus,
           dailyDate: today,
@@ -15455,6 +16076,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           secondsLeft: 3,
           onClaim: () => this.executeOpenChest(variant, true)
         };
+        return;
+      }
+      if (!viaAd && variant === "normal" && (this.dailyBought.chest_normal_free || 0) < 1) {
+        this.executeOpenChest("normal", false, true);
         return;
       }
       if (this.save.gems < gemCost) {
@@ -15541,6 +16166,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     handleLaunchGame(mode = "normal") {
       this.showStaminaCountdown = false;
       if (mode === "normal") {
+        if (this.save.tutorialStep === "HOMELAND_2_EQUIP" && !getHeroActiveLoadout(this.save).includes("sausage")) {
+          soundFX.playDamage();
+          this.showToast("\u8BF7\u5148\u524D\u5F80\u300C\u5F3A\u5316/\u4E0A\u9635\u300D\u88C5\u5907\u300C\u9999\u80A0\u300D\u540E\u518D\u51FA\u6218\uFF01");
+          this._heroDeploy = null;
+          this.activeTab = "UPGRADE";
+          return;
+        }
         if (this.save.tutorialStep === "FORCE_UPGRADE" && !this.save.tutorialUpgradedInForce) {
           soundFX.playDamage();
           this.showToast("\u8BF7\u5148\u524D\u5F80\u300C\u4E0A\u9635\u300D\u5347\u7EA7\u5B50\u5F39\u540E\u518D\u51FA\u6218\uFF01");
@@ -15567,7 +16199,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             prev,
             prev.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0
           ),
-          tutorialStep: prev.tutorialStep === "FORCE_UPGRADE" && prev.tutorialUpgradedInForce ? "STAGE_3_REMATCH" : prev.tutorialStep,
+          tutorialStep: prev.tutorialStep === "HOMELAND_2_EQUIP" ? "STAGE_3_LOSS" : prev.tutorialStep === "FORCE_UPGRADE" && prev.tutorialUpgradedInForce ? "STAGE_3_REMATCH" : prev.tutorialStep,
           stage5FailGuidePhase: prev.stage5FailGuidePhase === "READY_TO_CHALLENGE" && prev.selectedStage === 5 ? "COMPLETED" : prev.stage5FailGuidePhase,
           stage3VictoryGuidePending: prev.selectedStage >= 4 ? false : prev.stage3VictoryGuidePending
         }));
@@ -15682,36 +16314,34 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const closeSize = 32;
         const closeX = panelX + panelW - 10 - closeSize;
         const closeY = panelY + 10;
-        const ccx = closeX + closeSize / 2;
-        const ccy = closeY + closeSize / 2;
-        ctx.save();
-        ctx.fillStyle = "#1a0d04";
-        ctx.beginPath();
-        ctx.arc(ccx, ccy + 2, closeSize / 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "rgba(59, 30, 10, 0.9)";
-        ctx.strokeStyle = "#fcd34d";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(ccx, ccy, closeSize / 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = `800 14px ${FONT_STACK}`;
-        ctx.fillStyle = "#fef3c7";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("\u2715", ccx, ccy + 0.5);
-        ctx.restore();
-        hits.add(closeX - 4, closeY - 4, closeSize + 8, closeSize + 8, () => {
+        const closePy = draw3DButton(ctx, closeX, closeY, closeSize, closeSize, {
+          radius: 10,
+          topColor: "#fb7185",
+          bottomColor: "#e11d48",
+          borderColor: "#4a2b13",
+          borderWidth: 2,
+          lipColor: "#4a2b13",
+          lipDepth: 2.5,
+          gloss: true
+        });
+        drawVectorIcon(ctx, "close", closeX + closeSize / 2, closePy + closeSize / 2, 15, "#ffffff", 2.4);
+        hits.add(closeX - 4, closeY - 4, closeSize + 8, closeSize + 10, () => {
           soundFX.playClick();
           this.showStaminaCountdown = false;
           this.activeTab = "IDLE";
         });
       }
-      if (isUpgrade && this.save.tutorialStep === "FORCE_UPGRADE" && this.save.tutorialUpgradedInForce && !this.hasBlockingModal()) {
-        drawTutorialGuideArrow(ctx, W - 26, panelY + 16, "\u70B9\u51FB\u5173\u95ED\u56DE\u5BB6\u56ED\u53BB\u51FA\u51FB", this.animTime, {
-          maxW: W
-        });
+      const showForceUpgradeCloseArrow = isUpgrade && this.save.tutorialStep === "FORCE_UPGRADE" && this.save.tutorialUpgradedInForce && !this.hasBlockingModal();
+      const showSausageEquipCloseArrow = isUpgrade && this.save.tutorialStep === "HOMELAND_2_EQUIP" && getHeroActiveLoadout(this.save).includes("sausage") && !(this._heroDeploy && this._heroDeploy.pickingSlotIdx !== null) && !this.hasBlockingModal();
+      if (showForceUpgradeCloseArrow || showSausageEquipCloseArrow) {
+        drawTutorialGuideArrow(
+          ctx,
+          W - 28,
+          safeTop + 74,
+          showSausageEquipCloseArrow ? "\u5DF2\u88C5\u5907\u9999\u80A0\uFF01\u70B9\u51FB\u5173\u95ED\u8FD4\u56DE\u5BB6\u56ED" : "\u70B9\u51FB\u5173\u95ED\u56DE\u5BB6\u56ED\u53BB\u51FA\u51FB",
+          this.animTime,
+          { maxW: W, direction: "up" }
+        );
       }
       renderLobbyModals(ctx, W, H, hits, this);
     }
@@ -16213,6 +16843,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           midC: "#0284c7",
           botC: "#0369a1",
           cost: 100,
+          freeUsed: this.dailyBought.chest_normal_free || 0,
+          freeMax: 1,
           adUsed: this.dailyBought.chest_normal_ad || 0,
           adMax: 3,
           graphic: "chest_normal"
@@ -16229,6 +16861,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           midC: "#9333ea",
           botC: "#6b21a8",
           cost: 300,
+          freeUsed: 0,
+          freeMax: 0,
           adUsed: this.dailyBought.chest_epic_ad || 0,
           adMax: 2,
           graphic: "chest_epic"
@@ -16325,125 +16959,266 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         if (cg) ctx.drawImage(cg, cx + chestCardW / 2 - 46, y + 74, 92, 92);
         const btnY = y + chestCardH - 46;
         const gemBtnW = ADS_ENABLED ? chestCardW - 70 : chestCardW - 20;
-        draw3DButton(ctx, cx + 10, btnY, gemBtnW, 36, {
-          radius: 9,
-          topColor: "#fde047",
-          bottomColor: "#eab308",
-          borderColor: BROWN,
-          borderWidth: 2,
-          lipColor: "#78350f",
-          lipDepth: 3
-        });
-        drawResourceIcon(ctx, "gem", ADS_ENABLED ? cx + 28 : cx + chestCardW / 2 - 22, btnY + 18, 18);
-        drawOutlinedText(ctx, `${c.cost}`, ADS_ENABLED ? cx + gemBtnW / 2 + 16 : cx + chestCardW / 2 + 12, btnY + 18.5, {
-          font: `800 14px ${FONT_NUM}`,
-          fill: "#ffffff",
-          stroke: DARK_STROKE,
-          lineWidth: 3
-        });
-        hitIfVisible(cx + 10, btnY, gemBtnW, 36, () => this.handleOpenChest(c.variant, false));
+        const hasFreeChest = c.freeMax > 0 && c.freeUsed < c.freeMax;
+        if (hasFreeChest) {
+          const freeRemain = c.freeMax - c.freeUsed;
+          draw3DButton(ctx, cx + 10, btnY, gemBtnW, 36, {
+            radius: 10,
+            topColor: "#4ade80",
+            bottomColor: "#16a34a",
+            borderColor: "#4a2b13",
+            borderWidth: 2,
+            lipColor: "#4a2b13",
+            lipDepth: 3,
+            gloss: true
+          });
+          drawOutlinedText(ctx, `\u514D\u8D39\u5F00\u542F (${freeRemain}/${c.freeMax})`, cx + 10 + gemBtnW / 2, btnY + 18.5, {
+            font: `800 13px ${FONT_STACK}`,
+            fill: "#ffffff",
+            stroke: "#14532d",
+            lineWidth: 2.8,
+            maxWidth: gemBtnW - 10
+          });
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx + 10 + gemBtnW - 3, btnY + 3, 5, 0, Math.PI * 2);
+          ctx.fillStyle = "#ef4444";
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          draw3DButton(ctx, cx + 10, btnY, gemBtnW, 36, {
+            radius: 10,
+            topColor: "#fde047",
+            bottomColor: "#eab308",
+            borderColor: "#4a2b13",
+            borderWidth: 2,
+            lipColor: "#4a2b13",
+            lipDepth: 3,
+            gloss: true
+          });
+          drawResourceIcon(ctx, "gem", ADS_ENABLED ? cx + 28 : cx + chestCardW / 2 - 22, btnY + 18, 18);
+          drawOutlinedText(ctx, `${c.cost}`, ADS_ENABLED ? cx + gemBtnW / 2 + 16 : cx + chestCardW / 2 + 12, btnY + 18.5, {
+            font: `800 14px ${FONT_NUM}`,
+            fill: "#ffffff",
+            stroke: "#78350f",
+            lineWidth: 2.8
+          });
+        }
+        hitIfVisible(cx + 10, btnY, gemBtnW, 39, () => this.handleOpenChest(c.variant, false));
         if (ADS_ENABLED) {
           const adX = cx + 16 + gemBtnW;
           const adExhausted = c.adUsed >= c.adMax;
           draw3DButton(ctx, adX, btnY, 44, 36, {
-            radius: 9,
+            radius: 10,
             topColor: adExhausted ? "#9ca3af" : "#4ade80",
             bottomColor: adExhausted ? "#6b7280" : "#16a34a",
-            borderColor: BROWN,
+            borderColor: "#4a2b13",
             borderWidth: 2,
-            lipColor: adExhausted ? "#4b5563" : "#14532d",
-            lipDepth: 3
+            lipColor: "#4a2b13",
+            lipDepth: 3,
+            gloss: true
           });
-          drawVectorIcon(ctx, "video", adX + 22, btnY + 18, 20, "#ffffff", 2);
-          hitIfVisible(adX, btnY, 44, 36, () => this.handleOpenChest(c.variant, true));
+          drawVectorIcon(ctx, "video", adX + 22, btnY + 18, 20, "#ffffff", 2.2);
+          hitIfVisible(adX, btnY, 44, 39, () => this.handleOpenChest(c.variant, true));
         }
       });
       y += chestCardH + 10;
-      addSectionHeader("\u94BB\u77F3\u5546\u5E97", 16, 12);
-      y += 4;
       const col3W = (W - 44) / 3;
       const col3H = 122;
-      const packGemImg = getShopGraphic("pack_gem");
-      for (let i = 0; i < DIAMOND_PACKS.length; i++) {
-        const pack = DIAMOND_PACKS[i];
+      const SHOW_DIAMOND_SHOP = false;
+      addSectionHeader("\u6BCF\u65E5\u7279\u60E0", 16, 12);
+      const dailySpecials = DAILY_SHOP_ITEMS.filter(
+        (i) => i.id !== "ad_gems_pack" && i.id !== "ad_coins_pack" && i.id !== "gem_coins_chest" && (ADS_ENABLED || i.currency !== "ad")
+      );
+      dailySpecials.forEach((item, i) => {
         const col = i % 3;
         const row = Math.floor(i / 3);
         const px = 12 + col * (col3W + 10);
         const py = y + row * (col3H + 10);
-        const hasBonus = !(this.save.firstRechargeClaimed || {})[pack.id];
+        const bought = this.dailyBought[item.id] || 0;
+        const soldOut = bought >= item.dailyLimit;
+        const freeLimit = item.freeDailyLimit || 0;
+        const freeRemaining = Math.max(0, freeLimit - bought);
+        const isFreeNow = !soldOut && freeRemaining > 0;
+        const cardColor = soldOut ? "#e6d5bc" : isFreeNow ? "#10b981" : item.currency === "ad" ? "#10b981" : item.currency === "gems" ? "#0ea5e9" : "#fbbf24";
+        ctx.save();
+        if (soldOut) ctx.globalAlpha = 0.75;
         draw3DButton(ctx, px, py, col3W, col3H, {
           radius: 12,
-          topColor: "#4cd964",
-          bottomColor: "#4cd964",
+          topColor: cardColor,
+          bottomColor: cardColor,
           borderColor: BROWN,
           borderWidth: 2,
           lipColor: BROWN,
           lipDepth: 4
         });
-        drawOutlinedText(ctx, "\u94BB\u77F3", px + col3W / 2, py + 14, {
-          font: `800 12px ${FONT_STACK}`,
+        const titleLabel = item.rewardType === "icetea_hero" ? "\u51B0\u8336\u6B66\u5668" : item.rewardType === "caishen_hero" ? "\u8D22\u795E\u6B66\u5668" : item.rewardType === "hero_upgrade" ? "\u6B66\u5668\u664B\u5347" : item.rewardType === "tickets" ? "\u8BD5\u70BC\u5165\u573A\u5238" : "\u4F53\u529B\u8865\u7ED9";
+        drawOutlinedText(ctx, titleLabel, px + col3W / 2, py + 14, {
+          font: `800 11px ${FONT_STACK}`,
           fill: "#ffffff",
           stroke: DARK_STROKE,
-          lineWidth: 2.5
+          lineWidth: 2.5,
+          maxWidth: col3W - 8
         });
         const boxY = py + 27;
-        ctx.fillStyle = makeLinearGradient(ctx, px + col3W / 2 - 32, boxY, px + col3W / 2 + 32, boxY + 64, [
-          [0, "#c084fc"],
-          [0.5, "#a855f7"],
-          [1, "#7e22ce"]
-        ]);
+        ctx.fillStyle = "rgba(61, 35, 18, 0.9)";
         ctx.strokeStyle = BROWN;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.roundRect(px + col3W / 2 - 32, boxY, 64, 64, 12);
         ctx.fill();
         ctx.stroke();
-        if (packGemImg) ctx.drawImage(packGemImg, px + col3W / 2 - 22, boxY + 10, 44, 44);
-        drawOutlinedText(ctx, pack.amountLabel, px + col3W / 2 + 27, boxY + 60, {
-          font: `800 12px ${FONT_NUM}`,
+        const iconY = boxY + 32;
+        if (item.rewardType === "icetea_hero") drawHeroIcon(ctx, "icetea", px + col3W / 2, iconY, 44);
+        else if (item.rewardType === "caishen_hero") drawHeroIcon(ctx, "caishen", px + col3W / 2, iconY, 44);
+        else if (item.rewardType === "hero_upgrade") drawVectorIcon(ctx, "book", px + col3W / 2, iconY, 32, "#fcd34d", 2.2);
+        else if (item.rewardType === "stamina") drawResourceIcon(ctx, "meat", px + col3W / 2, iconY, 38);
+        else drawResourceIcon(ctx, "ticket", px + col3W / 2, iconY, 38);
+        const amtTag = item.rewardType === "icetea_hero" ? this.save.unlockedHeroes.includes("icetea") ? "x20\u7247" : "\u597D\u793C1" : item.rewardType === "caishen_hero" ? this.save.unlockedHeroes.includes("caishen") ? "x20\u7247" : "\u597D\u793C2" : `+${item.rewardAmount}`;
+        drawOutlinedText(ctx, amtTag, px + col3W / 2 + 27, boxY + 60, {
+          font: `800 11px ${FONT_NUM}`,
           fill: "#ffffff",
           stroke: DARK_STROKE,
-          lineWidth: 2.5,
+          lineWidth: 2.2,
           align: "right"
         });
-        ctx.fillStyle = "#1e8e4e";
+        ctx.fillStyle = soldOut ? "#cbb38e" : "rgba(61, 35, 18, 0.9)";
         ctx.fillRect(px + 2, py + col3H - 26, col3W - 4, 2);
         ctx.beginPath();
         ctx.roundRect(px + 2, py + col3H - 24, col3W - 4, 24, [0, 0, 10, 10]);
         ctx.fill();
-        drawOutlinedText(ctx, `${pack.priceYuan}\u5143`, px + col3W / 2, py + col3H - 12, {
-          font: `800 14px ${FONT_NUM}`,
-          fill: "#ffffff",
-          stroke: DARK_STROKE,
-          lineWidth: 3
-        });
-        if (hasBonus) {
-          ctx.fillStyle = "#f43f5e";
+        if (soldOut) {
+          ctx.font = `800 12px ${FONT_STACK}`;
+          ctx.fillStyle = "#5c3618";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("\u5DF2\u552E\u7F44", px + col3W / 2, py + col3H - 12);
+        } else if (isFreeNow) {
+          ctx.font = `800 12px ${FONT_STACK}`;
+          ctx.fillStyle = "#bef264";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`\u514D\u8D39 (${freeRemaining}/${freeLimit})`, px + col3W / 2, py + col3H - 12);
+        } else if (item.currency === "ad") {
+          drawVectorIcon(ctx, "video", px + col3W / 2 - 20, py + col3H - 12, 14, "#bef264", 2);
+          ctx.font = `800 12px ${FONT_STACK}`;
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("\u770B\u5E7F\u544A", px + col3W / 2 + 8, py + col3H - 12);
+        } else {
+          drawResourceIcon(ctx, item.currency === "coins" ? "coin" : "gem", px + col3W / 2 - 14, py + col3H - 12, 13);
+          ctx.font = `800 12px ${FONT_NUM}`;
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${item.price}`, px + col3W / 2 + 9, py + col3H - 12);
+        }
+        ctx.restore();
+        if (isFreeNow) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(px + col3W - 3, py + 3, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = "#ef4444";
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (!soldOut) {
+          hitIfVisible(px, py, col3W, col3H, () => this.handleBuyDailyItem(item));
+        }
+      });
+      y += Math.ceil(dailySpecials.length / 3) * (col3H + 10) + 6;
+      if (SHOW_DIAMOND_SHOP) {
+        addSectionHeader("\u94BB\u77F3\u5546\u5E97", 16, 12);
+        y += 4;
+        const packGemImg = getShopGraphic("pack_gem");
+        for (let i = 0; i < DIAMOND_PACKS.length; i++) {
+          const pack = DIAMOND_PACKS[i];
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          const px = 12 + col * (col3W + 10);
+          const py = y + row * (col3H + 10);
+          const hasBonus = !(this.save.firstRechargeClaimed || {})[pack.id];
+          draw3DButton(ctx, px, py, col3W, col3H, {
+            radius: 12,
+            topColor: "#4cd964",
+            bottomColor: "#4cd964",
+            borderColor: BROWN,
+            borderWidth: 2,
+            lipColor: BROWN,
+            lipDepth: 4
+          });
+          drawOutlinedText(ctx, "\u94BB\u77F3", px + col3W / 2, py + 14, {
+            font: `800 12px ${FONT_STACK}`,
+            fill: "#ffffff",
+            stroke: DARK_STROKE,
+            lineWidth: 2.5
+          });
+          const boxY = py + 27;
+          ctx.fillStyle = makeLinearGradient(ctx, px + col3W / 2 - 32, boxY, px + col3W / 2 + 32, boxY + 64, [
+            [0, "#c084fc"],
+            [0.5, "#a855f7"],
+            [1, "#7e22ce"]
+          ]);
           ctx.strokeStyle = BROWN;
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.roundRect(px + col3W - 36, py - 10, 42, 28, 12);
+          ctx.roundRect(px + col3W / 2 - 32, boxY, 64, 64, 12);
           ctx.fill();
           ctx.stroke();
-          drawOutlinedText(ctx, "\u518D\u9001", px + col3W - 15, py - 1, {
-            font: `800 9px ${FONT_STACK}`,
+          if (packGemImg) ctx.drawImage(packGemImg, px + col3W / 2 - 22, boxY + 10, 44, 44);
+          drawOutlinedText(ctx, pack.amountLabel, px + col3W / 2 + 27, boxY + 60, {
+            font: `800 12px ${FONT_NUM}`,
             fill: "#ffffff",
-            stroke: SMALL_STROKE,
-            lineWidth: 1.5
+            stroke: DARK_STROKE,
+            lineWidth: 2.5,
+            align: "right"
           });
-          drawOutlinedText(ctx, pack.bonusLabel, px + col3W - 15, py + 9, {
-            font: `800 10px ${FONT_NUM}`,
-            fill: AMBER,
-            stroke: SMALL_STROKE,
-            lineWidth: 1.5
+          ctx.fillStyle = "#1e8e4e";
+          ctx.fillRect(px + 2, py + col3H - 26, col3W - 4, 2);
+          ctx.beginPath();
+          ctx.roundRect(px + 2, py + col3H - 24, col3W - 4, 24, [0, 0, 10, 10]);
+          ctx.fill();
+          drawOutlinedText(ctx, `${pack.priceYuan}\u5143`, px + col3W / 2, py + col3H - 12, {
+            font: `800 14px ${FONT_NUM}`,
+            fill: "#ffffff",
+            stroke: DARK_STROKE,
+            lineWidth: 3
+          });
+          if (hasBonus) {
+            ctx.fillStyle = "#f43f5e";
+            ctx.strokeStyle = BROWN;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(px + col3W - 36, py - 10, 42, 28, 12);
+            ctx.fill();
+            ctx.stroke();
+            drawOutlinedText(ctx, "\u518D\u9001", px + col3W - 15, py - 1, {
+              font: `800 9px ${FONT_STACK}`,
+              fill: "#ffffff",
+              stroke: SMALL_STROKE,
+              lineWidth: 1.5
+            });
+            drawOutlinedText(ctx, pack.bonusLabel, px + col3W - 15, py + 9, {
+              font: `800 10px ${FONT_NUM}`,
+              fill: AMBER,
+              stroke: SMALL_STROKE,
+              lineWidth: 1.5
+            });
+          }
+          hitIfVisible(px, py, col3W, col3H, () => {
+            soundFX.playClick();
+            this.pendingDiamondPack = pack;
           });
         }
-        hitIfVisible(px, py, col3W, col3H, () => {
-          soundFX.playClick();
-          this.pendingDiamondPack = pack;
-        });
+        y += Math.ceil(DIAMOND_PACKS.length / 3) * (col3H + 10) + 6;
       }
-      y += Math.ceil(DIAMOND_PACKS.length / 3) * (col3H + 10) + 6;
       addSectionHeader("\u91D1\u5E01\u5546\u5E97", 16, 12);
       const packCoinImg = getShopGraphic("pack_coin");
       const visibleCoinPacks = COIN_PACKS.filter((p) => ADS_ENABLED || p.currency !== "ad");
@@ -16515,92 +17290,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           hitIfVisible(px, py, col3W, col3H, () => this.handleBuyCoinPack(pack));
         }
       });
-      y += col3H + 12;
-      addSectionHeader("\u6BCF\u65E5\u7279\u60E0", 16, 12);
-      const dailySpecials = DAILY_SHOP_ITEMS.filter(
-        (i) => i.id !== "ad_gems_pack" && i.id !== "ad_coins_pack" && i.id !== "gem_coins_chest" && (ADS_ENABLED || i.currency !== "ad")
-      );
-      dailySpecials.forEach((item, i) => {
-        const col = i % 3;
-        const row = Math.floor(i / 3);
-        const px = 12 + col * (col3W + 10);
-        const py = y + row * (col3H + 10);
-        const bought = this.dailyBought[item.id] || 0;
-        const soldOut = bought >= item.dailyLimit;
-        const cardColor = soldOut ? "#e6d5bc" : item.currency === "ad" ? "#10b981" : item.currency === "gems" ? "#0ea5e9" : "#fbbf24";
-        ctx.save();
-        if (soldOut) ctx.globalAlpha = 0.75;
-        draw3DButton(ctx, px, py, col3W, col3H, {
-          radius: 12,
-          topColor: cardColor,
-          bottomColor: cardColor,
-          borderColor: BROWN,
-          borderWidth: 2,
-          lipColor: BROWN,
-          lipDepth: 4
-        });
-        const titleLabel = item.rewardType === "icetea_hero" ? "\u51B0\u8336\u6B66\u5668" : item.rewardType === "caishen_hero" ? "\u8D22\u795E\u6B66\u5668" : item.rewardType === "hero_upgrade" ? "\u6B66\u5668\u664B\u5347" : item.rewardType === "tickets" ? "\u8BD5\u70BC\u5165\u573A\u5238" : "\u4F53\u529B\u8865\u7ED9";
-        drawOutlinedText(ctx, titleLabel, px + col3W / 2, py + 14, {
-          font: `800 11px ${FONT_STACK}`,
-          fill: "#ffffff",
-          stroke: DARK_STROKE,
-          lineWidth: 2.5,
-          maxWidth: col3W - 8
-        });
-        const boxY = py + 27;
-        ctx.fillStyle = "rgba(61, 35, 18, 0.9)";
-        ctx.strokeStyle = BROWN;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(px + col3W / 2 - 32, boxY, 64, 64, 12);
-        ctx.fill();
-        ctx.stroke();
-        const iconY = boxY + 32;
-        if (item.rewardType === "icetea_hero") drawHeroIcon(ctx, "icetea", px + col3W / 2, iconY, 44);
-        else if (item.rewardType === "caishen_hero") drawHeroIcon(ctx, "caishen", px + col3W / 2, iconY, 44);
-        else if (item.rewardType === "hero_upgrade") drawVectorIcon(ctx, "book", px + col3W / 2, iconY, 32, "#fcd34d", 2.2);
-        else if (item.rewardType === "stamina") drawResourceIcon(ctx, "meat", px + col3W / 2, iconY, 38);
-        else drawResourceIcon(ctx, "ticket", px + col3W / 2, iconY, 38);
-        const amtTag = item.rewardType === "icetea_hero" ? this.save.unlockedHeroes.includes("icetea") ? "x20\u7247" : "\u597D\u793C1" : item.rewardType === "caishen_hero" ? this.save.unlockedHeroes.includes("caishen") ? "x20\u7247" : "\u597D\u793C2" : `+${item.rewardAmount}`;
-        drawOutlinedText(ctx, amtTag, px + col3W / 2 + 27, boxY + 60, {
-          font: `800 11px ${FONT_NUM}`,
-          fill: "#ffffff",
-          stroke: DARK_STROKE,
-          lineWidth: 2.2,
-          align: "right"
-        });
-        ctx.fillStyle = soldOut ? "#cbb38e" : "rgba(61, 35, 18, 0.9)";
-        ctx.fillRect(px + 2, py + col3H - 26, col3W - 4, 2);
-        ctx.beginPath();
-        ctx.roundRect(px + 2, py + col3H - 24, col3W - 4, 24, [0, 0, 10, 10]);
-        ctx.fill();
-        if (soldOut) {
-          ctx.font = `800 12px ${FONT_STACK}`;
-          ctx.fillStyle = "#5c3618";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText("\u5DF2\u552E\u7F44", px + col3W / 2, py + col3H - 12);
-        } else if (item.currency === "ad") {
-          drawVectorIcon(ctx, "video", px + col3W / 2 - 20, py + col3H - 12, 14, "#bef264", 2);
-          ctx.font = `800 12px ${FONT_STACK}`;
-          ctx.fillStyle = "#ffffff";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText("\u770B\u5E7F\u544A", px + col3W / 2 + 8, py + col3H - 12);
-        } else {
-          drawResourceIcon(ctx, item.currency === "coins" ? "coin" : "gem", px + col3W / 2 - 14, py + col3H - 12, 13);
-          ctx.font = `800 12px ${FONT_NUM}`;
-          ctx.fillStyle = "#ffffff";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(`${item.price}`, px + col3W / 2 + 9, py + col3H - 12);
-        }
-        ctx.restore();
-        if (!soldOut) {
-          hitIfVisible(px, py, col3W, col3H, () => this.handleBuyDailyItem(item));
-        }
-      });
-      y += Math.ceil(dailySpecials.length / 3) * (col3H + 10) + 20;
+      y += col3H + 20;
       const totalContentH = y - sy0;
       ctx.restore();
       hits.addScroll(0, viewY, W, viewH, this.shopScroll, totalContentH - viewH);
@@ -16618,14 +17308,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const btnH = 38;
       const py = draw3DButton(ctx, btnX, btnY, btnW, btnH, {
         radius: 12,
-        topColor: isReadyRematch ? "#fde047" : "#334155",
+        topColor: isReadyRematch ? "#fde047" : "#64748b",
         midColor: isReadyRematch ? "#fbbf24" : null,
-        bottomColor: isReadyRematch ? "#f59e0b" : "#1e293b",
-        borderColor: isReadyRematch ? "#451a03" : "#475569",
-        borderWidth: 2,
-        lipColor: isReadyRematch ? "#451a03" : "#0b0d14",
+        bottomColor: isReadyRematch ? "#f59e0b" : "#334155",
+        borderColor: "#0b0d14",
+        borderWidth: 2.2,
+        lipColor: "#0b0d14",
         lipDepth: 3,
-        gloss: isReadyRematch
+        gloss: true
       });
       const label = isReadyRematch ? "\u5F3A\u5316\u5B8C\u6210 \xB7 \u8FD4\u56DE\u5BB6\u56ED\u53BB\u51FA\u51FB \u2192" : "\u8FD4\u56DE\u5BB6\u56ED";
       drawVectorIcon(
@@ -16634,14 +17324,15 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         W / 2 - (isReadyRematch ? 104 : 38),
         py + btnH / 2,
         16,
-        isReadyRematch ? "#0f172a" : "#fde68a",
+        "#ffffff",
         2.5
       );
-      ctx.font = `800 14px ${FONT_STACK}`;
-      ctx.fillStyle = isReadyRematch ? "#0f172a" : "#fde68a";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, W / 2 + 10, py + btnH / 2 + 0.5);
+      drawOutlinedText(ctx, label, W / 2 + 10, py + btnH / 2 + 0.5, {
+        font: `800 14px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: isReadyRematch ? "#78350f" : "#0f172a",
+        lineWidth: 2.8
+      });
       hits.add(btnX, btnY, btnW, btnH + 4, () => {
         soundFX.playClick();
         this.activeTab = "IDLE";
@@ -19960,26 +20651,30 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const infoLines = wrapLines(ctx, infoStr, mw - 44);
       infoLines.forEach((ln, i) => ctx.fillText(ln, W / 2, my + 58 + i * 15));
       const btns = [
-        { label: "\u7EE7\u7EED\u6218\u6597", icon: "play", top: "#fbbf24", bot: "#f59e0b", text: "#2b180c", border: "#3d2312", act: () => arena.togglePause() },
-        { label: "\u91CD\u65B0\u5F00\u59CB", icon: "rotateCcw", top: "#4a2b13", bot: "#5e381b", text: "#fef3c7", border: "#3d2312", act: () => arena.initSimulation() },
-        { label: "\u64A4\u9000\u8FD4\u56DE\u4E3B\u754C\u9762", icon: "home", top: "#881337", bot: "#9f1239", text: "#ffe4e6", border: "#3d2312", act: () => arena.onExitToLobby() }
+        { label: "\u7EE7\u7EED\u6218\u6597", icon: "play", top: "#fbbf24", bot: "#f59e0b", stroke: "#78350f", act: () => arena.togglePause() },
+        { label: "\u91CD\u65B0\u5F00\u59CB", icon: "rotateCcw", top: "#784824", bot: "#4a2b13", stroke: "#2b180c", act: () => arena.initSimulation() },
+        { label: "\u64A4\u9000\u8FD4\u56DE\u4E3B\u754C\u9762", icon: "home", top: "#fb7185", bot: "#e11d48", stroke: "#4c0519", act: () => arena.onExitToLobby() }
       ];
       btns.forEach((b, idx) => {
         const by = my + 92 + idx * 48;
-        draw3DButton(ctx, mx + 20, by, mw - 40, 40, {
+        const py = draw3DButton(ctx, mx + 20, by, mw - 40, 40, {
           radius: 12,
           topColor: b.top,
           bottomColor: b.bot,
-          borderColor: b.border,
-          borderWidth: 2,
-          lipDepth: 3
+          borderColor: "#4a2b13",
+          borderWidth: 2.2,
+          lipColor: "#4a2b13",
+          lipDepth: 3,
+          gloss: true
         });
-        drawVectorIcon(ctx, b.icon, W / 2 - 52, by + 20, 16, b.text, 2.2);
-        ctx.font = `800 14px ${FONT_STACK}`;
-        ctx.fillStyle = b.text;
-        ctx.textAlign = "center";
-        ctx.fillText(b.label, W / 2 + 8, by + 20.5);
-        hits.add(mx + 20, by, mw - 40, 40, () => {
+        drawVectorIcon(ctx, b.icon, W / 2 - 54, py + 20, 16, "#ffffff", 2.4);
+        drawOutlinedText(ctx, b.label, W / 2 + 10, py + 20.5, {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: b.stroke,
+          lineWidth: 2.8
+        });
+        hits.add(mx + 20, by, mw - 40, 43, () => {
           soundFX.playClick();
           b.act();
         });
@@ -20258,78 +20953,91 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const tutStep = arena.save && arena.save.tutorialStep || "DONE";
       const isTutPost1 = tutStep === "POST_1_RESCUE_COMIC" || tutStep === "STAGE_1" && res.victory;
       const isTutPost2 = tutStep === "HOMELAND_2" || tutStep === "STAGE_2" && res.victory;
-      const isTutEarlyDefeat = (tutStep === "STAGE_1" || tutStep === "STAGE_2") && !res.victory;
-      const isTutPost3Loss = tutStep === "HOMELAND_3_ENCOURAGE" || tutStep === "STAGE_3_LOSS" && !res.victory;
+      const isTutEarlyDefeat = (tutStep === "STAGE_1" || tutStep === "STAGE_2" || tutStep === "STAGE_3_LOSS") && !res.victory;
+      const isTutPost3Win = tutStep === "HOMELAND_3_ENCOURAGE" || tutStep === "STAGE_3_LOSS" && res.victory;
       const hasEscort = res.rescuedNpcs && res.rescuedNpcs.length > 0 || arena.save && arena.save.pendingNpcWelcomes && arena.save.pendingNpcWelcomes.length > 0 || arena.save && arena.save.pendingFeatureUnlocks && arena.save.pendingFeatureUnlocks.length > 0;
-      if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Loss || hasEscort) {
+      if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Win || hasEscort) {
         const fullW = mw - 40;
-        const singleLabel = isTutPost1 ? "\u56DE\u5230\u5BB6\u56ED\uFF08\u7EE7\u7EED\u5267\u60C5\uFF09" : isTutPost2 ? "\u56DE\u5230\u5BB6\u56ED\u5C0F\u9547" : isTutEarlyDefeat ? "\u56DE\u5230\u5BB6\u56ED" : isTutPost3Loss ? "\u56DE\u9547\u91CD\u6574\u9632\u7EBF" : "\u62A4\u9001\u65B0\u4F19\u4F34\u56DE\u9547";
-        const guideArrowLabel = isTutPost1 ? "\u80DC\u5229\uFF01\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED" : isTutPost2 ? "\u80DC\u5229\uFF01\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED" : isTutEarlyDefeat ? "\u522B\u7070\u5FC3\uFF01\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED" : isTutPost3Loss ? "\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED\u91CD\u6574\u9632\u7EBF" : null;
-        const useGreen = isTutPost2 || !isTutPost1 && !isTutEarlyDefeat && !isTutPost3Loss && hasEscort;
+        const singleLabel = isTutPost1 ? "\u56DE\u5230\u5BB6\u56ED\uFF08\u7EE7\u7EED\u5267\u60C5\uFF09" : isTutPost2 || isTutPost3Win ? "\u56DE\u5230\u5BB6\u56ED\u5C0F\u9547" : isTutEarlyDefeat ? "\u56DE\u5230\u5BB6\u56ED" : "\u62A4\u9001\u65B0\u4F19\u4F34\u56DE\u9547";
+        const guideArrowLabel = isTutPost1 ? "\u80DC\u5229\uFF01\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED" : isTutPost2 || isTutPost3Win ? "\u80DC\u5229\uFF01\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED" : isTutEarlyDefeat ? "\u522B\u7070\u5FC3\uFF01\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED" : null;
+        const useGreen = isTutPost2 || isTutPost3Win || !isTutPost1 && !isTutEarlyDefeat && hasEscort;
         if (guideArrowLabel) {
           ctx.save();
-          ctx.strokeStyle = isTutPost2 ? "#6ee7b7" : "#fcd34d";
+          ctx.strokeStyle = isTutPost2 || isTutPost3Win ? "#6ee7b7" : "#fcd34d";
           ctx.lineWidth = 2.5;
           ctx.beginPath();
           ctx.roundRect(mx + 18, btnY - 2, fullW + 4, 44, 14);
           ctx.stroke();
           ctx.restore();
         }
-        draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
+        const py = draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
           radius: 12,
           topColor: useGreen ? "#4ade80" : "#fbbf24",
-          bottomColor: useGreen ? "#16a34a" : isTutPost3Loss ? "#ea580c" : "#f59e0b",
-          borderColor: "#3d2312",
-          borderWidth: 2,
-          lipDepth: 3
+          bottomColor: useGreen ? "#16a34a" : "#f59e0b",
+          borderColor: "#4a2b13",
+          borderWidth: 2.2,
+          lipColor: "#4a2b13",
+          lipDepth: 3,
+          gloss: true
         });
-        ctx.font = `800 14px ${FONT_STACK}`;
-        ctx.fillStyle = useGreen ? "#ffffff" : "#2b180c";
-        ctx.textAlign = "center";
-        ctx.fillText(singleLabel, mx + 20 + fullW / 2, btnY + 20);
+        drawOutlinedText(ctx, singleLabel, mx + 20 + fullW / 2, py + 20.5, {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: useGreen ? "#14532d" : "#78350f",
+          lineWidth: 2.8
+        });
         if (guideArrowLabel) {
           drawTutorialGuideArrow(ctx, mx + 20 + fullW / 2, btnY - 4, guideArrowLabel, Date.now() / 1e3, {
             maxW: W,
-            bgColor: isTutPost2 ? "#6ee7b7" : "#fde047",
-            textColor: isTutPost2 ? "#052e16" : "#0b0d14"
+            bgColor: isTutPost2 || isTutPost3Win ? "#6ee7b7" : "#fde047",
+            textColor: isTutPost2 || isTutPost3Win ? "#052e16" : "#0b0d14"
           });
         }
-        hits.add(mx + 20, btnY, fullW, 40, () => {
+        hits.add(mx + 20, btnY, fullW, 43, () => {
           soundFX.playClick();
           arena.onExitToLobby();
         });
       } else {
         const btnW = (mw - 48) / 2;
         const isNext = res.victory && arena.mode === "normal" && stage.globalStage < 30;
-        draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
+        const pyLeft = draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
           radius: 12,
           topColor: "#fbbf24",
           bottomColor: "#f59e0b",
-          borderColor: "#3d2312",
-          borderWidth: 2,
-          lipDepth: 3
+          borderColor: "#4a2b13",
+          borderWidth: 2.2,
+          lipColor: "#4a2b13",
+          lipDepth: 3,
+          gloss: true
         });
-        ctx.font = `800 14px ${FONT_STACK}`;
-        ctx.fillStyle = "#2b180c";
-        ctx.textAlign = "center";
-        ctx.fillText(isNext ? "\u4E0B\u4E00\u5173" : "\u518D\u6765\u4E00\u5C40", mx + 20 + btnW / 2, btnY + 20);
-        hits.add(mx + 20, btnY, btnW, 40, () => {
+        drawOutlinedText(ctx, isNext ? "\u4E0B\u4E00\u5173" : "\u518D\u6765\u4E00\u5C40", mx + 20 + btnW / 2, pyLeft + 20.5, {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: "#78350f",
+          lineWidth: 2.8
+        });
+        hits.add(mx + 20, btnY, btnW, 43, () => {
           soundFX.playClick();
           if (isNext) arena.onNextStage(stage.globalStage + 1);
           else arena.initSimulation();
         });
-        draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
+        const pyRight = draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
           radius: 12,
-          topColor: "#6b4423",
+          topColor: "#784824",
           bottomColor: "#4a2b13",
-          borderColor: "#3d2312",
-          borderWidth: 2,
-          lipDepth: 3
+          borderColor: "#4a2b13",
+          borderWidth: 2.2,
+          lipColor: "#2b180c",
+          lipDepth: 3,
+          gloss: true
         });
-        ctx.font = `700 14px ${FONT_STACK}`;
-        ctx.fillStyle = "#fef3c7";
-        ctx.fillText("\u8FD4\u56DE\u4E3B\u754C\u9762", mx + 20 + btnW + 8 + btnW / 2, btnY + 20);
-        hits.add(mx + 20 + btnW + 8, btnY, btnW, 40, () => {
+        drawOutlinedText(ctx, "\u8FD4\u56DE\u4E3B\u754C\u9762", mx + 20 + btnW + 8 + btnW / 2, pyRight + 20.5, {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: "#2b180c",
+          lineWidth: 2.8
+        });
+        hits.add(mx + 20 + btnW + 8, btnY, btnW, 43, () => {
           soundFX.playClick();
           arena.onExitToLobby();
         });
@@ -20501,10 +21209,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.equippedLoadout = [...loadout.filter((id) => id !== defaultWeapon)];
       this.maxLoadoutSlots = getHeroMaxSlotCount(curSave);
       const isStage1Tutorial = this.stage.globalStage === 1 && (curSave.tutorialStep === "STAGE_1" || curSave.tutorialStep === "INTRO_COMIC");
-      const isStage3LossTutorial = this.mode === "normal" && this.stage.globalStage === 3 && curSave.tutorialStep === "STAGE_3_LOSS";
       const duration = Math.max(
         20,
-        (this.mode === "dungeon" ? 62 : isStage3LossTutorial ? 13 : this.stage.durationSec) - stageModifiers(this.stage.mechanic).bossLead
+        (this.mode === "dungeon" ? 62 : this.stage.durationSec) - stageModifiers(this.stage.mechanic).bossLead
       );
       const initialModifiers = {
         damageMult: affixFx.damageMult,
@@ -21535,7 +22242,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           }
         }
       };
-      const applyEnemyHit = (enemyIdx, damage, heroId, isCrit, opts) => {
+      const applyEnemyHit = (enemyIdx, damage, heroId, isCrit, opts2) => {
         const e = s.enemies[enemyIdx];
         if (!e) return { killed: false, bossDefeated: false };
         const isBoss = e.kind === "boss" || e.kind === "miniboss";
@@ -21596,13 +22303,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         if (isCrit) {
           this._addFloatingText(s, e.x, e.y - 14, `${Math.round(damage)}!`, "#fde047", 1.15);
         }
-        if (opts && opts.knockback && !isBoss) {
-          e.y = Math.max(24, e.y - opts.knockback * (s.affixFx && s.affixFx.knockbackMult || 1));
+        if (opts2 && opts2.knockback && !isBoss) {
+          e.y = Math.max(24, e.y - opts2.knockback * (s.affixFx && s.affixFx.knockbackMult || 1));
         }
         const affixFx = s.affixFx || {};
-        if (opts && opts.slowSec) {
-          e.slowUntil = Math.max(e.slowUntil || 0, now + opts.slowSec * 1e3);
-          e.slowMult = Math.min(e.slowMult || 1, opts.slowMult || 0.62);
+        if (opts2 && opts2.slowSec) {
+          e.slowUntil = Math.max(e.slowUntil || 0, now + opts2.slowSec * 1e3);
+          e.slowMult = Math.min(e.slowMult || 1, opts2.slowMult || 0.62);
         } else if (affixFx.slowPct > 0) {
           e.slowUntil = Math.max(e.slowUntil || 0, now + 2200);
           e.slowMult = Math.min(e.slowMult || 1, 1 - affixFx.slowPct);
@@ -21612,9 +22319,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           e.burnDps = Math.max(e.burnDps || 0, damage * affixFx.burnRatio);
           e.burnHeroId = heroId;
         }
-        if (opts && opts.burnDps && opts.burnSec) {
-          e.burnUntil = Math.max(e.burnUntil || 0, now + opts.burnSec * 1e3);
-          e.burnDps = Math.max(e.burnDps || 0, opts.burnDps);
+        if (opts2 && opts2.burnDps && opts2.burnSec) {
+          e.burnUntil = Math.max(e.burnUntil || 0, now + opts2.burnSec * 1e3);
+          e.burnDps = Math.max(e.burnDps || 0, opts2.burnDps);
           e.burnHeroId = heroId;
         }
         if (e.hp <= 0) {
@@ -21836,83 +22543,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         }
       } else if (s.bossSpawned) {
         const activeBoss = s.enemies.find((e) => e.kind === "boss" || e.kind === "miniboss");
-        if (activeBoss && this.mode === "normal" && this.save.tutorialStep === "STAGE_3_LOSS" && this.stage.globalStage === 3 && activeBoss.y >= 36) {
-          if (s.scriptedLossPhase === 0) {
-            s.scriptedLossPhase = 1;
-            s.scriptedLossTimer = 0;
-            s.scriptedLossSlamIndex = 0;
-            if (s.bossVillager) s.bossVillager.scriptedLossTriggered = true;
-            soundFX.playBossWarning();
-            this.bannerNotice = "\u26A0 \u9886\u4E3B\u5F00\u542F\u72C2\u66B4\u94C1\u7532\uFF01\u6B66\u5668\u706B\u529B\u65E0\u6CD5\u51FB\u7A7F\uFF01";
-            this.bannerTimer = 2.4;
-            this._addFloatingText(s, activeBoss.x, activeBoss.y - 44, "\u72C2\u66B4\u94C1\u7532\u542F\u52A8\uFF01", "#fde047", 1.3);
-            this._spawnParticles(s, activeBoss.x, activeBoss.y, "#fbbf24", 20);
-          } else {
-            s.scriptedLossTimer += dt;
-            const st = s.scriptedLossTimer;
-            if (s.scriptedLossPhase === 1) {
-              activeBoss.x += (WORLD_W / 2 - activeBoss.x) * Math.min(1, dt * 4);
-              activeBoss.y += (156 - activeBoss.y) * Math.min(1, dt * 4);
-              if (st >= 1.75) {
-                s.scriptedLossPhase = 2;
-                activeBoss.bossState = "sieging";
-                soundFX.playBossWarning();
-                s.screenShake = 6;
-                this.bannerNotice = "\u26A0 \u9886\u4E3B\u8FDB\u5165\u72C2\u66B4\u78BE\u538B\u51B2\u950B\uFF01";
-                this.bannerTimer = 2.4;
-                this._addFloatingText(s, activeBoss.x, activeBoss.y - 44, "\u72C2\u66B4\u78BE\u538B\u59FF\u6001\uFF01", "#fb7185", 1.35);
-                this._spawnParticles(s, activeBoss.x, activeBoss.y, "#ef4444", 22);
-              }
-            } else if (s.scriptedLossPhase === 2) {
-              const chargeAnchorY = BARRICADE_Y - activeBoss.radius - 14;
-              activeBoss.x += (s.vehicleX - activeBoss.x) * Math.min(1, dt * 4.5);
-              activeBoss.y += (chargeAnchorY - activeBoss.y) * Math.min(1, dt * 5.2);
-              if (Math.random() < 0.7) {
-                s.particles.push({
-                  x: activeBoss.x + (Math.random() - 0.5) * 44,
-                  y: activeBoss.y - 12,
-                  vx: (Math.random() - 0.5) * 40,
-                  vy: -75 - Math.random() * 60,
-                  life: 0.4,
-                  maxLife: 0.4,
-                  color: Math.random() < 0.5 ? "#ef4444" : "#fde047",
-                  size: 4.5
-                });
-              }
-              if (st >= 2.65) {
-                s.scriptedLossPhase = 3;
-              }
-            } else if (s.scriptedLossPhase === 3) {
-              const chargeAnchorY = BARRICADE_Y - activeBoss.radius - 14;
-              const localT = st - 2.65;
-              const slamOffset = Math.sin(localT / 0.55 * Math.PI * 2) * (localT < 1.6 ? 12 : 0);
-              activeBoss.y = chargeAnchorY + Math.max(-18, slamOffset);
-              activeBoss.x += (s.vehicleX - activeBoss.x) * Math.min(1, dt * 3);
-              if (s.scriptedLossSlamIndex === 0 && st >= 2.8) {
-                s.scriptedLossSlamIndex = 1;
-                s.barricadeHp = Math.round(s.maxBarricadeHp * 0.62);
-                s.screenShake = 11;
-                soundFX.playDamage();
-                this._spawnParticles(s, activeBoss.x, BARRICADE_Y, "#ef4444", 20);
-                this._addFloatingText(s, activeBoss.x, BARRICADE_Y - 34, "\u91CD\u7532\u731B\u51FB\uFF01-380", "#fca5a5", 1.3);
-              } else if (s.scriptedLossSlamIndex === 1 && st >= 3.55) {
-                s.scriptedLossSlamIndex = 2;
-                s.barricadeHp = Math.round(s.maxBarricadeHp * 0.24);
-                s.screenShake = 13;
-                soundFX.playDamage();
-                this._spawnParticles(s, activeBoss.x, BARRICADE_Y, "#f97316", 24);
-                this._addFloatingText(s, activeBoss.x, BARRICADE_Y - 34, "\u706B\u529B\u4E0D\u8DB3\u4EE5\u62B5\u6321\uFF01-380", "#fda4af", 1.3);
-              } else if (s.scriptedLossSlamIndex === 2 && st >= 4.25) {
-                s.scriptedLossSlamIndex = 3;
-                this.bannerNotice = null;
-                this._addFloatingText(s, activeBoss.x, activeBoss.y - 40, "\u72C2\u66B4\u94C1\u7532\u78BE\u538B\uFF01", "#ef4444", 1.4);
-                s.barricadeHp = 0;
-                this._startPlayerDeathAnimation(s);
-                return;
-              }
-            }
-          }
-        }
         const bossCanSummon = Boolean(
           activeBoss && s.scriptedLossPhase === 0 && (activeBoss.bossState || "patrol") !== "sieging"
         );
@@ -22725,6 +23355,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     "HOMELAND_1",
     "STAGE_2",
     "HOMELAND_2",
+    "HOMELAND_2_EQUIP",
     "STAGE_3_LOSS",
     "HOMELAND_3_ENCOURAGE",
     "FORCE_UPGRADE",
@@ -22954,36 +23585,57 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
       if (tutorialRewardClaimedSteps.includes("HOMELAND_2")) ensureGunWeapon("sausage", false);
-    } else if (step === "STAGE_3_LOSS" || step === "HOMELAND_3_ENCOURAGE") {
+    } else if (step === "HOMELAND_2_EQUIP") {
       selectedStage = 3;
       maxUnlockedStage = Math.max(3, maxUnlockedStage);
       ensureGunWeapon("flashlight", true);
       ensureGunWeapon("sausage", false);
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
+    } else if (step === "STAGE_3_LOSS") {
+      selectedStage = 3;
+      maxUnlockedStage = Math.max(3, maxUnlockedStage);
+      ensureGunWeapon("flashlight", true);
+      ensureGunWeapon("sausage", false);
+      ensureNpc("npc_scout");
+      ensureNpc("npc_forager");
+    } else if (step === "HOMELAND_3_ENCOURAGE") {
+      selectedStage = Math.max(4, save.selectedStage);
+      maxUnlockedStage = Math.max(4, maxUnlockedStage);
+      ensureGunWeapon("flashlight", true);
+      ensureGunWeapon("sausage", true);
+      ensureNpc("npc_scout");
+      ensureNpc("npc_forager");
+      ensureNpc("npc_cook");
     } else if (step === "FORCE_UPGRADE") {
-      selectedStage = 3;
-      maxUnlockedStage = Math.max(3, maxUnlockedStage);
+      selectedStage = Math.max(4, save.selectedStage);
+      maxUnlockedStage = Math.max(4, maxUnlockedStage);
       ensureGunWeapon("flashlight", true);
-      ensureGunWeapon("sausage", false);
+      ensureGunWeapon("sausage", true);
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
+      ensureNpc("npc_cook");
       if (!tutorialUpgradedInForce) {
         materials.green = Math.max(materials.green, 8);
         coins = Math.max(coins, 240);
       }
     } else if (step === "STAGE_3_REMATCH") {
-      selectedStage = 3;
-      maxUnlockedStage = Math.max(3, maxUnlockedStage);
+      selectedStage = Math.max(4, save.selectedStage);
+      maxUnlockedStage = Math.max(4, maxUnlockedStage);
       tutorialUpgradedInForce = true;
       ensureGunWeapon("flashlight", true);
-      ensureGunWeapon("sausage", false);
+      ensureGunWeapon("sausage", true);
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
+      ensureNpc("npc_cook");
     }
-    const existingSlot0 = (save.equippedSlots || [])[0];
-    if (!["INTRO_COMIC", "STAGE_1", "POST_1_RESCUE_COMIC"].includes(step) && existingSlot0 && !isDefaultHeroWeapon(existingSlot0) && HEROES[existingSlot0] && unlockedHeroes.includes(existingSlot0)) {
-      gunLoadout[0] = existingSlot0;
+    if (!["INTRO_COMIC", "STAGE_1", "POST_1_RESCUE_COMIC"].includes(step)) {
+      const existingSlots = Array.isArray(save.equippedSlots) ? save.equippedSlots : [];
+      existingSlots.forEach((id) => {
+        if (id && !isDefaultHeroWeapon(id) && HEROES[id] && unlockedHeroes.includes(id) && !gunLoadout.includes(id) && gunLoadout.length < 2) {
+          gunLoadout.push(id);
+        }
+      });
     }
     return {
       ...save,
@@ -23476,9 +24128,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
                 nextTutorialStep = "POST_1_RESCUE_COMIC";
               } else if (nextTutorialStep === "STAGE_2" && result.victory && result.globalStage === 2) {
                 nextTutorialStep = "HOMELAND_2";
-              } else if (nextTutorialStep === "STAGE_3_LOSS" && !result.victory && result.globalStage === 3) {
+              } else if (nextTutorialStep === "STAGE_3_LOSS" && result.victory && result.globalStage === 3) {
                 nextTutorialStep = "HOMELAND_3_ENCOURAGE";
-              } else if (nextTutorialStep === "STAGE_3_REMATCH" && result.victory && result.globalStage === 3) {
+              } else if (nextTutorialStep === "STAGE_3_REMATCH" && (result.globalStage >= 4 || result.victory && result.globalStage === 3)) {
                 nextTutorialStep = "DONE";
               }
               const nextUnlockedFeatures = [...prev.unlockedFeatures || []];
@@ -23504,7 +24156,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
                 }
               });
               const tutorialStepChanged = nextTutorialStep !== (prev.tutorialStep || "DONE");
-              const tutorialSelectedStage = nextTutorialStep === "HOMELAND_3_ENCOURAGE" ? 3 : nextSelected;
+              const tutorialSelectedStage = nextSelected;
               const nextBaseSave = applyTimedStaminaRegen(
                 applyShardUnlocks({
                   ...prev,

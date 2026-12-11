@@ -3,6 +3,7 @@ import { soundFX } from "../utils/sound";
 import { calculateAccumulatedIdleRewards, getNpcRarityLabel } from "../utils/idleSystem";
 import { getImage, getSprite, getHeroClassAvatarImage } from "../utils/spriteLoader";
 import { FONT_NUM, FONT_STACK, computeModalBox, draw3DButton, drawHeroIcon, drawNpcIcon, drawNpcHeadIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawTutorialGuideArrow, drawVectorIcon, getLobbyModalBounds, makeLinearGradient, wrapLines } from "../utils/canvasUi";
+import { advanceTypewriter, completeTypewriter, createTypewriterState, sliceQuotedWrappedLines } from "../utils/typewriter";
 
 // Connected cobblestone & sandy village lanes strictly mapped around fences, benches, flowerbeds, crates, buildings & water
 const CAMP_ROAD_GRAPH = {
@@ -495,6 +496,15 @@ function updateHomelandState(lobby, dt) {
   const save = lobby.save;
   const dtMs = dt * 1000;
   hs.simClockMs = (hs.simClockMs || 0) + dtMs;
+
+  if (hs._dialogueRenderedThisFrame && hs.dialogueTypewriter && !hs.dialogueTypewriter.completed) {
+    advanceTypewriter(hs.dialogueTypewriter, dt, {
+      role: hs.dialogueTypewriter.role || 'npc',
+      charsPerSec: 34,
+    });
+  } else if (!hs._dialogueRenderedThisFrame && hs.dialogueTypewriter) {
+    hs.dialogueTypewriter = null;
+  }
 
   if (hs.lastTutorialStep !== save.tutorialStep) {
     hs.lastTutorialStep = save.tutorialStep;
@@ -1005,6 +1015,10 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
   const showBottomActionAndYield = !isAnyCutsceneActive;
   const showMapLabelsAndWell = !isAnyCutsceneActive;
 
+  const isSausageEquippedInH2 =
+    save.tutorialStep === 'HOMELAND_2_EQUIP' &&
+    (save.equippedSlots || []).includes('sausage');
+
   const activeSpotlightTarget =
     !hasOtherOverlay &&
     !isAnyCutsceneActive &&
@@ -1012,12 +1026,16 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     !hs.npcWelcomeCutscene
       ? save.guidedFeature
         ? save.guidedFeature
-        : save.tutorialStep === 'FORCE_UPGRADE'
-          ? save.tutorialUpgradedInForce
+        : save.tutorialStep === 'HOMELAND_2_EQUIP'
+          ? isSausageEquippedInH2
             ? 'battle'
             : 'upgrade'
-          : stage5Phase === 'GUIDING_UPGRADES' && hasAnyUpgradeNow
-            ? 'upgrade'
+          : save.tutorialStep === 'FORCE_UPGRADE'
+            ? save.tutorialUpgradedInForce
+              ? 'battle'
+              : 'upgrade'
+            : stage5Phase === 'GUIDING_UPGRADES' && hasAnyUpgradeNow
+              ? 'upgrade'
             : null
       : null;
 
@@ -1498,7 +1516,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     hits.add(0, 0, W, H, () => {
       soundFX.playClick();
       if (activeSpotlightTarget === 'battle') {
-        lobby.showToast('请点击下方高亮的「出击」按钮前往第 3 关');
+        lobby.showToast(`请点击下方高亮的「出击」按钮前往第 ${save.selectedStage} 关`);
         return;
       }
       const label =
@@ -1508,9 +1526,11 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
               FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget].title) ||
             '功能';
       lobby.showToast(
-        stage5Phase === 'GUIDING_UPGRADES'
-          ? '请先点击上方高亮的「英雄出阵」完成所有可强化项目'
-          : `请点击上方高亮的「${label}」图标前往使用`
+        save.tutorialStep === 'HOMELAND_2_EQUIP'
+          ? '请点击上方高亮的强化入口装备「香肠」'
+          : stage5Phase === 'GUIDING_UPGRADES'
+            ? '请先点击上方高亮的「英雄出阵」完成所有可强化项目'
+            : `请点击上方高亮的「${label}」图标前往使用`
       );
     });
   };
@@ -1524,10 +1544,11 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     const gap = 6;
     let lx = 10;
 
-    // Left HUD 1: Upgrade Weapons (FORCE_UPGRADE / STAGE_3_REMATCH / DONE / upgrade unlock)
+    // Left HUD 1: Upgrade Weapons (HOMELAND_2_EQUIP / FORCE_UPGRADE / STAGE_3_REMATCH / DONE / upgrade unlock)
     const upgradeUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'upgrade';
     const upgradeCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'upgrade';
     if (
+      save.tutorialStep === 'HOMELAND_2_EQUIP' ||
       save.tutorialStep === 'FORCE_UPGRADE' ||
       save.tutorialStep === 'STAGE_3_REMATCH' ||
       save.tutorialStep === 'DONE' ||
@@ -1548,9 +1569,10 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpg);
       // H5: showUpgradeRedDot (GUIDING_UPGRADES 时只计当前出战英雄与武器)
       const showUpgradeRedDot =
-        stage5Phase === 'GUIDING_UPGRADES'
+        (save.tutorialStep === 'HOMELAND_2_EQUIP' && !isSausageEquippedInH2) ||
+        (stage5Phase === 'GUIDING_UPGRADES'
           ? hasStage5FailUpgradeAvailable(save)
-          : hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save);
+          : hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save));
 
       const drawUpgradeBtn = () => {
         if (hideBtn) return;
@@ -1593,7 +1615,11 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
             ctx,
             ux + btnSize / 2,
             hudY + btnSize + 4,
-            stage5Phase === 'GUIDING_UPGRADES' ? '点击前往完成全部强化' : '点击进入「英雄出阵」',
+            save.tutorialStep === 'HOMELAND_2_EQUIP'
+              ? '点击进入强化装备「香肠」'
+              : stage5Phase === 'GUIDING_UPGRADES'
+                ? '点击前往完成全部强化'
+                : '点击进入「英雄出阵」',
             lobby.animTime,
             {
               maxW: W,
@@ -1632,6 +1658,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       const isGuided = !shopUnlocking && save.guidedFeature === 'shop';
       const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'shop');
 
+      const showShopFreeDot = Boolean(lobby.hasFreeShopClaims) && !shopUnlocking && !shopCutscene;
+
       const drawShopBtn = () => {
         if (hideBtn) return;
         const sScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
@@ -1652,6 +1680,15 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           lipDepth: 2,
         });
         drawVectorIcon(ctx, 'shop', 0, 0, 18, '#fda4af', 2.2);
+        if (showShopFreeDot) {
+          ctx.beginPath();
+          ctx.arc(btnSize / 2 - 1, -btnSize / 2 + 1, 5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ef4444';
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        }
         ctx.restore();
 
         if (isEmerging) {
@@ -1877,21 +1914,23 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           ? '点击继续闯关 · 第 1 关'
           : save.tutorialStep === 'STAGE_2'
             ? '点击继续闯关 · 第 2 关'
-            : save.tutorialStep === 'STAGE_3_LOSS'
-              ? '继续引导 · 点击出击迎战第 3 关'
-              : save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
-                ? '战力提升！点击出击第 3 关救回村民'
-                : save.tutorialStep === 'STAGE_3_REMATCH'
-                  ? '火力已强化！点击出击第 3 关救回村民'
-                  : stage5Phase === 'READY_TO_CHALLENGE' &&
-                      save.selectedStage === 5 &&
-                      !(save.clearedStages || []).includes(5)
-                    ? '战力已强化！点击出击再战第 5 关 Boss'
-                    : save.stage3VictoryGuidePending &&
-                        save.selectedStage === 4 &&
-                        !(save.clearedStages || []).includes(4)
-                      ? '再接再厉！点击出击继续挑战第 4 关'
-                      : null;
+            : save.tutorialStep === 'HOMELAND_2_EQUIP' && isSausageEquippedInH2
+              ? '香肠已上阵！点击出击挑战第 3 关'
+              : save.tutorialStep === 'STAGE_3_LOSS'
+                ? '点击出击迎战第 3 关'
+                : save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
+                  ? '战力提升！点击出击挑战第 4 关'
+                  : save.tutorialStep === 'STAGE_3_REMATCH'
+                    ? '火力已强化！点击出击挑战第 4 关'
+                    : stage5Phase === 'READY_TO_CHALLENGE' &&
+                        save.selectedStage === 5 &&
+                        !(save.clearedStages || []).includes(5)
+                      ? '战力已强化！点击出击再战第 5 关 Boss'
+                      : save.stage3VictoryGuidePending &&
+                          save.selectedStage === 4 &&
+                          !(save.clearedStages || []).includes(4)
+                        ? '再接再厉！点击出击继续挑战第 4 关'
+                        : null;
       const dimmedBattle = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'battle');
 
       ctx.save();
@@ -1973,6 +2012,7 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
   const hs = lobby.homelandState;
   const save = lobby.save;
   if (!hs) return;
+  hs._dialogueRenderedThisFrame = false;
 
   const isTutOverlay =
     save.tutorialStep === 'HOMELAND_1' ||
@@ -2116,21 +2156,22 @@ function renderRosterModal(ctx, W, H, hits, lobby) {
   ctx.fillStyle = '#7c4d25';
   ctx.fillText('点击卡片查看详情或碎片升级', mx + pad + iconS + 8, headerY + 23);
 
-  // 关闭按钮：w-8 h-8 rounded-xl rose→red 渐变 + 白 X
+  // 关闭按钮：统一 3D 光泽红粉描边 X
   const closeS = 32;
   const closeX = mx + mw - pad - closeS;
   const closeY = headerY;
-  ctx.fillStyle = makeLinearGradient(ctx, closeX, closeY, closeX, closeY + closeS, [
-    [0, '#fb7185'], [1, '#e11d48'],
-  ]);
-  ctx.strokeStyle = '#4a2b13';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(closeX, closeY, closeS, closeS, 11);
-  ctx.fill();
-  ctx.stroke();
-  drawVectorIcon(ctx, 'close', closeX + closeS / 2, closeY + closeS / 2, 15, '#ffffff', 2.6);
-  hits.add(closeX - 4, closeY - 4, closeS + 8, closeS + 8, () => {
+  const rClosePy = draw3DButton(ctx, closeX, closeY, closeS, closeS, {
+    radius: 11,
+    topColor: '#fb7185',
+    bottomColor: '#e11d48',
+    borderColor: '#4a2b13',
+    borderWidth: 2,
+    lipColor: '#4a2b13',
+    lipDepth: 2.5,
+    gloss: true,
+  });
+  drawVectorIcon(ctx, 'close', closeX + closeS / 2, rClosePy + closeS / 2, 15, '#ffffff', 2.6);
+  hits.add(closeX - 4, closeY - 4, closeS + 8, closeS + 10, () => {
     hs.showRosterModal = false;
   });
 
@@ -2154,19 +2195,24 @@ function renderRosterModal(ctx, W, H, hits, lobby) {
   tabs.forEach((t, ti) => {
     const tx = mx + pad + ti * (tabW + tabGap);
     const active = hs.filterMode === t.id;
-    ctx.fillStyle = active ? '#4a2b13' : '#fffdf7';
-    ctx.strokeStyle = active ? '#4a2b13' : '#cfa97c';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(tx, tabY, tabW, tabH, 11);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `900 11px ${FONT_STACK}`;
-    ctx.fillStyle = active ? '#fde68a' : '#6b4423';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(t.label, tx + tabW / 2, tabY + tabH / 2, tabW - 4);
-    hits.add(tx, tabY, tabW, tabH, () => {
+    const tPy = draw3DButton(ctx, tx, tabY, tabW, tabH, {
+      radius: 11,
+      topColor: active ? '#fbbf24' : '#a8845c',
+      bottomColor: active ? '#d97706' : '#7c5836',
+      borderColor: '#4a2b13',
+      borderWidth: 2,
+      lipColor: '#4a2b13',
+      lipDepth: 2.5,
+      gloss: true,
+    });
+    drawOutlinedText(ctx, t.label, tx + tabW / 2, tPy + tabH / 2 + 0.5, {
+      font: `900 11px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: active ? '#78350f' : '#3b1e0a',
+      lineWidth: 2.5,
+      maxWidth: tabW - 6,
+    });
+    hits.add(tx, tabY, tabW, tabH + 3, () => {
       soundFX.playClick();
       hs.filterMode = t.id;
       hs.rosterScroll.offset = 0;
@@ -2495,17 +2541,20 @@ function renderInspectNpcModal(ctx, W, H, hits, lobby) {
     bw - avS - 10
   );
 
-  // H5 2605: w-8 h-8 rounded-xl rose→red 渐变 + border-2 border-[#4a2b13]
+  // 关闭按钮：统一 3D 光泽红粉描边 X
   const closeX = mx + mw - 16 - 32;
-  ctx.fillStyle = makeLinearGradient(ctx, closeX, by, closeX, by + 32, [[0, '#fb7185'], [1, '#e11d48']]);
-  ctx.strokeStyle = '#4a2b13';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(closeX, by, 32, 32, 10);
-  ctx.fill();
-  ctx.stroke();
-  drawVectorIcon(ctx, 'close', closeX + 16, by + 16, 15, '#ffffff', 2.4);
-  hits.add(closeX - 4, by - 4, 40, 40, () => {
+  const npcClosePy = draw3DButton(ctx, closeX, by, 32, 32, {
+    radius: 10,
+    topColor: '#fb7185',
+    bottomColor: '#e11d48',
+    borderColor: '#4a2b13',
+    borderWidth: 2,
+    lipColor: '#4a2b13',
+    lipDepth: 2.5,
+    gloss: true,
+  });
+  drawVectorIcon(ctx, 'close', closeX + 16, npcClosePy + 16, 15, '#ffffff', 2.4);
+  hits.add(closeX - 4, by - 4, 40, 42, () => {
     hs.inspectNpc = null;
   });
 
@@ -2561,37 +2610,45 @@ function renderInspectNpcModal(ctx, W, H, hits, lobby) {
     const canUp = !isMax && shards >= req;
     const py = draw3DButton(ctx, bx, by, bw, btnH, {
       radius: 12,
-      topColor: isMax ? '#8d7964' : canUp ? '#fbbf24' : '#6b523e',
-      bottomColor: isMax ? '#8d7964' : canUp ? '#f59e0b' : '#6b523e',
-      borderColor: '#3d2312',
-      borderWidth: 2,
-      lipColor: canUp ? '#b45309' : null,
-      lipDepth: canUp ? 3 : 0,
+      topColor: isMax ? '#9ca3af' : canUp ? '#fbbf24' : '#8b6239',
+      bottomColor: isMax ? '#6b7280' : canUp ? '#f59e0b' : '#5c3618',
+      borderColor: '#4a2b13',
+      borderWidth: 2.2,
+      lipColor: '#4a2b13',
+      lipDepth: 3,
+      gloss: true,
     });
-    ctx.font = `900 12px ${FONT_STACK}`;
-    ctx.fillStyle = canUp ? '#2b180c' : '#fde68a';
-    ctx.textAlign = 'center';
-    ctx.fillText(
+    drawOutlinedText(
+      ctx,
       isMax ? '已满级' : `消耗 ${req} 碎片升级`,
       bx + bw / 2,
-      py + btnH / 2
+      py + btnH / 2 + 0.5,
+      {
+        font: `800 13px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: canUp ? '#78350f' : '#3b1e0a',
+        lineWidth: 2.8,
+      }
     );
-    if (!isMax) hits.add(bx, by, bw, btnH, () => lobby.handleUpgradeNpc(npcId));
+    if (!isMax) hits.add(bx, by, bw, btnH + 3, () => lobby.handleUpgradeNpc(npcId));
   } else {
     const py = draw3DButton(ctx, bx, by, bw, btnH, {
       radius: 12,
       topColor: '#fbbf24',
       bottomColor: '#f59e0b',
-      borderColor: '#3d2312',
-      borderWidth: 2,
-      lipColor: '#b45309',
+      borderColor: '#4a2b13',
+      borderWidth: 2.2,
+      lipColor: '#4a2b13',
       lipDepth: 3,
+      gloss: true,
     });
-    ctx.font = `900 12px ${FONT_STACK}`;
-    ctx.fillStyle = '#2b180c';
-    ctx.textAlign = 'center';
-    ctx.fillText('前往关卡营救', bx + bw / 2, py + btnH / 2);
-    hits.add(bx, by, bw, btnH, () => {
+    drawOutlinedText(ctx, '前往关卡营救', bx + bw / 2, py + btnH / 2 + 0.5, {
+      font: `800 13px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#78350f',
+      lineWidth: 2.8,
+    });
+    hits.add(bx, by, bw, btnH + 3, () => {
       hs.inspectNpc = null;
       hs.showRosterModal = false;
       lobby.handleLaunchGame('normal');
@@ -2647,16 +2704,20 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
   ctx.fillStyle = '#67e8f9';
   ctx.fillText(lm.subtitle, mx + 68, my + 45);
 
-  const cx = mx + mw - 40;
-  const cy = my + 14;
-  ctx.fillStyle = '#1e293b';
-  ctx.strokeStyle = '#334155';
-  ctx.beginPath();
-  ctx.roundRect(cx, cy, 26, 26, 8);
-  ctx.fill();
-  ctx.stroke();
-  drawVectorIcon(ctx, 'close', cx + 13, cy + 13, 14, '#cbd5e1', 2.2);
-  hits.add(cx - 4, cy - 4, 34, 34, () => {
+  const cx = mx + mw - 42;
+  const cy = my + 12;
+  const lmClosePy = draw3DButton(ctx, cx, cy, 28, 28, {
+    radius: 9,
+    topColor: '#fb7185',
+    bottomColor: '#e11d48',
+    borderColor: '#0b0d14',
+    borderWidth: 2,
+    lipColor: '#0b0d14',
+    lipDepth: 2,
+    gloss: true,
+  });
+  drawVectorIcon(ctx, 'close', cx + 14, lmClosePy + 14, 14, '#ffffff', 2.4);
+  hits.add(cx - 4, cy - 4, 36, 38, () => {
     hs.inspectLandmark = null;
   });
 
@@ -2697,18 +2758,21 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
   const btnY = my + mh - 48;
   const py = draw3DButton(ctx, mx + 16, btnY, mw - 32, 36, {
     radius: 12,
-    topColor: '#22d3ee',
+    topColor: '#38bdf8',
     bottomColor: '#0284c7',
     borderColor: '#0b0d14',
-    borderWidth: 2,
-    lipColor: null,
-    lipDepth: 0,
+    borderWidth: 2.2,
+    lipColor: '#0b0d14',
+    lipDepth: 3,
+    gloss: true,
   });
-  ctx.font = `800 12px ${FONT_STACK}`;
-  ctx.fillStyle = '#020617';
-  ctx.textAlign = 'center';
-  ctx.fillText('探索区域即将开放 · 敬请期待', mx + mw / 2, py + 18.5);
-  hits.add(mx + 16, btnY, mw - 32, 36, () => {
+  drawOutlinedText(ctx, '探索区域即将开放 · 敬请期待', mx + mw / 2, py + 18.5, {
+    font: `800 12.5px ${FONT_STACK}`,
+    fill: '#ffffff',
+    stroke: '#0c4a6e',
+    lineWidth: 2.8,
+  });
+  hits.add(mx + 16, btnY, mw - 32, 39, () => {
     hs.inspectLandmark = null;
   });
 }
@@ -2841,6 +2905,7 @@ function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
 
 function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
   const {
+    hs,
     topPillText,
     isPlayerBeat,
     speakerName,
@@ -2855,6 +2920,17 @@ function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
     scrimAlpha = 0.36,
     onAdvance,
   } = opts;
+
+  const dialogueKey = `${isPlayerBeat ? 'player' : 'npc'}::${speakerName || ''}::${progressLabel || ''}::${text || ''}`;
+  let tw = null;
+  if (hs) {
+    hs._dialogueRenderedThisFrame = true;
+    if (!hs.dialogueTypewriter || hs.dialogueTypewriter.key !== dialogueKey) {
+      hs.dialogueTypewriter = createTypewriterState(dialogueKey, text || '', false);
+      hs.dialogueTypewriter.role = isPlayerBeat ? 'hero' : 'npc';
+    }
+    tw = hs.dialogueTypewriter;
+  }
 
   hits.add(0, 0, W, H, () => {});
   ctx.fillStyle = `rgba(2, 6, 23, ${scrimAlpha})`;
@@ -2990,14 +3066,30 @@ function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
   ctx.stroke();
   ctx.restore();
 
-  // Dialogue Lines
+  // Dialogue Lines (typewriter reveal within pre-wrapped full bubble height)
+  const visibleLines =
+    tw && !tw.completed
+      ? sliceQuotedWrappedLines(lines, tw.revealedCount, tw.chars.length)
+      : lines;
+
   ctx.font = `800 12.5px ${FONT_STACK}`;
   ctx.fillStyle = bubbleTextColor;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  lines.forEach((ln, li) => {
+  visibleLines.forEach((ln, li) => {
     ctx.fillText(ln, bubbleX + 14, bubbleY + 13 + li * 19);
   });
+
+  if (tw && !tw.completed && visibleLines.length > 0 && ((hs && hs.simClockMs) || 0) % 480 < 260) {
+    const lastIdx = visibleLines.length - 1;
+    const caretX = bubbleX + 14 + ctx.measureText(visibleLines[lastIdx]).width + 1.5;
+    const caretY = bubbleY + 13 + lastIdx * 19 + 1;
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = bubbleTextColor;
+    ctx.fillRect(Math.min(bubbleX + bubbleW - 14, caretX), caretY, 2, 12.5);
+    ctx.restore();
+  }
 
   // Footer: Step indicator + Action button
   ctx.font = `700 10px ${FONT_STACK}`;
@@ -3016,28 +3108,30 @@ function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
     radius: 10,
     topColor: isActionBtnGreen ? '#4ade80' : '#fcd34d',
     bottomColor: isActionBtnGreen ? '#16a34a' : '#f59e0b',
-    borderColor: '#3b1e0a',
+    borderColor: '#4a2b13',
     borderWidth: 2,
-    lipColor: '#3b1e0a',
-    lipDepth: 2,
+    lipColor: '#4a2b13',
+    lipDepth: 2.5,
+    gloss: true,
   });
-  if (isActionBtnGreen) {
-    drawOutlinedText(ctx, btnLabel, btnX + btnW / 2, py + btnH / 2 + 0.5, {
-      font: `800 11.5px ${FONT_STACK}`,
-      stroke: '#14532d',
-      lineWidth: 2.5,
-      maxWidth: btnW - 10,
-    });
-  } else {
-    ctx.font = `800 11.5px ${FONT_STACK}`;
-    ctx.fillStyle = '#3b1e0a';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(btnLabel, btnX + btnW / 2, py + btnH / 2 + 0.5, btnW - 10);
-  }
+  drawOutlinedText(ctx, btnLabel, btnX + btnW / 2, py + btnH / 2 + 0.5, {
+    font: `800 11.5px ${FONT_STACK}`,
+    fill: '#ffffff',
+    stroke: isActionBtnGreen ? '#14532d' : '#78350f',
+    lineWidth: 2.5,
+    maxWidth: btnW - 10,
+  });
 
-  // Tapping anywhere on bubble advances dialogue
-  hits.add(bubbleX, bubbleY, bubbleW, bubbleH, onAdvance);
+  // Tapping while typing completes full line immediately; tapping after completion advances dialogue
+  const handleBubbleTap = () => {
+    if (tw && !tw.completed) {
+      completeTypewriter(tw);
+      soundFX.playClick();
+      return;
+    }
+    if (onAdvance) onAdvance();
+  };
+  hits.add(bubbleX, bubbleY, bubbleW, bubbleH, handleBubbleTap);
 }
 
 function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
@@ -3096,39 +3190,39 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
           },
           {
             speaker: 'player',
-            text: '太好了！听说前面第 3 关出现了一个身披重甲的怪头领，我得抓紧前去迎战！',
+            text: '太好了！听说前面第 3 关出现了一个身披重甲的怪头领，我得抓紧整备迎战！',
             btnLabel: '点击继续',
           },
           {
             speaker: 'npc',
-            text: '您快等等！这是大伙凑出来的压箱底谢礼——「连发豌豆炮」和巡逻攒下的金币，赶紧收好！',
+            text: '您快等等！这是大伙凑出来的压箱底谢礼——「霸王烤肠」和巡逻攒下的金币，赶紧收好！',
             btnLabel: '打开谢礼',
           },
           {
             speaker: 'npc',
-            text: '豌豆炮可以双发并射压制怪群！先收下上阵，我们就在镇口等您凯旋！',
-            btnLabel: '立即迎战 · 第 3 关',
+            text: '烤肠飞弹自带穿刺与击退效果！我已经为您开放左上角「强化」入口，先把「香肠」装进战车空槽位吧！',
+            btnLabel: '去装备香肠',
           },
         ]
       : [
           {
             speaker: 'npc',
-            text: '快扶住！刚才第 3 关那头领主的硬甲太邪门了，连突击冲撞都这么猛……您没受伤吧？',
+            text: '太棒了！您竟然正面击溃了第 3 关的重甲头领，还平安带回了被困的乡亲，大家都在为您欢呼呢！',
             btnLabel: '点击继续',
           },
           {
             speaker: 'player',
-            text: '战车挡板被撞碎了，现在的火力还穿不透它的重甲……得想办法强化武器！',
+            text: '多亏了大伙帮忙备齐的新武器！不过前面第 4 关一定还有更棘手的怪物，战车火力还得继续提升才行！',
             btnLabel: '点击继续',
           },
           {
             speaker: 'npc',
-            text: '别灰心！趁您不在的这段时间，我已经把之前破损的武器店修好了，现在我能帮您强化子弹了！还从废墟翻出了整套子弹碎片与金币，快收下吧！',
+            text: '正好！趁您出战的这段时间，我已经把之前破损的武器店修好了，现在可以帮您强化武器啦！还从工坊翻出了强化碎片与金币，快收下吧！',
             btnLabel: '收下强化补给',
           },
           {
             speaker: 'npc',
-            text: '武器店和强化台都已经修缮完毕啦！我现在就把「上阵武器」的入口帮您放到左上角，待会就一起强化子弹去杀回第 3 关！',
+            text: '武器店和强化台都已经修缮完毕啦！我现在就把「上阵武器」的入口放到左上角，先强化一下火力再去迎战第 4 关吧！',
             btnLabel: '点击继续',
           },
         ];
@@ -3176,6 +3270,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
   };
 
   renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    hs,
     isPlayerBeat,
     speakerName: isPlayerBeat ? rescuingHeroCfg.name : speakerCfg.name,
     playerStarterId,
@@ -3217,17 +3312,17 @@ function renderFeatureCutsceneBubble(ctx, W, H, hits, lobby) {
       pre: [
         {
           speaker: 'npc',
-          text: '趁您不在的这段时间，我已经把之前破损的武器店修好了，现在我能帮您强化子弹了！',
+          text: '趁您出战的这段时间，我已经把之前破损的武器店修好了，现在可以帮您强化武器了！',
         },
       ],
       post: [
         {
           speaker: 'npc',
-          text: '「上阵武器」图标已经在左上角亮起啦！材料全都备齐了，快点开它把子弹升一级再去迎战第 3 关吧！',
+          text: '「上阵武器」图标已经在左上角亮起啦！材料全都备齐了，快点开它把武器升一级再去迎战第 4 关吧！',
         },
       ],
       unlockBtn: '点击继续',
-      finishBtn: '去强化子弹！',
+      finishBtn: '去强化武器！',
     },
     checkin: {
       pre: [
@@ -3323,6 +3418,7 @@ function renderFeatureCutsceneBubble(ctx, W, H, hits, lobby) {
   };
 
   renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    hs,
     isPlayerBeat,
     speakerName: isPlayerBeat ? rescuingHeroCfg.name : npcCfg.name,
     playerStarterId,
@@ -3376,6 +3472,7 @@ function renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby) {
   };
 
   renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    hs,
     topPillText: `新伙伴加入家园 · ${npcCfg.name}（${npcCfg.title}）`,
     isPlayerBeat,
     speakerName: isPlayerBeat ? rescuingHeroCfg.name : npcCfg.name,
@@ -3449,6 +3546,7 @@ function renderEarlyStageHeroEncourageBubble(ctx, W, H, hits, lobby) {
   };
 
   renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    hs,
     isPlayerBeat: true,
     speakerName: heroCfg.name,
     playerStarterId: fallbackWeaponId,
@@ -3562,6 +3660,7 @@ function renderStage5GuideDialogueBubble(ctx, W, H, hits, lobby) {
   };
 
   renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    hs,
     topPillText: bannerLabel,
     isPlayerBeat,
     speakerName: isPlayerBeat ? heroCfg.name : npcCfg.name,

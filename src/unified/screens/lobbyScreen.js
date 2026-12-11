@@ -157,6 +157,24 @@ class LobbyScreen {
     return this.save.dailyDate === this.todayKey ? this.save.dailyShopBought || {} : {};
   }
 
+  get hasFreeShopClaims() {
+    if (!this.hasShopUnlocked) return false;
+    const bought = this.dailyBought;
+    if ((bought.chest_normal_free || 0) < 1) return true;
+    return DAILY_SHOP_ITEMS.some((item) => {
+      if (
+        item.id === 'ad_gems_pack' ||
+        item.id === 'ad_coins_pack' ||
+        item.id === 'gem_coins_chest' ||
+        (!ADS_ENABLED && item.currency === 'ad')
+      ) {
+        return false;
+      }
+      const freeLimit = item.freeDailyLimit || 0;
+      return freeLimit > 0 && (bought[item.id] || 0) < Math.min(freeLimit, item.dailyLimit);
+    });
+  }
+
   get shopLevel() {
     return this.save.shopLevel || 1;
   }
@@ -476,22 +494,18 @@ class LobbyScreen {
         const unlocked = prev.unlockedHeroes.includes('sausage')
           ? prev.unlockedHeroes
           : [...prev.unlockedHeroes, 'sausage'];
-        const equipped = prev.equippedSlots.includes('sausage')
-          ? prev.equippedSlots
-          : [...prev.equippedSlots, 'sausage'].slice(0, 4);
         return {
           ...prev,
           coins: alreadyClaimed ? prev.coins : prev.coins + 180,
           unlockedHeroes: unlocked,
-          equippedSlots: equipped,
-          heroLevels: { ...prev.heroLevels, pea: prev.heroLevels.pea || 1 },
+          heroLevels: { ...prev.heroLevels, sausage: prev.heroLevels.sausage || 1 },
           tutorialSubStep: 3,
           tutorialRewardClaimedSteps: alreadyClaimed ? claimed : [...claimed, 'HOMELAND_2'],
         };
       });
       this.rewardShowcase = {
         title: '获得风车镇谢礼',
-        subtitle: '朵拉送来连发武器与巡逻补给',
+        subtitle: '小艾送来全新穿刺武器与巡逻补给',
         giverNpcId:
           (this.save.unlockedNpcs &&
             this.save.unlockedNpcs[this.save.unlockedNpcs.length - 1]) ||
@@ -500,8 +514,8 @@ class LobbyScreen {
           {
             type: 'hero',
             heroId: 'sausage',
-            label: HEROES.pea.name,
-            amountText: '新武器上阵',
+            label: HEROES.sausage.name,
+            amountText: '解锁新武器',
           },
           { type: 'coin', label: '金币', amountText: '+180' },
         ],
@@ -583,25 +597,18 @@ class LobbyScreen {
         const unlocked = prev.unlockedHeroes.includes('sausage')
           ? prev.unlockedHeroes
           : [...prev.unlockedHeroes, 'sausage'];
-        const equipped = prev.equippedSlots.includes('sausage')
-          ? prev.equippedSlots
-          : [...prev.equippedSlots, 'sausage'].slice(0, 4);
         return {
           ...prev,
-          tutorialStep: 'STAGE_3_LOSS',
+          tutorialStep: 'HOMELAND_2_EQUIP',
           tutorialSubStep: 0,
           selectedStage: 3,
           maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
           unlockedHeroes: unlocked,
-          equippedSlots: equipped,
-          heroLevels: { ...prev.heroLevels, pea: prev.heroLevels.pea || 1 },
+          heroLevels: { ...prev.heroLevels, sausage: prev.heroLevels.sausage || 1 },
         };
       });
-      if (this.onLaunchTutorialStage) {
-        this.onLaunchTutorialStage(3);
-      } else {
-        this.onStartBattle('normal');
-      }
+      this.activeTab = 'IDLE';
+      this.showToast('请点击左上角强化入口，将「香肠」装备上阵！');
       return;
     }
 
@@ -625,8 +632,8 @@ class LobbyScreen {
         materials,
         equippedSlots: equipped.slice(0, 4),
         coins: Math.max(prev.coins, 240),
-        selectedStage: 3,
-        maxUnlockedStage: Math.max(3, prev.maxUnlockedStage),
+        selectedStage: Math.max(4, prev.selectedStage),
+        maxUnlockedStage: Math.max(4, prev.maxUnlockedStage),
         tutorialStep: 'FORCE_UPGRADE',
         tutorialSubStep: 0,
         tutorialUpgradedInForce: false,
@@ -907,6 +914,8 @@ class LobbyScreen {
 
     this.onUpdateSave((prev) => {
       const prevBought = prev.dailyDate === today ? prev.dailyShopBought || {} : {};
+      const freeLimit = item.freeDailyLimit || 0;
+      const isFreeClaim = freeLimit > 0 && (prevBought[item.id] || 0) < freeLimit;
       const nextBought = {
         ...prevBought,
         [item.id]: (prevBought[item.id] || 0) + 1,
@@ -916,8 +925,8 @@ class LobbyScreen {
         dailyDate: today,
         dailyShopBought: nextBought,
       };
-      if (item.currency === 'coins') next.coins -= item.price;
-      if (item.currency === 'gems') next.gems -= item.price;
+      if (!isFreeClaim && item.currency === 'coins') next.coins -= item.price;
+      if (!isFreeClaim && item.currency === 'gems') next.gems -= item.price;
 
       if (item.rewardType === 'coins') {
         next.coins += item.rewardAmount;
@@ -995,23 +1004,25 @@ class LobbyScreen {
   handleBuyDailyItem(item) {
     this.showShopGuideHint = false;
     const bought = this.dailyBought[item.id] || 0;
+    const freeLimit = item.freeDailyLimit || 0;
+    const isFreeClaim = freeLimit > 0 && bought < freeLimit;
     if (bought >= item.dailyLimit) {
       soundFX.playDamage();
       this.showToast('今日限购次数已用完');
       return;
     }
-    if (item.currency === 'ad') {
+    if (!isFreeClaim && item.currency === 'ad') {
       if (!ADS_ENABLED) return;
       soundFX.playClick();
       this.openAdShopItem(item);
       return;
     }
-    if (item.currency === 'coins' && this.save.coins < item.price) {
+    if (!isFreeClaim && item.currency === 'coins' && this.save.coins < item.price) {
       soundFX.playDamage();
       this.showToast(`金币不足（需要 ${item.price}）`);
       return;
     }
-    if (item.currency === 'gems' && this.save.gems < item.price) {
+    if (!isFreeClaim && item.currency === 'gems' && this.save.gems < item.price) {
       soundFX.playDamage();
       this.showToast(
         ADS_ENABLED
@@ -1024,10 +1035,11 @@ class LobbyScreen {
     this.applyShopReward(item);
   }
 
-  executeOpenChest(variant, viaAd) {
+  executeOpenChest(variant, viaAd, viaFree = false) {
     const gemCost = variant === 'normal' ? 100 : 300;
     const expGain = variant === 'normal' ? 100 : 300;
     const adKey = variant === 'normal' ? 'chest_normal_ad' : 'chest_epic_ad';
+    const freeKey = 'chest_normal_free';
     const coinBonus = variant === 'normal' ? 220 + this.shopLevel * 40 : 520 + this.shopLevel * 80;
     const ticketBonus = variant === 'normal' ? 1 : 3;
 
@@ -1075,7 +1087,11 @@ class LobbyScreen {
         nextLv += 1;
       }
       const prevBought = prev.dailyDate === today ? prev.dailyShopBought || {} : {};
-      const nextBought = viaAd ? { ...prevBought, [adKey]: (prevBought[adKey] || 0) + 1 } : prevBought;
+      const nextBought = viaAd
+        ? { ...prevBought, [adKey]: (prevBought[adKey] || 0) + 1 }
+        : viaFree
+          ? { ...prevBought, [freeKey]: (prevBought[freeKey] || 0) + 1 }
+          : prevBought;
       const nextShards = { ...(prev.weaponShards || {}) };
       nextShards[shardPick1] = (nextShards[shardPick1] || 0) + shardAmt1;
       if (!unlockedWeapon) {
@@ -1083,7 +1099,7 @@ class LobbyScreen {
       }
       const next = {
         ...prev,
-        gems: viaAd ? prev.gems : Math.max(0, prev.gems - gemCost),
+        gems: viaAd || viaFree ? prev.gems : Math.max(0, prev.gems - gemCost),
         coins: prev.coins + coinBonus,
         tickets: prev.tickets + ticketBonus,
         dailyDate: today,
@@ -1153,6 +1169,11 @@ class LobbyScreen {
         secondsLeft: 3,
         onClaim: () => this.executeOpenChest(variant, true),
       };
+      return;
+    }
+
+    if (!viaAd && variant === 'normal' && (this.dailyBought.chest_normal_free || 0) < 1) {
+      this.executeOpenChest('normal', false, true);
       return;
     }
 
@@ -1246,6 +1267,16 @@ class LobbyScreen {
   handleLaunchGame(mode = 'normal') {
     this.showStaminaCountdown = false;
     if (mode === 'normal') {
+      if (
+        this.save.tutorialStep === 'HOMELAND_2_EQUIP' &&
+        !getHeroActiveLoadout(this.save).includes('sausage')
+      ) {
+        soundFX.playDamage();
+        this.showToast('请先前往「强化/上阵」装备「香肠」后再出战！');
+        this._heroDeploy = null;
+        this.activeTab = 'UPGRADE';
+        return;
+      }
       if (this.save.tutorialStep === 'FORCE_UPGRADE' && !this.save.tutorialUpgradedInForce) {
         soundFX.playDamage();
         this.showToast('请先前往「上阵」升级子弹后再出战！');
@@ -1275,9 +1306,11 @@ class LobbyScreen {
           prev.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0
         ),
         tutorialStep:
-          prev.tutorialStep === 'FORCE_UPGRADE' && prev.tutorialUpgradedInForce
-            ? 'STAGE_3_REMATCH'
-            : prev.tutorialStep,
+          prev.tutorialStep === 'HOMELAND_2_EQUIP'
+            ? 'STAGE_3_LOSS'
+            : prev.tutorialStep === 'FORCE_UPGRADE' && prev.tutorialUpgradedInForce
+              ? 'STAGE_3_REMATCH'
+              : prev.tutorialStep,
         stage5FailGuidePhase:
           prev.stage5FailGuidePhase === 'READY_TO_CHALLENGE' && prev.selectedStage === 5
             ? 'COMPLETED'
@@ -1436,49 +1469,49 @@ class LobbyScreen {
     // 5. 关闭按钮：上阵界面由 heroDeployPanel 内部顶栏绘制红色圆角 X（对齐 H5
     //    header 的 from-#fb7185 to-#e11d48 按钮）；这里只负责商店弹窗的外层 X。
     if (!isUpgrade) {
-      // H5 ShopSunsetBanner: top-2.5 right-2.5 w-8 h-8 rounded-full
-      // bg-[#3b1e0a]/90 border-2 border-amber-300 shadow-[0_2px_0_#1a0d04] text-sm
       const closeSize = 32;
       const closeX = panelX + panelW - 10 - closeSize;
       const closeY = panelY + 10;
-      const ccx = closeX + closeSize / 2;
-      const ccy = closeY + closeSize / 2;
-      ctx.save();
-      ctx.fillStyle = '#1a0d04';
-      ctx.beginPath();
-      ctx.arc(ccx, ccy + 2, closeSize / 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(59, 30, 10, 0.9)';
-      ctx.strokeStyle = '#fcd34d';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(ccx, ccy, closeSize / 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = `800 14px ${FONT_STACK}`;
-      ctx.fillStyle = '#fef3c7';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('✕', ccx, ccy + 0.5);
-      ctx.restore();
-      hits.add(closeX - 4, closeY - 4, closeSize + 8, closeSize + 8, () => {
+      const closePy = draw3DButton(ctx, closeX, closeY, closeSize, closeSize, {
+        radius: 10,
+        topColor: '#fb7185',
+        bottomColor: '#e11d48',
+        borderColor: '#4a2b13',
+        borderWidth: 2,
+        lipColor: '#4a2b13',
+        lipDepth: 2.5,
+        gloss: true,
+      });
+      drawVectorIcon(ctx, 'close', closeX + closeSize / 2, closePy + closeSize / 2, 15, '#ffffff', 2.4);
+      hits.add(closeX - 4, closeY - 4, closeSize + 8, closeSize + 10, () => {
         soundFX.playClick();
         this.showStaminaCountdown = false;
         this.activeTab = 'IDLE';
       });
     }
 
-    // 6. FORCE_UPGRADE 强化完成后，引导箭头指向弹窗内部顶栏的红色 X（对齐 H5 pulseClose）。
-    //    离屏红色 X 中心约 (W-26, 8+16)，上阵界面 1:1 映射，屏幕坐标加 panelY(=safeTop)。
-    if (
+    // 6. 新手引导完成装备/强化后，引导箭头指向上阵弹窗右上角红色 X 关闭按钮。
+    //    heroDeployPanel 内关闭按钮位于 (W - 44, topInset + 38, 32x32)，底边在 safeTop + 70，中心 X 为 W - 28。
+    const showForceUpgradeCloseArrow =
       isUpgrade &&
       this.save.tutorialStep === 'FORCE_UPGRADE' &&
       this.save.tutorialUpgradedInForce &&
-      !this.hasBlockingModal()
-    ) {
-      drawTutorialGuideArrow(ctx, W - 26, panelY + 16, '点击关闭回家园去出击', this.animTime, {
-        maxW: W,
-      });
+      !this.hasBlockingModal();
+    const showSausageEquipCloseArrow =
+      isUpgrade &&
+      this.save.tutorialStep === 'HOMELAND_2_EQUIP' &&
+      getHeroActiveLoadout(this.save).includes('sausage') &&
+      !(this._heroDeploy && this._heroDeploy.pickingSlotIdx !== null) &&
+      !this.hasBlockingModal();
+    if (showForceUpgradeCloseArrow || showSausageEquipCloseArrow) {
+      drawTutorialGuideArrow(
+        ctx,
+        W - 28,
+        safeTop + 74,
+        showSausageEquipCloseArrow ? '已装备香肠！点击关闭返回家园' : '点击关闭回家园去出击',
+        this.animTime,
+        { maxW: W, direction: 'up' }
+      );
     }
 
     // 7. Modals & Toasts
@@ -2043,6 +2076,8 @@ class LobbyScreen {
         midC: '#0284c7',
         botC: '#0369a1',
         cost: 100,
+        freeUsed: this.dailyBought.chest_normal_free || 0,
+        freeMax: 1,
         adUsed: this.dailyBought.chest_normal_ad || 0,
         adMax: 3,
         graphic: 'chest_normal',
@@ -2059,6 +2094,8 @@ class LobbyScreen {
         midC: '#9333ea',
         botC: '#6b21a8',
         cost: 300,
+        freeUsed: 0,
+        freeMax: 0,
         adUsed: this.dailyBought.chest_epic_ad || 0,
         adMax: 2,
         graphic: 'chest_epic',
@@ -2161,216 +2198,83 @@ class LobbyScreen {
       const cg = getShopGraphic(c.graphic);
       if (cg) ctx.drawImage(cg, cx + chestCardW / 2 - 46, y + 74, 92, 92);
 
-      // 购买按钮：h-9 rounded-lg border-2 border-[#3d2312] shadow-[0_3px_0_#78350f]
+      // 购买按钮：统一 3D 光泽描边风格
       const btnY = y + chestCardH - 46;
       const gemBtnW = ADS_ENABLED ? chestCardW - 70 : chestCardW - 20;
-      draw3DButton(ctx, cx + 10, btnY, gemBtnW, 36, {
-        radius: 9,
-        topColor: '#fde047',
-        bottomColor: '#eab308',
-        borderColor: BROWN,
-        borderWidth: 2,
-        lipColor: '#78350f',
-        lipDepth: 3,
-      });
-      drawResourceIcon(ctx, 'gem', ADS_ENABLED ? cx + 28 : cx + chestCardW / 2 - 22, btnY + 18, 18);
-      drawOutlinedText(ctx, `${c.cost}`, ADS_ENABLED ? cx + gemBtnW / 2 + 16 : cx + chestCardW / 2 + 12, btnY + 18.5, {
-        font: `800 14px ${FONT_NUM}`,
-        fill: '#ffffff',
-        stroke: DARK_STROKE,
-        lineWidth: 3,
-      });
-      hitIfVisible(cx + 10, btnY, gemBtnW, 36, () => this.handleOpenChest(c.variant, false));
+      const hasFreeChest = c.freeMax > 0 && c.freeUsed < c.freeMax;
+      if (hasFreeChest) {
+        const freeRemain = c.freeMax - c.freeUsed;
+        draw3DButton(ctx, cx + 10, btnY, gemBtnW, 36, {
+          radius: 10,
+          topColor: '#4ade80',
+          bottomColor: '#16a34a',
+          borderColor: '#4a2b13',
+          borderWidth: 2,
+          lipColor: '#4a2b13',
+          lipDepth: 3,
+          gloss: true,
+        });
+        drawOutlinedText(ctx, `免费开启 (${freeRemain}/${c.freeMax})`, cx + 10 + gemBtnW / 2, btnY + 18.5, {
+          font: `800 13px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: '#14532d',
+          lineWidth: 2.8,
+          maxWidth: gemBtnW - 10,
+        });
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx + 10 + gemBtnW - 3, btnY + 3, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ef4444';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        draw3DButton(ctx, cx + 10, btnY, gemBtnW, 36, {
+          radius: 10,
+          topColor: '#fde047',
+          bottomColor: '#eab308',
+          borderColor: '#4a2b13',
+          borderWidth: 2,
+          lipColor: '#4a2b13',
+          lipDepth: 3,
+          gloss: true,
+        });
+        drawResourceIcon(ctx, 'gem', ADS_ENABLED ? cx + 28 : cx + chestCardW / 2 - 22, btnY + 18, 18);
+        drawOutlinedText(ctx, `${c.cost}`, ADS_ENABLED ? cx + gemBtnW / 2 + 16 : cx + chestCardW / 2 + 12, btnY + 18.5, {
+          font: `800 14px ${FONT_NUM}`,
+          fill: '#ffffff',
+          stroke: '#78350f',
+          lineWidth: 2.8,
+        });
+      }
+      hitIfVisible(cx + 10, btnY, gemBtnW, 39, () => this.handleOpenChest(c.variant, false));
 
       if (ADS_ENABLED) {
         const adX = cx + 16 + gemBtnW;
         const adExhausted = c.adUsed >= c.adMax;
         draw3DButton(ctx, adX, btnY, 44, 36, {
-          radius: 9,
+          radius: 10,
           topColor: adExhausted ? '#9ca3af' : '#4ade80',
           bottomColor: adExhausted ? '#6b7280' : '#16a34a',
-          borderColor: BROWN,
+          borderColor: '#4a2b13',
           borderWidth: 2,
-          lipColor: adExhausted ? '#4b5563' : '#14532d',
+          lipColor: '#4a2b13',
           lipDepth: 3,
+          gloss: true,
         });
-        drawVectorIcon(ctx, 'video', adX + 22, btnY + 18, 20, '#ffffff', 2);
-        hitIfVisible(adX, btnY, 44, 36, () => this.handleOpenChest(c.variant, true));
+        drawVectorIcon(ctx, 'video', adX + 22, btnY + 18, 20, '#ffffff', 2.2);
+        hitIfVisible(adX, btnY, 44, 39, () => this.handleOpenChest(c.variant, true));
       }
     });
     y += chestCardH + 10;
 
-    // 钻石商店
-    addSectionHeader('钻石商店', 16, 12);
-    y += 4; // grid pt-1
     const col3W = (W - 44) / 3;
     const col3H = 122;
-    const packGemImg = getShopGraphic('pack_gem');
+    const SHOW_DIAMOND_SHOP = false;
 
-    for (let i = 0; i < DIAMOND_PACKS.length; i++) {
-      const pack = DIAMOND_PACKS[i];
-      const col = i % 3;
-      const row = Math.floor(i / 3);
-      const px = 12 + col * (col3W + 10);
-      const py = y + row * (col3H + 10);
-      const hasBonus = !((this.save.firstRechargeClaimed || {})[pack.id]);
-
-      draw3DButton(ctx, px, py, col3W, col3H, {
-        radius: 12,
-        topColor: '#4cd964',
-        bottomColor: '#4cd964',
-        borderColor: BROWN,
-        borderWidth: 2,
-        lipColor: BROWN,
-        lipDepth: 4,
-      });
-
-      drawOutlinedText(ctx, '钻石', px + col3W / 2, py + 14, {
-        font: `800 12px ${FONT_STACK}`,
-        fill: '#ffffff',
-        stroke: DARK_STROKE,
-        lineWidth: 2.5,
-      });
-
-      const boxY = py + 27;
-      ctx.fillStyle = makeLinearGradient(ctx, px + col3W / 2 - 32, boxY, px + col3W / 2 + 32, boxY + 64, [
-        [0, '#c084fc'],
-        [0.5, '#a855f7'],
-        [1, '#7e22ce'],
-      ]);
-      ctx.strokeStyle = BROWN;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(px + col3W / 2 - 32, boxY, 64, 64, 12);
-      ctx.fill();
-      ctx.stroke();
-      if (packGemImg) ctx.drawImage(packGemImg, px + col3W / 2 - 22, boxY + 10, 44, 44);
-      drawOutlinedText(ctx, pack.amountLabel, px + col3W / 2 + 27, boxY + 60, {
-        font: `800 12px ${FONT_NUM}`,
-        fill: '#ffffff',
-        stroke: DARK_STROKE,
-        lineWidth: 2.5,
-        align: 'right',
-      });
-
-      ctx.fillStyle = '#1e8e4e';
-      ctx.fillRect(px + 2, py + col3H - 26, col3W - 4, 2);
-      ctx.beginPath();
-      ctx.roundRect(px + 2, py + col3H - 24, col3W - 4, 24, [0, 0, 10, 10]);
-      ctx.fill();
-      drawOutlinedText(ctx, `${pack.priceYuan}元`, px + col3W / 2, py + col3H - 12, {
-        font: `800 14px ${FONT_NUM}`,
-        fill: '#ffffff',
-        stroke: DARK_STROKE,
-        lineWidth: 3,
-      });
-
-      if (hasBonus) {
-        ctx.fillStyle = '#f43f5e';
-        ctx.strokeStyle = BROWN;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(px + col3W - 36, py - 10, 42, 28, 12);
-        ctx.fill();
-        ctx.stroke();
-        drawOutlinedText(ctx, '再送', px + col3W - 15, py - 1, {
-          font: `800 9px ${FONT_STACK}`,
-          fill: '#ffffff',
-          stroke: SMALL_STROKE,
-          lineWidth: 1.5,
-        });
-        drawOutlinedText(ctx, pack.bonusLabel, px + col3W - 15, py + 9, {
-          font: `800 10px ${FONT_NUM}`,
-          fill: AMBER,
-          stroke: SMALL_STROKE,
-          lineWidth: 1.5,
-        });
-      }
-
-      hitIfVisible(px, py, col3W, col3H, () => {
-        soundFX.playClick();
-        this.pendingDiamondPack = pack;
-      });
-    }
-    y += Math.ceil(DIAMOND_PACKS.length / 3) * (col3H + 10) + 6;
-
-    // 金币商店
-    addSectionHeader('金币商店', 16, 12);
-    const packCoinImg = getShopGraphic('pack_coin');
-    const visibleCoinPacks = COIN_PACKS.filter((p) => ADS_ENABLED || p.currency !== 'ad');
-    visibleCoinPacks.forEach((pack, i) => {
-      const px = 12 + i * (col3W + 10);
-      const py = y;
-      const used = this.dailyBought[pack.id] || 0;
-      const adExhausted = pack.currency === 'ad' && used >= (pack.dailyLimit || 5);
-
-      ctx.save();
-      if (adExhausted) ctx.globalAlpha = 0.6;
-      draw3DButton(ctx, px, py, col3W, col3H, {
-        radius: 12,
-        topColor: '#f5b041',
-        bottomColor: '#f5b041',
-        borderColor: BROWN,
-        borderWidth: 2,
-        lipColor: BROWN,
-        lipDepth: 4,
-      });
-      drawOutlinedText(ctx, '金币', px + col3W / 2, py + 14, {
-        font: `800 12px ${FONT_STACK}`,
-        fill: '#ffffff',
-        stroke: DARK_STROKE,
-        lineWidth: 2.5,
-      });
-      const boxY = py + 27;
-      ctx.fillStyle = makeLinearGradient(ctx, px + col3W / 2 - 32, boxY, px + col3W / 2 + 32, boxY + 64, [
-        [0, '#38bdf8'],
-        [1, '#0284c7'],
-      ]);
-      ctx.strokeStyle = BROWN;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(px + col3W / 2 - 32, boxY, 64, 64, 12);
-      ctx.fill();
-      ctx.stroke();
-      if (packCoinImg) ctx.drawImage(packCoinImg, px + col3W / 2 - 22, boxY + 10, 44, 44);
-      drawOutlinedText(ctx, pack.amountLabel, px + col3W / 2 + 27, boxY + 60, {
-        font: `800 12px ${FONT_NUM}`,
-        fill: '#ffffff',
-        stroke: DARK_STROKE,
-        lineWidth: 2.5,
-        align: 'right',
-      });
-
-      ctx.fillStyle = '#c27803';
-      ctx.fillRect(px + 2, py + col3H - 26, col3W - 4, 2);
-      ctx.beginPath();
-      ctx.roundRect(px + 2, py + col3H - 24, col3W - 4, 24, [0, 0, 10, 10]);
-      ctx.fill();
-      if (pack.currency === 'ad') {
-        drawVectorIcon(ctx, 'video', px + col3W / 2 - 20, py + col3H - 12, 14, '#bef264', 2);
-        drawOutlinedText(ctx, adExhausted ? '已领完' : '看广告', px + col3W / 2 + 8, py + col3H - 12, {
-          font: `800 12px ${FONT_STACK}`,
-          fill: '#ffffff',
-          stroke: DARK_STROKE,
-          lineWidth: 2,
-        });
-      } else {
-        drawResourceIcon(ctx, 'gem', px + col3W / 2 - 14, py + col3H - 12, 14);
-        drawOutlinedText(ctx, `${pack.price}`, px + col3W / 2 + 10, py + col3H - 12, {
-          font: `800 12px ${FONT_NUM}`,
-          fill: '#ffffff',
-          stroke: DARK_STROKE,
-          lineWidth: 2,
-        });
-      }
-      ctx.restore();
-      if (!adExhausted) {
-        hitIfVisible(px, py, col3W, col3H, () => this.handleBuyCoinPack(pack));
-      }
-    });
-    y += col3H + 12;
-
-    // 每日特惠
+    // 每日特惠（置顶至宝箱商店后方）
     addSectionHeader('每日特惠', 16, 12);
     const dailySpecials = DAILY_SHOP_ITEMS.filter(
       (i) =>
@@ -2386,14 +2290,19 @@ class LobbyScreen {
       const py = y + row * (col3H + 10);
       const bought = this.dailyBought[item.id] || 0;
       const soldOut = bought >= item.dailyLimit;
+      const freeLimit = item.freeDailyLimit || 0;
+      const freeRemaining = Math.max(0, freeLimit - bought);
+      const isFreeNow = !soldOut && freeRemaining > 0;
 
       const cardColor = soldOut
         ? '#e6d5bc'
-        : item.currency === 'ad'
+        : isFreeNow
           ? '#10b981'
-          : item.currency === 'gems'
-            ? '#0ea5e9'
-            : '#fbbf24';
+          : item.currency === 'ad'
+            ? '#10b981'
+            : item.currency === 'gems'
+              ? '#0ea5e9'
+              : '#fbbf24';
 
       ctx.save();
       if (soldOut) ctx.globalAlpha = 0.75;
@@ -2469,6 +2378,12 @@ class LobbyScreen {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('已售罄', px + col3W / 2, py + col3H - 12);
+      } else if (isFreeNow) {
+        ctx.font = `800 12px ${FONT_STACK}`;
+        ctx.fillStyle = '#bef264';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`免费 (${freeRemaining}/${freeLimit})`, px + col3W / 2, py + col3H - 12);
       } else if (item.currency === 'ad') {
         drawVectorIcon(ctx, 'video', px + col3W / 2 - 20, py + col3H - 12, 14, '#bef264', 2);
         ctx.font = `800 12px ${FONT_STACK}`;
@@ -2485,12 +2400,193 @@ class LobbyScreen {
         ctx.fillText(`${item.price}`, px + col3W / 2 + 9, py + col3H - 12);
       }
       ctx.restore();
+      if (isFreeNow) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px + col3W - 3, py + 3, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ef4444';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+      }
       if (!soldOut) {
         hitIfVisible(px, py, col3W, col3H, () => this.handleBuyDailyItem(item));
       }
     });
+    y += Math.ceil(dailySpecials.length / 3) * (col3H + 10) + 6;
 
-    y += Math.ceil(dailySpecials.length / 3) * (col3H + 10) + 20;
+    // 钻石商店（暂时隐藏）
+    if (SHOW_DIAMOND_SHOP) {
+      addSectionHeader('钻石商店', 16, 12);
+      y += 4; // grid pt-1
+      const packGemImg = getShopGraphic('pack_gem');
+
+      for (let i = 0; i < DIAMOND_PACKS.length; i++) {
+        const pack = DIAMOND_PACKS[i];
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        const px = 12 + col * (col3W + 10);
+        const py = y + row * (col3H + 10);
+        const hasBonus = !((this.save.firstRechargeClaimed || {})[pack.id]);
+
+        draw3DButton(ctx, px, py, col3W, col3H, {
+          radius: 12,
+          topColor: '#4cd964',
+          bottomColor: '#4cd964',
+          borderColor: BROWN,
+          borderWidth: 2,
+          lipColor: BROWN,
+          lipDepth: 4,
+        });
+
+        drawOutlinedText(ctx, '钻石', px + col3W / 2, py + 14, {
+          font: `800 12px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: DARK_STROKE,
+          lineWidth: 2.5,
+        });
+
+        const boxY = py + 27;
+        ctx.fillStyle = makeLinearGradient(ctx, px + col3W / 2 - 32, boxY, px + col3W / 2 + 32, boxY + 64, [
+          [0, '#c084fc'],
+          [0.5, '#a855f7'],
+          [1, '#7e22ce'],
+        ]);
+        ctx.strokeStyle = BROWN;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(px + col3W / 2 - 32, boxY, 64, 64, 12);
+        ctx.fill();
+        ctx.stroke();
+        if (packGemImg) ctx.drawImage(packGemImg, px + col3W / 2 - 22, boxY + 10, 44, 44);
+        drawOutlinedText(ctx, pack.amountLabel, px + col3W / 2 + 27, boxY + 60, {
+          font: `800 12px ${FONT_NUM}`,
+          fill: '#ffffff',
+          stroke: DARK_STROKE,
+          lineWidth: 2.5,
+          align: 'right',
+        });
+
+        ctx.fillStyle = '#1e8e4e';
+        ctx.fillRect(px + 2, py + col3H - 26, col3W - 4, 2);
+        ctx.beginPath();
+        ctx.roundRect(px + 2, py + col3H - 24, col3W - 4, 24, [0, 0, 10, 10]);
+        ctx.fill();
+        drawOutlinedText(ctx, `${pack.priceYuan}元`, px + col3W / 2, py + col3H - 12, {
+          font: `800 14px ${FONT_NUM}`,
+          fill: '#ffffff',
+          stroke: DARK_STROKE,
+          lineWidth: 3,
+        });
+
+        if (hasBonus) {
+          ctx.fillStyle = '#f43f5e';
+          ctx.strokeStyle = BROWN;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(px + col3W - 36, py - 10, 42, 28, 12);
+          ctx.fill();
+          ctx.stroke();
+          drawOutlinedText(ctx, '再送', px + col3W - 15, py - 1, {
+            font: `800 9px ${FONT_STACK}`,
+            fill: '#ffffff',
+            stroke: SMALL_STROKE,
+            lineWidth: 1.5,
+          });
+          drawOutlinedText(ctx, pack.bonusLabel, px + col3W - 15, py + 9, {
+            font: `800 10px ${FONT_NUM}`,
+            fill: AMBER,
+            stroke: SMALL_STROKE,
+            lineWidth: 1.5,
+          });
+        }
+
+        hitIfVisible(px, py, col3W, col3H, () => {
+          soundFX.playClick();
+          this.pendingDiamondPack = pack;
+        });
+      }
+      y += Math.ceil(DIAMOND_PACKS.length / 3) * (col3H + 10) + 6;
+    }
+
+    // 金币商店
+    addSectionHeader('金币商店', 16, 12);
+    const packCoinImg = getShopGraphic('pack_coin');
+    const visibleCoinPacks = COIN_PACKS.filter((p) => ADS_ENABLED || p.currency !== 'ad');
+    visibleCoinPacks.forEach((pack, i) => {
+      const px = 12 + i * (col3W + 10);
+      const py = y;
+      const used = this.dailyBought[pack.id] || 0;
+      const adExhausted = pack.currency === 'ad' && used >= (pack.dailyLimit || 5);
+
+      ctx.save();
+      if (adExhausted) ctx.globalAlpha = 0.6;
+      draw3DButton(ctx, px, py, col3W, col3H, {
+        radius: 12,
+        topColor: '#f5b041',
+        bottomColor: '#f5b041',
+        borderColor: BROWN,
+        borderWidth: 2,
+        lipColor: BROWN,
+        lipDepth: 4,
+      });
+      drawOutlinedText(ctx, '金币', px + col3W / 2, py + 14, {
+        font: `800 12px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: DARK_STROKE,
+        lineWidth: 2.5,
+      });
+      const boxY = py + 27;
+      ctx.fillStyle = makeLinearGradient(ctx, px + col3W / 2 - 32, boxY, px + col3W / 2 + 32, boxY + 64, [
+        [0, '#38bdf8'],
+        [1, '#0284c7'],
+      ]);
+      ctx.strokeStyle = BROWN;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(px + col3W / 2 - 32, boxY, 64, 64, 12);
+      ctx.fill();
+      ctx.stroke();
+      if (packCoinImg) ctx.drawImage(packCoinImg, px + col3W / 2 - 22, boxY + 10, 44, 44);
+      drawOutlinedText(ctx, pack.amountLabel, px + col3W / 2 + 27, boxY + 60, {
+        font: `800 12px ${FONT_NUM}`,
+        fill: '#ffffff',
+        stroke: DARK_STROKE,
+        lineWidth: 2.5,
+        align: 'right',
+      });
+
+      ctx.fillStyle = '#c27803';
+      ctx.fillRect(px + 2, py + col3H - 26, col3W - 4, 2);
+      ctx.beginPath();
+      ctx.roundRect(px + 2, py + col3H - 24, col3W - 4, 24, [0, 0, 10, 10]);
+      ctx.fill();
+      if (pack.currency === 'ad') {
+        drawVectorIcon(ctx, 'video', px + col3W / 2 - 20, py + col3H - 12, 14, '#bef264', 2);
+        drawOutlinedText(ctx, adExhausted ? '已领完' : '看广告', px + col3W / 2 + 8, py + col3H - 12, {
+          font: `800 12px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: DARK_STROKE,
+          lineWidth: 2,
+        });
+      } else {
+        drawResourceIcon(ctx, 'gem', px + col3W / 2 - 14, py + col3H - 12, 14);
+        drawOutlinedText(ctx, `${pack.price}`, px + col3W / 2 + 10, py + col3H - 12, {
+          font: `800 12px ${FONT_NUM}`,
+          fill: '#ffffff',
+          stroke: DARK_STROKE,
+          lineWidth: 2,
+        });
+      }
+      ctx.restore();
+      if (!adExhausted) {
+        hitIfVisible(px, py, col3W, col3H, () => this.handleBuyCoinPack(pack));
+      }
+    });
+
+    y += col3H + 20;
     const totalContentH = y - sy0;
     ctx.restore();
 
@@ -2513,14 +2609,14 @@ class LobbyScreen {
 
     const py = draw3DButton(ctx, btnX, btnY, btnW, btnH, {
       radius: 12,
-      topColor: isReadyRematch ? '#fde047' : '#334155',
+      topColor: isReadyRematch ? '#fde047' : '#64748b',
       midColor: isReadyRematch ? '#fbbf24' : null,
-      bottomColor: isReadyRematch ? '#f59e0b' : '#1e293b',
-      borderColor: isReadyRematch ? '#451a03' : '#475569',
-      borderWidth: 2,
-      lipColor: isReadyRematch ? '#451a03' : '#0b0d14',
+      bottomColor: isReadyRematch ? '#f59e0b' : '#334155',
+      borderColor: '#0b0d14',
+      borderWidth: 2.2,
+      lipColor: '#0b0d14',
       lipDepth: 3,
-      gloss: isReadyRematch,
+      gloss: true,
     });
 
     const label = isReadyRematch ? '强化完成 · 返回家园去出击 →' : '返回家园';
@@ -2530,14 +2626,15 @@ class LobbyScreen {
       W / 2 - (isReadyRematch ? 104 : 38),
       py + btnH / 2,
       16,
-      isReadyRematch ? '#0f172a' : '#fde68a',
+      '#ffffff',
       2.5
     );
-    ctx.font = `800 14px ${FONT_STACK}`;
-    ctx.fillStyle = isReadyRematch ? '#0f172a' : '#fde68a';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, W / 2 + 10, py + btnH / 2 + 0.5);
+    drawOutlinedText(ctx, label, W / 2 + 10, py + btnH / 2 + 0.5, {
+      font: `800 14px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: isReadyRematch ? '#78350f' : '#0f172a',
+      lineWidth: 2.8,
+    });
 
     hits.add(btnX, btnY, btnW, btnH + 4, () => {
       soundFX.playClick();

@@ -2,6 +2,7 @@ import { COMIC_STORIES } from "../data/gameData";
 import { soundFX } from "../utils/sound";
 import { getComicCtaButton, getImage } from "../utils/spriteLoader";
 import { FONT_STACK, draw3DButton, drawCoverImage, drawOutlinedText, makeLinearGradient, wrapLines } from "../utils/canvasUi";
+import { advanceTypewriter, completeTypewriter, createTypewriterState, sliceWrappedLinesByCount } from "../utils/typewriter";
 
 function parseClipPolygon(clipPath) {
   if (!clipPath || typeof clipPath !== 'string') return null;
@@ -39,6 +40,7 @@ class ComicScreen {
     this.bubblePopTimer = 0;
     this.ctaPopTimer = 0;
     this.animTime = 0;
+    this.bubbleTypewriters = {};
   }
 
   get currentPage() {
@@ -49,9 +51,43 @@ class ComicScreen {
     return this.pageIdx >= this.story.pages.length - 1;
   }
 
+  _bubbleKey(idx) {
+    return `${this.pageIdx}_${idx}`;
+  }
+
+  _getBubbleTypewriter(idx, createIfMissing = true) {
+    const panel = (this.currentPage.panels || [])[idx];
+    if (!panel || !panel.bubble) return null;
+    const key = this._bubbleKey(idx);
+    if (!this.bubbleTypewriters[key] && createIfMissing) {
+      this.bubbleTypewriters[key] = createTypewriterState(key, panel.bubble.text || '');
+    }
+    return this.bubbleTypewriters[key] || null;
+  }
+
+  _completeOlderBubbles(upToExclusive) {
+    for (let i = 0; i < upToExclusive; i++) {
+      const tw = this._getBubbleTypewriter(i, true);
+      if (tw && !tw.completed) completeTypewriter(tw);
+    }
+  }
+
+  get _isLatestBubbleTyped() {
+    if (this.revealedBubbles <= 0) return false;
+    const idx = this.revealedBubbles - 1;
+    const panel = (this.currentPage.panels || [])[idx];
+    if (!panel || !panel.bubble) return true;
+    const tw = this._getBubbleTypewriter(idx, false);
+    return Boolean(tw && tw.completed);
+  }
+
   get isPageComplete() {
     const total = this.currentPage.panels.length;
-    return this.revealedPanels >= total && this.revealedBubbles >= total;
+    return (
+      this.revealedPanels >= total &&
+      this.revealedBubbles >= total &&
+      this._isLatestBubbleTyped
+    );
   }
 
   update(dt) {
@@ -68,10 +104,23 @@ class ComicScreen {
         this.autoBubbleTimer = 0;
         this.revealedBubbles = this.revealedPanels;
         this.bubblePopTimer = 0;
-        soundFX.playPop();
+        this._completeOlderBubbles(this.revealedBubbles - 1);
+        this._getBubbleTypewriter(this.revealedBubbles - 1, true);
       }
     } else {
       this.autoBubbleTimer = 0;
+    }
+
+    if (this.revealedBubbles > 0) {
+      const idx = this.revealedBubbles - 1;
+      const panel = (this.currentPage.panels || [])[idx];
+      const tw = this._getBubbleTypewriter(idx, true);
+      if (tw && !tw.completed && panel && panel.bubble) {
+        advanceTypewriter(tw, dt, {
+          role: panel.bubble.role || 'villager',
+          charsPerSec: 34,
+        });
+      }
     }
   }
 
@@ -81,7 +130,16 @@ class ComicScreen {
       this.revealedBubbles = this.revealedPanels;
       this.autoBubbleTimer = 0;
       this.bubblePopTimer = 0;
-      soundFX.playPop();
+      this._completeOlderBubbles(this.revealedBubbles - 1);
+      this._getBubbleTypewriter(this.revealedBubbles - 1, true);
+      return;
+    }
+    if (!this._isLatestBubbleTyped) {
+      const tw = this._getBubbleTypewriter(this.revealedBubbles - 1, true);
+      if (tw && !tw.completed) {
+        completeTypewriter(tw);
+        soundFX.playClick();
+      }
       return;
     }
     if (this.revealedPanels < total) {
@@ -106,6 +164,7 @@ class ComicScreen {
       this.panelPopTimer = 0;
       this.bubblePopTimer = 0;
       this.ctaPopTimer = 0;
+      this.bubbleTypewriters = {};
       if (this.onPageChange) this.onPageChange(this.pageIdx);
       return;
     }
@@ -113,7 +172,7 @@ class ComicScreen {
     if (this.onComplete) this.onComplete();
   }
 
-  _drawBubble(ctx, W, H, bubble, isLatestBubble, safeTop = 0) {
+  _drawBubble(ctx, W, H, bubble, isLatestBubble, safeTop = 0, panelIdx = 0) {
     const maxBoxW = Math.max(110, Math.min(Math.round((W * (bubble.maxWidthPct || 48)) / 100), W - 16));
     ctx.font = `800 11px ${FONT_STACK}`;
     const lines = wrapLines(ctx, bubble.text || '', maxBoxW - 20);
@@ -268,13 +327,19 @@ class ComicScreen {
     ctx.textBaseline = 'middle';
     ctx.fillText(bubble.speaker || '', tagX + speakerW / 2, tagY + tagH / 2 + 0.5);
 
-    // Dialogue Text
+    // Dialogue Text (typewriter reveal clipped to pre-wrapped full lines)
+    const tw = this._getBubbleTypewriter(panelIdx, true);
+    const visibleLines =
+      isLatestBubble && tw && !tw.completed
+        ? sliceWrappedLinesByCount(lines, tw.revealedCount)
+        : lines;
+
     ctx.font = `800 11px ${FONT_STACK}`;
     ctx.fillStyle = '#241105';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    for (let i = 0; i < lines.length; i++) {
-      ctx.fillText(lines[i], bx + 10, by + 11 + i * lineH);
+    for (let i = 0; i < visibleLines.length; i++) {
+      ctx.fillText(visibleLines[i], bx + 10, by + 11 + i * lineH);
     }
     ctx.restore();
   }
@@ -351,7 +416,8 @@ class ComicScreen {
           H,
           panel.bubble,
           idx === this.revealedBubbles - 1,
-          safeTop
+          safeTop,
+          idx
         );
       }
     }

@@ -47,6 +47,7 @@ const VALID_TUTORIAL_STEPS = [
   'HOMELAND_1',
   'STAGE_2',
   'HOMELAND_2',
+  'HOMELAND_2_EQUIP',
   'STAGE_3_LOSS',
   'HOMELAND_3_ENCOURAGE',
   'FORCE_UPGRADE',
@@ -318,42 +319,64 @@ function repairTutorialProgress(save: any): any {
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
     if (tutorialRewardClaimedSteps.includes('HOMELAND_2')) ensureGunWeapon('sausage', false);
-  } else if (step === 'STAGE_3_LOSS' || step === 'HOMELAND_3_ENCOURAGE') {
+  } else if (step === 'HOMELAND_2_EQUIP') {
     selectedStage = 3;
     maxUnlockedStage = Math.max(3, maxUnlockedStage);
     ensureGunWeapon('flashlight', true);
     ensureGunWeapon('sausage', false);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
+  } else if (step === 'STAGE_3_LOSS') {
+    selectedStage = 3;
+    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    ensureGunWeapon('flashlight', true);
+    ensureGunWeapon('sausage', false);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+  } else if (step === 'HOMELAND_3_ENCOURAGE') {
+    selectedStage = Math.max(4, save.selectedStage);
+    maxUnlockedStage = Math.max(4, maxUnlockedStage);
+    ensureGunWeapon('flashlight', true);
+    ensureGunWeapon('sausage', true);
+    ensureNpc('npc_scout');
+    ensureNpc('npc_forager');
+    ensureNpc('npc_cook');
   } else if (step === 'FORCE_UPGRADE') {
-    selectedStage = 3;
-    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    selectedStage = Math.max(4, save.selectedStage);
+    maxUnlockedStage = Math.max(4, maxUnlockedStage);
     ensureGunWeapon('flashlight', true);
-    ensureGunWeapon('sausage', false);
+    ensureGunWeapon('sausage', true);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
+    ensureNpc('npc_cook');
     if (!tutorialUpgradedInForce) {
       materials.green = Math.max(materials.green, 8);
       coins = Math.max(coins, 240);
     }
   } else if (step === 'STAGE_3_REMATCH') {
-    selectedStage = 3;
-    maxUnlockedStage = Math.max(3, maxUnlockedStage);
+    selectedStage = Math.max(4, save.selectedStage);
+    maxUnlockedStage = Math.max(4, maxUnlockedStage);
     tutorialUpgradedInForce = true;
     ensureGunWeapon('flashlight', true);
-    ensureGunWeapon('sausage', false);
+    ensureGunWeapon('sausage', true);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
+    ensureNpc('npc_cook');
   }
-  const existingSlot0 = (save.equippedSlots || [])[0];
-  if (
-    !['INTRO_COMIC', 'STAGE_1', 'POST_1_RESCUE_COMIC'].includes(step) &&
-    existingSlot0 &&
-    !isDefaultHeroWeapon(existingSlot0) &&
-    (HEROES as any)[existingSlot0] &&
-    unlockedHeroes.includes(existingSlot0)
-  ) {
-    gunLoadout[0] = existingSlot0;
+  if (!['INTRO_COMIC', 'STAGE_1', 'POST_1_RESCUE_COMIC'].includes(step)) {
+    const existingSlots = Array.isArray(save.equippedSlots) ? save.equippedSlots : [];
+    existingSlots.forEach((id: string) => {
+      if (
+        id &&
+        !isDefaultHeroWeapon(id as any) &&
+        (HEROES as any)[id] &&
+        unlockedHeroes.includes(id) &&
+        !gunLoadout.includes(id) &&
+        gunLoadout.length < 2
+      ) {
+        gunLoadout.push(id);
+      }
+    });
   }
   return {
     ...save,
@@ -949,14 +972,13 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
               nextTutorialStep = 'HOMELAND_2';
             } else if (
               nextTutorialStep === 'STAGE_3_LOSS' &&
-              !result.victory &&
+              result.victory &&
               result.globalStage === 3
             ) {
               nextTutorialStep = 'HOMELAND_3_ENCOURAGE';
             } else if (
               nextTutorialStep === 'STAGE_3_REMATCH' &&
-              result.victory &&
-              result.globalStage === 3
+              (result.globalStage >= 4 || (result.victory && result.globalStage === 3))
             ) {
               nextTutorialStep = 'DONE';
             }
@@ -998,8 +1020,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
             });
 
             const tutorialStepChanged = nextTutorialStep !== (prev.tutorialStep || 'DONE');
-            const tutorialSelectedStage =
-              nextTutorialStep === 'HOMELAND_3_ENCOURAGE' ? 3 : nextSelected;
+            const tutorialSelectedStage = nextSelected;
 
             const nextBaseSave = applyTimedStaminaRegen(
               applyShardUnlocks({

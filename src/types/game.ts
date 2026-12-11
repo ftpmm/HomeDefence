@@ -9,6 +9,7 @@ export type TutorialStep =
   | 'HOMELAND_1'
   | 'STAGE_2'
   | 'HOMELAND_2'
+  | 'HOMELAND_2_EQUIP'
   | 'STAGE_3_LOSS'
   | 'HOMELAND_3_ENCOURAGE'
   | 'FORCE_UPGRADE'
@@ -261,6 +262,7 @@ export interface DailyShopItem {
   subtitle: string;
   currency: ShopCurrency;
   price: number;
+  freeDailyLimit?: number;
   dailyLimit: number;
   rewardType:
     | 'coins'

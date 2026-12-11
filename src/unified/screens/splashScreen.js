@@ -1,5 +1,6 @@
 import { GAME_IMAGES } from "../data/gameData";
-import { checkForAssetUpdates, clearPendingUpdatesForFallback, commitAssetUpdateState, isCdnEnabled } from "../utils/cdnAssetManager";
+import { isMiniGameRuntime } from "../platform";
+import { areAssetsReadyLocally, checkForAssetUpdates, clearPendingUpdatesForFallback, commitAssetUpdateState, isCdnEnabled } from "../utils/cdnAssetManager";
 import { getImage, invalidateCachedAssets, preloadAsset, preloadGameResourcesWithProgress } from "../utils/spriteLoader";
 import { soundFX } from "../utils/sound";
 import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawOutlinedText, makeLinearGradient } from "../utils/canvasUi";
@@ -30,6 +31,7 @@ class SplashScreen {
     this.visualPct = 0.08;
     this.readyHoldTimer = 0;
     this.hasRemoteUpdate = false;
+    this.isLocalOnlyLoad = !isMiniGameRuntime();
     this.updateVersion = '';
     this.updatedPaths = null;
     this._loadSessionId = 0;
@@ -41,20 +43,28 @@ class SplashScreen {
   async _checkAndStartResourceLoad() {
     const sessionId = ++this._loadSessionId;
     this.loadState = 'CHECKING';
-    this.visualPct = 0.06;
+    this.visualPct = 0.08;
 
     try {
       const updateRes = await checkForAssetUpdates();
       if (sessionId !== this._loadSessionId || this.done) return;
       if (updateRes && updateRes.hasUpdate) {
         this.hasRemoteUpdate = true;
+        this.isLocalOnlyLoad = false;
         this.updateVersion = updateRes.remoteVersion || '';
         this.updatedPaths = updateRes.outdatedPaths;
         invalidateCachedAssets(updateRes.outdatedPaths);
         preloadAsset(GAME_IMAGES.splashKeyArt);
+      } else {
+        const coreCached = areAssetsReadyLocally([
+          GAME_IMAGES.homelandVillageMap,
+          GAME_IMAGES.loadingForestBee,
+          ...(soundFX.getAudioAssetPaths() || []),
+        ]);
+        this.isLocalOnlyLoad = !isMiniGameRuntime() || coreCached;
       }
     } catch {
-      // ignore check error and proceed with cached/local assets
+      this.isLocalOnlyLoad = !isMiniGameRuntime();
     }
 
     if (sessionId !== this._loadSessionId || this.done) return;
@@ -69,13 +79,18 @@ class SplashScreen {
     this.completedCount = 0;
     this.totalCount = onlyPaths ? onlyPaths.length : 0;
     if (!onlyPaths) {
-      this.visualPct = 0.1;
+      this.visualPct = this.isLocalOnlyLoad ? 0.35 : 0.12;
     }
+
+    // Web/Android already bundle all files locally, and cached mini-games load from local USER_DATA_PATH;
+    // preload current chapter + core assets quickly unless cold-downloading a remote mini-game cache.
+    const usePreloadAll = isMiniGameRuntime() && !this.isLocalOnlyLoad;
 
     preloadGameResourcesWithProgress({
       selectedStage: this.selectedStage,
       audioPaths: soundFX.getAudioAssetPaths(),
       onlyPaths,
+      preloadAll: usePreloadAll,
       onProgress: (info) => {
         if (sessionId !== this._loadSessionId || this.done) return;
         this.completedCount = info.completed;
@@ -131,14 +146,15 @@ class SplashScreen {
     } else if (this.totalCount > 0) {
       targetPct = Math.max(0.1, Math.min(0.96, 0.1 + (this.completedCount / this.totalCount) * 0.86));
     }
-    const lerpSpeed = this.loadState === 'READY' ? 6.5 : 4.5;
+    const lerpSpeed = this.loadState === 'READY' ? 9.5 : this.isLocalOnlyLoad ? 7.5 : 4.5;
     this.visualPct += (targetPct - this.visualPct) * Math.min(1, dt * lerpSpeed);
 
+    const minElapsed = this.isLocalOnlyLoad && !this.hasRemoteUpdate ? 0.45 : 1.05;
     if (this.loadState === 'READY') {
       if (this.visualPct >= 0.985) {
         this.visualPct = 1;
         this.readyHoldTimer += dt;
-        if (this.elapsed >= 1.1 && this.readyHoldTimer >= 0.15) {
+        if (this.elapsed >= minElapsed && this.readyHoldTimer >= 0.1) {
           this.done = true;
           this.onContinue();
         }
@@ -344,14 +360,16 @@ class SplashScreen {
         borderColor: '#451a03',
         borderWidth: 2,
         lipColor: '#451a03',
-        lipDepth: 2,
+        lipDepth: 3,
+        gloss: true,
       });
-      ctx.font = `800 12px ${FONT_STACK}`;
-      ctx.fillStyle = '#451a03';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('重试加载', startX + btnW / 2, pyRetry + btnH / 2 + 0.5);
-      hits.add(startX, btnY, btnW, btnH, () => {
+      drawOutlinedText(ctx, '重试加载', startX + btnW / 2, pyRetry + btnH / 2 + 0.5, {
+        font: `800 12px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: '#78350f',
+        lineWidth: 2.5,
+      });
+      hits.add(startX, btnY, btnW, btnH + 3, () => {
         soundFX.playClick();
         this._startResourceLoad(this.failedPaths);
       });
@@ -359,20 +377,22 @@ class SplashScreen {
       const enterX = startX + btnW + gap;
       const pyEnter = draw3DButton(ctx, enterX, btnY, btnW, btnH, {
         radius: 10,
-        topColor: '#475569',
+        topColor: '#64748b',
         midColor: null,
-        bottomColor: '#1e293b',
+        bottomColor: '#334155',
         borderColor: '#020617',
         borderWidth: 2,
         lipColor: '#020617',
-        lipDepth: 2,
+        lipDepth: 3,
+        gloss: true,
       });
-      ctx.font = `800 12px ${FONT_STACK}`;
-      ctx.fillStyle = '#f8fafc';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('直接进入', enterX + btnW / 2, pyEnter + btnH / 2 + 0.5);
-      hits.add(enterX, btnY, btnW, btnH, () => this._triggerContinue());
+      drawOutlinedText(ctx, '直接进入', enterX + btnW / 2, pyEnter + btnH / 2 + 0.5, {
+        font: `800 12px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: '#0f172a',
+        lineWidth: 2.5,
+      });
+      hits.add(enterX, btnY, btnW, btnH + 3, () => this._triggerContinue());
       return;
     }
 
@@ -408,10 +428,12 @@ class SplashScreen {
         : this.loadState === 'READY'
           ? this.hasRemoteUpdate
             ? `资源已更新至 v${this.updateVersion}`
-            : '资源载入完成'
+            : '准备就绪'
           : this.hasRemoteUpdate && this.updateVersion
             ? `发现新版本 v${this.updateVersion}，更新资源中${dots} ${pctNum}%`
-            : `正在载入资源${dots} ${pctNum}%`;
+            : this.isLocalOnlyLoad
+              ? `正在进入游戏${dots} ${pctNum}%`
+              : `正在下载游戏资源${dots} ${pctNum}%`;
 
     drawOutlinedText(ctx, statusText, W / 2, H - 25 - botOffset, {
       font: `700 12px ${FONT_NUM}`,

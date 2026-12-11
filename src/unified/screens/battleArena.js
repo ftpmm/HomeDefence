@@ -202,13 +202,9 @@ class BattleArena {
     const isStage1Tutorial =
       this.stage.globalStage === 1 &&
       (curSave.tutorialStep === 'STAGE_1' || curSave.tutorialStep === 'INTRO_COMIC');
-    const isStage3LossTutorial =
-      this.mode === 'normal' &&
-      this.stage.globalStage === 3 &&
-      curSave.tutorialStep === 'STAGE_3_LOSS';
     const duration = Math.max(
       20,
-      (this.mode === 'dungeon' ? 62 : isStage3LossTutorial ? 13 : this.stage.durationSec) -
+      (this.mode === 'dungeon' ? 62 : this.stage.durationSec) -
         stageModifiers(this.stage.mechanic).bossLead
     );
 
@@ -1647,95 +1643,6 @@ class BattleArena {
       }
     } else if (s.bossSpawned) {
       const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
-      // 第 3 关脚本化失败：狂暴铁甲免疫 -> 冲锋 -> 三次重击击碎防线
-      if (
-        activeBoss &&
-        this.mode === 'normal' &&
-        this.save.tutorialStep === 'STAGE_3_LOSS' &&
-        this.stage.globalStage === 3 &&
-        activeBoss.y >= 36
-      ) {
-        if (s.scriptedLossPhase === 0) {
-          s.scriptedLossPhase = 1;
-          s.scriptedLossTimer = 0;
-          s.scriptedLossSlamIndex = 0;
-          if (s.bossVillager) s.bossVillager.scriptedLossTriggered = true;
-          soundFX.playBossWarning();
-          this.bannerNotice = '⚠ 领主开启狂暴铁甲！武器火力无法击穿！';
-          this.bannerTimer = 2.4;
-          this._addFloatingText(s, activeBoss.x, activeBoss.y - 44, '狂暴铁甲启动！', '#fde047', 1.3);
-          this._spawnParticles(s, activeBoss.x, activeBoss.y, '#fbbf24', 20);
-        } else {
-          s.scriptedLossTimer += dt;
-          const st = s.scriptedLossTimer;
-
-          if (s.scriptedLossPhase === 1) {
-            // 0 -> 1.75s：悬停展示铁甲，子弹被弹开
-            activeBoss.x += (WORLD_W / 2 - activeBoss.x) * Math.min(1, dt * 4);
-            activeBoss.y += (156 - activeBoss.y) * Math.min(1, dt * 4);
-            if (st >= 1.75) {
-              s.scriptedLossPhase = 2;
-              activeBoss.bossState = 'sieging';
-              soundFX.playBossWarning();
-              s.screenShake = 6;
-              this.bannerNotice = '⚠ 领主进入狂暴碾压冲锋！';
-              this.bannerTimer = 2.4;
-              this._addFloatingText(s, activeBoss.x, activeBoss.y - 44, '狂暴碾压姿态！', '#fb7185', 1.35);
-              this._spawnParticles(s, activeBoss.x, activeBoss.y, '#ef4444', 22);
-            }
-          } else if (s.scriptedLossPhase === 2) {
-            // 1.75 -> 2.65s：赤红冲锋压向防线
-            const chargeAnchorY = BARRICADE_Y - activeBoss.radius - 14;
-            activeBoss.x += (s.vehicleX - activeBoss.x) * Math.min(1, dt * 4.5);
-            activeBoss.y += (chargeAnchorY - activeBoss.y) * Math.min(1, dt * 5.2);
-            if (Math.random() < 0.7) {
-              s.particles.push({
-                x: activeBoss.x + (Math.random() - 0.5) * 44,
-                y: activeBoss.y - 12,
-                vx: (Math.random() - 0.5) * 40,
-                vy: -75 - Math.random() * 60,
-                life: 0.4,
-                maxLife: 0.4,
-                color: Math.random() < 0.5 ? '#ef4444' : '#fde047',
-                size: 4.5,
-              });
-            }
-            if (st >= 2.65) {
-              s.scriptedLossPhase = 3;
-            }
-          } else if (s.scriptedLossPhase === 3) {
-            // 2.65 -> 4.4s：三次重击，防线 62% -> 24% -> 0
-            const chargeAnchorY = BARRICADE_Y - activeBoss.radius - 14;
-            const localT = st - 2.65;
-            const slamOffset = Math.sin((localT / 0.55) * Math.PI * 2) * (localT < 1.6 ? 12 : 0);
-            activeBoss.y = chargeAnchorY + Math.max(-18, slamOffset);
-            activeBoss.x += (s.vehicleX - activeBoss.x) * Math.min(1, dt * 3);
-
-            if (s.scriptedLossSlamIndex === 0 && st >= 2.8) {
-              s.scriptedLossSlamIndex = 1;
-              s.barricadeHp = Math.round(s.maxBarricadeHp * 0.62);
-              s.screenShake = 11;
-              soundFX.playDamage();
-              this._spawnParticles(s, activeBoss.x, BARRICADE_Y, '#ef4444', 20);
-              this._addFloatingText(s, activeBoss.x, BARRICADE_Y - 34, '重甲猛击！-380', '#fca5a5', 1.3);
-            } else if (s.scriptedLossSlamIndex === 1 && st >= 3.55) {
-              s.scriptedLossSlamIndex = 2;
-              s.barricadeHp = Math.round(s.maxBarricadeHp * 0.24);
-              s.screenShake = 13;
-              soundFX.playDamage();
-              this._spawnParticles(s, activeBoss.x, BARRICADE_Y, '#f97316', 24);
-              this._addFloatingText(s, activeBoss.x, BARRICADE_Y - 34, '火力不足以抵挡！-380', '#fda4af', 1.3);
-            } else if (s.scriptedLossSlamIndex === 2 && st >= 4.25) {
-              s.scriptedLossSlamIndex = 3;
-              this.bannerNotice = null;
-              this._addFloatingText(s, activeBoss.x, activeBoss.y - 40, '狂暴铁甲碾压！', '#ef4444', 1.4);
-              s.barricadeHp = 0;
-              this._startPlayerDeathAnimation(s);
-              return;
-            }
-          }
-        }
-      }
       const bossCanSummon = Boolean(
         activeBoss &&
           s.scriptedLossPhase === 0 &&

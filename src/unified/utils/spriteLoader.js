@@ -627,6 +627,11 @@ function getAllImageTaskEntries(options = {}) {
   HERO_CLASS_EXTRA_FILES.forEach((src) => addTask(src));
   addTask('assets/textures/loading_forest_bee.jpg');
   addTask('assets/textures/homeland_village_map.jpg');
+  ['reward_ribbon_header', 'homeland_yield_btn'].forEach((key) => {
+    if (SPRITE_FILES[key]) {
+      addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
+    }
+  });
   COMIC_FILES.forEach((src) => {
     if (normalizeRelPath(src) === 'assets/comics/comic_cta_button.jpg') {
       addTask(src, () => loadImage(src, processComicCtaButton));
@@ -700,10 +705,11 @@ async function preloadGameResourcesWithProgress(options = {}) {
     selectedStage = 1,
     audioPaths = [],
     onlyPaths = null,
+    preloadAll,
     onProgress = null,
   } = options;
 
-  const imageEntries = getAllImageTaskEntries({ selectedStage });
+  const imageEntries = getAllImageTaskEntries({ selectedStage, preloadAll });
   const taskMap = new Map();
 
   imageEntries.forEach((entry) => {

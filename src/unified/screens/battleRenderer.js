@@ -2496,26 +2496,30 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     infoLines.forEach((ln, i) => ctx.fillText(ln, W / 2, my + 58 + i * 15));
 
     const btns = [
-      { label: '继续战斗', icon: 'play', top: '#fbbf24', bot: '#f59e0b', text: '#2b180c', border: '#3d2312', act: () => arena.togglePause() },
-      { label: '重新开始', icon: 'rotateCcw', top: '#4a2b13', bot: '#5e381b', text: '#fef3c7', border: '#3d2312', act: () => arena.initSimulation() },
-      { label: '撤退返回主界面', icon: 'home', top: '#881337', bot: '#9f1239', text: '#ffe4e6', border: '#3d2312', act: () => arena.onExitToLobby() },
+      { label: '继续战斗', icon: 'play', top: '#fbbf24', bot: '#f59e0b', stroke: '#78350f', act: () => arena.togglePause() },
+      { label: '重新开始', icon: 'rotateCcw', top: '#784824', bot: '#4a2b13', stroke: '#2b180c', act: () => arena.initSimulation() },
+      { label: '撤退返回主界面', icon: 'home', top: '#fb7185', bot: '#e11d48', stroke: '#4c0519', act: () => arena.onExitToLobby() },
     ];
     btns.forEach((b, idx) => {
       const by = my + 92 + idx * 48;
-      draw3DButton(ctx, mx + 20, by, mw - 40, 40, {
+      const py = draw3DButton(ctx, mx + 20, by, mw - 40, 40, {
         radius: 12,
         topColor: b.top,
         bottomColor: b.bot,
-        borderColor: b.border,
-        borderWidth: 2,
+        borderColor: '#4a2b13',
+        borderWidth: 2.2,
+        lipColor: '#4a2b13',
         lipDepth: 3,
+        gloss: true,
       });
-      drawVectorIcon(ctx, b.icon, W / 2 - 52, by + 20, 16, b.text, 2.2);
-      ctx.font = `800 14px ${FONT_STACK}`;
-      ctx.fillStyle = b.text;
-      ctx.textAlign = 'center';
-      ctx.fillText(b.label, W / 2 + 8, by + 20.5);
-      hits.add(mx + 20, by, mw - 40, 40, () => {
+      drawVectorIcon(ctx, b.icon, W / 2 - 54, py + 20, 16, '#ffffff', 2.4);
+      drawOutlinedText(ctx, b.label, W / 2 + 10, py + 20.5, {
+        font: `800 13.5px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: b.stroke,
+        lineWidth: 2.8,
+      });
+      hits.add(mx + 20, by, mw - 40, 43, () => {
         soundFX.playClick();
         b.act();
       });
@@ -2839,100 +2843,111 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     const tutStep = (arena.save && arena.save.tutorialStep) || 'DONE';
     const isTutPost1 = tutStep === 'POST_1_RESCUE_COMIC' || (tutStep === 'STAGE_1' && res.victory);
     const isTutPost2 = tutStep === 'HOMELAND_2' || (tutStep === 'STAGE_2' && res.victory);
-    const isTutEarlyDefeat = (tutStep === 'STAGE_1' || tutStep === 'STAGE_2') && !res.victory;
-    const isTutPost3Loss =
-      tutStep === 'HOMELAND_3_ENCOURAGE' || (tutStep === 'STAGE_3_LOSS' && !res.victory);
+    const isTutEarlyDefeat =
+      (tutStep === 'STAGE_1' || tutStep === 'STAGE_2' || tutStep === 'STAGE_3_LOSS') && !res.victory;
+    const isTutPost3Win =
+      tutStep === 'HOMELAND_3_ENCOURAGE' || (tutStep === 'STAGE_3_LOSS' && res.victory);
     const hasEscort =
       (res.rescuedNpcs && res.rescuedNpcs.length > 0) ||
       (arena.save && arena.save.pendingNpcWelcomes && arena.save.pendingNpcWelcomes.length > 0) ||
       (arena.save && arena.save.pendingFeatureUnlocks && arena.save.pendingFeatureUnlocks.length > 0);
 
-    if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Loss || hasEscort) {
+    if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Win || hasEscort) {
       const fullW = mw - 40;
       const singleLabel = isTutPost1
         ? '回到家园（继续剧情）'
-        : isTutPost2
+        : isTutPost2 || isTutPost3Win
           ? '回到家园小镇'
           : isTutEarlyDefeat
             ? '回到家园'
-            : isTutPost3Loss
-              ? '回镇重整防线'
-              : '护送新伙伴回镇';
+            : '护送新伙伴回镇';
       const guideArrowLabel = isTutPost1
         ? '胜利！点击按钮回到家园'
-        : isTutPost2
+        : isTutPost2 || isTutPost3Win
           ? '胜利！点击按钮回到家园'
           : isTutEarlyDefeat
             ? '别灰心！点击按钮回到家园'
-            : isTutPost3Loss
-              ? '点击按钮回到家园重整防线'
-              : null;
-      const useGreen = isTutPost2 || (!isTutPost1 && !isTutEarlyDefeat && !isTutPost3Loss && hasEscort);
+            : null;
+      const useGreen =
+        isTutPost2 || isTutPost3Win || (!isTutPost1 && !isTutEarlyDefeat && hasEscort);
       if (guideArrowLabel) {
         ctx.save();
-        ctx.strokeStyle = isTutPost2 ? '#6ee7b7' : '#fcd34d';
+        ctx.strokeStyle = isTutPost2 || isTutPost3Win ? '#6ee7b7' : '#fcd34d';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.roundRect(mx + 18, btnY - 2, fullW + 4, 44, 14);
         ctx.stroke();
         ctx.restore();
       }
-      draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
+      const py = draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
         radius: 12,
         topColor: useGreen ? '#4ade80' : '#fbbf24',
-        bottomColor: useGreen ? '#16a34a' : isTutPost3Loss ? '#ea580c' : '#f59e0b',
-        borderColor: '#3d2312',
-        borderWidth: 2,
+        bottomColor: useGreen ? '#16a34a' : '#f59e0b',
+        borderColor: '#4a2b13',
+        borderWidth: 2.2,
+        lipColor: '#4a2b13',
         lipDepth: 3,
+        gloss: true,
       });
-      ctx.font = `800 14px ${FONT_STACK}`;
-      ctx.fillStyle = useGreen ? '#ffffff' : '#2b180c';
-      ctx.textAlign = 'center';
-      ctx.fillText(singleLabel, mx + 20 + fullW / 2, btnY + 20);
+      drawOutlinedText(ctx, singleLabel, mx + 20 + fullW / 2, py + 20.5, {
+        font: `800 13.5px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: useGreen ? '#14532d' : '#78350f',
+        lineWidth: 2.8,
+      });
       if (guideArrowLabel) {
         drawTutorialGuideArrow(ctx, mx + 20 + fullW / 2, btnY - 4, guideArrowLabel, Date.now() / 1000, {
           maxW: W,
-          bgColor: isTutPost2 ? '#6ee7b7' : '#fde047',
-          textColor: isTutPost2 ? '#052e16' : '#0b0d14',
+          bgColor: isTutPost2 || isTutPost3Win ? '#6ee7b7' : '#fde047',
+          textColor: isTutPost2 || isTutPost3Win ? '#052e16' : '#0b0d14',
         });
       }
-      hits.add(mx + 20, btnY, fullW, 40, () => {
+      hits.add(mx + 20, btnY, fullW, 43, () => {
         soundFX.playClick();
         arena.onExitToLobby();
       });
     } else {
       const btnW = (mw - 48) / 2;
       const isNext = res.victory && arena.mode === 'normal' && stage.globalStage < 30;
-      draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
+      const pyLeft = draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
         radius: 12,
         topColor: '#fbbf24',
         bottomColor: '#f59e0b',
-        borderColor: '#3d2312',
-        borderWidth: 2,
+        borderColor: '#4a2b13',
+        borderWidth: 2.2,
+        lipColor: '#4a2b13',
         lipDepth: 3,
+        gloss: true,
       });
-      ctx.font = `800 14px ${FONT_STACK}`;
-      ctx.fillStyle = '#2b180c';
-      ctx.textAlign = 'center';
-      ctx.fillText(isNext ? '下一关' : '再来一局', mx + 20 + btnW / 2, btnY + 20);
-      hits.add(mx + 20, btnY, btnW, 40, () => {
+      drawOutlinedText(ctx, isNext ? '下一关' : '再来一局', mx + 20 + btnW / 2, pyLeft + 20.5, {
+        font: `800 13.5px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: '#78350f',
+        lineWidth: 2.8,
+      });
+      hits.add(mx + 20, btnY, btnW, 43, () => {
         soundFX.playClick();
         if (isNext) arena.onNextStage(stage.globalStage + 1);
         else arena.initSimulation();
       });
 
-      draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
+      const pyRight = draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
         radius: 12,
-        topColor: '#6b4423',
+        topColor: '#784824',
         bottomColor: '#4a2b13',
-        borderColor: '#3d2312',
-        borderWidth: 2,
+        borderColor: '#4a2b13',
+        borderWidth: 2.2,
+        lipColor: '#2b180c',
         lipDepth: 3,
+        gloss: true,
       });
-      ctx.font = `700 14px ${FONT_STACK}`;
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillText('返回主界面', mx + 20 + btnW + 8 + btnW / 2, btnY + 20);
-      hits.add(mx + 20 + btnW + 8, btnY, btnW, 40, () => {
+      drawOutlinedText(ctx, '返回主界面', mx + 20 + btnW + 8 + btnW / 2, pyRight + 20.5, {
+        font: `800 13.5px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: '#2b180c',
+        lineWidth: 2.8,
+      });
+      hits.add(mx + 20 + btnW + 8, btnY, btnW, 43, () => {
         soundFX.playClick();
         arena.onExitToLobby();
       });

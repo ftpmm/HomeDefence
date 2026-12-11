@@ -22,6 +22,9 @@ const AUDIO_FILES: Record<string, string> = {
   explosion_heavy: 'assets/audio/explosion_heavy.mp3',
   boss_shatter: 'assets/audio/boss_shatter.mp3',
   boss_warning: 'assets/audio/boss_warning.mp3',
+  talk_hero: 'assets/audio/talk_hero.mp3',
+  talk_npc: 'assets/audio/talk_npc.mp3',
+  talk_boss: 'assets/audio/talk_boss.mp3',
 };
 
 const BGM_FILES: Record<string, string> = {
@@ -60,6 +63,8 @@ class SoundEngine {
   private bgmDucked = false;
   private appHidden = false;
   private audioOptionReady = false;
+  private webAudioCtx: any = null;
+  private webAudioFailed = false;
 
   getAudioAssetPaths(): string[] {
     return AUDIO_ASSET_PATHS.slice();
@@ -114,6 +119,37 @@ class SoundEngine {
     } catch {
       // ignore
     }
+  }
+
+  private _getWebAudioContext(): any | null {
+    if (this.webAudioFailed) return null;
+    if (this.webAudioCtx) {
+      if (this.webAudioCtx.state === 'suspended' && typeof this.webAudioCtx.resume === 'function') {
+        try {
+          const r = this.webAudioCtx.resume();
+          if (r && typeof r.catch === 'function') r.catch(() => {});
+        } catch {
+          // ignore
+        }
+      }
+      return this.webAudioCtx;
+    }
+    try {
+      const mg = getMiniGameApi();
+      if (mg && typeof mg.createWebAudioContext === 'function') {
+        this.webAudioCtx = mg.createWebAudioContext();
+        return this.webAudioCtx;
+      }
+      const g: any = typeof globalThis !== 'undefined' ? globalThis : null;
+      const Ctor = g && (g.AudioContext || g.webkitAudioContext);
+      if (typeof Ctor === 'function') {
+        this.webAudioCtx = new Ctor();
+        return this.webAudioCtx;
+      }
+    } catch {
+      this.webAudioFailed = true;
+    }
+    return null;
   }
 
   private _getBgmVolume(track: string): number {
@@ -348,6 +384,15 @@ class SoundEngine {
   }
 
   unlock(): void {
+    const wa = this._getWebAudioContext();
+    if (wa && wa.state === 'suspended' && typeof wa.resume === 'function') {
+      try {
+        const r = wa.resume();
+        if (r && typeof r.catch === 'function') r.catch(() => {});
+      } catch {
+        // ignore
+      }
+    }
     if (
       this.musicEnabled &&
       this.musicVolume > 0.001 &&
@@ -396,7 +441,8 @@ class SoundEngine {
       if (mg && mg.createInnerAudioContext) {
         this._ensureAudioOption();
         if (!this.pools[key]) {
-          const poolSize = key === 'shoot' || key === 'hit' ? 3 : 1;
+          const poolSize =
+  key === 'shoot' || key === 'hit' || key.startsWith('talk_') ? 3 : 1;
           this.pools[key] = [];
           this.poolIdx[key] = 0;
           for (let i = 0; i < poolSize; i++) {
@@ -491,6 +537,83 @@ class SoundEngine {
   }
   playBossWarning() {
     this._play('boss_warning', 1.0, 350);
+  }
+  playTalkBlip(role: 'hero' | 'player' | 'npc' | 'villager' | 'boss' = 'npc', charIndex = 0) {
+    if (!this.enabled || this.appHidden) return;
+    const baseVol = clamp01(this.soundVolume);
+    if (baseVol <= 0.001) return;
+
+    const now = Date.now();
+    const cooldownMs = role === 'boss' ? 68 : 54;
+    if (this.lastPlayed.talk_blip && now - this.lastPlayed.talk_blip < cooldownMs) return;
+    this.lastPlayed.talk_blip = now;
+
+    // Playful Mario/Paper-Mario-style syllable inflection pattern
+    const stepPattern = [0, 2, 4, 1, 5, 3, 2, 4, 0, 3];
+    const step = stepPattern[Math.abs(Math.floor(charIndex)) % stepPattern.length];
+    const semitoneRatio = Math.pow(2, step / 12);
+
+    const wa = this._getWebAudioContext();
+    if (
+      wa &&
+      wa.state !== 'closed' &&
+      typeof wa.createOscillator === 'function' &&
+      typeof wa.createGain === 'function'
+    ) {
+      try {
+        if (wa.state === 'suspended' && typeof wa.resume === 'function') {
+          const r = wa.resume();
+          if (r && typeof r.catch === 'function') r.catch(() => {});
+        }
+        const t0 = wa.currentTime || 0;
+        const osc = wa.createOscillator();
+        const gain = wa.createGain();
+        const dur = role === 'boss' ? 0.062 : role === 'hero' || role === 'player' ? 0.052 : 0.046;
+
+        let startFreq = 580 * semitoneRatio;
+        let endFreq = startFreq * 1.16;
+        let peakGain = 0.16 * baseVol;
+        if (role === 'hero' || role === 'player') {
+          osc.type = 'triangle';
+          startFreq = 450 * semitoneRatio;
+          endFreq = startFreq * 1.22;
+          peakGain = 0.2 * baseVol;
+        } else if (role === 'boss') {
+          osc.type = 'sawtooth';
+          startFreq = 195 * (0.94 + step * 0.035);
+          endFreq = startFreq * 0.78;
+          peakGain = 0.15 * baseVol;
+        } else {
+          osc.type = 'square';
+          startFreq = 610 * semitoneRatio;
+          endFreq = startFreq * 1.14;
+          peakGain = 0.1 * baseVol;
+        }
+
+        osc.frequency.setValueAtTime(startFreq, t0);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
+
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(Math.max(0.001, peakGain), t0 + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+        osc.connect(gain);
+        gain.connect(wa.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.008);
+        return;
+      } catch {
+        // Fallback to pre-rendered MP3 blip pool below
+      }
+    }
+
+    const fileKey =
+      role === 'hero' || role === 'player'
+        ? 'talk_hero'
+        : role === 'boss'
+          ? 'talk_boss'
+          : 'talk_npc';
+    this._play(fileKey, 0.42, 0);
   }
 }
 

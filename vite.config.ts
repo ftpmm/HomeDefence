@@ -40,11 +40,29 @@ export default defineConfig(() => {
             const urlPath = (req.url || '/').split('?')[0];
             const safeRel = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, '');
             const filePath = path.join(assetsRoot, safeRel);
-            if (filePath.startsWith(assetsRoot) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-              const ext = path.extname(filePath).toLowerCase();
-              if (mimeTypes[ext]) res.setHeader('Content-Type', mimeTypes[ext]);
-              fs.createReadStream(filePath).pipe(res);
-              return;
+            if (filePath.startsWith(assetsRoot) && fs.existsSync(filePath)) {
+              const stat = fs.statSync(filePath);
+              if (stat.isFile()) {
+                const ext = path.extname(filePath).toLowerCase();
+                const etag = `W/"${stat.size}-${Math.floor(stat.mtimeMs)}"`;
+                const lastMod = stat.mtime.toUTCString();
+                if (mimeTypes[ext]) res.setHeader('Content-Type', mimeTypes[ext]);
+                res.setHeader('ETag', etag);
+                res.setHeader('Last-Modified', lastMod);
+                res.setHeader(
+                  'Cache-Control',
+                  (req.url || '').includes('v=')
+                    ? 'public, max-age=86400'
+                    : 'public, max-age=3600'
+                );
+                if (req.headers['if-none-match'] === etag) {
+                  res.statusCode = 304;
+                  res.end();
+                  return;
+                }
+                fs.createReadStream(filePath).pipe(res);
+                return;
+              }
             }
             next();
           });

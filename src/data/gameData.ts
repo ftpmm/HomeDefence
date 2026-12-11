@@ -1964,9 +1964,10 @@ export const DAILY_SHOP_ITEMS: DailyShopItem[] = [
   {
     id: 'coin_stamina',
     title: '营地体力餐 (+15)',
-    subtitle: '花费少量金币快速回复体力',
+    subtitle: '每日可免费领取 2 次，之后花费少量金币快速回复体力',
     currency: 'coins',
     price: 80,
+    freeDailyLimit: 2,
     dailyLimit: 5,
     rewardType: 'stamina',
     rewardAmount: 15,
@@ -2164,11 +2165,15 @@ export function getTutorialUiFlags(step?: TutorialStep): TutorialUiFlags {
   const isTutorial = s !== 'DONE';
   const showShopTab = s === 'DONE';
   const showUpgradeTab =
-    s === 'FORCE_UPGRADE' || s === 'STAGE_3_REMATCH' || s === 'DONE';
+    s === 'HOMELAND_2_EQUIP' ||
+    s === 'FORCE_UPGRADE' ||
+    s === 'STAGE_3_REMATCH' ||
+    s === 'DONE';
   const showIdleTab =
     s === 'HOMELAND_1' ||
     s === 'STAGE_2' ||
     s === 'HOMELAND_2' ||
+    s === 'HOMELAND_2_EQUIP' ||
     s === 'STAGE_3_LOSS' ||
     s === 'HOMELAND_3_ENCOURAGE' ||
     s === 'FORCE_UPGRADE' ||

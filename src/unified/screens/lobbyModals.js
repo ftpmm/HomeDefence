@@ -138,13 +138,20 @@ function renderHeroClassModal(ctx, W, H, hits, lobby) {
     font: `800 15px ${FONT_STACK}`,
     fill: '#fcd34d',
   });
-  const closeX = mx + mw - 34;
-  hits.add(closeX - 14, my + 10, 28, 28, () => { lobby.modal = 'NONE'; });
-  ctx.fillStyle = '#334155';
-  ctx.beginPath();
-  ctx.roundRect(closeX - 13, my + 11, 26, 26, 8);
-  ctx.fill();
-  drawOutlinedText(ctx, '×', closeX, my + 24, { font: `800 17px ${FONT_NUM}` });
+  const closeX = mx + mw - 42;
+  const closeY = my + 9;
+  draw3DButton(ctx, closeX, closeY, 28, 28, {
+    radius: 9,
+    topColor: '#fb7185',
+    bottomColor: '#e11d48',
+    borderColor: '#0b0d14',
+    borderWidth: 2,
+    lipColor: '#0b0d14',
+    lipDepth: 2.5,
+    gloss: true,
+  });
+  drawVectorIcon(ctx, 'close', closeX + 14, closeY + 14, 14, '#ffffff', 2.4);
+  hits.add(closeX - 4, closeY - 4, 36, 36, () => { lobby.modal = 'NONE'; });
 
   // 4 class tabs
   const tabY = my + 48;
@@ -155,22 +162,32 @@ function renderHeroClassModal(ctx, W, H, hits, lobby) {
     const isActive = cid === classId;
     const tx = mx + 16 + idx * (tabW + 6);
     const ty = tabY;
-    draw3DButton(ctx, tx, ty, tabW, 38, {
+    const tPy = draw3DButton(ctx, tx, ty, tabW, 38, {
       radius: 10,
-      topColor: isActive ? '#fde047' : isUnlocked ? '#64748b' : '#334155',
-      midColor: isActive ? '#fbbf24' : isUnlocked ? '#475569' : '#1e293b',
-      bottomColor: isActive ? '#f59e0b' : isUnlocked ? '#334155' : '#0f172a',
-      lipDepth: 2,
+      topColor: isActive ? '#fde047' : isUnlocked ? '#64748b' : '#475569',
+      midColor: isActive ? '#fbbf24' : isUnlocked ? '#475569' : '#334155',
+      bottomColor: isActive ? '#f59e0b' : isUnlocked ? '#334155' : '#1e293b',
+      borderColor: '#0b0d14',
+      borderWidth: 2,
+      lipColor: '#0b0d14',
+      lipDepth: 2.5,
+      gloss: true,
     });
     const tabAvatar = getHeroClassAvatarImage(cid);
-    if (tabAvatar) drawCoverImage(ctx, tabAvatar, tx + 4, ty + 9, 20, 20);
-    drawOutlinedText(ctx, c.name, tx + tabW / 2 + 8, ty + 14, {
+    if (tabAvatar) drawCoverImage(ctx, tabAvatar, tx + 4, tPy + 9, 20, 20);
+    drawOutlinedText(ctx, c.name, tx + tabW / 2 + 8, tPy + 14, {
       font: `800 12px ${FONT_STACK}`,
-      fill: isUnlocked ? '#ffffff' : '#94a3b8',
+      fill: isUnlocked ? '#ffffff' : '#cbd5e1',
+      stroke: isActive ? '#78350f' : '#0f172a',
       lineWidth: 2.5,
     });
     drawOutlinedText(ctx, isUnlocked ? `Lv.${(save.heroCharacterLevels && save.heroCharacterLevels[cid]) || 1}` : `${c.unlockStage}关`,
-      tx + tabW / 2 + 8, ty + 30, { font: `700 10px ${FONT_NUM}`, fill: isUnlocked ? '#fef08a' : '#64748b', lineWidth: 2 });
+      tx + tabW / 2 + 8, tPy + 30, {
+        font: `700 10px ${FONT_NUM}`,
+        fill: isUnlocked ? '#fef08a' : '#94a3b8',
+        stroke: isActive ? '#78350f' : '#0f172a',
+        lineWidth: 2.2,
+      });
     hits.add(tx, ty, tabW, 38, () => {
       soundFX.playClick();
       lobby.classModalClass = cid;
@@ -227,19 +244,28 @@ function renderHeroClassModal(ctx, W, H, hits, lobby) {
   const btnY = sumY + 100;
   const btnW = mw - 32;
   const enough = (save.materials?.[upCost.tier] || 0) >= upCost.amount && save.coins >= upCost.coins;
-  draw3DButton(ctx, mx + 16, btnY, btnW, 34, {
+  const upPy = draw3DButton(ctx, mx + 16, btnY, btnW, 34, {
     radius: 11,
     topColor: enough ? '#fde047' : '#64748b',
     midColor: enough ? '#fbbf24' : '#475569',
     bottomColor: enough ? '#f59e0b' : '#334155',
+    borderColor: '#0b0d14',
+    borderWidth: 2,
+    lipColor: '#0b0d14',
     lipDepth: 3,
+    gloss: true,
   });
   drawOutlinedText(ctx,
     atWall
       ? `极限突破 ${classBt}→${classBt + 1} · ${MATERIAL_TIERS[upCost.tier].shortName}×${upCost.amount} / ${upCost.coins}金币`
       : `升级 Lv.${classLv}→${classLv + 1} · ${MATERIAL_TIERS[upCost.tier].shortName}×${upCost.amount} / ${upCost.coins}金币`,
-    mx + mw / 2, btnY + 17, { font: `800 12px ${FONT_STACK}` });
-  hits.add(mx + 16, btnY, btnW, 34, () => lobby.handleUpgradeHeroClass?.(classId));
+    mx + mw / 2, upPy + 17, {
+      font: `800 12px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: enough ? '#78350f' : '#0f172a',
+      lineWidth: 2.8,
+    });
+  hits.add(mx + 16, btnY, btnW, 37, () => lobby.handleUpgradeHeroClass?.(classId));
 
   // Loadout slots
   const slotLabelY = btnY + 48;
@@ -253,25 +279,35 @@ function renderHeroClassModal(ctx, W, H, hits, lobby) {
     const wid = loadout[i];
     const locked = i >= maxSlots;
     const selected = i === (lobby.classSlotIdx || 0);
-    draw3DButton(ctx, sx, slotY, slotW, 62, {
+    const sPy = draw3DButton(ctx, sx, slotY, slotW, 62, {
       radius: 10,
-      topColor: selected ? '#fde047' : locked ? '#334155' : '#64748b',
-      midColor: selected ? '#fbbf24' : locked ? '#1e293b' : '#475569',
-      bottomColor: selected ? '#f59e0b' : locked ? '#0f172a' : '#334155',
-      lipDepth: 2,
+      topColor: selected ? '#fde047' : locked ? '#475569' : '#64748b',
+      midColor: selected ? '#fbbf24' : locked ? '#334155' : '#475569',
+      bottomColor: selected ? '#f59e0b' : locked ? '#1e293b' : '#334155',
+      borderColor: '#0b0d14',
+      borderWidth: 2,
+      lipColor: '#0b0d14',
+      lipDepth: 2.5,
+      gloss: true,
     });
     if (locked) {
-      drawOutlinedText(ctx, i === 2 ? '4关/破I' : '6关/破II', sx + slotW / 2, slotY + 31, {
-        font: `700 10px ${FONT_NUM}`, fill: '#94a3b8',
+      drawOutlinedText(ctx, i === 2 ? '4关/破I' : '6关/破II', sx + slotW / 2, sPy + 31, {
+        font: `700 10px ${FONT_NUM}`, fill: '#cbd5e1', stroke: '#0f172a', lineWidth: 2.2,
       });
     } else if (wid && HEROES[wid]) {
-      drawHeroIcon(ctx, wid, sx + slotW / 2, slotY + 25, 30);
-      drawOutlinedText(ctx, HEROES[wid].name, sx + slotW / 2, slotY + 51, {
-        font: `700 10px ${FONT_STACK}`, lineWidth: 2,
+      drawHeroIcon(ctx, wid, sx + slotW / 2, sPy + 25, 30);
+      drawOutlinedText(ctx, HEROES[wid].name, sx + slotW / 2, sPy + 51, {
+        font: `700 10px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: selected ? '#78350f' : '#0f172a',
+        lineWidth: 2.2,
       });
     } else {
-      drawOutlinedText(ctx, '空', sx + slotW / 2, slotY + 31, {
-        font: `800 12px ${FONT_STACK}`, fill: '#cbd5e1',
+      drawOutlinedText(ctx, '空', sx + slotW / 2, sPy + 31, {
+        font: `800 12px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: selected ? '#78350f' : '#0f172a',
+        lineWidth: 2.4,
       });
     }
     hits.add(sx, slotY, slotW, 62, () => {
@@ -321,17 +357,41 @@ function renderHeroClassModal(ctx, W, H, hits, lobby) {
     ctx.fillText('暂无可装备武器，通关或开箱解锁后再来配置', mx + mw / 2, listY + 20);
   }
   const pageY = listY + perPage / 2 * rowH + 6;
-  drawOutlinedText(ctx, `${page + 1}/${pageCount}`, mx + mw / 2, pageY + 10, {
+  drawOutlinedText(ctx, `${page + 1}/${pageCount}`, mx + mw / 2, pageY + 12, {
     font: `800 11px ${FONT_NUM}`, fill: '#fcd34d',
   });
-  hits.add(mx + 28, pageY, 42, 22, () => {
+  const prevPy = draw3DButton(ctx, mx + 20, pageY, 58, 24, {
+    radius: 9,
+    topColor: page > 0 ? '#64748b' : '#475569',
+    bottomColor: page > 0 ? '#334155' : '#1e293b',
+    borderColor: '#0b0d14',
+    borderWidth: 1.8,
+    lipColor: '#0b0d14',
+    lipDepth: 2,
+    gloss: true,
+  });
+  drawOutlinedText(ctx, '上一页', mx + 49, prevPy + 12, {
+    font: `800 10px ${FONT_STACK}`, fill: '#ffffff', stroke: '#0f172a', lineWidth: 2.2,
+  });
+  hits.add(mx + 20, pageY, 58, 26, () => {
     lobby.classModalPage = Math.max(0, page - 1);
   });
-  drawOutlinedText(ctx, '上一页', mx + 49, pageY + 11, { font: `700 10px ${FONT_STACK}`, fill: '#cbd5e1' });
-  hits.add(mx + mw - 70, pageY, 42, 22, () => {
+  const nextPy = draw3DButton(ctx, mx + mw - 78, pageY, 58, 24, {
+    radius: 9,
+    topColor: page < pageCount - 1 ? '#64748b' : '#475569',
+    bottomColor: page < pageCount - 1 ? '#334155' : '#1e293b',
+    borderColor: '#0b0d14',
+    borderWidth: 1.8,
+    lipColor: '#0b0d14',
+    lipDepth: 2,
+    gloss: true,
+  });
+  drawOutlinedText(ctx, '下一页', mx + mw - 49, nextPy + 12, {
+    font: `800 10px ${FONT_STACK}`, fill: '#ffffff', stroke: '#0f172a', lineWidth: 2.2,
+  });
+  hits.add(mx + mw - 78, pageY, 58, 26, () => {
     lobby.classModalPage = Math.min(pageCount - 1, page + 1);
   });
-  drawOutlinedText(ctx, '下一页', mx + mw - 49, pageY + 11, { font: `700 10px ${FONT_STACK}`, fill: '#cbd5e1' });
 
   // Default weapon hint
   drawOutlinedText(ctx, `当前英雄默认武器：${HEROES[defaultWeapon].name}（自动出阵，不占装备槽）`,
@@ -493,11 +553,17 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
     ctx.restore();
     drawVectorIcon(ctx, 'close', cx + 14, cy + 14, 15, '#fde68a', 2.4);
   } else {
-    ctx.fillStyle = '#1e293b';
-    ctx.beginPath();
-    ctx.roundRect(cx, cy, 28, 28, 8);
-    ctx.fill();
-    drawVectorIcon(ctx, 'close', cx + 14, cy + 14, 15, '#94a3b8', 2.2);
+    const closePy = draw3DButton(ctx, cx, cy, 28, 28, {
+      radius: 9,
+      topColor: '#fb7185',
+      bottomColor: '#e11d48',
+      borderColor: '#0b0d14',
+      borderWidth: 2,
+      lipColor: '#0b0d14',
+      lipDepth: 2.5,
+      gloss: true,
+    });
+    drawVectorIcon(ctx, 'close', cx + 14, closePy + 14, 14, '#ffffff', 2.4);
   }
   hits.add(cx - 4, cy - 4, 36, 36, () => {
     lobby.selectedHeroInspect = null;
@@ -609,23 +675,30 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
         curSlotIdx === 0 && sIdx > 0 && !!targetId && !HEROES[targetId].canStarter;
       const isBlocked = blockedStarter || blockedSwap;
 
-      ctx.fillStyle = isHere ? '#10b981' : isBlocked ? 'rgba(15,23,42,0.75)' : '#1e293b';
-      ctx.strokeStyle = isHere ? '#6ee7b7' : isBlocked ? '#334155' : '#475569';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(sx, y, slotW, 28, 8);
-      ctx.fill();
-      ctx.stroke();
+      const slotPy = draw3DButton(ctx, sx, y, slotW, 28, {
+        radius: 9,
+        topColor: isHere ? '#34d399' : isBlocked ? '#334155' : '#64748b',
+        bottomColor: isHere ? '#059669' : isBlocked ? '#1e293b' : '#334155',
+        borderColor: '#0b0d14',
+        borderWidth: 1.8,
+        lipColor: '#0b0d14',
+        lipDepth: 2.5,
+        gloss: true,
+      });
 
-      ctx.font = `800 11px ${FONT_STACK}`;
-      ctx.fillStyle = isHere ? '#020617' : isBlocked ? '#64748b' : '#e2e8f0';
-      ctx.textAlign = 'center';
-      ctx.fillText(
+      drawOutlinedText(
+        ctx,
         blockedStarter ? '不可首发' : sIdx === 0 ? '1号首发' : `${sIdx + 1}号位`,
         sx + slotW / 2,
-        y + 14
+        slotPy + 14.5,
+        {
+          font: `800 11px ${FONT_STACK}`,
+          fill: isBlocked ? '#94a3b8' : '#ffffff',
+          stroke: isHere ? '#064e3b' : '#0f172a',
+          lineWidth: 2.4,
+        }
       );
-      hitIfBodyVisible(sx, y, slotW, 28, () => lobby.handleEquipToSlot(heroId, sIdx));
+      hitIfBodyVisible(sx, y, slotW, 30, () => lobby.handleEquipToSlot(heroId, sIdx));
     }
     y += 40;
 
@@ -637,27 +710,26 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
       radius: 12,
       topColor: canUpgrade ? '#4ade80' : '#fcd34d',
       bottomColor: canUpgrade ? '#16a34a' : '#f59e0b',
-      borderColor: canUpgrade ? '#0b0d14' : '#451a03',
-      borderWidth: 2,
-      lipColor: canUpgrade ? '#14532d' : '#78350f',
+      borderColor: '#0b0d14',
+      borderWidth: 2.2,
+      lipColor: '#0b0d14',
       lipDepth: 3,
+      gloss: true,
     });
 
-    if (canUpgrade) {
-      drawOutlinedText(
-        ctx,
-        `${atWall ? '极限突破' : '升级武器'}  (${upCost ? MATERIAL_TIERS[upCost.tier].shortName + '×' + upCost.amount : '已满级'} / ${coinCost}金币)`,
-        btnX + btnW / 2,
-        py + btnH / 2,
-        { font: `800 13px ${FONT_STACK}`, lineWidth: 3 }
-      );
-    } else {
-      ctx.font = `800 13px ${FONT_STACK}`;
-      ctx.fillStyle = '#020617';
-      ctx.textAlign = 'center';
-      ctx.fillText(`${atWall ? '极限突破' : '升级武器'}  (${upCost ? MATERIAL_TIERS[upCost.tier].shortName + '×' + upCost.amount : '已满级'} / ${coinCost}金币)`, btnX + btnW / 2, py + btnH / 2);
-    }
-    hitIfBodyVisible(btnX, y, btnW, btnH, () => lobby.handleUpgradeHero(heroId));
+    drawOutlinedText(
+      ctx,
+      `${atWall ? '极限突破' : '升级武器'}  (${upCost ? MATERIAL_TIERS[upCost.tier].shortName + '×' + upCost.amount : '已满级'} / ${coinCost}金币)`,
+      btnX + btnW / 2,
+      py + btnH / 2 + 0.5,
+      {
+        font: `800 13px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: canUpgrade ? '#14532d' : '#78350f',
+        lineWidth: 2.8,
+      }
+    );
+    hitIfBodyVisible(btnX, y, btnW, btnH + 3, () => lobby.handleUpgradeHero(heroId));
 
     const showUpgradeArrow =
       save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce && canUpgrade;
@@ -689,23 +761,28 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
         topColor: '#4ade80',
         bottomColor: '#16a34a',
         borderColor: '#0b0d14',
-        borderWidth: 2,
-        lipColor: '#14532d',
+        borderWidth: 2.2,
+        lipColor: '#0b0d14',
         lipDepth: 3,
+        gloss: true,
       });
-      drawOutlinedText(ctx, `消耗 ${reqShards} 碎片立即解锁`, btnX + btnW / 2, py + btnH / 2, {
+      drawOutlinedText(ctx, `消耗 ${reqShards} 碎片立即解锁`, btnX + btnW / 2, py + btnH / 2 + 0.5, {
         font: `800 14px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: '#14532d',
+        lineWidth: 2.8,
       });
-      hitIfBodyVisible(btnX, y, btnW, btnH, () => lobby.handleUnlockByShards(heroId));
+      hitIfBodyVisible(btnX, y, btnW, btnH + 3, () => lobby.handleUnlockByShards(heroId));
     } else {
       const py = draw3DButton(ctx, btnX, y, btnW, btnH, {
         radius: 12,
         topColor: '#38bdf8',
         bottomColor: '#2563eb',
         borderColor: '#0b0d14',
-        borderWidth: 2,
-        lipColor: '#1e3a8a',
+        borderWidth: 2.2,
+        lipColor: '#0b0d14',
         lipDepth: 3,
+        gloss: true,
       });
       drawOutlinedText(
         ctx,
@@ -715,8 +792,13 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
             ? '前往宝箱商店抽卡解锁'
             : '通关第 5 关解锁珍宝商店抽卡',
         btnX + btnW / 2,
-        py + btnH / 2,
-        { font: `800 13px ${FONT_STACK}` }
+        py + btnH / 2 + 0.5,
+        {
+          font: `800 13px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: '#1e3a8a',
+          lineWidth: 2.8,
+        }
       );
       hitIfBodyVisible(btnX, y, btnW, btnH, () => {
         if (!hero.unlockStage && !lobby.hasShopUnlocked) {
@@ -781,8 +863,8 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
             {
               title: '普通宝箱 · 必出优秀补给',
               text: ADS_ENABLED
-                ? '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费看广告开启 3 次）。'
-                : '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器。',
+                ? '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费开启 1 次，另可看广告开启 3 次）。'
+                : '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费领取开启 1 次）。',
               bg: 'rgba(8, 47, 73, 0.55)',
               border: 'rgba(14, 165, 233, 0.45)',
               tc: '#7dd3fc',
@@ -901,37 +983,35 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
   // text-[#4a2b13] shadow-[0_2px_0_#5c3618]），与关闭按钮间隔 8px
   if (modal === 'PROFILE') {
     const setIconX = closeX - 38;
-    ctx.fillStyle = '#5c3618';
-    ctx.beginPath();
-    ctx.roundRect(setIconX, closeY + 2, 30, 30, 10);
-    ctx.fill();
-    ctx.fillStyle = '#faeed6';
-    ctx.beginPath();
-    ctx.roundRect(setIconX, closeY, 30, 30, 10);
-    ctx.fill();
-    ctx.strokeStyle = '#5c3618';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(setIconX, closeY, 30, 30, 10);
-    ctx.stroke();
-    drawVectorIcon(ctx, 'settings', setIconX + 15, closeY + 15, 16, '#4a2b13', 2);
-    hits.add(setIconX - 4, closeY - 4, 38, 38, () => {
+    const setPy = draw3DButton(ctx, setIconX, closeY, 30, 30, {
+      radius: 10,
+      topColor: '#fffdf7',
+      bottomColor: '#f5e3c3',
+      borderColor: '#4a2b13',
+      borderWidth: 2,
+      lipColor: '#4a2b13',
+      lipDepth: 2.5,
+      gloss: true,
+    });
+    drawVectorIcon(ctx, 'settings', setIconX + 15, setPy + 15, 16, '#4a2b13', 2);
+    hits.add(setIconX - 4, closeY - 4, 38, 40, () => {
       soundFX.playClick();
       lobby.modal = 'SETTINGS';
       lobby.refreshCloudMeta && lobby.refreshCloudMeta();
     });
   }
-  ctx.fillStyle = makeLinearGradient(ctx, closeX, closeY, closeX, closeY + 30, [
-    [0, '#fb7185'], [1, '#e11d48'],
-  ]);
-  ctx.strokeStyle = '#4a2b13';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(closeX, closeY, 30, 30, 10);
-  ctx.fill();
-  ctx.stroke();
-  drawVectorIcon(ctx, 'close', closeX + 15, closeY + 15, 15, '#ffffff', 2.4);
-  hits.add(closeX - 4, closeY - 4, 38, 38, () => {
+  const utilClosePy = draw3DButton(ctx, closeX, closeY, 30, 30, {
+    radius: 10,
+    topColor: '#fb7185',
+    bottomColor: '#e11d48',
+    borderColor: '#4a2b13',
+    borderWidth: 2,
+    lipColor: '#4a2b13',
+    lipDepth: 2.5,
+    gloss: true,
+  });
+  drawVectorIcon(ctx, 'close', closeX + 15, utilClosePy + 15, 15, '#ffffff', 2.4);
+  hits.add(closeX - 4, closeY - 4, 38, 40, () => {
     lobby.modal = 'NONE';
   });
 
@@ -1002,19 +1082,23 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       const tX = bx + bw - 74;
       const tH = Math.max(24, Math.round(28 * k));
       const tY = cardY + Math.round(10 * k);
-      draw3DButton(ctx, tX, tY, 60, tH, {
+      const togglePy = draw3DButton(ctx, tX, tY, 60, tH, {
         radius: 10,
-        topColor: active ? '#10b981' : '#334155',
+        topColor: active ? '#34d399' : '#64748b',
         bottomColor: active ? '#059669' : '#334155',
-        borderWidth: 0,
-        lipColor: active ? '#065f46' : null,
-        lipDepth: active ? 2 : 0,
+        borderColor: '#0b0d14',
+        borderWidth: 2,
+        lipColor: '#0b0d14',
+        lipDepth: 2.5,
+        gloss: true,
       });
-      ctx.font = `800 12px ${FONT_STACK}`;
-      ctx.fillStyle = active ? '#020617' : '#cbd5e1';
-      ctx.textAlign = 'center';
-      ctx.fillText(active ? '开启' : '关闭', tX + 30, tY + tH / 2);
-      hits.add(tX, tY, 60, tH, onToggle);
+      drawOutlinedText(ctx, active ? '开启' : '关闭', tX + 30, togglePy + tH / 2 + 0.5, {
+        font: `800 12px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: active ? '#064e3b' : '#0f172a',
+        lineWidth: 2.5,
+      });
+      hits.add(tX, tY, 60, tH + 3, onToggle);
 
       // Slider track + active fill + thumb
       const trackX = bx + 16;
@@ -1155,35 +1239,43 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     const upBusy = lobby.cloudBusy === 'upload';
     const dlBusy = lobby.cloudBusy === 'download';
 
-    draw3DButton(ctx, upX, cBtnY, halfW, cBtnH, {
-      radius: 10,
+    const upPy = draw3DButton(ctx, upX, cBtnY, halfW, cBtnH, {
+      radius: 12,
       topColor: upBusy ? '#64748b' : '#38bdf8',
-      bottomColor: upBusy ? '#475569' : '#0891b2',
-      borderWidth: 0,
-      lipColor: upBusy ? '#334155' : '#0e7490',
-      lipDepth: 2,
+      bottomColor: upBusy ? '#475569' : '#0284c7',
+      borderColor: '#0b0d14',
+      borderWidth: 2,
+      lipColor: '#0b0d14',
+      lipDepth: 3,
+      gloss: true,
     });
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = '#020617';
-    ctx.textAlign = 'center';
-    ctx.fillText(upBusy ? '上传中...' : '上传至云端', upX + halfW / 2, cBtnY + cBtnH / 2);
-    hits.add(upX, cBtnY, halfW, cBtnH, () => {
+    drawOutlinedText(ctx, upBusy ? '上传中...' : '上传至云端', upX + halfW / 2, upPy + cBtnH / 2 + 0.5, {
+      font: `800 12.5px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: upBusy ? '#1e293b' : '#0c4a6e',
+      lineWidth: 2.8,
+    });
+    hits.add(upX, cBtnY, halfW, cBtnH + 3, () => {
       if (lobby.syncUploadCloud) lobby.syncUploadCloud();
     });
 
-    draw3DButton(ctx, dlX, cBtnY, halfW, cBtnH, {
-      radius: 10,
+    const dlPy = draw3DButton(ctx, dlX, cBtnY, halfW, cBtnH, {
+      radius: 12,
       topColor: dlBusy ? '#64748b' : '#fcd34d',
       bottomColor: dlBusy ? '#475569' : '#f59e0b',
-      borderWidth: 0,
-      lipColor: dlBusy ? '#334155' : '#b45309',
-      lipDepth: 2,
+      borderColor: '#0b0d14',
+      borderWidth: 2,
+      lipColor: '#0b0d14',
+      lipDepth: 3,
+      gloss: true,
     });
-    ctx.font = `800 12px ${FONT_STACK}`;
-    ctx.fillStyle = '#020617';
-    ctx.textAlign = 'center';
-    ctx.fillText(dlBusy ? '拉取中...' : '从云端拉取', dlX + halfW / 2, cBtnY + cBtnH / 2);
-    hits.add(dlX, cBtnY, halfW, cBtnH, () => {
+    drawOutlinedText(ctx, dlBusy ? '拉取中...' : '从云端拉取', dlX + halfW / 2, dlPy + cBtnH / 2 + 0.5, {
+      font: `800 12.5px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: dlBusy ? '#1e293b' : '#78350f',
+      lineWidth: 2.8,
+    });
+    hits.add(dlX, cBtnY, halfW, cBtnH + 3, () => {
       if (lobby.syncDownloadCloud) lobby.syncDownloadCloud();
     });
 
@@ -1198,18 +1290,23 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     );
 
     by += cloudH + gap3;
-    ctx.fillStyle = 'rgba(136, 19, 55, 0.55)';
-    ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, bw, resetH, 14);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `700 12px ${FONT_STACK}`;
-    ctx.fillStyle = '#fecdd3';
-    ctx.textAlign = 'center';
-    ctx.fillText('重置本地存档进度', bx + bw / 2, by + resetH / 2);
-    hits.add(bx, by, bw, resetH, () => {
+    const resetPy = draw3DButton(ctx, bx, by, bw, resetH, {
+      radius: 14,
+      topColor: '#fb7185',
+      bottomColor: '#e11d48',
+      borderColor: '#4a2b13',
+      borderWidth: 2.2,
+      lipColor: '#4a2b13',
+      lipDepth: 3,
+      gloss: true,
+    });
+    drawOutlinedText(ctx, '重置本地存档进度', bx + bw / 2, resetPy + resetH / 2 + 0.5, {
+      font: `800 12.5px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#4c0519',
+      lineWidth: 2.8,
+    });
+    hits.add(bx, by, bw, resetH + 3, () => {
       lobby.onResetSave();
     });
   } else if (modal === 'CHECKIN') {
@@ -1370,17 +1467,6 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     ctx.font = `900 14px ${FONT_STACK}`;
     ctx.fillStyle = d7Today ? '#fcd34d' : '#4a2b13';
     ctx.fillText('第 7 天', d7Tx, by + 40);
-    const gLabel = '终极大奖';
-    ctx.font = `900 10px ${FONT_STACK}`;
-    const gW = ctx.measureText(gLabel).width + 14;
-    ctx.fillStyle = makeLinearGradient(ctx, d7Tx + 54, by + 27, d7Tx + 54 + gW, by + 27, [[0, '#fbbf24'], [1, '#f59e0b']]);
-    ctx.beginPath();
-    ctx.roundRect(d7Tx + 54, by + 27, gW, 17, 5);
-    ctx.fill();
-    ctx.fillStyle = '#2b180c';
-    ctx.textAlign = 'center';
-    ctx.fillText(gLabel, d7Tx + 54 + gW / 2, by + 39);
-    ctx.textAlign = 'left';
     ctx.font = `700 12px ${FONT_STACK}`;
     ctx.fillStyle = d7Today ? 'rgba(254,243,199,0.95)' : '#5c3618';
     ctx.fillText(`海量${typeNameOf(d7.type)}补给 · 助战冲关`, d7Tx, by + 64);
@@ -1908,14 +1994,23 @@ function renderDiamondConfirmModal(ctx, W, H, hits, lobby) {
 
   const by = my + mh - 56;
   const bw = (mw - 50) / 2;
-  ctx.fillStyle = '#334155';
-  ctx.beginPath();
-  ctx.roundRect(mx + 20, by, bw, 38, 12);
-  ctx.fill();
-  ctx.font = `800 12px ${FONT_STACK}`;
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fillText('取消', mx + 20 + bw / 2, by + 19);
-  hits.add(mx + 20, by, bw, 38, () => {
+  const cancelPy = draw3DButton(ctx, mx + 20, by, bw, 38, {
+    radius: 12,
+    topColor: '#64748b',
+    bottomColor: '#334155',
+    borderColor: '#0b0d14',
+    borderWidth: 2,
+    lipColor: '#0b0d14',
+    lipDepth: 3,
+    gloss: true,
+  });
+  drawOutlinedText(ctx, '取消', mx + 20 + bw / 2, cancelPy + 19.5, {
+    font: `800 12.5px ${FONT_STACK}`,
+    fill: '#ffffff',
+    stroke: '#0f172a',
+    lineWidth: 2.8,
+  });
+  hits.add(mx + 20, by, bw, 41, () => {
     lobby.pendingDiamondPack = null;
   });
 
@@ -1926,13 +2021,17 @@ function renderDiamondConfirmModal(ctx, W, H, hits, lobby) {
     bottomColor: '#16a34a',
     borderColor: '#0b0d14',
     borderWidth: 2,
-    lipColor: '#14532d',
+    lipColor: '#0b0d14',
     lipDepth: 3,
+    gloss: true,
   });
-  drawOutlinedText(ctx, `${pack.priceYuan}元 · 立即领取`, bx2 + bw / 2, py + 19, {
-    font: `800 12px ${FONT_STACK}`,
+  drawOutlinedText(ctx, `${pack.priceYuan}元 · 立即领取`, bx2 + bw / 2, py + 19.5, {
+    font: `800 12.5px ${FONT_STACK}`,
+    fill: '#ffffff',
+    stroke: '#14532d',
+    lineWidth: 2.8,
   });
-  hits.add(bx2, by, bw, 38, () => lobby.handleConfirmDiamondPack(pack));
+  hits.add(bx2, by, bw, 41, () => lobby.handleConfirmDiamondPack(pack));
 }
 
 function renderAdModal(ctx, W, H, hits, lobby) {
@@ -1964,8 +2063,20 @@ function renderAdModal(ctx, W, H, hits, lobby) {
   ctx.textAlign = 'left';
   ctx.fillText(ad.title, mx + 16, my + 24);
 
-  drawVectorIcon(ctx, 'close', mx + mw - 24, my + 24, 16, '#94a3b8', 2.2);
-  hits.add(mx + mw - 42, my + 6, 36, 36, () => {
+  const adCloseX = mx + mw - 40;
+  const adCloseY = my + 10;
+  const adClosePy = draw3DButton(ctx, adCloseX, adCloseY, 26, 26, {
+    radius: 8,
+    topColor: '#fb7185',
+    bottomColor: '#e11d48',
+    borderColor: '#0b0d14',
+    borderWidth: 2,
+    lipColor: '#0b0d14',
+    lipDepth: 2,
+    gloss: true,
+  });
+  drawVectorIcon(ctx, 'close', adCloseX + 13, adClosePy + 13, 13, '#ffffff', 2.4);
+  hits.add(adCloseX - 4, adCloseY - 4, 34, 36, () => {
     lobby.pendingAdAction = null;
   });
 
@@ -2008,25 +2119,31 @@ function renderAdModal(ctx, W, H, hits, lobby) {
   }
 
   const by = my + mh - 58;
-  draw3DButton(ctx, mx + 16, by, mw - 32, 42, {
+  const adBtnPy = draw3DButton(ctx, mx + 16, by, mw - 32, 42, {
     radius: 12,
-    topColor: finished ? '#fcd34d' : '#334155',
+    topColor: finished ? '#fcd34d' : '#64748b',
     bottomColor: finished ? '#f59e0b' : '#334155',
-    borderWidth: 0,
-    lipColor: finished ? '#92400e' : null,
-    lipDepth: finished ? 3 : 0,
+    borderColor: '#0b0d14',
+    borderWidth: 2.2,
+    lipColor: '#0b0d14',
+    lipDepth: 3,
+    gloss: true,
   });
-  ctx.font = `800 13px ${FONT_STACK}`;
-  ctx.fillStyle = finished ? '#020617' : '#94a3b8';
-  ctx.textAlign = 'center';
-  ctx.fillText(
+  drawOutlinedText(
+    ctx,
     finished ? `立即领取（${ad.rewardText}）` : `请等待 ${secLeft}s`,
     W / 2,
-    by + 21,
-    mw - 48
+    adBtnPy + 21.5,
+    {
+      font: `800 13px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: finished ? '#78350f' : '#0f172a',
+      lineWidth: 2.8,
+      maxWidth: mw - 48,
+    }
   );
   if (finished) {
-    hits.add(mx + 16, by, mw - 32, 42, () => {
+    hits.add(mx + 16, by, mw - 32, 45, () => {
       soundFX.playChestUnlock();
       const fn = ad.onClaim;
       lobby.pendingAdAction = null;

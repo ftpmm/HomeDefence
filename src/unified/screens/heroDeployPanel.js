@@ -151,7 +151,20 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   const save = lobby.save;
   const st = ensureState(lobby);
   const force = save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce;
-  const isStage5UpgradeGuide = !force && save.stage5FailGuidePhase === 'GUIDING_UPGRADES';
+  const isSausageEquipGuide = save.tutorialStep === 'HOMELAND_2_EQUIP';
+  const currentLoadoutForGuide = getHeroActiveLoadout(save);
+  const sausageEquipped = currentLoadoutForGuide.includes('sausage');
+  const needsEquipSausage = isSausageEquipGuide && !sausageEquipped;
+  const finishedEquipSausage = isSausageEquipGuide && sausageEquipped;
+  if (force || isSausageEquipGuide) {
+    st.portraitOnly = false;
+    st.viewingClass = 'gun';
+  }
+  if (needsEquipSausage) {
+    st.sideTab = 'EQUIP';
+  }
+  st._guideEquipSlotAnchor = null;
+  const isStage5UpgradeGuide = !force && !isSausageEquipGuide && save.stage5FailGuidePhase === 'GUIDING_UPGRADES';
 
   if (st._prevStage5Phase === undefined) {
     st._prevStage5Phase = save.stage5FailGuidePhase;
@@ -305,29 +318,30 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     ctx.restore();
   }
 
-  // 红色圆角 X（对齐 H5 header：w-8 h-8 rounded-xl bg-gradient from-#fb7185 to-#e11d48 border-2 #4a2b13）
+  // 红色圆角 X（统一 3D 光泽描边风格）
   if (!force) {
-    ctx.save();
-    const cg = ctx.createLinearGradient(closeX, topY, closeX, topY + closeSize);
-    cg.addColorStop(0, '#fb7185');
-    cg.addColorStop(1, '#e11d48');
-    ctx.fillStyle = cg;
-    ctx.strokeStyle = '#4a2b13';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(closeX, topY, closeSize, closeSize, 11);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    const ccx = closeX + closeSize / 2, ccy = topY + closeSize / 2;
-    ctx.beginPath();
-    ctx.moveTo(ccx - 5, ccy - 5); ctx.lineTo(ccx + 5, ccy + 5);
-    ctx.moveTo(ccx + 5, ccy - 5); ctx.lineTo(ccx - 5, ccy + 5);
-    ctx.stroke();
-    ctx.restore();
-    hits.add(closeX, topY, closeSize, closeSize, () => {
+    if (finishedEquipSausage && st.pickingSlotIdx === null) {
+      const pulseClose = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
+      ctx.save();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${pulseClose.toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(closeX - 3, topY - 3, closeSize + 6, closeSize + 6, 13);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const closePy = draw3DButton(ctx, closeX, topY, closeSize, closeSize, {
+      radius: 11,
+      topColor: '#fb7185',
+      bottomColor: '#e11d48',
+      borderColor: '#4a2b13',
+      borderWidth: 2,
+      lipColor: '#4a2b13',
+      lipDepth: 2.5,
+      gloss: true,
+    });
+    drawVectorIcon(ctx, 'close', closeX + closeSize / 2, closePy + closeSize / 2, 15, '#ffffff', 2.6);
+    hits.add(closeX - 2, topY - 2, closeSize + 4, closeSize + 6, () => {
       soundFX.playClick();
       lobby.activeTab = 'IDLE';
     });
@@ -376,7 +390,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   }
 
   // 5) 左右切换箭头（对齐 H5：w-8 h-12，top-1/2 垂直居中；非强制引导时显示）
-  if (!force) {
+  if (!force && !isSausageEquipGuide) {
     const arrowW = 32, arrowH = 48;
     const arrowY = stageTop + stageH / 2 - arrowH / 2;
     const pulseAlpha = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
@@ -391,15 +405,22 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
         ctx.stroke();
         ctx.restore();
       }
-      draw3DButton(ctx, ax, arrowY, arrowW, arrowH, {
-        radius: 11, topColor: 'rgba(74,43,19,0.85)', midColor: '#4a2b13', bottomColor: '#3d2312',
-        borderColor: '#fcd34d', borderWidth: 2, lipDepth: 2,
+      const arrPy = draw3DButton(ctx, ax, arrowY, arrowW, arrowH, {
+        radius: 11,
+        topColor: '#784824',
+        bottomColor: '#4a2b13',
+        borderColor: '#4a2b13',
+        borderWidth: 2,
+        lipColor: '#2b180c',
+        lipDepth: 2.5,
+        gloss: true,
       });
-      ctx.font = `800 24px ${FONT_NUM}`;
-      ctx.fillStyle = '#fef3c7';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(dir < 0 ? '‹' : '›', ax + arrowW / 2, arrowY + arrowH / 2);
+      drawOutlinedText(ctx, dir < 0 ? '‹' : '›', ax + arrowW / 2, arrPy + arrowH / 2, {
+        font: `800 22px ${FONT_NUM}`,
+        fill: '#ffffff',
+        stroke: '#2b180c',
+        lineWidth: 2.6,
+      });
       if (dir > 0 && showRightArrowDot) {
         ctx.fillStyle = '#ef4444';
         ctx.strokeStyle = '#ffffff';
@@ -409,7 +430,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
         ctx.fill();
         ctx.stroke();
       }
-      hitsNoInset.add(ax - 2, arrowY - 2, arrowW + 4, arrowH + 4, () => {
+      hitsNoInset.add(ax - 2, arrowY - 2, arrowW + 4, arrowH + 6, () => {
         soundFX.playClick();
         const idx = HERO_CLASS_ORDER.indexOf(classId);
         st.viewingClass = HERO_CLASS_ORDER[(idx + dir + HERO_CLASS_ORDER.length) % HERO_CLASS_ORDER.length];
@@ -423,24 +444,34 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   ctx.translate(0, topInset);
 
   // 5b) 立绘预览切换按钮（主舞台左上方，避开手机底部触控区；对齐 H5 absolute left-2 top-3）
-  const previewW = 92, previewH = 32;
-  const previewX = 8;
-  const previewY = stageTop + 12;
-  draw3DButton(ctx, previewX, previewY, previewW, previewH, {
-    radius: 11,
-    topColor: '#5e381b', midColor: '#4a2b13', bottomColor: '#3d2312',
-    borderColor: '#fbbf24', borderWidth: 2, lipDepth: 2,
-  });
-  drawVectorIcon(ctx, st.portraitOnly ? 'eye' : 'eyeOff', previewX + 12, previewY + previewH / 2, 13, '#fcd34d', 2);
-  ctx.font = `800 11px ${FONT_STACK}`;
-  ctx.fillStyle = '#fef3c7';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(st.portraitOnly ? '显示面板' : '立绘预览', previewX + 21, previewY + previewH / 2 + 0.5);
-  hits.add(previewX, previewY, previewW, previewH, () => {
-    soundFX.playClick();
-    st.portraitOnly = !st.portraitOnly;
-    clearAffixTip(st);
-  });
+  if (!force && !isSausageEquipGuide) {
+    const previewW = 92, previewH = 32;
+    const previewX = 8;
+    const previewY = stageTop + 12;
+    const prePy = draw3DButton(ctx, previewX, previewY, previewW, previewH, {
+      radius: 11,
+      topColor: '#784824',
+      bottomColor: '#4a2b13',
+      borderColor: '#4a2b13',
+      borderWidth: 2,
+      lipColor: '#2b180c',
+      lipDepth: 2.5,
+      gloss: true,
+    });
+    drawVectorIcon(ctx, st.portraitOnly ? 'eye' : 'eyeOff', previewX + 14, prePy + previewH / 2, 13, '#ffffff', 2.2);
+    drawOutlinedText(ctx, st.portraitOnly ? '显示面板' : '立绘预览', previewX + 24, prePy + previewH / 2 + 0.5, {
+      font: `800 11px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#2b180c',
+      lineWidth: 2.4,
+      align: 'left',
+    });
+    hits.add(previewX, previewY, previewW, previewH + 3, () => {
+      soundFX.playClick();
+      st.portraitOnly = !st.portraitOnly;
+      clearAffixTip(st);
+    });
+  }
 
   // 立绘预览按钮绘制完毕，切回「不下移组」：后续面板/tab/抽屉都不跟随顶部下移，命中用 hitsNoInset
   ctx.translate(0, -topInset);
@@ -526,18 +557,23 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     ctx.fillStyle = '#2b180c';
     ctx.fillText(fmtStat(combat.combatPower), statX, cardDrawY + 28, statMaxW);
 
-    draw3DButton(ctx, depX, depY, depW, depH, {
+    const depPy = draw3DButton(ctx, depX, depY, depW, depH, {
       radius: 10,
-      topColor: isActive ? '#4ade80' : isUnlocked ? '#38bdf8' : (save.gems >= (cfg.unlockGems || 0) ? '#a855f7' : '#6b523e'),
-      midColor: isActive ? '#16a34a' : isUnlocked ? '#0284c7' : '#7e22ce',
-      bottomColor: isActive ? '#15803d' : isUnlocked ? '#0369a1' : '#6b21a8',
-      borderColor: '#3d2312', borderWidth: 1.8, lipDepth: 2,
+      topColor: isActive ? '#4ade80' : isUnlocked ? '#38bdf8' : (save.gems >= (cfg.unlockGems || 0) ? '#c084fc' : '#8b6239'),
+      bottomColor: isActive ? '#16a34a' : isUnlocked ? '#0284c7' : (save.gems >= (cfg.unlockGems || 0) ? '#7e22ce' : '#5c3618'),
+      borderColor: '#4a2b13',
+      borderWidth: 2,
+      lipColor: '#4a2b13',
+      lipDepth: 2.5,
+      gloss: true,
     });
-    ctx.font = `900 10px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(depText, depX + depW / 2, depY + depH / 2, depW - 10);
+    drawOutlinedText(ctx, depText, depX + depW / 2, depPy + depH / 2 + 0.5, {
+      font: `900 10px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: isActive ? '#14532d' : isUnlocked ? '#0c4a6e' : '#3b1e0a',
+      lineWidth: 2.4,
+      maxWidth: depW - 8,
+    });
     hitsNoInset.add(depX, depY, depW, depH, () => {
       if (isActive) return;
       if (!isUnlocked) {
@@ -625,6 +661,10 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
       }
       hitsNoInset.add(tabX - 2, ty - 2, tabW + 4, tabH + 4, () => {
         soundFX.playClick();
+        if (needsEquipSausage && t.id !== 'EQUIP') {
+          lobby.showToast('请先点击右侧空装备槽，装配新获得的「香肠」！');
+          return;
+        }
         st.sideTab = t.id;
         st.pickingSlotIdx = null;
         clearAffixTip(st);
@@ -645,7 +685,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     if (st.sideTab === 'EQUIP') {
       renderEquipTab(ctx, bodyX, bodyY, bodyW, bodyH, hitsNoInset, lobby, st, {
         classId, cfg, isUnlocked, isActive, heroLv, heroBt,
-        loadout, maxSlots, combat, force, isStage5UpgradeGuide,
+        loadout, maxSlots, combat, force, isStage5UpgradeGuide, needsEquipSausage,
       });
     } else {
       renderEnhanceTab(ctx, bodyX, bodyY, bodyW, bodyH, hitsNoInset, lobby, st, { force, canvasW: W });
@@ -676,10 +716,19 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
 
   // 7) 装配抽屉（点击装备槽后弹出）
   if (st.pickingSlotIdx !== null) {
-    renderPickDrawer(ctx, W, H, hitsNoInset, lobby, st);
+    renderPickDrawer(ctx, W, H, hitsNoInset, lobby, st, { needsEquipSausage });
+  } else if (needsEquipSausage && st._guideEquipSlotAnchor) {
+    drawTutorialGuideArrow(
+      ctx,
+      st._guideEquipSlotAnchor.x,
+      st._guideEquipSlotAnchor.y,
+      '点击空装备槽装配武器',
+      lobby.animTime || 0,
+      { maxW: W }
+    );
   }
 
-  // 8) FORCE_UPGRADE 完成引导箭头由 lobbyScreen 主流程统一绘制（指向面板右上角 X），此处不重复。
+  // 8) 完成强化/装备引导箭头由 lobbyScreen 主流程统一绘制（指向面板右上角 X），此处不重复。
 
   ctx.restore(); // 结束 topInset 内容下移（背景不参与）
 }
@@ -824,23 +873,27 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
   const canBt = isUnlocked && atWall && canAfford;
   const rainbow = atWall && canBt;
   const btnX = x + pad, btnH = 30;
-  ctx.fillStyle = '#3d2312';
-  ctx.beginPath(); ctx.roundRect(btnX, cy + 2, innerW, btnH, 10); ctx.fill();
-  ctx.fillStyle = maxed ? '#8d7964'
-    : atWall ? (canBt ? makeLinearGradient(ctx, btnX, cy, btnX + innerW, cy, [
-      [0, '#38bdf8'], [0.5, '#6366f1'], [1, '#8b5cf6'],
-    ]) : makeLinearGradient(ctx, btnX, cy, btnX + innerW, cy, [[0, '#6366f1'], [1, '#4f46e5']]))
-      : canUp ? makeLinearGradient(ctx, btnX, cy, btnX, cy + btnH, [[0, '#fbbf24'], [1, '#f59e0b']])
-        : '#6b523e';
-  ctx.beginPath(); ctx.roundRect(btnX, cy, innerW, btnH, 10); ctx.fill();
-  ctx.strokeStyle = '#3d2312'; ctx.lineWidth = 2; ctx.stroke();
-  const btnTextColor = (maxed || atWall) ? '#ffffff' : (canUp ? '#2b180c' : '#fde68a');
+  const heroBtnPy = draw3DButton(ctx, btnX, cy, innerW, btnH, {
+    radius: 10,
+    topColor: maxed ? '#9ca3af' : atWall ? (canBt ? '#38bdf8' : '#818cf8') : canUp ? '#fbbf24' : '#8b6239',
+    bottomColor: maxed ? '#6b7280' : atWall ? (canBt ? '#7c3aed' : '#4338ca') : canUp ? '#f59e0b' : '#5c3618',
+    borderColor: '#4a2b13',
+    borderWidth: 2,
+    lipColor: '#4a2b13',
+    lipDepth: 2.5,
+    gloss: true,
+  });
+  const btnStroke = maxed ? '#374151' : atWall ? '#1e1b4b' : canUp ? '#78350f' : '#3b1e0a';
   const btnLabel = maxed ? `已满级 LV.${MAX_HERO_LEVEL}`
     : atWall ? `极限突破 · ${ROMAN[Math.min(3, heroBt + 1)]}阶` : 'LV. 升级';
-  drawArrowUpCircle(ctx, btnX + 17, cy + btnH / 2, 14, btnTextColor);
-  ctx.font = `900 11px ${FONT_STACK}`; ctx.fillStyle = btnTextColor;
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(btnLabel, btnX + 28, cy + btnH / 2 + 0.5);
+  drawArrowUpCircle(ctx, btnX + 17, heroBtnPy + btnH / 2, 14, '#ffffff');
+  drawOutlinedText(ctx, btnLabel, btnX + 28, heroBtnPy + btnH / 2 + 0.5, {
+    font: `900 11px ${FONT_STACK}`,
+    fill: '#ffffff',
+    stroke: btnStroke,
+    lineWidth: 2.5,
+    align: 'left',
+  });
   if (!maxed) {
     // H5: 材料icon + 数量 + 金币icon + 金币数（去掉中间的点，统一金币图标，放大号）
     const matStr = `${save.materials?.[cost.tier] || 0}/${cost.amount}`;
@@ -852,18 +905,21 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
     // 总宽 = 材料icon + 材料字 + 金币icon + 金币字（两段间距各按 H5 gap-1 / gap-0.5）
     const totalW = iconS + 3 + matW + 4 + iconS + 2 + coinW;
     const startX = btnX + innerW - 10 - totalW;
-    const midY = cy + btnH / 2;
+    const midY = heroBtnPy + btnH / 2;
     drawMaterialChip(ctx, cost.tier, startX + iconS / 2, midY, iconS);
-    ctx.fillStyle = btnTextColor; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(matStr, startX + iconS + 3, midY + 0.5);
+    drawOutlinedText(ctx, matStr, startX + iconS + 3, midY + 0.5, {
+      font: `800 11px ${FONT_NUM}`, fill: '#ffffff', stroke: btnStroke, lineWidth: 2.2, align: 'left',
+    });
     drawResourceIcon(ctx, 'coin', startX + iconS + 3 + matW + 4 + iconS / 2, midY, iconS);
-    ctx.fillText(coinStr, startX + iconS + 3 + matW + 4 + iconS + 2, midY + 0.5);
+    drawOutlinedText(ctx, coinStr, startX + iconS + 3 + matW + 4 + iconS + 2, midY + 0.5, {
+      font: `800 11px ${FONT_NUM}`, fill: '#ffffff', stroke: btnStroke, lineWidth: 2.2, align: 'left',
+    });
   }
   if ((canUp || canBt) && (!info.isStage5UpgradeGuide || info.isActive)) {
     ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(btnX + innerW, cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-  hits.add(btnX, cy, innerW, btnH, () => {
+  hits.add(btnX, cy, innerW, btnH + 3, () => {
     soundFX.playClick();
     lobby.handleUpgradeHeroClass(info.classId);
   });
@@ -948,18 +1004,31 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
 
   const equipGridTop = cy + equipInset + headerH + headerMb;
   const slotW = (equipInnerW - slotGap) / 2;
+  const needsEquipSausage = Boolean(opts && opts.needsEquipSausage);
+  const foundEmptyIdx = [0, 1, 2, 3].find((idx) => idx < maxSlots && !loadout[idx]);
+  const targetGuideSlotIdx = foundEmptyIdx !== undefined ? foundEmptyIdx : Math.min(1, maxSlots - 1);
+  const guidePulse = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
   for (let i = 0; i < 4; i++) {
     const isLocked = i >= maxSlots;
     const sx = x + pad + equipInset + (i % 2) * (slotW + slotGap);
     const sy = equipGridTop + Math.floor(i / 2) * (slotH + slotGap);
     const weaponId = !isLocked ? loadout[i] : undefined;
     const wcfg = weaponId ? HEROES[weaponId] : null;
+    const isGuideEmptySlot = needsEquipSausage && i === targetGuideSlotIdx;
+    if (isGuideEmptySlot) {
+      st._guideEquipSlotAnchor = { x: sx + slotW / 2, y: sy - 4 };
+    }
     ctx.save();
-    ctx.fillStyle = isLocked ? '#e6d5bc' : wcfg ? '#ffffff' : '#f8ebd5';
-    ctx.strokeStyle = isLocked ? '#b99c74' : wcfg ? '#d97706' : '#b78958';
-    ctx.lineWidth = 2;
-    if (!wcfg && !isLocked) ctx.setLineDash([4, 3]);
+    ctx.fillStyle = isLocked ? '#e6d5bc' : wcfg ? '#ffffff' : isGuideEmptySlot ? '#fef9c3' : '#f8ebd5';
+    ctx.strokeStyle = isLocked ? '#b99c74' : isGuideEmptySlot ? '#f59e0b' : wcfg ? '#d97706' : '#b78958';
+    ctx.lineWidth = isGuideEmptySlot ? 2.5 : 2;
+    if (!wcfg && !isLocked && !isGuideEmptySlot) ctx.setLineDash([4, 3]);
     ctx.beginPath(); ctx.roundRect(sx, sy, slotW, slotH, 12); ctx.fill(); ctx.stroke();
+    if (isGuideEmptySlot) {
+      ctx.strokeStyle = `rgba(253, 224, 71, ${guidePulse.toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(sx - 2, sy - 2, slotW + 4, slotH + 4, 14); ctx.stroke();
+    }
     ctx.restore();
     // H5 1112: absolute top-0.5 right-1 px-1 rounded bg-[#f5e3c3] text-[7px]
     // 距槽位顶 2px / 右 4px，宽度 = 文字宽 + px-1*2，圆角 4px（rounded）
@@ -989,7 +1058,7 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
       ctx.font = `900 8px ${FONT_NUM}`; ctx.fillStyle = '#c2410c';
       ctx.fillText(`Lv.${wLv}${wBt > 0 ? `·破${wBt}` : ''}`, iconX + 38, sy + 38, slotW - 50);
     } else {
-      ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = '#7c4d25';
+      ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = isGuideEmptySlot ? '#b45309' : '#7c4d25';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('+ 装配', sx + slotW / 2, sy + slotH / 2);
     }
@@ -997,6 +1066,10 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
       soundFX.playClick();
       if (isLocked) {
         lobby.showToast(i === 2 ? '第3装备槽：通关第4关或任意突破 I 阶解锁' : '第4装备槽：通关第6关或任意突破 II 阶解锁');
+        return;
+      }
+      if (needsEquipSausage && i !== targetGuideSlotIdx) {
+        lobby.showToast('请点击闪烁的空装备槽装配「香肠」！');
         return;
       }
       st.pickingSlotIdx = i;
@@ -1095,24 +1168,26 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
   } else {
     const uBtnX = cardX + 8;
     const uBtnW = innerW - 16 - (showEquipBtn ? eqBtnW + btnGap : 0);
-    let c0, c1, textColor;
-    if (force) { c0 = '#4ade80'; c1 = '#16a34a'; textColor = '#0b2b12'; }
-    else if (maxed) { c0 = '#faeed6'; c1 = '#faeed6'; textColor = '#9a6332'; }
+    let c0, c1, uStroke;
+    if (force) { c0 = '#4ade80'; c1 = '#16a34a'; uStroke = '#14532d'; }
+    else if (maxed) { c0 = '#9ca3af'; c1 = '#6b7280'; uStroke = '#374151'; }
     else if (atWall) {
-      c0 = canBt ? '#fbbf24' : '#e6d5bc'; c1 = canBt ? '#f97316' : '#e6d5bc';
-      textColor = canBt ? '#2b180c' : '#7c5e3c';
+      c0 = canBt ? '#fbbf24' : '#8b6239'; c1 = canBt ? '#f97316' : '#5c3618';
+      uStroke = canBt ? '#7c2d12' : '#3b1e0a';
     } else {
-      c0 = canUp ? '#fbbf24' : '#e6d5bc'; c1 = canUp ? '#f59e0b' : '#e6d5bc';
-      textColor = canUp ? '#2b180c' : '#7c5e3c';
+      c0 = canUp ? '#fbbf24' : '#8b6239'; c1 = canUp ? '#f59e0b' : '#5c3618';
+      uStroke = canUp ? '#78350f' : '#3b1e0a';
     }
-    // 底部硬阴影 + 深色描边（对齐 H5 shadow-[0_2px_0_#3d2312] + border-2 border-[#3d2312]）
-    if (!maxed) {
-      ctx.fillStyle = '#3d2312';
-      ctx.beginPath(); ctx.roundRect(uBtnX, uBtnY + 2, uBtnW, uBtnH, 8); ctx.fill();
-    }
-    ctx.fillStyle = makeLinearGradient(ctx, uBtnX, uBtnY, uBtnX, uBtnY + uBtnH, [[0, c0], [1, c1]]);
-    ctx.strokeStyle = maxed ? '#dfc39b' : '#3d2312'; ctx.lineWidth = maxed ? 1 : 2;
-    ctx.beginPath(); ctx.roundRect(uBtnX, uBtnY, uBtnW, uBtnH, 8); ctx.fill(); ctx.stroke();
+    const uBtnPy = draw3DButton(ctx, uBtnX, uBtnY, uBtnW, uBtnH, {
+      radius: 9,
+      topColor: c0,
+      bottomColor: c1,
+      borderColor: '#4a2b13',
+      borderWidth: 2,
+      lipColor: '#4a2b13',
+      lipDepth: 2.5,
+      gloss: true,
+    });
     const label = force ? '点击强化！' : maxed ? `已满级 Lv.${MAX_WEAPON_LEVEL}` : atWall ? `突破${bt + 1}阶` : '强化';
     const matStr = maxed ? '' : `${save.materials?.[cost.tier] || 0}/${cost.amount}`;
     const coinStr = maxed ? '' : `${cost.coins}`;
@@ -1125,16 +1200,21 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
     const costW = maxed ? 0 : iconS + 3 + matW + 6 + iconS + 2 + coinW;
     const totalW = labelW + (maxed ? 0 : 8 + costW);
     let tx = uBtnX + Math.max(4, (uBtnW - totalW) / 2);
-    const midY = uBtnY + uBtnH / 2;
-    ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = textColor;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(label, tx, midY); tx += labelW + 8;
+    const midY = uBtnPy + uBtnH / 2;
+    drawOutlinedText(ctx, label, tx, midY + 0.5, {
+      font: `900 10px ${FONT_STACK}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.3, align: 'left',
+    });
+    tx += labelW + 8;
     if (!maxed) {
       drawMaterialChip(ctx, cost.tier, tx + iconS / 2, midY, iconS);
-      ctx.font = `800 11px ${FONT_NUM}`; ctx.fillText(matStr, tx + iconS + 3, midY);
+      drawOutlinedText(ctx, matStr, tx + iconS + 3, midY + 0.5, {
+        font: `800 11px ${FONT_NUM}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.2, align: 'left',
+      });
       tx += iconS + 3 + matW + 6;
       drawResourceIcon(ctx, 'coin', tx + iconS / 2, midY, iconS);
-      ctx.fillText(coinStr, tx + iconS + 2, midY);
+      drawOutlinedText(ctx, coinStr, tx + iconS + 2, midY + 0.5, {
+        font: `800 11px ${FONT_NUM}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.2, align: 'left',
+      });
     }
     if (force) {
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
@@ -1147,14 +1227,14 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
       ctx.beginPath(); ctx.arc(uBtnX + uBtnW, uBtnY, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     if (!maxed) {
-      hits.add(uBtnX, uBtnY, uBtnW, uBtnH, () => {
+      hits.add(uBtnX, uBtnY, uBtnW, uBtnH + 3, () => {
         soundFX.playClick();
         const wasForce = save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce;
         lobby.handleUpgradeHero(sel.id);
         if (wasForce && !atWall && canUp) {
           const finish = () => {
             lobby.activeTab = 'IDLE';
-            lobby.showToast && lobby.showToast('武器已强化！点击底部「出击」杀回第 3 关！');
+            lobby.showToast && lobby.showToast('武器已强化！点击底部「出击」挑战第 4 关！');
           };
           if (typeof setTimeout !== 'undefined') setTimeout(finish, 420); else finish();
         }
@@ -1164,16 +1244,23 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
       const curLoadout = getHeroActiveLoadout(save);
       const isEquipped = curLoadout.includes(sel.id);
       const ebX = uBtnX + uBtnW + btnGap;
-      // 底部硬阴影 + 深色描边（对齐 H5 升级按钮样式）
-      ctx.fillStyle = '#3d2312';
-      ctx.beginPath(); ctx.roundRect(ebX, uBtnY + 2, eqBtnW, uBtnH, 8); ctx.fill();
-      ctx.fillStyle = isEquipped ? '#e11d48' : '#059669';
-      ctx.strokeStyle = '#3d2312'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(ebX, uBtnY, eqBtnW, uBtnH, 8); ctx.fill(); ctx.stroke();
-      ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(isEquipped ? '卸下' : '装备', ebX + eqBtnW / 2, uBtnY + uBtnH / 2);
-      hits.add(ebX, uBtnY, eqBtnW, uBtnH, () => {
+      const ebPy = draw3DButton(ctx, ebX, uBtnY, eqBtnW, uBtnH, {
+        radius: 9,
+        topColor: isEquipped ? '#fb7185' : '#34d399',
+        bottomColor: isEquipped ? '#e11d48' : '#059669',
+        borderColor: '#4a2b13',
+        borderWidth: 2,
+        lipColor: '#4a2b13',
+        lipDepth: 2.5,
+        gloss: true,
+      });
+      drawOutlinedText(ctx, isEquipped ? '卸下' : '装备', ebX + eqBtnW / 2, ebPy + uBtnH / 2 + 0.5, {
+        font: `900 10px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: isEquipped ? '#4c0519' : '#064e3b',
+        lineWidth: 2.3,
+      });
+      hits.add(ebX, uBtnY, eqBtnW, uBtnH + 3, () => {
         soundFX.playClick();
         const eqIdx = curLoadout.indexOf(sel.id);
         if (eqIdx >= 0) {
@@ -1306,9 +1393,10 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
 }
 
 // 武器装配弹窗：点击装备槽后居中弹出（对齐 H5 items-center），选择已解锁武器装配到该槽
-function renderPickDrawer(ctx, W, H, hits, lobby, st) {
+function renderPickDrawer(ctx, W, H, hits, lobby, st, opts = {}) {
   const save = lobby.save;
   const idx = st.pickingSlotIdx;
+  const needsEquipSausage = Boolean(opts && opts.needsEquipSausage);
   const loadout = getHeroActiveLoadout(save);
   hits.add(0, 0, W, H, () => { st.pickingSlotIdx = null; });
   // H5 1408-1416：居中弹窗 max-w-[390px] max-h-[72%] p-3，bg-[#fff8ea] border-[2.5px]
@@ -1337,26 +1425,39 @@ function renderPickDrawer(ctx, W, H, hits, lobby, st) {
   ctx.strokeStyle = '#dfc39b'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(dx + pad, dy + headerH); ctx.lineTo(dx + dw - pad, dy + headerH); ctx.stroke();
 
-  // 按钮顶部对齐 p-3：dy+12，中心 dy+26（与标题同中线），底部 dy+40，距分隔线 dy+48 有 8px
+  // 统一 3D 光泽描边关闭/卸下按钮
   const cS = 28, cx = dx + dw - pad - cS, cy = dy + pad;
-  // 按钮加深棕 2px 描边 + 底部 2px 硬阴影（对齐升级按钮 border-2 border-[#3d2312] shadow-[0_2px_0_#3d2312]）
-  ctx.fillStyle = '#3d2312';
-  ctx.beginPath(); ctx.roundRect(cx, cy + 2, cS, cS, 8); ctx.fill();
-  ctx.fillStyle = '#faeed6'; ctx.strokeStyle = '#3d2312'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(cx, cy, cS, cS, 8); ctx.fill(); ctx.stroke();
-  ctx.font = `800 14px ${FONT_NUM}`; ctx.fillStyle = '#4a2b13';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('×', cx + cS / 2, cy + cS / 2);
-  hits.add(cx, cy, cS, cS, () => { st.pickingSlotIdx = null; });
+  const pickClosePy = draw3DButton(ctx, cx, cy, cS, cS, {
+    radius: 9,
+    topColor: '#fb7185',
+    bottomColor: '#e11d48',
+    borderColor: '#4a2b13',
+    borderWidth: 2,
+    lipColor: '#4a2b13',
+    lipDepth: 2,
+    gloss: true,
+  });
+  drawVectorIcon(ctx, 'close', cx + cS / 2, pickClosePy + cS / 2, 13, '#ffffff', 2.4);
+  hits.add(cx - 2, cy - 2, cS + 4, cS + 6, () => { st.pickingSlotIdx = null; });
   if (loadout[idx]) {
     const uW = 62, ux = cx - 6 - uW;
-    ctx.fillStyle = '#3d2312';
-    ctx.beginPath(); ctx.roundRect(ux, cy + 2, uW, cS, 8); ctx.fill();
-    ctx.fillStyle = '#ffe4e6'; ctx.strokeStyle = '#3d2312'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(ux, cy, uW, cS, 8); ctx.fill(); ctx.stroke();
-    ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = '#be123c';
-    ctx.fillText('卸下当前', ux + uW / 2, cy + cS / 2);
-    hits.add(ux, cy, uW, cS, () => {
+    const uPy = draw3DButton(ctx, ux, cy, uW, cS, {
+      radius: 9,
+      topColor: '#fb7185',
+      bottomColor: '#e11d48',
+      borderColor: '#4a2b13',
+      borderWidth: 2,
+      lipColor: '#4a2b13',
+      lipDepth: 2,
+      gloss: true,
+    });
+    drawOutlinedText(ctx, '卸下当前', ux + uW / 2, uPy + cS / 2 + 0.5, {
+      font: `800 10px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#4c0519',
+      lineWidth: 2.3,
+    });
+    hits.add(ux, cy, uW, cS + 3, () => {
       soundFX.playClick();
       lobby.handleUnequipClassSlot(idx);
       st.pickingSlotIdx = null;
@@ -1377,6 +1478,8 @@ function renderPickDrawer(ctx, W, H, hits, lobby, st) {
   const scrollState = lobby._heroDeployDrawerScroll;
   scrollState.offset = Math.max(0, Math.min(maxScroll, scrollState.offset || 0));
 
+  let sausageGuideAnchor = null;
+  const pulseDrawer = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
   ctx.save();
   ctx.beginPath(); ctx.rect(gx, gy, gw, viewH); ctx.clip();
   owned.forEach((id, i) => {
@@ -1387,10 +1490,21 @@ function renderPickDrawer(ctx, W, H, hits, lobby, st) {
     const wcfg = HEROES[id];
     const curSlot = loadout.indexOf(id);
     const wm = rarityMeta(wcfg.rarity);
-    ctx.fillStyle = curSlot === idx ? '#fef3c7' : '#ffffff';
-    ctx.strokeStyle = curSlot === idx ? '#d97706' : wm.border;
-    ctx.lineWidth = curSlot === idx ? 2 : 1.5;
+    const isSausageGuideCard = needsEquipSausage && id === 'sausage';
+    if (isSausageGuideCard) {
+      sausageGuideAnchor = { x: bx + colW / 2, y: by - 4 };
+    }
+    ctx.fillStyle = isSausageGuideCard ? '#fef9c3' : curSlot === idx ? '#fef3c7' : '#ffffff';
+    ctx.strokeStyle = isSausageGuideCard ? '#f59e0b' : curSlot === idx ? '#d97706' : wm.border;
+    ctx.lineWidth = isSausageGuideCard || curSlot === idx ? 2.5 : 1.5;
     ctx.beginPath(); ctx.roundRect(bx, by, colW, cellH, 10); ctx.fill(); ctx.stroke();
+    if (isSausageGuideCard) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${pulseDrawer.toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(bx - 2, by - 2, colW + 4, cellH + 4, 12); ctx.stroke();
+      ctx.restore();
+    }
     if (curSlot >= 0) {
       // 已装配提示：文字改为「已装配 X号」，角标宽度按文字自适应
       const eqTag = `已装配 ${curSlot + 1}号`;
@@ -1417,6 +1531,11 @@ function renderPickDrawer(ctx, W, H, hits, lobby, st) {
     const tapTop = Math.max(gy, by), tapBot = Math.min(gy + viewH, by + cellH);
     if (tapBot > tapTop) {
       hits.add(bx, tapTop, colW, tapBot - tapTop, () => {
+        if (needsEquipSausage && id !== 'sausage') {
+          soundFX.playDamage();
+          lobby.showToast('请先选择「香肠」装备到空槽位！');
+          return;
+        }
         soundFX.playClick();
         lobby.handleEquipClassWeapon(id, idx);
         st.pickingSlotIdx = null;
@@ -1425,6 +1544,16 @@ function renderPickDrawer(ctx, W, H, hits, lobby, st) {
   });
   ctx.restore();
   if (maxScroll > 0) hits.addScroll(gx, gy, gw, viewH, scrollState, maxScroll);
+  if (needsEquipSausage && sausageGuideAnchor) {
+    drawTutorialGuideArrow(
+      ctx,
+      sausageGuideAnchor.x,
+      sausageGuideAnchor.y,
+      '选择「香肠」装备上！',
+      lobby.animTime || 0,
+      { maxW: W }
+    );
+  }
 }
 
 export {
