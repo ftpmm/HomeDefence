@@ -10,3 +10,10 @@ generated-icons/
 wx-minigame/*.exe
 wx-minigame/project.private.config.json
 cdn-release/
+
+# WorkBuddy 工作日志与记忆（项目内部数据，非源码）
+.workbuddy/
+
+# 本地构建产物与临时分享目录
+*.apk
+.apk-share/
