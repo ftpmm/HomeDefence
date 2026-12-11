@@ -241,6 +241,18 @@ interface EnemyEntity {
   burnUntil?: number;
   burnDps?: number;
   burnHeroId?: HeroId;
+  // ===== 七日新鲜感：关卡机制状态 =====
+  trait?: import('../types/game').MinionMechanic; // 该小怪携带的行为（mixed 时随机分配）
+  shieldHp?: number; // 护盾值（举盾/钻地/分身用）
+  isPhantom?: boolean; // 是否 Boss 分身
+  isSplit?: boolean; // 是否分裂产物
+  burrowUntil?: number; // 钻地免伤截止时间
+  fuseUntil?: number; // 自爆引信截止时间
+  traitAnnouncedAt?: number; // 行为提示节流
+  isTotem?: boolean; // 回血图腾：固定位置，持续给 Boss 回血，须走位打掉
+  isRusher?: boolean; // 分路冲锋怪：高速直冲防线，须左右走位拦截
+  healPhase?: number; // 图腾/激光动画相位
+  channelProgress?: number; // 图腾引导驱散进度 0..1
 }
 
 type CrateBuffType =
@@ -396,6 +408,43 @@ interface BossVillagerState {
   scriptedLossTriggered?: boolean;
   dustPuffs: BossVillagerDustPuff[];
   groundRings: BossVillagerGroundRing[];
+}
+
+// ===== 七日新鲜感：机制辅助函数（H5 与微信端保持同一套规则）=====
+type TraitLike = import('../types/game').MinionMechanic;
+
+// 根据地图机制给一只小怪分配行为。mixed 地图随机轮换；教学地图返回 undefined。
+function pickMinionTrait(mech: import('../types/game').MapMechanic | undefined): TraitLike | undefined {
+  if (!mech) return undefined;
+  switch (mech.minionMechanic) {
+    case 'exploder':
+    case 'burrower':
+    case 'splitter':
+    case 'armor':
+      return mech.minionMechanic;
+    case 'mixed': {
+      const pool: TraitLike[] = ['exploder', 'burrower', 'splitter', 'armor'];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    default:
+      return undefined;
+  }
+}
+
+// 举盾小怪的护盾值（按血量比例），穿透火力可无视
+function traitShieldHp(trait: TraitLike | undefined, maxHp: number): number | undefined {
+  return trait === 'armor' ? Math.round(maxHp * 1.2) : undefined;
+}
+
+// 关卡修饰系数：让每张地图的小怪节奏不同（教学地图 1 全为 none）
+function stageModifiers(mech: import('../types/game').MapMechanic | undefined) {
+  const m = mech?.stageModifier;
+  return {
+    speed: m === 'swift' ? 1.25 : 1,
+    hp: m === 'armored' ? 1.3 : 1,
+    count: m === 'swarm' ? 1.35 : m === 'elite' ? 1.15 : 1,
+    bossLead: m === 'bossrush' ? 6 : 0, // Boss 提前登场秒数
+  };
 }
 
 const LOGICAL_W = 420;
@@ -610,6 +659,26 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     scriptedLossTimer: number;
     scriptedLossSlamIndex: number;
     scriptedLossImmuneHintAt: number;
+    // ===== 七日新鲜感：机制运行时状态 =====
+    mech: {
+      bossShieldHp: number; // Boss 护盾剩余（shield/gauntlet）
+      bossShieldMax: number;
+      shieldSkillTimer: number; // 下次展开护盾倒计时
+      reflectUntil: number; // 弹反窗口截止（毫秒时间戳）
+      reflectTimer: number; // 下次弹反倒计时
+      phantomAlive: boolean; // 真身是否受分身庇护
+      gauntletPhase: number; // 车轮战当前阶段 0/1/2/3
+      lastPhaseAnnouncedAt: number;
+      modifierAnnounced: boolean;
+      // ===== 第6关走位样板：绑定战车 x 的三大威胁 =====
+      laserPhase: 'idle' | 'warn' | 'fire'; // 激光：蓄力预警→扫射
+      laserTimer: number; // 当前阶段剩余时间
+      laserX: number; // 锁定的战车 x（预警时确定，玩家须走开）
+      laserCycle: number; // 距下次激光的倒计时
+      rushCycle: number; // 距下次分路冲锋的倒计时
+      totemId: number; // 当前回血图腾 id（-1 表示无）
+      totemTimer: number; // 距下次召唤图腾的倒计时
+    };
   } | null>(null);
 
   const initSimulation = useCallback(() => {
@@ -623,8 +692,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const squad: HeroId[] = [defaultWeapon, ...loadout.filter((id) => id !== defaultWeapon)];
     const isStage3LossTutorial =
       stage.globalStage === 3 && curSave.tutorialStep === 'STAGE_3_LOSS';
-    const duration =
-      mode === 'dungeon' ? 62 : isStage3LossTutorial ? 13 : stage.durationSec;
+    const duration = Math.max(
+      20,
+      (mode === 'dungeon' ? 62 : isStage3LossTutorial ? 13 : stage.durationSec) -
+        stageModifiers(stage.mechanic).bossLead
+    );
 
     const initialModifiers: BattleModifiers = {
       damageMult: affixFx.damageMult,
@@ -700,17 +772,38 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       scriptedLossTimer: 0,
       scriptedLossSlamIndex: 0,
       scriptedLossImmuneHintAt: 0,
+      mech: {
+        bossShieldHp: 0,
+        bossShieldMax: 0,
+        shieldSkillTimer: 9,
+        reflectUntil: 0,
+        reflectTimer: 7,
+        phantomAlive: false,
+        gauntletPhase: 0,
+        lastPhaseAnnouncedAt: 0,
+        modifierAnnounced: false,
+        laserPhase: 'idle',
+        laserTimer: 0,
+        laserX: LOGICAL_W / 2,
+        laserCycle: 6.5,
+        rushCycle: 5.0,
+        totemId: -1,
+        totemTimer: 3.0,
+      },
     };
 
     const s = simRef.current;
     const leftCenter = LEFT_LANE_CENTER;
     const rightCenter = RIGHT_LANE_CENTER;
+    const sm = stageModifiers(stage.mechanic);
 
     // Opening monster formation mixing primary and agile biome species
     const openRows = stage.globalStage <= 2 ? 2 : 3;
     for (let row = 0; row < openRows; row++) {
       for (let col = 0; col < 3; col++) {
         const species: 'primary' | 'agile' = row === 0 && col !== 1 ? 'agile' : 'primary';
+        const openTrait = stage.globalStage >= 4 ? pickMinionTrait(stage.mechanic) : undefined;
+        const openMaxHp = Math.round((species === 'agile' ? 38 : 44) * stage.mobHpMult * sm.hp);
         s.enemies.push({
           id: s.nextId++,
           kind: 'puffer',
@@ -719,9 +812,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           x: leftCenter + (col - 1) * 42,
           y: 36 + row * 40,
           radius: 17,
-          hp: Math.round((species === 'agile' ? 38 : 44) * stage.mobHpMult),
-          maxHp: Math.round((species === 'agile' ? 38 : 44) * stage.mobHpMult),
-          speed: (species === 'agile' ? 42 : 36) * stage.mobSpeedMult,
+          hp: openMaxHp,
+          maxHp: openMaxHp,
+          speed: (species === 'agile' ? 42 : 36) * stage.mobSpeedMult * sm.speed,
           hitFlash: 0,
           wobbleOffset: row * 0.7 + col * 0.5,
           coinValue: 4,
@@ -729,6 +822,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           nextActionAt: 0,
           vx: 0,
           stepDustTimer: 0.25 + (row + col) * 0.14,
+          trait: openTrait,
+          shieldHp: traitShieldHp(openTrait, openMaxHp),
         });
       }
     }
@@ -1635,6 +1730,129 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       if (s.muzzleFlash > 0) s.muzzleFlash = Math.max(0, s.muzzleFlash - dt * 8);
       if (s.screenShake > 0) s.screenShake = Math.max(0, s.screenShake - dt * 28);
 
+      // ===== 第6关走位样板：三大"绑定战车 x"的威胁（站着不动必吃亏）=====
+      if (stage.globalStage === 6 && !s.scriptedLossPhase && !s.endingAnim) {
+        const m = s.mech;
+
+        // ① 治疗图腾：Boss 登场后每 12s 召唤，固定某一路，持续给 Boss 回血；
+        //    子弹只沿战车所在列直线飞，必须走位到图腾那一路才能打掉。
+        const totemEnemy = s.enemies.find((en) => en.isTotem && en.hp > 0);
+        if (s.bossSpawned && !totemEnemy) {
+          m.totemTimer -= dt;
+          if (m.totemTimer <= 0) {
+            m.totemTimer = 12;
+            const lane: 0 | 1 = Math.random() < 0.5 ? 0 : 1;
+            const cx = lane === 0 ? leftLaneX : rightLaneX;
+            const hpVal = Math.round(420 * stage.mobHpMult);
+            s.enemies.push({
+              id: s.nextId++,
+              kind: 'puffer',
+              species: 'armored',
+              lane,
+              x: cx,
+              y: 300,
+              radius: 24,
+              hp: hpVal,
+              maxHp: hpVal,
+              speed: 0,
+              hitFlash: 0,
+              wobbleOffset: 0,
+              coinValue: 12,
+              age: 0,
+              nextActionAt: 0,
+              isTotem: true,
+            });
+            addFloatingText(s, cx, 268, '治疗图腾！对齐引导驱散', '#4ade80', 1.15);
+            spawnParticles(s, cx, 300, '#4ade80', 16);
+          }
+        }
+        if (totemEnemy && s.bossSpawned) {
+          const boss = s.enemies.find(
+            (en) => (en.kind === 'boss' || en.kind === 'miniboss') && !en.isPhantom
+          );
+          // 引导驱散：战车对齐图腾列并停留 1.5s。远程打不掉，必须走位。
+          if (Math.abs(s.vehicleX - totemEnemy.x) < 44) {
+            totemEnemy.channelProgress = Math.min(1, (totemEnemy.channelProgress ?? 0) + dt / 1.5);
+            if (Math.random() < 0.3) {
+              spawnParticles(s, totemEnemy.x, totemEnemy.y, '#86efac', 1);
+            }
+          } else {
+            totemEnemy.channelProgress = Math.max(0, (totemEnemy.channelProgress ?? 0) - dt / 2.2);
+          }
+          if ((totemEnemy.channelProgress ?? 0) >= 1) {
+            addFloatingText(s, totemEnemy.x, totemEnemy.y - 20, '图腾驱散！', '#86efac', 1.2);
+            spawnParticles(s, totemEnemy.x, totemEnemy.y, '#4ade80', 20);
+            const tidx = s.enemies.findIndex((en) => en.id === totemEnemy.id);
+            if (tidx >= 0) s.enemies.splice(tidx, 1);
+            m.totemTimer = 12;
+          } else if (boss && boss.hp < boss.maxHp) {
+            boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * 0.012 * dt);
+            totemEnemy.healPhase = (totemEnemy.healPhase ?? 0) + dt;
+          }
+        }
+
+        // ② 分路冲锋：左右两路同时刷高速冲锋怪，一发子弹只能顾一路，须来回走位拦截。
+        m.rushCycle -= dt;
+        if (m.rushCycle <= 0) {
+          m.rushCycle = 7.5;
+          [leftLaneX, rightLaneX].forEach((cx) => {
+            const hpVal = Math.round(70 * stage.mobHpMult);
+            s.enemies.push({
+              id: s.nextId++,
+              kind: 'crab',
+              species: 'agile',
+              x: cx,
+              y: -30,
+              radius: 15,
+              hp: hpVal,
+              maxHp: hpVal,
+              speed: 118 * stage.mobSpeedMult,
+              hitFlash: 0,
+              wobbleOffset: 0,
+              coinValue: 4,
+              age: 0,
+              nextActionAt: 0,
+              isRusher: true,
+            });
+          });
+          addFloatingText(s, LOGICAL_W / 2, 92, '两路冲锋 · 左右拦截！', '#fb923c', 1.1);
+        }
+
+        // ③ 激光锁定：预警 1.7s 锁定"此刻"战车 x → 扫射，站着不动吃满 190 伤害。
+        if (m.laserPhase === 'idle') {
+          m.laserCycle -= dt;
+          if (m.laserCycle <= 0) {
+            m.laserPhase = 'warn';
+            m.laserTimer = 1.7;
+            m.laserX = s.vehicleX;
+            addFloatingText(s, s.vehicleX, 236, '激光锁定 · 快闪开！', '#ef4444', 1.2);
+          }
+        } else if (m.laserPhase === 'warn') {
+          m.laserTimer -= dt;
+          if (m.laserTimer <= 0) {
+            m.laserPhase = 'fire';
+            m.laserTimer = 0.45;
+            if (Math.abs(s.vehicleX - m.laserX) < 46) {
+              const dmg = 190;
+              s.barricadeHp = Math.max(0, s.barricadeHp - dmg);
+              s.screenShake = 16;
+              soundFX.playDamage();
+              spawnParticles(s, m.laserX, BARRICADE_Y - 10, '#ef4444', 24);
+              addFloatingText(s, m.laserX, 470, `激光命中 -${dmg}`, '#fca5a5', 1.3);
+              if (s.barricadeHp <= 0) startPlayerDeathAnimation(s);
+            } else {
+              addFloatingText(s, s.vehicleX, 470, '完美闪避！', '#86efac', 1.15);
+            }
+          }
+        } else if (m.laserPhase === 'fire') {
+          m.laserTimer -= dt;
+          if (m.laserTimer <= 0) {
+            m.laserPhase = 'idle';
+            m.laserCycle = 7.0;
+          }
+        }
+      }
+
       const isOverdrive = now < s.overdriveUntil;
       const overdriveBonus = isOverdrive ? 1.45 : 1;
 
@@ -1763,9 +1981,64 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           return { killed: false, bossDefeated: false };
         }
 
-        e.hp -= damage;
+        // ===== 第6关走位样板：冲锋怪/图腾的"非数值"免伤 =====
+        // 冲锋铠甲：逼近防线(y<480)前完全免疫，且只有战车开到同列才能破甲。
+        if (e.isRusher && (e.y < 480 || Math.abs(s.vehicleX - e.x) > 44)) {
+          e.hitFlash = 0.35;
+          if (Math.random() < 0.12) {
+            addFloatingText(s, e.x, e.y - 20, '冲锋铠甲！', '#fb923c', 0.9);
+          }
+          return { killed: false, bossDefeated: false };
+        }
+        // 治疗图腾：免疫一切远程伤害，只能靠"战车对齐 + 停留引导"驱散。
+        if (e.isTotem) {
+          e.hitFlash = 0.35;
+          if (Math.random() < 0.1) {
+            addFloatingText(s, e.x, e.y - 24, '需引导驱散！', '#4ade80', 0.9);
+          }
+          return { killed: false, bossDefeated: false };
+        }
+
+        // ===== 七日新鲜感：机制免伤判定 =====
+        let actualDamage = damage;
+        // Boss 护盾（潮汐护盾 / 车轮战阶段一）：先扣护盾，护盾未破时本体只受少量伤害
+        if (isBoss && s.mech.bossShieldHp > 0) {
+          const absorb = Math.min(s.mech.bossShieldHp, damage * 0.85);
+          s.mech.bossShieldHp -= absorb;
+          actualDamage = damage - absorb;
+          if (s.mech.bossShieldHp <= 0 && now - s.mech.lastPhaseAnnouncedAt > 400) {
+            s.mech.lastPhaseAnnouncedAt = now;
+            addFloatingText(s, e.x, e.y - 40, '护盾击破！', '#38bdf8', 1.2);
+            spawnParticles(s, e.x, e.y, '#38bdf8', 16);
+          }
+        }
+        // Boss 弹反窗口（晶壳弹反 / 车轮战阶段三）：大幅减伤
+        if (isBoss && s.mech.reflectUntil > now && s.mech.bossShieldHp <= 0) {
+          actualDamage *= 0.18;
+          if (Math.random() < 0.22) {
+            addFloatingText(s, e.x, e.y - 30, '弹反！', '#fde047', 1.05);
+          }
+        }
+        // Boss 分身庇护（毒雾分身 / 车轮战阶段二）：分身存活时本体减伤
+        if (isBoss && s.mech.phantomAlive && s.mech.bossShieldHp <= 0) {
+          actualDamage *= 0.4;
+        }
+        // 钻地小怪：潜地期间完全免伤
+        if (!isBoss && e.burrowUntil && e.burrowUntil > now) {
+          actualDamage = 0;
+        }
+        // 举盾小怪（重甲蟹卫）：正面减伤，穿透火力可无视
+        if (!isBoss && (e.shieldHp ?? 0) > 0) {
+          const pierceBypass = Math.min(1, (s.modifiers.pierceCount || 0) * 0.34);
+          actualDamage *= 0.25 + pierceBypass * 0.75;
+          e.shieldHp = Math.max(0, (e.shieldHp ?? 0) - damage * (0.3 + pierceBypass));
+        }
+        // 分身本体：分身很脆，直接承受全额伤害
+        if (e.isPhantom) actualDamage = damage;
+
+        e.hp -= actualDamage;
         e.hitFlash = 1;
-        s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + damage;
+        s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + actualDamage;
         soundFX.playHit();
 
         if (isCrit) {
@@ -1810,6 +2083,44 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           if (isBoss) {
             startBossDeathAnimation(s, e);
             return { killed: true, bossDefeated: true };
+          }
+          // 分身被击破：清除该分身的庇护标识
+          if (e.isPhantom) {
+            const phantomsLeft = s.enemies.some((x) => x.isPhantom);
+            if (!phantomsLeft) {
+              s.mech.phantomAlive = false;
+              addFloatingText(s, e.x, e.y - 30, '分身消散！真身暴露', '#c084fc', 1.15);
+            }
+          } else if (e.trait === 'splitter' && !e.isSplit && s.enemies.length < 30) {
+            // 分裂毒蜂：死亡时分裂出两只更小更快的小怪
+            for (let k = 0; k < 2; k++) {
+              const childLane = (k === 0 ? 0 : 1) as 0 | 1;
+              const childCenter = childLane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+              s.enemies.push({
+                id: s.nextId++,
+                kind: 'puffer',
+                species: 'agile',
+                x: e.x + (k === 0 ? -16 : 16),
+                y: e.y - 8,
+                radius: 12,
+                hp: Math.max(12, Math.round(e.maxHp * 0.22)),
+                maxHp: Math.max(12, Math.round(e.maxHp * 0.22)),
+                speed: e.speed * 1.35,
+                hitFlash: 0,
+                wobbleOffset: Math.random() * 6,
+                coinValue: 2,
+                age: 0,
+                nextActionAt: 0,
+                lane: childLane,
+                isSplit: true,
+              });
+            }
+            addFloatingText(s, e.x, e.y - 12, '分裂！', '#a3e635', 0.95);
+          } else if (e.trait === 'exploder' && !e.isSplit) {
+            // 自爆刺豚：被玩家击破是"自保"，不扣防线；自爆伤害只在漏怪抵达防线时结算。
+            // （此前版本在击杀时扣防线，导致越会打越早死，属于机制写反。）
+            spawnParticles(s, e.x, e.y, '#fb923c', 12);
+            addFloatingText(s, e.x, e.y - 18, '刺豚击破！', '#fdba74', 0.95);
           }
           return { killed: true, bossDefeated: false };
         }
@@ -2767,6 +3078,49 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           stepDustTimer: 0.35,
           bossState: 'patrol',
         });
+        // ===== 七日新鲜感：Boss 登场时初始化机制 =====
+        if (stage.globalStage >= 4 && stage.mechanic) {
+          const bm = stage.mechanic.bossMechanic;
+          s.mech.gauntletPhase = 0;
+          s.mech.shieldSkillTimer = 6.5;
+          s.mech.reflectTimer = 5.5;
+          s.mech.reflectUntil = 0;
+          s.mech.bossShieldHp = 0;
+          s.mech.bossShieldMax = 0;
+          s.mech.phantomAlive = false;
+          // 分身机制：生成两只分身，真身在其存活期间减伤
+          if (bm === 'phantom') {
+            s.mech.phantomAlive = true;
+            for (let k = 0; k < 2; k++) {
+              const phantomLane: 0 | 1 = k === 0 ? 0 : 1;
+              const px = phantomLane === 0 ? leftLaneX : rightLaneX;
+              s.enemies.push({
+                id: s.nextId++,
+                kind: 'miniboss',
+                x: px,
+                y: 150,
+                radius: 30,
+                hp: Math.round(bossHp * 0.16),
+                maxHp: Math.round(bossHp * 0.16),
+                speed: 0,
+                hitFlash: 0,
+                wobbleOffset: k * 2,
+                coinValue: 20,
+                age: 0,
+                nextActionAt: 0,
+                lane: phantomLane,
+                isPhantom: true,
+                bossState: 'patrol',
+              });
+            }
+            addFloatingText(s, startLaneX, 120, '毒雾分身 · 击中真身！', '#c084fc', 1.2);
+          }
+          if (bm === 'shield' || bm === 'gauntlet') {
+            s.mech.bossShieldMax = Math.round(bossHp * 0.14);
+            s.mech.bossShieldHp = s.mech.bossShieldMax;
+            addFloatingText(s, startLaneX, 120, '潮汐护盾展开！', '#38bdf8', 1.15);
+          }
+        }
         if (s.bossVillager) {
           s.bossVillager.phase = 'casting';
           s.bossVillager.spellProgress = 0;
@@ -2877,17 +3231,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         ).length;
 
         if (bossCanSummon && s.bossSummonTimer <= 0 && activeBoss && activeBoss.y >= 45) {
-          s.bossSummonTimer = stage.isMajorBoss ? 6.4 : 8.0;
-          if (activeMinionCount < 14) {
-            const summonCount = Math.min(6, Math.max(3, Math.round(3 * dpsCountScale)));
+          // 亡灵复生：召唤更快、数量更多（车轮战第二阶段同样生效）
+          const reviving =
+            stage.mechanic?.bossMechanic === 'revive' ||
+            (stage.mechanic?.bossMechanic === 'gauntlet' && s.mech.gauntletPhase === 1);
+          s.bossSummonTimer = reviving ? 4.4 : stage.isMajorBoss ? 6.4 : 8.0;
+          if (activeMinionCount < (reviving ? 18 : 14)) {
+            const summonCount = Math.min(reviving ? 8 : 6, Math.max(3, Math.round((reviving ? 4.5 : 3) * dpsCountScale)));
             const summonBaseHp = Math.round(92 * stage.mobHpMult * dpsHpScale);
-            spawnParticles(s, activeBoss.x, activeBoss.y + 18, '#fbbf24', 16);
+            spawnParticles(s, activeBoss.x, activeBoss.y + 18, reviving ? '#a78bfa' : '#fbbf24', 16);
             addFloatingText(
               s,
               activeBoss.x,
               activeBoss.y - 36,
-              '首领召唤增援！',
-              '#fde047',
+              reviving ? '亡灵复生！' : '首领召唤增援！',
+              reviving ? '#c084fc' : '#fde047',
               1.15
             );
 
@@ -2910,6 +3268,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               const originY = activeBoss.y + 10;
               const spawnDur = 0.44 + (idx % 3) * 0.06;
               const hpVal = Math.round(summonBaseHp * (isArmored ? 1.85 : 0.92));
+              const summonTrait = stage.globalStage >= 4 ? pickMinionTrait(stage.mechanic) : undefined;
 
               spawnParticles(s, originX, originY, '#fde047', 4);
 
@@ -2937,6 +3296,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 spawnOriginY: originY,
                 spawnLandX: landX,
                 spawnLandY: landY,
+                trait: summonTrait,
+                shieldHp: traitShieldHp(summonTrait, hpVal),
               });
             }
           }
@@ -2949,12 +3310,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           s.waveTimer =
             Math.max(1.75, 3.05 - progress * 0.95) / (mode === 'dungeon' ? 1.15 : 1);
 
+          const wm = stageModifiers(stage.mechanic);
           const baseCount = progress > 0.45 ? 7 : 5;
-          const spawnCount = Math.min(14, Math.max(4, Math.round(baseCount * dpsCountScale)));
+          const spawnCount = Math.min(16, Math.max(4, Math.round(baseCount * dpsCountScale * wm.count)));
           const mobHp = Math.round(
             (70 + progress * 85) *
               stage.mobHpMult *
               dpsHpScale *
+              wm.hp *
               (mode === 'dungeon' ? 1.25 : 1)
           );
 
@@ -2981,6 +3344,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               : isAgile
                 ? Math.round(mobHp * 0.85)
                 : mobHp;
+            const waveTrait = stage.globalStage >= 4 ? pickMinionTrait(stage.mechanic) : undefined;
 
             s.enemies.push({
               id: s.nextId++,
@@ -2992,7 +3356,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               radius: isArmored ? 21 : 17,
               hp: hpVal,
               maxHp: hpVal,
-              speed: (isArmored ? 33 : isAgile ? 49 : 42) * stage.mobSpeedMult,
+              speed: (isArmored ? 33 : isAgile ? 49 : 42) * stage.mobSpeedMult * wm.speed,
               hitFlash: 0,
               wobbleOffset: Math.random() * 4,
               coinValue: isArmored ? 9 : 4,
@@ -3000,6 +3364,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               nextActionAt: 0,
               vx: 0,
               stepDustTimer: 0.25 + Math.random() * 0.35,
+              trait: waveTrait,
+              shieldHp: traitShieldHp(waveTrait, hpVal),
             });
           }
         }
@@ -3673,6 +4039,52 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
             continue;
           }
+          // ===== 七日新鲜感：Boss 机制每帧 tick（仅真身，分身不触发）=====
+          if (!e.isPhantom && stage.globalStage >= 4 && stage.mechanic) {
+            const bm = stage.mechanic.bossMechanic;
+            const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 1;
+            // 车轮战：按血量切换 护盾→复生→弹反
+            let activeSkill = bm;
+            if (bm === 'gauntlet') {
+              const phase = hpRatio > 0.66 ? 0 : hpRatio > 0.33 ? 1 : 2;
+              if (phase !== s.mech.gauntletPhase && now - s.mech.lastPhaseAnnouncedAt > 600) {
+                s.mech.gauntletPhase = phase;
+                s.mech.lastPhaseAnnouncedAt = now;
+                s.mech.bossShieldHp = 0;
+                s.mech.reflectUntil = 0;
+                const phaseName = phase === 0 ? '潮汐护盾' : phase === 1 ? '亡灵复生' : '晶壳弹反';
+                addFloatingText(s, e.x, e.y - 46, `车轮战 · ${phaseName}！`, '#fbbf24', 1.2);
+                setBannerNotice(`⚠ ${mapCfg.majorBossName} 切换权能：${phaseName}`);
+                window.setTimeout(() => setBannerNotice(null), 1600);
+              }
+              activeSkill = phase === 0 ? 'shield' : phase === 1 ? 'revive' : 'reflect';
+            }
+            // 护盾：周期性重新展开
+            if (activeSkill === 'shield') {
+              if (s.mech.bossShieldHp <= 0) {
+                s.mech.shieldSkillTimer -= dt;
+                if (s.mech.shieldSkillTimer <= 0) {
+                  s.mech.shieldSkillTimer = 11;
+                  s.mech.bossShieldMax = Math.round(e.maxHp * 0.14);
+                  s.mech.bossShieldHp = s.mech.bossShieldMax;
+                  addFloatingText(s, e.x, e.y - 40, '护盾重开！', '#38bdf8', 1.1);
+                  spawnParticles(s, e.x, e.y, '#38bdf8', 12);
+                }
+              }
+            }
+            // 弹反：周期性进入 3 秒反弹窗口
+            if (activeSkill === 'reflect') {
+              if (s.mech.reflectUntil <= now) {
+                s.mech.reflectTimer -= dt;
+                if (s.mech.reflectTimer <= 0) {
+                  s.mech.reflectTimer = 8;
+                  s.mech.reflectUntil = now + 3000;
+                  addFloatingText(s, e.x, e.y - 42, '晶壳弹反 · 暂停输出！', '#fde047', 1.15);
+                  spawnParticles(s, e.x, e.y, '#fde047', 12);
+                }
+              }
+            }
+          }
           const prevX = e.x;
           const bossState = e.bossState ?? 'patrol';
           const trailColor =
@@ -3912,7 +4324,24 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               spawnParticles(s, e.x, e.y + 12, '#fde047', 6);
             }
           } else {
-            e.y += e.speed * slowFactor * dt;
+            // 钻地行为：周期性潜地 1.4 秒（免伤且加速），随后浮出
+            let burrowSpeedMult = 1;
+            if (e.trait === 'burrower' && !e.isSplit) {
+              const cycle = (e.age + e.wobbleOffset) % 5.2;
+              const wasBurrowed = (e.burrowUntil ?? 0) > now;
+              const isBurrowed = cycle >= 2.4 && cycle < 3.8;
+              if (isBurrowed && !wasBurrowed) {
+                e.burrowUntil = now + 1400;
+                if (now - (e.traitAnnouncedAt ?? 0) > 900) {
+                  e.traitAnnouncedAt = now;
+                  addFloatingText(s, e.x, e.y - 12, '钻地！', '#a78bfa', 0.9);
+                }
+              } else if (!isBurrowed) {
+                e.burrowUntil = 0;
+              }
+              burrowSpeedMult = (e.burrowUntil ?? 0) > now ? 1.9 : 1;
+            }
+            e.y += e.speed * slowFactor * burrowSpeedMult * dt;
             if (e.kind === 'crab') {
               e.x += Math.sin(e.age * 3.4 + e.wobbleOffset) * 24 * slowFactor * dt;
             } else if (e.species === 'agile') {
@@ -3999,15 +4428,25 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 8);
 
         if (!isBossUnit && e.y + e.radius >= BARRICADE_Y) {
+          const isExploder = e.trait === 'exploder' && !e.isSplit;
           const dmg =
             e.kind === 'crab'
               ? Math.round(120 * stage.mobHpMult)
-              : Math.round(60 * stage.mobHpMult);
+              : isExploder
+                ? Math.round(120 * stage.mobHpMult) // 自爆刺豚漏怪惩罚翻倍
+                : Math.round(60 * stage.mobHpMult);
           s.barricadeHp = Math.max(0, s.barricadeHp - dmg);
-          s.screenShake = 8;
+          s.screenShake = isExploder ? 12 : 8;
           soundFX.playDamage();
-          spawnParticles(s, e.x, BARRICADE_Y, '#ef4444', 12);
-          addFloatingText(s, e.x, BARRICADE_Y - 22, `防线 -${dmg}`, '#fca5a5', 1.15);
+          spawnParticles(s, e.x, BARRICADE_Y, isExploder ? '#fb923c' : '#ef4444', isExploder ? 20 : 12);
+          addFloatingText(
+            s,
+            e.x,
+            BARRICADE_Y - 22,
+            isExploder ? `自爆 -${dmg}` : `防线 -${dmg}`,
+            isExploder ? '#fdba74' : '#fca5a5',
+            1.15
+          );
           s.enemies.splice(i, 1);
 
           if (s.barricadeHp <= 0) {
@@ -6073,6 +6512,159 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             ctx.restore();
           }
         }
+      }
+
+      // ===== 七日新鲜感：机制视觉光环（画在实体之上，提供清晰反馈）=====
+      if (stage.globalStage >= 4 && stage.mechanic) {
+        for (const e of s.enemies) {
+          const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
+          if (isBoss && !e.isPhantom && s.mech.bossShieldHp > 0) {
+            const pulse = 0.55 + 0.25 * Math.sin(now * 0.006);
+            ctx.save();
+            ctx.strokeStyle = `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.radius + 12, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(125, 211, 252, ${(pulse * 0.5).toFixed(2)})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.radius + 20, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (isBoss && !e.isPhantom && s.mech.reflectUntil > now) {
+            ctx.save();
+            ctx.translate(e.x, e.y);
+            ctx.rotate(now * 0.002);
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+            ctx.lineWidth = 3;
+            for (let k = 0; k < 6; k++) {
+              ctx.beginPath();
+              ctx.arc(0, 0, e.radius + 16, (k * Math.PI) / 3, (k * Math.PI) / 3 + 0.34);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+          if (e.isPhantom) {
+            ctx.save();
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.radius + 8, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (!isBoss && (e.shieldHp ?? 0) > 0) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.9)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.radius + 6, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (!isBoss && e.burrowUntil && e.burrowUntil > now) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(167, 139, 250, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(e.x, e.y + 14, e.radius * 1.2, e.radius * 0.45, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (!isBoss && e.trait === 'exploder' && e.y > BARRICADE_Y - 150) {
+            const blink = 0.5 + 0.5 * Math.sin(now * 0.03);
+            ctx.save();
+            ctx.fillStyle = `rgba(251, 146, 60, ${(0.35 + blink * 0.5).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y - e.radius, 4 + blink * 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          // 第6关：治疗图腾——绿色水晶光环 + 引导进度环 + 向上飘的回血十字
+          if (e.isTotem) {
+            const ph = e.healPhase ?? 0;
+            const pulse = 0.6 + 0.3 * Math.sin(ph * 5);
+            ctx.save();
+            ctx.strokeStyle = `rgba(74, 222, 128, ${pulse.toFixed(2)})`;
+            ctx.lineWidth = 3;
+            for (let k = 0; k < 3; k++) {
+              ctx.beginPath();
+              ctx.arc(e.x, e.y, e.radius + 6 + k * 6, ph * 1.5 + k * 2, ph * 1.5 + k * 2 + 1.5);
+              ctx.stroke();
+            }
+            // 引导进度环（对齐战车时填充）
+            const cp = e.channelProgress ?? 0;
+            if (cp > 0) {
+              ctx.strokeStyle = '#86efac';
+              ctx.lineWidth = 5;
+              ctx.beginPath();
+              ctx.arc(e.x, e.y, e.radius + 4, -Math.PI / 2, -Math.PI / 2 + cp * Math.PI * 2);
+              ctx.stroke();
+            }
+            // 回血十字
+            ctx.fillStyle = '#86efac';
+            for (let k = 0; k < 2; k++) {
+              const fy = e.y - ((ph * 40 + k * 30) % 60);
+              ctx.fillRect(e.x - 2, fy - 6, 4, 12);
+              ctx.fillRect(e.x - 6, fy - 2, 12, 4);
+            }
+            ctx.restore();
+          }
+          // 第6关：冲锋怪——橙色速度拖尾
+          if (e.isRusher) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(251, 146, 60, 0.7)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(e.x - 7, e.y - e.radius);
+            ctx.lineTo(e.x - 7, e.y - e.radius - 18);
+            ctx.moveTo(e.x + 7, e.y - e.radius);
+            ctx.lineTo(e.x + 7, e.y - e.radius - 18);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      // ===== 第6关：激光锁定（蓄力预警红柱 / 扫射红激光）=====
+      if (stage.globalStage === 6 && s.mech.laserPhase !== 'idle') {
+        const m = s.mech;
+        // 激光上下各留一个画布高度的余量：从 -LOGICAL_H 到 2*LOGICAL_H，
+        // 这样分辨率/缩放比例/顶部溢出怎么变，激光都贯穿全屏不会断在半空
+        const beamTop = -LOGICAL_H;
+        const beamH = LOGICAL_H * 3;
+        const beamBottom = beamTop + beamH;
+        ctx.save();
+        if (m.laserPhase === 'warn') {
+          const blink = 0.35 + 0.35 * Math.sin(now * 0.018);
+          const grad = ctx.createLinearGradient(m.laserX - 26, 0, m.laserX + 26, 0);
+          grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+          grad.addColorStop(0.5, `rgba(239, 68, 68, ${blink.toFixed(2)})`);
+          grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(m.laserX - 26, beamTop, 52, beamH);
+          ctx.strokeStyle = `rgba(254, 202, 202, ${(blink + 0.25).toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(m.laserX, beamTop);
+          ctx.lineTo(m.laserX, beamBottom);
+          ctx.stroke();
+        } else {
+          // fire：亮红贯穿激光（穿透全屏直到战车脚下，让玩家清楚看到激光会扫过自己）
+          const grad = ctx.createLinearGradient(m.laserX - 22, 0, m.laserX + 22, 0);
+          grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+          grad.addColorStop(0.5, 'rgba(254, 226, 226, 0.95)');
+          grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(m.laserX - 22, beamTop, 44, beamH);
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          ctx.fillRect(m.laserX - 3, beamTop, 6, beamH);
+        }
+        ctx.restore();
       }
 
       ctx.restore();

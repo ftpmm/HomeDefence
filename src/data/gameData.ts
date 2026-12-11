@@ -62,6 +62,7 @@ import {
   HeroConfig,
   HeroId,
   MapConfig,
+  MapMechanic,
   MaterialConfig,
   MaterialTier,
   NpcAvatarSpec,
@@ -1739,7 +1740,46 @@ export function getStageMaterialDrops(
   return drops;
 }
 
-export const MAPS: MapConfig[] = [
+// 六张地图各自的独特机制：让每一段旅程都有"没见过的东西"，而非单纯堆数值。
+// 地图 1 为教学区保持 mechanics 全 none；地图 2~6 逐级引入不同 Boss 技能与小怪行为。
+export const MAP_MECHANICS: Record<number, MapMechanic> = {
+  1: {
+    bossMechanic: 'none', minionMechanic: 'none', stageModifier: 'none',
+    bossSkillName: '', bossSkillDesc: '', minionTraitName: '',
+  },
+  2: {
+    bossMechanic: 'shield', minionMechanic: 'exploder', stageModifier: 'swift',
+    bossSkillName: '潮汐护盾',
+    bossSkillDesc: '刺豚皇周期性展开水膜护盾，需以穿透火力击破',
+    minionTraitName: '自爆刺豚',
+  },
+  3: {
+    bossMechanic: 'revive', minionMechanic: 'burrower', stageModifier: 'armored',
+    bossSkillName: '亡灵复生',
+    bossSkillDesc: '法老不断唤醒阵亡的圣甲虫，优先击破本体',
+    minionTraitName: '钻地圣甲虫',
+  },
+  4: {
+    bossMechanic: 'phantom', minionMechanic: 'splitter', stageModifier: 'swarm',
+    bossSkillName: '毒雾分身',
+    bossSkillDesc: '暗影蜂王制造幻影分身，唯有击中真身方能造成伤害',
+    minionTraitName: '分裂毒蜂',
+  },
+  5: {
+    bossMechanic: 'reflect', minionMechanic: 'armor', stageModifier: 'elite',
+    bossSkillName: '晶壳弹反',
+    bossSkillDesc: '巨兽张开折射甲壳，正面攻击将被反弹',
+    minionTraitName: '重甲蟹卫',
+  },
+  6: {
+    bossMechanic: 'gauntlet', minionMechanic: 'mixed', stageModifier: 'bossrush',
+    bossSkillName: '亡者车轮战',
+    bossSkillDesc: '法老王轮转护盾、复生与弹反三重权能',
+    minionTraitName: '王陵禁卫',
+  },
+};
+
+const MAPS_BASE: MapConfig[] = [
   {
     id: 1,
     name: '1. 奇幻森林',
@@ -1820,6 +1860,12 @@ export const MAPS: MapConfig[] = [
   },
 ];
 
+// 为每张地图注入独特机制（教学地图 1 保持全 none）
+export const MAPS: MapConfig[] = MAPS_BASE.map((map) => ({
+  ...map,
+  mechanic: MAP_MECHANICS[map.id] || MAP_MECHANICS[1],
+}));
+
 // Build balanced 30 stages (6 maps * 5 stages)
 // Early Stages 1-3 are carefully tuned for the new-player story tutorial progression:
 // Stage 1: easy win with Lv.1 bullet alone; Stage 2: bullet + needle; Stage 3: rematch with upgraded 3-bullet squad.
@@ -1879,6 +1925,7 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
       bossHp,
       rewardCoins: Math.round((95 + globalStage * 20) * (isMajorBoss ? 1.9 : 1)),
       rewardGems: isMajorBoss ? 15 + map.id * 4 : 3 + Math.floor(map.id / 2),
+      mechanic: map.mechanic,
     };
   })
 );

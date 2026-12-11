@@ -2026,6 +2026,16 @@ var MAPS = [
     description: "\u7B2C 26~30 \u5173\uFF1A\u6700\u7EC8\u9632\u7EBF\u6311\u6218\uFF01\u7B2C 30 \u5173\u4E0D\u673D\u5927\u6CD5\u8001\u738B\u62E5\u6709\u6781\u5F3A\u538B\u8FEB\u529B\uFF0C\u5168\u529B\u6B66\u88C5\u6218\u8F66\u8FCE\u6218\u7EC8\u5C40\uFF01"
   }
 ];
+// ===== 七日新鲜感：六张地图各自的独特机制（与 H5 gameData.ts 保持一致）=====
+var MAP_MECHANICS = {
+  1: { bossMechanic: "none", minionMechanic: "none", stageModifier: "none", bossSkillName: "", bossSkillDesc: "", minionTraitName: "" },
+  2: { bossMechanic: "shield", minionMechanic: "exploder", stageModifier: "swift", bossSkillName: "\u6F6E\u6C50\u62A4\u76FE", bossSkillDesc: "\u523A\u8C5A\u7687\u5468\u671F\u6027\u5C55\u5F00\u6C34\u819C\u62A4\u76FE\uFF0C\u9700\u4EE5\u7A7F\u900F\u706B\u529B\u51FB\u7834", minionTraitName: "\u81EA\u7206\u523A\u8C5A" },
+  3: { bossMechanic: "revive", minionMechanic: "burrower", stageModifier: "armored", bossSkillName: "\u4EA1\u7075\u590D\u751F", bossSkillDesc: "\u6CD5\u8001\u4E0D\u65AD\u5524\u9192\u9635\u4EA1\u7684\u5723\u7532\u866B\uFF0C\u4F18\u5148\u51FB\u7834\u672C\u4F53", minionTraitName: "\u94BB\u5730\u5723\u7532\u866B" },
+  4: { bossMechanic: "phantom", minionMechanic: "splitter", stageModifier: "swarm", bossSkillName: "\u6BD2\u96FE\u5206\u8EAB", bossSkillDesc: "\u6697\u5F71\u8702\u738B\u5236\u9020\u5E7B\u5F71\u5206\u8EAB\uFF0C\u552F\u6709\u51FB\u4E2D\u771F\u8EAB\u65B9\u80FD\u9020\u6210\u4F24\u5BB3", minionTraitName: "\u5206\u88C2\u6BD2\u8702" },
+  5: { bossMechanic: "reflect", minionMechanic: "armor", stageModifier: "elite", bossSkillName: "\u6676\u58F3\u5F39\u53CD", bossSkillDesc: "\u5DE8\u517D\u5F20\u5F00\u6298\u5C04\u7532\u58F3\uFF0C\u6B63\u9762\u653B\u51FB\u5C06\u88AB\u53CD\u5F39", minionTraitName: "\u91CD\u7532\u873F\u536B" },
+  6: { bossMechanic: "gauntlet", minionMechanic: "mixed", stageModifier: "bossrush", bossSkillName: "\u4EA1\u8005\u8F6E\u8F66\u6218", bossSkillDesc: "\u6CD5\u8001\u738B\u8F6E\u8F6C\u62A4\u76FE\u3001\u590D\u751F\u4E0E\u5F39\u53CD\u4E09\u91CD\u6743\u80FD", minionTraitName: "\u738B\u9675\u7981\u536B" }
+};
+MAPS = MAPS.map((m) => ({ ...m, mechanic: MAP_MECHANICS[m.id] || MAP_MECHANICS[1] }));
 var STAGES = MAPS.flatMap(
   (map) => [1, 2, 3, 4, 5].map((stageInMap) => {
     const globalStage = (map.id - 1) * 5 + stageInMap;
@@ -2077,7 +2087,8 @@ var STAGES = MAPS.flatMap(
       crateHpMult,
       bossHp,
       rewardCoins: Math.round((95 + globalStage * 20) * (isMajorBoss ? 1.9 : 1)),
-      rewardGems: isMajorBoss ? 15 + map.id * 4 : 3 + Math.floor(map.id / 2)
+      rewardGems: isMajorBoss ? 15 + map.id * 4 : 3 + Math.floor(map.id / 2),
+      mechanic: map.mechanic
     };
   })
 );

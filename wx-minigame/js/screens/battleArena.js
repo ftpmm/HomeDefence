@@ -27,6 +27,36 @@ const {
 } = require('./battleWeapons');
 const { getBattleTransform, renderBattleHud, renderBattleWorld } = require('./battleRenderer');
 
+// ===== 七日新鲜感：机制辅助函数（与 H5 端保持同一套规则）=====
+function pickMinionTrait(mech) {
+  if (!mech) return undefined;
+  switch (mech.minionMechanic) {
+    case 'exploder':
+    case 'burrower':
+    case 'splitter':
+    case 'armor':
+      return mech.minionMechanic;
+    case 'mixed': {
+      const pool = ['exploder', 'burrower', 'splitter', 'armor'];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    default:
+      return undefined;
+  }
+}
+function traitShieldHp(trait, maxHp) {
+  return trait === 'armor' ? Math.round(maxHp * 1.2) : undefined;
+}
+function stageModifiers(mech) {
+  const m = mech && mech.stageModifier;
+  return {
+    speed: m === 'swift' ? 1.25 : 1,
+    hp: m === 'armored' ? 1.3 : 1,
+    count: m === 'swarm' ? 1.35 : m === 'elite' ? 1.15 : 1,
+    bossLead: m === 'bossrush' ? 6 : 0,
+  };
+}
+
 function getBossVillagerSolidObstacle(bv) {
   if (!bv || bv.phase === 'running' || bv.phase === 'rescued') return null;
   // 用木笼最终落点作为固定碰撞盒，避免 casting 阶段插值导致宝箱被反复吸附而抖动
@@ -198,7 +228,11 @@ class BattleArena {
       this.mode === 'normal' &&
       this.stage.globalStage === 3 &&
       curSave.tutorialStep === 'STAGE_3_LOSS';
-    const duration = this.mode === 'dungeon' ? 62 : isStage3LossTutorial ? 13 : this.stage.durationSec;
+    const duration = Math.max(
+      20,
+      (this.mode === 'dungeon' ? 62 : isStage3LossTutorial ? 13 : this.stage.durationSec) -
+        stageModifiers(this.stage.mechanic).bossLead
+    );
 
     const initialModifiers = {
       damageMult: affixFx.damageMult,
@@ -263,6 +297,24 @@ class BattleArena {
       scriptedLossTimer: 0,
       scriptedLossSlamIndex: 0,
       scriptedLossImmuneHintAt: 0,
+      mech: {
+        bossShieldHp: 0,
+        bossShieldMax: 0,
+        shieldSkillTimer: 9,
+        reflectUntil: 0,
+        reflectTimer: 7,
+        phantomAlive: false,
+        gauntletPhase: 0,
+        lastPhaseAnnouncedAt: 0,
+        modifierAnnounced: false,
+        laserPhase: 'idle',
+        laserTimer: 0,
+        laserX: 210,
+        laserCycle: 6.5,
+        rushCycle: 5.0,
+        totemId: -1,
+        totemTimer: 3.0,
+      },
       paused: false,
       ended: false,
       endingAnim: null,
@@ -271,10 +323,12 @@ class BattleArena {
     };
 
     const openRows = this.stage.globalStage <= 2 ? 2 : 3;
+    const openSm = stageModifiers(this.stage.mechanic);
     for (let row = 0; row < openRows; row++) {
       for (let col = 0; col < 3; col++) {
         const species = row === 0 && col !== 1 ? 'agile' : 'primary';
-        const hpVal = Math.round((species === 'agile' ? 38 : 44) * this.stage.mobHpMult);
+        const hpVal = Math.round((species === 'agile' ? 38 : 44) * this.stage.mobHpMult * openSm.hp);
+        const openTrait = this.stage.globalStage >= 4 ? pickMinionTrait(this.stage.mechanic) : undefined;
         s.enemies.push({
           id: s.nextId++,
           kind: 'puffer',
@@ -285,7 +339,7 @@ class BattleArena {
           radius: 17,
           hp: hpVal,
           maxHp: hpVal,
-          speed: (species === 'agile' ? 42 : 36) * this.stage.mobSpeedMult,
+          speed: (species === 'agile' ? 42 : 36) * this.stage.mobSpeedMult * openSm.speed,
           hitFlash: 0,
           wobbleOffset: row * 0.7 + col * 0.5,
           coinValue: 4,
@@ -293,6 +347,8 @@ class BattleArena {
           nextActionAt: 0,
           vx: 0,
           stepDustTimer: 0.25 + (row + col) * 0.14,
+          trait: openTrait,
+          shieldHp: traitShieldHp(openTrait, hpVal),
         });
       }
     }
@@ -1046,6 +1102,127 @@ class BattleArena {
     if (s.muzzleFlash > 0) s.muzzleFlash = Math.max(0, s.muzzleFlash - dt * 8);
     if (s.screenShake > 0) s.screenShake = Math.max(0, s.screenShake - dt * 28);
 
+    // ===== 第6关走位样板：三大"绑定战车 x"的威胁 =====
+    if (this.stage.globalStage === 6 && !s.scriptedLossPhase && !s.endingAnim) {
+      const m = s.mech;
+      const top = s.topOverflow || 0;
+
+      // ① 治疗图腾：Boss 登场后每 12s 召唤，须走位到那一路打掉
+      const totemEnemy = s.enemies.find((en) => en.isTotem && en.hp > 0);
+      if (s.bossSpawned && !totemEnemy) {
+        m.totemTimer -= dt;
+        if (m.totemTimer <= 0) {
+          m.totemTimer = 12;
+          const lane = Math.random() < 0.5 ? 0 : 1;
+          const cx = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+          const hpVal = Math.round(420 * this.stage.mobHpMult);
+          s.enemies.push({
+            id: s.nextId++,
+            kind: 'puffer',
+            species: 'armored',
+            lane,
+            x: cx,
+            y: 300,
+            radius: 24,
+            hp: hpVal,
+            maxHp: hpVal,
+            speed: 0,
+            hitFlash: 0,
+            wobbleOffset: 0,
+            coinValue: 12,
+            age: 0,
+            nextActionAt: 0,
+            isTotem: true,
+          });
+          this._addFloatingText(s, cx, 268, '治疗图腾！对齐引导驱散', '#4ade80', 1.15);
+          this._spawnParticles(s, cx, 300, '#4ade80', 16);
+        }
+      }
+      if (totemEnemy && s.bossSpawned) {
+        const boss = s.enemies.find(
+          (en) => (en.kind === 'boss' || en.kind === 'miniboss') && !en.isPhantom
+        );
+        // 引导驱散：战车对齐图腾列停留 1.5s，远程打不掉。
+        if (Math.abs(s.vehicleX - totemEnemy.x) < 44) {
+          totemEnemy.channelProgress = Math.min(1, (totemEnemy.channelProgress ?? 0) + dt / 1.5);
+          if (Math.random() < 0.3) this._spawnParticles(s, totemEnemy.x, totemEnemy.y, '#86efac', 1);
+        } else {
+          totemEnemy.channelProgress = Math.max(0, (totemEnemy.channelProgress ?? 0) - dt / 2.2);
+        }
+        if ((totemEnemy.channelProgress ?? 0) >= 1) {
+          this._addFloatingText(s, totemEnemy.x, totemEnemy.y - 20, '图腾驱散！', '#86efac', 1.2);
+          this._spawnParticles(s, totemEnemy.x, totemEnemy.y, '#4ade80', 20);
+          const tidx = s.enemies.findIndex((en) => en.id === totemEnemy.id);
+          if (tidx >= 0) s.enemies.splice(tidx, 1);
+          m.totemTimer = 12;
+        } else if (boss && boss.hp < boss.maxHp) {
+          boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * 0.012 * dt);
+          totemEnemy.healPhase = (totemEnemy.healPhase ?? 0) + dt;
+        }
+      }
+
+      // ② 分路冲锋：左右两路同时刷高速冲锋怪
+      m.rushCycle -= dt;
+      if (m.rushCycle <= 0) {
+        m.rushCycle = 7.5;
+        [LEFT_LANE_CENTER, RIGHT_LANE_CENTER].forEach((cx) => {
+          const hpVal = Math.round(70 * this.stage.mobHpMult);
+          s.enemies.push({
+            id: s.nextId++,
+            kind: 'crab',
+            species: 'agile',
+            x: cx,
+            y: -top - 30,
+            radius: 15,
+            hp: hpVal,
+            maxHp: hpVal,
+            speed: 118 * this.stage.mobSpeedMult,
+            hitFlash: 0,
+            wobbleOffset: 0,
+            coinValue: 4,
+            age: 0,
+            nextActionAt: 0,
+            isRusher: true,
+          });
+        });
+        this._addFloatingText(s, WORLD_W / 2, 92, '两路冲锋 · 左右拦截！', '#fb923c', 1.1);
+      }
+
+      // ③ 激光锁定：预警 1.7s 锁定战车 x → 扫射，站着不动吃满 190 伤害
+      if (m.laserPhase === 'idle') {
+        m.laserCycle -= dt;
+        if (m.laserCycle <= 0) {
+          m.laserPhase = 'warn';
+          m.laserTimer = 1.7;
+          m.laserX = s.vehicleX;
+          this._addFloatingText(s, s.vehicleX, 236, '激光锁定 · 快闪开！', '#ef4444', 1.2);
+        }
+      } else if (m.laserPhase === 'warn') {
+        m.laserTimer -= dt;
+        if (m.laserTimer <= 0) {
+          m.laserPhase = 'fire';
+          m.laserTimer = 0.45;
+          if (Math.abs(s.vehicleX - m.laserX) < 46) {
+            const dmg = 190;
+            s.barricadeHp = Math.max(0, s.barricadeHp - dmg);
+            s.screenShake = 16;
+            soundFX.playDamage();
+            this._spawnParticles(s, m.laserX, BARRICADE_Y - 10, '#ef4444', 24);
+            this._addFloatingText(s, m.laserX, 470, `激光命中 -${dmg}`, '#fca5a5', 1.3);
+            if (s.barricadeHp <= 0) this._startPlayerDeathAnimation(s);
+          } else {
+            this._addFloatingText(s, s.vehicleX, 470, '完美闪避！', '#86efac', 1.15);
+          }
+        }
+      } else if (m.laserPhase === 'fire') {
+        m.laserTimer -= dt;
+        if (m.laserTimer <= 0) {
+          m.laserPhase = 'idle';
+          m.laserCycle = 7.0;
+        }
+      }
+    }
+
     const isOverdrive = now < s.overdriveUntil;
     const overdriveBonus = isOverdrive ? 1.45 : 1;
 
@@ -1166,6 +1343,18 @@ class BattleArena {
       const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
       if (isBoss && e.y < 36) return { killed: false, bossDefeated: false };
 
+      // 第6关：冲锋铠甲 / 治疗图腾免伤（非数值，须走位应对）
+      if (e.isRusher && (e.y < 480 || Math.abs(s.vehicleX - e.x) > 44)) {
+        e.hitFlash = 0.35;
+        if (Math.random() < 0.12) this._addFloatingText(s, e.x, e.y - 20, '冲锋铠甲！', '#fb923c', 0.9);
+        return { killed: false, bossDefeated: false };
+      }
+      if (e.isTotem) {
+        e.hitFlash = 0.35;
+        if (Math.random() < 0.1) this._addFloatingText(s, e.x, e.y - 24, '需引导驱散！', '#4ade80', 0.9);
+        return { killed: false, bossDefeated: false };
+      }
+
       if (isBoss && s.scriptedLossPhase >= 1) {
         e.hitFlash = 0.65;
         this._spawnParticles(s, e.x + (Math.random() - 0.5) * 28, e.y + 12, '#fde047', 3);
@@ -1176,9 +1365,41 @@ class BattleArena {
         return { killed: false, bossDefeated: false };
       }
 
-      e.hp -= damage;
+      // ===== 七日新鲜感：机制免伤判定（与 H5 一致）=====
+      let actualDamage = damage;
+      const mech = s.mech;
+      if (isBoss && mech.bossShieldHp > 0) {
+        const absorb = Math.min(mech.bossShieldHp, damage * 0.85);
+        mech.bossShieldHp -= absorb;
+        actualDamage = damage - absorb;
+        if (mech.bossShieldHp <= 0 && now - mech.lastPhaseAnnouncedAt > 400) {
+          mech.lastPhaseAnnouncedAt = now;
+          this._addFloatingText(s, e.x, e.y - 40, '\u62A4\u76FE\u51FB\u7834\uFF01', '#38bdf8', 1.2);
+          this._spawnParticles(s, e.x, e.y, '#38bdf8', 16);
+        }
+      }
+      if (isBoss && mech.reflectUntil > now && mech.bossShieldHp <= 0) {
+        actualDamage *= 0.18;
+        if (Math.random() < 0.22) {
+          this._addFloatingText(s, e.x, e.y - 30, '\u5F39\u53CD\uFF01', '#fde047', 1.05);
+        }
+      }
+      if (isBoss && mech.phantomAlive && mech.bossShieldHp <= 0) {
+        actualDamage *= 0.4;
+      }
+      if (!isBoss && e.burrowUntil && e.burrowUntil > now) {
+        actualDamage = 0;
+      }
+      if (!isBoss && (e.shieldHp || 0) > 0) {
+        const pierceBypass = Math.min(1, (s.modifiers.pierceCount || 0) * 0.34);
+        actualDamage *= 0.25 + pierceBypass * 0.75;
+        e.shieldHp = Math.max(0, e.shieldHp - damage * (0.3 + pierceBypass));
+      }
+      if (e.isPhantom) actualDamage = damage;
+
+      e.hp -= actualDamage;
       e.hitFlash = 1;
-      s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + damage;
+      s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + actualDamage;
       soundFX.playHit();
 
       if (isCrit) {
@@ -1225,6 +1446,42 @@ class BattleArena {
         if (isBoss) {
           this._startBossDeathAnimation(s, e);
           return { killed: true, bossDefeated: true };
+        }
+        // 分身被击破：清除庇护
+        if (e.isPhantom) {
+          const phantomsLeft = s.enemies.some((x) => x.isPhantom);
+          if (!phantomsLeft) {
+            s.mech.phantomAlive = false;
+            this._addFloatingText(s, e.x, e.y - 30, '\u5206\u8EAB\u6D88\u6563\uFF01\u771F\u8EAB\u66B4\u9732', '#c084fc', 1.15);
+          }
+        } else if (e.trait === 'splitter' && !e.isSplit && s.enemies.length < 30) {
+          for (let k = 0; k < 2; k++) {
+            const childLane = k === 0 ? 0 : 1;
+            const childCenter = childLane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+            s.enemies.push({
+              id: s.nextId++,
+              kind: 'puffer',
+              species: 'agile',
+              x: e.x + (k === 0 ? -16 : 16),
+              y: e.y - 8,
+              radius: 12,
+              hp: Math.max(12, Math.round(e.maxHp * 0.22)),
+              maxHp: Math.max(12, Math.round(e.maxHp * 0.22)),
+              speed: e.speed * 1.35,
+              hitFlash: 0,
+              wobbleOffset: Math.random() * 6,
+              coinValue: 2,
+              age: 0,
+              nextActionAt: 0,
+              lane: childLane,
+              isSplit: true,
+            });
+          }
+          this._addFloatingText(s, e.x, e.y - 12, '\u5206\u88C2\uFF01', '#a3e635', 0.95);
+        } else if (e.trait === 'exploder' && !e.isSplit) {
+          // 击破自爆刺豚是自保行为，不扣防线；自爆伤害只在漏怪抵达防线时结算。
+          this._spawnParticles(s, e.x, e.y, '#fb923c', 12);
+          this._addFloatingText(s, e.x, e.y - 18, '刺豚击破！', '#fdba74', 0.95);
         }
         return { killed: true, bossDefeated: false };
       }
@@ -1364,6 +1621,48 @@ class BattleArena {
         stepDustTimer: 0.35,
         bossState: 'patrol',
       });
+      // ===== 七日新鲜感：Boss 登场初始化机制（与 H5 一致）=====
+      if (this.stage.globalStage >= 4 && this.stage.mechanic) {
+        const bm = this.stage.mechanic.bossMechanic;
+        s.mech.gauntletPhase = 0;
+        s.mech.shieldSkillTimer = 6.5;
+        s.mech.reflectTimer = 5.5;
+        s.mech.reflectUntil = 0;
+        s.mech.bossShieldHp = 0;
+        s.mech.bossShieldMax = 0;
+        s.mech.phantomAlive = false;
+        if (bm === 'phantom') {
+          s.mech.phantomAlive = true;
+          for (let k = 0; k < 2; k++) {
+            const phantomLane = k === 0 ? 0 : 1;
+            const px = phantomLane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+            s.enemies.push({
+              id: s.nextId++,
+              kind: 'miniboss',
+              x: px,
+              y: 150,
+              radius: 30,
+              hp: Math.round(bossHp * 0.16),
+              maxHp: Math.round(bossHp * 0.16),
+              speed: 0,
+              hitFlash: 0,
+              wobbleOffset: k * 2,
+              coinValue: 20,
+              age: 0,
+              nextActionAt: 0,
+              lane: phantomLane,
+              isPhantom: true,
+              bossState: 'patrol',
+            });
+          }
+          this._addFloatingText(s, startLaneX, 120, '\u6BD2\u96FE\u5206\u8EAB \u00B7 \u51FB\u4E2D\u771F\u8EAB\uFF01', '#c084fc', 1.2);
+        }
+        if (bm === 'shield' || bm === 'gauntlet') {
+          s.mech.bossShieldMax = Math.round(bossHp * 0.14);
+          s.mech.bossShieldHp = s.mech.bossShieldMax;
+          this._addFloatingText(s, startLaneX, 120, '\u6F6E\u6C50\u62A4\u76FE\u5C55\u5F00\uFF01', '#38bdf8', 1.15);
+        }
+      }
       if (s.bossVillager) {
         s.bossVillager.phase = 'casting';
         s.bossVillager.spellProgress = 0;
@@ -1472,12 +1771,15 @@ class BattleArena {
       ).length;
 
       if (bossCanSummon && s.bossSummonTimer <= 0 && activeBoss && activeBoss.y >= 45) {
-        s.bossSummonTimer = this.stage.isMajorBoss ? 6.4 : 8.0;
-        if (activeMinionCount < 14) {
-          const summonCount = Math.min(6, Math.max(3, Math.round(3 * dpsCountScale)));
+        const reviving =
+          (this.stage.mechanic && this.stage.mechanic.bossMechanic === 'revive') ||
+          (this.stage.mechanic && this.stage.mechanic.bossMechanic === 'gauntlet' && s.mech.gauntletPhase === 1);
+        s.bossSummonTimer = reviving ? 4.4 : this.stage.isMajorBoss ? 6.4 : 8.0;
+        if (activeMinionCount < (reviving ? 18 : 14)) {
+          const summonCount = Math.min(reviving ? 8 : 6, Math.max(3, Math.round((reviving ? 4.5 : 3) * dpsCountScale)));
           const summonBaseHp = Math.round(92 * this.stage.mobHpMult * dpsHpScale);
-          this._spawnParticles(s, activeBoss.x, activeBoss.y + 18, '#fbbf24', 16);
-          this._addFloatingText(s, activeBoss.x, activeBoss.y - 36, '首领召唤增援！', '#fde047', 1.15);
+          this._spawnParticles(s, activeBoss.x, activeBoss.y + 18, reviving ? '#a78bfa' : '#fbbf24', 16);
+          this._addFloatingText(s, activeBoss.x, activeBoss.y - 36, reviving ? '\u4EA1\u7075\u590D\u751F\uFF01' : '首领召唤增援！', reviving ? '#c084fc' : '#fde047', 1.15);
 
           for (let idx = 0; idx < summonCount; idx++) {
             const isArmored = idx % 3 === 1;
@@ -1497,6 +1799,7 @@ class BattleArena {
             const originY = activeBoss.y + 10;
             const spawnDur = 0.44 + (idx % 3) * 0.06;
             const hpVal = Math.round(summonBaseHp * (isArmored ? 1.85 : 0.92));
+            const summonTrait = this.stage.globalStage >= 4 ? pickMinionTrait(this.stage.mechanic) : undefined;
 
             this._spawnParticles(s, originX, originY, '#fde047', 4);
 
@@ -1524,6 +1827,8 @@ class BattleArena {
               spawnOriginY: originY,
               spawnLandX: landX,
               spawnLandY: landY,
+              trait: summonTrait,
+              shieldHp: traitShieldHp(summonTrait, hpVal),
             });
           }
         }
@@ -1535,12 +1840,14 @@ class BattleArena {
         s.waveTimer =
           Math.max(1.75, 3.05 - progress * 0.95) / (this.mode === 'dungeon' ? 1.15 : 1);
 
+        const wm = stageModifiers(this.stage.mechanic);
         const baseCount = progress > 0.45 ? 7 : 5;
-        const spawnCount = Math.min(14, Math.max(4, Math.round(baseCount * dpsCountScale)));
+        const spawnCount = Math.min(16, Math.max(4, Math.round(baseCount * dpsCountScale * wm.count)));
         const mobHp = Math.round(
           (70 + progress * 85) *
             this.stage.mobHpMult *
             dpsHpScale *
+            wm.hp *
             (this.mode === 'dungeon' ? 1.25 : 1)
         );
 
@@ -1563,6 +1870,7 @@ class BattleArena {
             : isAgile
               ? Math.round(mobHp * 0.85)
               : mobHp;
+          const waveTrait = this.stage.globalStage >= 4 ? pickMinionTrait(this.stage.mechanic) : undefined;
 
           s.enemies.push({
             id: s.nextId++,
@@ -1574,7 +1882,7 @@ class BattleArena {
             radius: isArmored ? 21 : 17,
             hp: hpVal,
             maxHp: hpVal,
-            speed: (isArmored ? 33 : isAgile ? 49 : 42) * this.stage.mobSpeedMult,
+            speed: (isArmored ? 33 : isAgile ? 49 : 42) * this.stage.mobSpeedMult * wm.speed,
             hitFlash: 0,
             wobbleOffset: Math.random() * 4,
             coinValue: isArmored ? 9 : 4,
@@ -1582,6 +1890,8 @@ class BattleArena {
             nextActionAt: 0,
             vx: 0,
             stepDustTimer: 0.25 + Math.random() * 0.35,
+            trait: waveTrait,
+            shieldHp: traitShieldHp(waveTrait, hpVal),
           });
         }
       }
@@ -1838,6 +2148,47 @@ class BattleArena {
           if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
           continue;
         }
+        // ===== 七日新鲜感：Boss 机制每帧 tick（仅真身，与 H5 一致）=====
+        if (!e.isPhantom && this.stage.globalStage >= 4 && this.stage.mechanic) {
+          const bm = this.stage.mechanic.bossMechanic;
+          const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 1;
+          let activeSkill = bm;
+          if (bm === 'gauntlet') {
+            const phase = hpRatio > 0.66 ? 0 : hpRatio > 0.33 ? 1 : 2;
+            if (phase !== s.mech.gauntletPhase && now - s.mech.lastPhaseAnnouncedAt > 600) {
+              s.mech.gauntletPhase = phase;
+              s.mech.lastPhaseAnnouncedAt = now;
+              s.mech.bossShieldHp = 0;
+              s.mech.reflectUntil = 0;
+              const phaseName = phase === 0 ? '\u6F6E\u6C50\u62A4\u76FE' : phase === 1 ? '\u4EA1\u7075\u590D\u751F' : '\u6676\u58F3\u5F39\u53CD';
+              this._addFloatingText(s, e.x, e.y - 46, `\u8F6E\u8F66\u6218 \u00B7 ${phaseName}\uFF01`, '#fbbf24', 1.2);
+            }
+            activeSkill = phase === 0 ? 'shield' : phase === 1 ? 'revive' : 'reflect';
+          }
+          if (activeSkill === 'shield') {
+            if (s.mech.bossShieldHp <= 0) {
+              s.mech.shieldSkillTimer -= dt;
+              if (s.mech.shieldSkillTimer <= 0) {
+                s.mech.shieldSkillTimer = 11;
+                s.mech.bossShieldMax = Math.round(e.maxHp * 0.14);
+                s.mech.bossShieldHp = s.mech.bossShieldMax;
+                this._addFloatingText(s, e.x, e.y - 40, '\u62A4\u76FE\u91CD\u5F00\uFF01', '#38bdf8', 1.1);
+                this._spawnParticles(s, e.x, e.y, '#38bdf8', 12);
+              }
+            }
+          }
+          if (activeSkill === 'reflect') {
+            if (s.mech.reflectUntil <= now) {
+              s.mech.reflectTimer -= dt;
+              if (s.mech.reflectTimer <= 0) {
+                s.mech.reflectTimer = 8;
+                s.mech.reflectUntil = now + 3000;
+                this._addFloatingText(s, e.x, e.y - 42, '\u6676\u58F3\u5F39\u53CD \u00B7 \u6682\u505C\u8F93\u51FA\uFF01', '#fde047', 1.15);
+                this._spawnParticles(s, e.x, e.y, '#fde047', 12);
+              }
+            }
+          }
+        }
         const prevX = e.x;
         const bossState = e.bossState || 'patrol';
         const trailColor =
@@ -2067,7 +2418,24 @@ class BattleArena {
             this._spawnParticles(s, e.x, e.y + 12, '#fde047', 6);
           }
         } else {
-          e.y += e.speed * slowFactor * dt;
+          // 钻地行为：周期性潜地 1.4 秒（免伤且加速）
+          let burrowSpeedMult = 1;
+          if (e.trait === 'burrower' && !e.isSplit) {
+            const cycle = (e.age + e.wobbleOffset) % 5.2;
+            const wasBurrowed = (e.burrowUntil || 0) > now;
+            const isBurrowed = cycle >= 2.4 && cycle < 3.8;
+            if (isBurrowed && !wasBurrowed) {
+              e.burrowUntil = now + 1400;
+              if (now - (e.traitAnnouncedAt || 0) > 900) {
+                e.traitAnnouncedAt = now;
+                this._addFloatingText(s, e.x, e.y - 12, '\u94BB\u5730\uFF01', '#a78bfa', 0.9);
+              }
+            } else if (!isBurrowed) {
+              e.burrowUntil = 0;
+            }
+            burrowSpeedMult = (e.burrowUntil || 0) > now ? 1.9 : 1;
+          }
+          e.y += e.speed * slowFactor * burrowSpeedMult * dt;
           if (e.kind === 'crab') {
             e.x += Math.sin(e.age * 3.4 + e.wobbleOffset) * 24 * slowFactor * dt;
           } else if (e.species === 'agile') {
@@ -2152,15 +2520,18 @@ class BattleArena {
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 8);
 
       if (!isBossUnit && e.y + e.radius >= BARRICADE_Y) {
+        const isExploder = e.trait === 'exploder' && !e.isSplit;
         const dmg =
           e.kind === 'crab'
             ? Math.round(120 * this.stage.mobHpMult)
-            : Math.round(60 * this.stage.mobHpMult);
+            : isExploder
+              ? Math.round(120 * this.stage.mobHpMult)
+              : Math.round(60 * this.stage.mobHpMult);
         s.barricadeHp = Math.max(0, s.barricadeHp - dmg);
-        s.screenShake = 8;
+        s.screenShake = isExploder ? 12 : 8;
         soundFX.playDamage();
-        this._spawnParticles(s, e.x, BARRICADE_Y, '#ef4444', 12);
-        this._addFloatingText(s, e.x, BARRICADE_Y - 22, `防线 -${dmg}`, '#fca5a5', 1.15);
+        this._spawnParticles(s, e.x, BARRICADE_Y, isExploder ? '#fb923c' : '#ef4444', isExploder ? 20 : 12);
+        this._addFloatingText(s, e.x, BARRICADE_Y - 22, isExploder ? `自爆 -${dmg}` : `防线 -${dmg}`, isExploder ? '#fdba74' : '#fca5a5', 1.15);
         s.enemies.splice(i, 1);
 
         if (s.barricadeHp <= 0) {

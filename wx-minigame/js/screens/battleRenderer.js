@@ -2013,6 +2013,158 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     }
   }
 
+  // ===== 七日新鲜感：机制视觉光环（与 H5 一致，画在实体之上）=====
+  if (mapCfg.id >= 2 && s.mech) {
+    const nowMs = simNowMs;
+    for (let i = 0; i < s.enemies.length; i++) {
+      const e = s.enemies[i];
+      const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
+      if (isBoss && !e.isPhantom && s.mech.bossShieldHp > 0) {
+        const pulse = 0.55 + 0.25 * Math.sin(nowMs * 0.006);
+        ctx.save();
+        ctx.strokeStyle = `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius + 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(125, 211, 252, ${(pulse * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius + 20, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (isBoss && !e.isPhantom && s.mech.reflectUntil > nowMs) {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(nowMs * 0.002);
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+        ctx.lineWidth = 3;
+        for (let k = 0; k < 6; k++) {
+          ctx.beginPath();
+          ctx.arc(0, 0, e.radius + 16, (k * Math.PI) / 3, (k * Math.PI) / 3 + 0.34);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (e.isPhantom) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (!isBoss && (e.shieldHp || 0) > 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.9)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius + 6, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (!isBoss && e.burrowUntil && e.burrowUntil > nowMs) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(167, 139, 250, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(e.x, e.y + 14, e.radius * 1.2, e.radius * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (!isBoss && e.trait === 'exploder' && e.y > BARRICADE_Y - 150) {
+        const blink = 0.5 + 0.5 * Math.sin(nowMs * 0.03);
+        ctx.save();
+        ctx.fillStyle = `rgba(251, 146, 60, ${(0.35 + blink * 0.5).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y - e.radius, 4 + blink * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // 第6关：治疗图腾——绿色水晶光环 + 引导进度环 + 回血十字
+      if (e.isTotem) {
+        const ph = e.healPhase || 0;
+        const pulse = 0.6 + 0.3 * Math.sin(ph * 5);
+        ctx.save();
+        ctx.strokeStyle = `rgba(74, 222, 128, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 3;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.radius + 6 + k * 6, ph * 1.5 + k * 2, ph * 1.5 + k * 2 + 1.5);
+          ctx.stroke();
+        }
+        const cp = e.channelProgress || 0;
+        if (cp > 0) {
+          ctx.strokeStyle = '#86efac';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.radius + 4, -Math.PI / 2, -Math.PI / 2 + cp * Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#86efac';
+        for (let k = 0; k < 2; k++) {
+          const fy = e.y - ((ph * 40 + k * 30) % 60);
+          ctx.fillRect(e.x - 2, fy - 6, 4, 12);
+          ctx.fillRect(e.x - 6, fy - 2, 12, 4);
+        }
+        ctx.restore();
+      }
+      // 第6关：冲锋怪——橙色速度拖尾
+      if (e.isRusher) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.7)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(e.x - 7, e.y - e.radius);
+        ctx.lineTo(e.x - 7, e.y - e.radius - 18);
+        ctx.moveTo(e.x + 7, e.y - e.radius);
+        ctx.lineTo(e.x + 7, e.y - e.radius - 18);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    // 第6关：激光锁定（蓄力预警红柱 / 扫射红激光）
+    if (s.mech.laserPhase && s.mech.laserPhase !== 'idle') {
+      const m = s.mech;
+      // 激光上下各留一个画布高度余量：从 -WORLD_H 到 2*WORLD_H，
+      // 分辨率/缩放/顶部溢出怎么变都贯穿全屏，不会断在半空
+      const beamTop = -WORLD_H;
+      const beamH = WORLD_H * 3;
+      const beamBottom = beamTop + beamH;
+      ctx.save();
+      if (m.laserPhase === 'warn') {
+        const blink = 0.35 + 0.35 * Math.sin(nowMs * 0.018);
+        const grad = ctx.createLinearGradient(m.laserX - 26, 0, m.laserX + 26, 0);
+        grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+        grad.addColorStop(0.5, `rgba(239, 68, 68, ${blink.toFixed(2)})`);
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(m.laserX - 26, beamTop, 52, beamH);
+        ctx.strokeStyle = `rgba(254, 202, 202, ${(blink + 0.25).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(m.laserX, beamTop);
+        ctx.lineTo(m.laserX, beamBottom);
+        ctx.stroke();
+      } else {
+        // 亮红贯穿激光：穿透全屏直到战车脚下，让玩家清楚看到激光会扫过自己
+        const grad = ctx.createLinearGradient(m.laserX - 22, 0, m.laserX + 22, 0);
+        grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+        grad.addColorStop(0.5, 'rgba(254, 226, 226, 0.95)');
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(m.laserX - 22, beamTop, 44, beamH);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(m.laserX - 3, beamTop, 6, beamH);
+      }
+      ctx.restore();
+    }
+  }
+
   ctx.restore();
   ctx.restore();
 }

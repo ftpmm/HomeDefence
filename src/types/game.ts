@@ -186,6 +186,42 @@ export interface HeroConfig {
   upgradeBaseCoins: number;
 }
 
+// ===== 七日新鲜感：关卡机制标签 =====
+// 每个地图拥有独特的 Boss 技能、小怪行为与关卡修饰，让 6 张地图的战斗体验各不相同，
+// 而不是单纯堆数值。地图 1（1~5 关）为教学区，全部为 'none'，不改动教程脚本。
+export type BossMechanic =
+  | 'none'      // 教学，无特殊机制
+  | 'shield'    // 潮汐护盾：周期性展开护盾，需穿透火力击破
+  | 'revive'    // 亡灵复生：不断复活阵亡小怪
+  | 'phantom'   // 毒雾分身：制造幻影分身，真身受分身庇护
+  | 'reflect'   // 水晶弹反：张甲反弹正面攻击
+  | 'gauntlet'; // 车轮战：按血量阶段轮换护盾/复生/弹反
+
+export type MinionMechanic =
+  | 'none'
+  | 'exploder'  // 自爆：贴近防线时引爆
+  | 'burrower'  // 钻地：周期性潜地免伤并加速
+  | 'splitter'  // 分裂：死亡时分裂出两只小怪
+  | 'armor'     // 举盾：正面免伤，需穿透或绕后
+  | 'mixed';    // 混合：随机携带上述行为
+
+export type StageModifier =
+  | 'none'
+  | 'swift'     // 疾行：小怪速度提升
+  | 'armored'   // 重甲：小怪血量提升
+  | 'swarm'     // 虫潮：小怪数量提升
+  | 'elite'     // 精英：额外精英小怪
+  | 'bossrush'; // 首领突袭：Boss 提前登场
+
+export interface MapMechanic {
+  bossMechanic: BossMechanic;
+  minionMechanic: MinionMechanic;
+  stageModifier: StageModifier;
+  bossSkillName: string;
+  bossSkillDesc: string;
+  minionTraitName: string;
+}
+
 export interface MapConfig {
   id: number;
   name: string;
@@ -198,6 +234,7 @@ export interface MapConfig {
   majorBossName: string;
   bossType: 'bee' | 'puffer' | 'pharaoh';
   description: string;
+  mechanic?: MapMechanic;
 }
 
 export interface StageConfig {
@@ -213,6 +250,7 @@ export interface StageConfig {
   bossHp: number;
   rewardCoins: number;
   rewardGems: number;
+  mechanic?: MapMechanic;
 }
 
 export type ShopCurrency = 'coins' | 'gems' | 'ad';
