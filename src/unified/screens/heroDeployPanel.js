@@ -156,6 +156,8 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   const sausageEquipped = currentLoadoutForGuide.includes('sausage');
   const needsEquipSausage = isSausageEquipGuide && !sausageEquipped;
   const finishedEquipSausage = isSausageEquipGuide && sausageEquipped;
+  const finishedForceUpgrade =
+    save.tutorialStep === 'FORCE_UPGRADE' && Boolean(save.tutorialUpgradedInForce);
   if (force || isSausageEquipGuide) {
     st.portraitOnly = false;
     st.viewingClass = 'gun';
@@ -320,7 +322,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
 
   // 红色圆角 X（统一 3D 光泽描边风格）
   if (!force) {
-    if (finishedEquipSausage && st.pickingSlotIdx === null) {
+    if ((finishedEquipSausage || finishedForceUpgrade) && st.pickingSlotIdx === null) {
       const pulseClose = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
       ctx.save();
       ctx.strokeStyle = `rgba(253, 224, 71, ${pulseClose.toFixed(2)})`;
@@ -343,6 +345,13 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     drawVectorIcon(ctx, 'close', closeX + closeSize / 2, closePy + closeSize / 2, 15, '#ffffff', 2.6);
     hits.add(closeX - 2, topY - 2, closeSize + 4, closeSize + 6, () => {
       soundFX.playClick();
+      if (save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce) {
+        lobby.onUpdateSave((prev) =>
+          prev.tutorialStep === 'FORCE_UPGRADE' && prev.tutorialUpgradedInForce
+            ? { ...prev, tutorialStep: 'STAGE_3_REMATCH', tutorialSubStep: 0 }
+            : prev
+        );
+      }
       lobby.activeTab = 'IDLE';
     });
   }
@@ -1232,11 +1241,7 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
         const wasForce = save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce;
         lobby.handleUpgradeHero(sel.id);
         if (wasForce && !atWall && canUp) {
-          const finish = () => {
-            lobby.activeTab = 'IDLE';
-            lobby.showToast && lobby.showToast('武器已强化！点击底部「出击」挑战第 4 关！');
-          };
-          if (typeof setTimeout !== 'undefined') setTimeout(finish, 420); else finish();
+          lobby.showToast && lobby.showToast('武器已强化！请点击右上角关闭返回家园');
         }
       });
     }

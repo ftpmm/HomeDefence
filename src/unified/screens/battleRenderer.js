@@ -127,7 +127,8 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   for (let i = 0; i < s.enemies.length; i++) {
     const e = s.enemies[i];
     const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
-    const bossReturning = isBoss && (e.bossState || 'patrol') === 'returning';
+    const isBeetle = e.bossArchetype === 'beetle';
+    const bossReturning = isBoss && !isBeetle && (e.bossState || 'patrol') === 'returning';
     const sortY = bossReturning ? 9999 : e.y + e.radius * 0.45;
     depthItems.push({ kind: 'enemy', sortY, id: e.id, enemy: e });
   }
@@ -178,40 +179,105 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.save();
     if (e.kind === 'boss' || e.kind === 'miniboss') {
       const isMajor = e.kind === 'boss';
-      const drawSize = isMajor ? 124 : 90;
-      const isFlyingBoss = mapCfg.bossType === 'bee';
+      const isBeetle = e.bossArchetype === 'beetle';
+      const drawSize = isMajor ? 124 : isBeetle ? 108 : 90;
+      const isFlyingBoss = !isBeetle && mapCfg.bossType === 'bee';
       const bossState = e.bossState || 'patrol';
       const stepPhase = e.age * (isFlyingBoss ? 9 : 6) + e.wobbleOffset;
-      const hoverBob =
-        bossState === 'sieging'
-          ? Math.sin(stepPhase * 0.7) * 2
-          : bossState === 'returning'
-            ? Math.sin(stepPhase * 1.4) * 3
-            : isFlyingBoss
-              ? Math.sin(stepPhase) * 4.5
-              : -Math.abs(Math.sin(stepPhase)) * 4.5;
-      const retP = bossState === 'returning' ? Math.min(1, (e.returnElapsed || 0) / 1.65) : 0;
-      const altArc = bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
+      const hoverBob = isBeetle
+        ? 0
+        : bossState === 'stunned'
+          ? Math.sin(simNowMs * 0.018) * 1.5
+          : bossState === 'charge' || bossState === 'charge_warn'
+            ? 0
+            : bossState === 'sieging'
+              ? Math.sin(stepPhase * 0.7) * 2
+              : bossState === 'returning'
+                ? Math.sin(stepPhase * 1.4) * 3
+                : isFlyingBoss
+                  ? Math.sin(stepPhase) * 4.5
+                  : -Math.abs(Math.sin(stepPhase)) * 4.5;
+      const retP =
+        bossState === 'returning'
+          ? Math.min(1, (e.returnElapsed || 0) / (isBeetle ? 1.35 : 1.65))
+          : 0;
+      const altArc = !isBeetle && bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
 
-      const shadowOffsetY =
-        (isFlyingBoss ? drawSize * 0.48 - hoverBob * 0.7 : drawSize * 0.36) + altArc * 44;
-      const shadowScale =
-        (isFlyingBoss ? 0.88 - hoverBob * 0.012 : 1.0 - Math.abs(hoverBob) * 0.015) *
-        (1 - altArc * 0.34);
+      const shadowOffsetY = isBeetle
+        ? drawSize * 0.3
+        : (isFlyingBoss ? drawSize * 0.48 - hoverBob * 0.7 : drawSize * 0.36) + altArc * 44;
+      const shadowScale = isBeetle
+        ? bossState === 'charge_warn'
+          ? 1.05
+          : bossState === 'charge'
+            ? 0.94
+            : 1.0
+        : (isFlyingBoss ? 0.88 - hoverBob * 0.012 : 1.0 - Math.abs(hoverBob) * 0.015) *
+          (1 - altArc * 0.34);
 
       ctx.translate(e.x, e.y + hoverBob - altArc * 16);
-      ctx.fillStyle = `rgba(15, 23, 42, ${(0.34 * (1 - altArc * 0.35)).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.ellipse(
-        0,
-        shadowOffsetY,
-        e.radius * 0.92 * shadowScale,
-        e.radius * 0.3 * shadowScale,
-        0,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
+      if (isBeetle) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.44)';
+        ctx.beginPath();
+        ctx.ellipse(
+          0,
+          shadowOffsetY,
+          e.radius * 1.12 * shadowScale,
+          e.radius * 0.25 * shadowScale,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(
+          0,
+          shadowOffsetY - 1,
+          e.radius * 0.84 * shadowScale,
+          e.radius * 0.16 * shadowScale,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(15, 23, 42, ${(0.34 * (1 - altArc * 0.35)).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(
+          0,
+          shadowOffsetY,
+          e.radius * 0.92 * shadowScale,
+          e.radius * 0.3 * shadowScale,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+
+      if (bossState === 'charge_warn') {
+        const pulse = 0.5 + 0.5 * Math.sin(simNowMs * 0.025);
+        const targetDistY = Math.max(40, BARRICADE_Y - e.y - hoverBob);
+        ctx.save();
+        ctx.fillStyle = `rgba(239, 68, 68, ${(0.12 + pulse * 0.14).toFixed(2)})`;
+        ctx.fillRect(-e.radius * 0.72, 0, e.radius * 1.44, targetDistY);
+        ctx.strokeStyle = `rgba(249, 115, 22, ${(0.55 + pulse * 0.35).toFixed(2)})`;
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(-e.radius * 0.72, 0);
+        ctx.lineTo(-e.radius * 0.72, targetDistY);
+        ctx.moveTo(e.radius * 0.72, 0);
+        ctx.lineTo(e.radius * 0.72, targetDistY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.ellipse(0, targetDistY, e.radius * (1.05 + pulse * 0.12), 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
 
       if (bossState === 'sieging') {
         const se = e.siegeElapsed || 0;
@@ -238,20 +304,24 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.strokeStyle =
         e.y < 36
           ? 'rgba(56, 189, 248, 0.85)'
-          : bossState === 'returning'
-            ? 'rgba(56, 189, 248, 0.72)'
-            : bossState === 'sieging'
-              ? 'rgba(249, 115, 22, 0.85)'
-              : isMajor
-                ? 'rgba(239, 68, 68, 0.75)'
-                : 'rgba(250, 204, 21, 0.65)';
+          : bossState === 'stunned'
+            ? 'rgba(250, 204, 21, 0.88)'
+            : bossState === 'charge' || bossState === 'charge_warn'
+              ? 'rgba(239, 68, 68, 0.92)'
+              : bossState === 'returning'
+                ? 'rgba(56, 189, 248, 0.72)'
+                : bossState === 'sieging'
+                  ? 'rgba(249, 115, 22, 0.85)'
+                  : isMajor
+                    ? 'rgba(239, 68, 68, 0.75)'
+                    : 'rgba(250, 204, 21, 0.65)';
       ctx.lineWidth = isMajor ? 4 : 3;
       ctx.beginPath();
       ctx.ellipse(
         0,
         shadowOffsetY,
-        e.radius * 1.05 * shadowScale,
-        e.radius * 0.36 * shadowScale,
+        (isBeetle ? e.radius * 1.15 : e.radius * 1.05) * shadowScale,
+        (isBeetle ? e.radius * 0.28 : e.radius * 0.36) * shadowScale,
         0,
         0,
         Math.PI * 2
@@ -495,26 +565,46 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.save();
     if (e.kind === 'boss' || e.kind === 'miniboss') {
       const isMajor = e.kind === 'boss';
-      const drawSize = isMajor ? 124 : 90;
-      const isFlyingBoss = mapCfg.bossType === 'bee';
+      const isBeetle = e.bossArchetype === 'beetle';
+      const activeBossSpriteKey = e.bossSpriteKey || bossSpriteKey;
+      const activeBossSprite = getSprite(activeBossSpriteKey) || bossSprite;
+      const drawSize = isMajor ? 124 : isBeetle ? 108 : 90;
+      const isFlyingBoss = !isBeetle && mapCfg.bossType === 'bee';
       const bossState = e.bossState || 'patrol';
       const stepPhase = e.age * (isFlyingBoss ? 9 : 6) + e.wobbleOffset;
-      const hoverBob =
-        bossState === 'sieging'
-          ? Math.sin(stepPhase * 0.7) * 2
-          : bossState === 'returning'
-            ? Math.sin(stepPhase * 1.4) * 3
-            : isFlyingBoss
-              ? Math.sin(stepPhase) * 4.5
-              : -Math.abs(Math.sin(stepPhase)) * 4.5;
+      const hoverBob = isBeetle
+        ? 0
+        : bossState === 'stunned'
+          ? Math.sin(simNowMs * 0.018) * 1.5
+          : bossState === 'charge' || bossState === 'charge_warn'
+            ? 0
+            : bossState === 'sieging'
+              ? Math.sin(stepPhase * 0.7) * 2
+              : bossState === 'returning'
+                ? Math.sin(stepPhase * 1.4) * 3
+                : isFlyingBoss
+                  ? Math.sin(stepPhase) * 4.5
+                  : -Math.abs(Math.sin(stepPhase)) * 4.5;
 
-      const retP = bossState === 'returning' ? Math.min(1, (e.returnElapsed || 0) / 1.65) : 0;
-      const altArc = bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
+      const retP =
+        bossState === 'returning'
+          ? Math.min(1, (e.returnElapsed || 0) / (isBeetle ? 1.35 : 1.65))
+          : 0;
+      const altArc = !isBeetle && bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
       const returnScale = 1 + altArc * 0.24;
 
       let siegeStretchX = 1;
       let siegeStretchY = 1;
-      if (bossState === 'sieging') {
+      if (bossState === 'charge_warn') {
+        siegeStretchX = 1.07;
+        siegeStretchY = 0.92;
+      } else if (bossState === 'charge') {
+        siegeStretchX = 0.91;
+        siegeStretchY = 1.11;
+      } else if (bossState === 'stunned') {
+        siegeStretchX = 1.04 + Math.sin(simNowMs * 0.022) * 0.03;
+        siegeStretchY = 0.95 - Math.sin(simNowMs * 0.022) * 0.03;
+      } else if (bossState === 'sieging') {
         const se = e.siegeElapsed || 0;
         if ((se >= 1.3 && se < 2.0) || (se >= 4.9 && se < 5.6)) {
           siegeStretchX = 0.94;
@@ -525,34 +615,79 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         }
       }
 
-      const leanTilt = Math.max(
-        -0.18,
-        Math.min(
-          0.18,
-          (e.vx || 0) * 0.0018 + Math.sin(stepPhase) * (isFlyingBoss ? 0.03 : 0.05)
-        )
-      );
-      const stretchY = (isFlyingBoss ? 1 : 1 + Math.sin(stepPhase * 2) * 0.035) * siegeStretchY * returnScale;
-      const stretchX = (isFlyingBoss ? 1 : 1 - Math.sin(stepPhase * 2) * 0.035) * siegeStretchX * returnScale;
+      const leanTilt = isBeetle
+        ? bossState === 'stunned'
+          ? Math.sin(simNowMs * 0.018) * 0.08
+          : bossState === 'charge'
+            ? 0
+            : bossState === 'charge_warn'
+              ? Math.sin(simNowMs * 0.045) * 0.04
+              : bossState === 'returning'
+                ? Math.sin(simNowMs * 0.032) * 0.085
+                : Math.max(
+                    -0.08,
+                    Math.min(0.08, (e.vx || 0) * 0.001 + Math.sin(stepPhase * 1.35) * 0.045)
+                  )
+        : bossState === 'stunned'
+          ? Math.sin(simNowMs * 0.016) * 0.14
+          : bossState === 'charge'
+            ? 0
+            : Math.max(
+                -0.18,
+                Math.min(
+                  0.18,
+                  (e.vx || 0) * 0.0018 + Math.sin(stepPhase) * (isFlyingBoss ? 0.03 : 0.05)
+                )
+              );
+      const crawlOsc = isBeetle
+        ? bossState === 'returning'
+          ? Math.sin(simNowMs * 0.064) * 0.035
+          : bossState === 'patrol'
+            ? Math.sin(stepPhase * 2.7) * 0.025
+            : 0
+        : isFlyingBoss
+          ? 0
+          : Math.sin(stepPhase * 2) * 0.035;
+      const stretchY = (1 + crawlOsc) * siegeStretchY * returnScale;
+      const stretchX = (1 - crawlOsc) * siegeStretchX * returnScale;
 
       ctx.translate(e.x, e.y + hoverBob - altArc * 16);
 
-      if (bossState === 'returning' && bossSprite) {
+      const showDashGhost =
+        activeBossSprite && (bossState === 'charge' || (!isBeetle && bossState === 'returning'));
+      if (showDashGhost) {
+        const ghostStepY = bossState === 'charge' ? -18 : 16;
         for (const ghostIdx of [2, 1]) {
           ctx.save();
           ctx.globalAlpha = ghostIdx === 2 ? 0.16 : 0.28;
-          ctx.translate(0, ghostIdx * 16);
-          ctx.rotate(leanTilt * 0.8);
-          ctx.scale(stretchX * 0.94, stretchY * 0.94);
-          ctx.drawImage(bossSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+          ctx.translate(0, ghostIdx * ghostStepY);
+          if (isBeetle) {
+            const groundPivotY = drawSize * 0.3;
+            ctx.translate(0, groundPivotY);
+            ctx.rotate(leanTilt * 0.8);
+            ctx.scale(stretchX * 0.94, stretchY * 0.94);
+            ctx.translate(0, -groundPivotY);
+          } else {
+            ctx.rotate(leanTilt * 0.8);
+            ctx.scale(stretchX * 0.94, stretchY * 0.94);
+          }
+          ctx.drawImage(activeBossSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
           ctx.restore();
         }
       }
 
       ctx.save();
-      ctx.rotate(leanTilt);
-      ctx.scale(stretchX, stretchY);
-      if (!drawSpriteWithFlash(ctx, bossSpriteKey, -drawSize / 2, -drawSize / 2, drawSize, drawSize, e.hitFlash > 0 ? 0.65 : 0)) {
+      if (isBeetle) {
+        const groundPivotY = drawSize * 0.3;
+        ctx.translate(0, groundPivotY);
+        ctx.rotate(leanTilt);
+        ctx.scale(stretchX, stretchY);
+        ctx.translate(0, -groundPivotY);
+      } else {
+        ctx.rotate(leanTilt);
+        ctx.scale(stretchX, stretchY);
+      }
+      if (!drawSpriteWithFlash(ctx, activeBossSpriteKey, -drawSize / 2, -drawSize / 2, drawSize, drawSize, e.hitFlash > 0 ? 0.65 : 0)) {
         ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : isMajor ? '#ef4444' : '#f59e0b';
         ctx.strokeStyle = '#3d2314';
         ctx.lineWidth = 4;
@@ -562,6 +697,40 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.stroke();
       }
       ctx.restore();
+
+      // Dizzy orbiting stars above boss head during 3s stun
+      if (bossState === 'stunned') {
+        const orbitY = -drawSize * 0.42;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, orbitY, 26, 7.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let si = 0; si < 3; si++) {
+          const ang = simNowMs * 0.0065 + (si * Math.PI * 2) / 3;
+          const sx = Math.cos(ang) * 26;
+          const sy = orbitY + Math.sin(ang) * 7.5;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(ang * 1.4);
+          ctx.fillStyle = '#fde047';
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let p = 0; p < 8; p++) {
+            const r = p % 2 === 0 ? 6.5 : 2.6;
+            const pa = (Math.PI * p) / 4;
+            if (p === 0) ctx.moveTo(Math.cos(pa) * r, Math.sin(pa) * r);
+            else ctx.lineTo(Math.cos(pa) * r, Math.sin(pa) * r);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
 
       // 第 3 关脚本化失败：狂暴铁甲护盾光环
       if (s.scriptedLossPhase >= 1) {
@@ -635,23 +804,35 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
             ? '狂暴护甲 · 免疫'
             : e.y < 36
               ? '登场护盾'
-              : bossState === 'sieging'
-                ? '强攻防线'
-                : bossState === 'returning'
-                  ? '升空归位'
-                  : isMajor
-                    ? '大Boss'
-                    : '小Boss';
+              : bossState === 'stunned'
+                ? `眩晕 ${Math.max(0, e.stunTimer || 0).toFixed(1)}s`
+                : bossState === 'charge_warn'
+                  ? '蓄力冲撞！'
+                  : bossState === 'charge'
+                    ? '高速冲撞！'
+                    : bossState === 'sieging'
+                      ? '强攻防线'
+                      : bossState === 'returning'
+                        ? isBeetle
+                          ? '爬回上方'
+                          : '升空归位'
+                        : isMajor
+                          ? '大Boss'
+                          : '小Boss';
       const roleColor =
         s.scriptedLossPhase >= 1
           ? '#fda4af'
-          : bossState === 'sieging'
-            ? '#fb923c'
-            : bossState === 'returning'
-              ? '#7dd3fc'
-              : isMajor
-                ? '#fde047'
-                : '#7dd3fc';
+          : bossState === 'stunned'
+            ? '#fde047'
+            : bossState === 'charge'
+              ? '#ef4444'
+              : bossState === 'charge_warn' || bossState === 'sieging'
+                ? '#fb923c'
+                : bossState === 'returning'
+                  ? '#7dd3fc'
+                  : isMajor
+                    ? '#fde047'
+                    : '#7dd3fc';
       drawOutlinedText(ctx, roleTag, 0, bossBarY - 4, {
         font: `800 10px ${FONT_STACK}`,
         fill: roleColor,
@@ -1313,6 +1494,43 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.restore();
   }
 
+  // Enemy / Beetle Boss Projectiles
+  if (s.enemyBullets && s.enemyBullets.length > 0) {
+    for (let i = 0; i < s.enemyBullets.length; i++) {
+      const eb = s.enemyBullets[i];
+      const r = eb.radius || 8;
+      const ang = Math.atan2(eb.vy, eb.vx);
+      ctx.save();
+      ctx.translate(eb.x, eb.y);
+      ctx.rotate(ang);
+
+      // Motion tail
+      ctx.fillStyle = eb.variant === 2 ? 'rgba(56, 189, 248, 0.36)' : 'rgba(74, 222, 128, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.85);
+      ctx.lineTo(-r * 2.5, 0);
+      ctx.lineTo(0, r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main spiky orb
+      ctx.fillStyle = eb.color || '#4ade80';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright core
+      ctx.fillStyle = eb.coreColor || '#fef08a';
+      ctx.beginPath();
+      ctx.arc(1.5, -1, r * 0.46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   // Boss Death Cinematic Body & Light Rays
   if (s.endingAnim && s.endingAnim.type === 'boss_death') {
     const anim = s.endingAnim;
@@ -1370,7 +1588,8 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.globalAlpha = alpha;
 
       const strobe = Math.sin(t * 36) > 0.35 || t > 2.65;
-      if (!drawSpriteWithFlash(ctx, bossSpriteKey, -drawSize / 2, -drawSize / 2, drawSize, drawSize, strobe ? 0.85 : 0)) {
+      const deathSpriteKey = anim.bossSpriteKey || bossSpriteKey;
+      if (!drawSpriteWithFlash(ctx, deathSpriteKey, -drawSize / 2, -drawSize / 2, drawSize, drawSize, strobe ? 0.85 : 0)) {
         ctx.fillStyle = strobe ? '#fffbeb' : '#ef4444';
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 4;
@@ -1452,7 +1671,8 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.restore();
       });
 
-      const bx = bv.x - 4;
+      const bx = Math.max(42, Math.min(WORLD_W - 42, bv.x - 4));
+      const tailX = Math.max(bx - 24, Math.min(bx + 24, bv.x));
       const by = bv.y + hop - 38;
       ctx.fillStyle = '#fffbeb';
       ctx.strokeStyle = '#3b1e0a';
@@ -1462,9 +1682,9 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.fill();
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(bx - 4, by + 11);
-      ctx.lineTo(bx + 2, by + 17);
-      ctx.lineTo(bx + 6, by + 11);
+      ctx.moveTo(tailX - 4, by + 11);
+      ctx.lineTo(tailX + 2, by + 17);
+      ctx.lineTo(tailX + 6, by + 11);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -1483,7 +1703,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       const shadowAlpha = bv.phase === 'trapped' ? 0.38 : 0.14 + fallP * 0.24;
       ctx.fillStyle = `rgba(15, 23, 42, ${shadowAlpha})`;
       ctx.beginPath();
-      ctx.ellipse(vx, vy + 24, 37 * shadowScale, 12 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(vx, vy + 21, 31 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       (bv.groundRings || []).forEach((gr) => {
@@ -1498,15 +1718,16 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       });
 
       // Caged villager uses the hero idle breathing: lower body stays planted,
-      // no vertical floating bob.
+      // no vertical vertical bob.
       const villagerBreathe = 0.5 - 0.5 * Math.cos((simNowMs / 2600) * Math.PI * 2);
       const villagerIdleSx = 1 + villagerBreathe * 0.025;
       const villagerIdleSy = 1 - villagerBreathe * 0.025;
+      const cagedVillagerSize = Math.round(HERO_DRAW_SIZE * 0.88);
       ctx.save();
-      ctx.translate(vx, vy + 4 + HERO_DRAW_SIZE / 2);
+      ctx.translate(vx, vy + 3 + cagedVillagerSize / 2);
       ctx.scale(villagerIdleSx, villagerIdleSy);
-      ctx.translate(0, -HERO_DRAW_SIZE / 2);
-      drawNpcIcon(ctx, bv.npcId, 0, 0, HERO_DRAW_SIZE);
+      ctx.translate(0, -cagedVillagerSize / 2);
+      drawNpcIcon(ctx, bv.npcId, 0, 0, cagedVillagerSize);
       ctx.restore();
 
       const dropY = bv.phase === 'casting' ? -460 * Math.pow(1 - fallP, 2.15) : 0;
@@ -1522,18 +1743,18 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         const sl = bv.slamProgress || 0;
         if (sl < 0.34) {
           const sq = Math.sin((sl / 0.34) * Math.PI);
-          scaleX = 1 + sq * 0.2;
-          scaleY = 1 - sq * 0.18;
-          bounceY = sq * 5;
+          scaleX = 1 + sq * 0.14;
+          scaleY = 1 - sq * 0.14;
+          bounceY = sq * 4;
         } else {
           const rb = Math.sin(((sl - 0.34) / 0.66) * Math.PI);
-          scaleX = 1 - rb * 0.05;
-          scaleY = 1 + rb * 0.05;
-          bounceY = -rb * 8;
+          scaleX = 1 - rb * 0.04;
+          scaleY = 1 + rb * 0.04;
+          bounceY = -rb * 7;
         }
       }
 
-      const cageSize = 92;
+      const cageSize = 74;
       ctx.save();
       ctx.translate(vx, vy + dropY + bounceY);
       ctx.rotate(tilt);
@@ -1543,19 +1764,20 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.drawImage(woodenCageSprite, -cageSize / 2, -cageSize / 2, cageSize, cageSize);
       } else {
         ctx.strokeStyle = '#92400e';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.roundRect(-32, -34, 64, 68, 21);
+        ctx.roundRect(-27, -28, 54, 56, 17);
         ctx.stroke();
       }
       ctx.restore();
 
-      const badgeY = vy - 52;
+      const badgeX = Math.max(ROAD_LEFT + 46, Math.min(ROAD_RIGHT - 46, vx));
+      const badgeY = vy - 45;
       ctx.fillStyle = '#451a03';
       ctx.strokeStyle = '#fde68a';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(vx - 46, badgeY - 10, 92, 20, 9);
+      ctx.roundRect(badgeX - 46, badgeY - 10, 92, 20, 9);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#fef08a';
@@ -1564,7 +1786,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.textBaseline = 'middle';
       ctx.fillText(
         bv.phase === 'casting' ? '小心头顶！' : '击退首领营救',
-        vx,
+        badgeX,
         badgeY + 0.5
       );
     } else if (bv.phase === 'rescued') {
@@ -1686,7 +1908,9 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
 
   // Battle hero sprite (falls back cleanly if still decoding)
   const isBurnedHero = Boolean(playerAnim && playerAnim.elapsed >= 1.15);
-  const heroFlash = playerAnim && !isBurnedHero && Math.sin(playerAnim.elapsed * 32) > 0.4 ? 0.55 : 0;
+  const heroFlash = playerAnim
+    ? (!isBurnedHero && Math.sin(playerAnim.elapsed * 32) > 0.4 ? 0.55 : 0)
+    : Math.min(0.68, (s.heroHitFlash || 0) * 0.68);
   ctx.save();
   ctx.translate(0, HERO_DRAW_SIZE / 2);
   ctx.rotate(poseRot);

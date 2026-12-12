@@ -5,6 +5,8 @@ import { cdnConfig, ensureAsset, getOutdatedAssetPaths, isCdnEnabled, normalizeR
 
 const SPRITE_FILES = {
   boss_forest: 'assets/sprites/boss_forest.png',
+  boss_beetle_emerald: 'assets/sprites/boss_beetle_emerald.jpg',
+  boss_beetle_cobalt: 'assets/sprites/boss_beetle_cobalt.png',
   boss_ocean: 'assets/sprites/boss_ocean.png',
   boss_desert: 'assets/sprites/boss_desert.png',
   hero_battle: 'assets/sprites/hero_battle.png',
@@ -80,6 +82,7 @@ const HERO_CLASS_EXTRA_FILES = [
 ].filter(Boolean);
 
 const WHITE_KEY_SPRITES = new Set([
+  'boss_beetle_emerald',
   'rescue_cage',
   'wooden_trap_cage',
   'boss_warning_art',
@@ -488,10 +491,23 @@ function processComicCtaButton(img) {
 function processSpriteKey(key, img) {
   let baseImg = img;
   if (WHITE_KEY_SPRITES.has(key)) {
+    const isBeetleBossSprite = key === 'boss_beetle_emerald';
     const tw =
-      key === 'reward_ribbon_header' ? 768 : key === 'boss_warning_art' ? 640 : 256;
+      key === 'reward_ribbon_header'
+        ? 768
+        : key === 'boss_warning_art'
+          ? 640
+          : isBeetleBossSprite
+            ? 384
+            : 256;
     const th =
-      key === 'reward_ribbon_header' ? 432 : key === 'boss_warning_art' ? 360 : 256;
+      key === 'reward_ribbon_header'
+        ? 432
+        : key === 'boss_warning_art'
+          ? 360
+          : isBeetleBossSprite
+            ? 384
+            : 256;
     const removeInterior = key === 'wooden_trap_cage';
     const processed = buildWhiteKeyCanvas(img, tw, th, removeInterior);
     processedSpriteCache.set(key, processed);
@@ -582,7 +598,7 @@ function preloadAsset(src) {
 function getBiomeSpriteKeys(bossType) {
   const keys =
     bossType === 'bee'
-      ? ['boss_forest', 'monster_forest', 'monster_forest_wasp', 'monster_forest_beetle']
+      ? ['boss_forest', 'boss_beetle_emerald', 'boss_beetle_cobalt', 'monster_forest', 'monster_forest_wasp', 'monster_forest_beetle']
       : bossType === 'pharaoh'
         ? ['boss_desert', 'monster_desert', 'monster_desert_scorpion', 'monster_desert_scarab']
         : ['boss_ocean', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];

@@ -2,7 +2,7 @@ import { HEROES, MAPS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, 
 import { pickStageRescueNpc } from "../utils/idleSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, preloadAsset, preloadBiomeSprites } from "../utils/spriteLoader";
-import { BARRICADE_Y, DIVIDER_HALF, LEFT_LANE_CENTER, RIGHT_LANE_CENTER, ROAD_LEFT, ROAD_RIGHT, VEHICLE_Y, WORLD_W, fireHeroWeapon, updateBulletsAndEffects } from "./battleWeapons";
+import { BARRICADE_Y, DIVIDER_HALF, LEFT_LANE_CENTER, RIGHT_LANE_CENTER, ROAD_LEFT, ROAD_RIGHT, VEHICLE_Y, WORLD_H, WORLD_W, fireHeroWeapon, updateBulletsAndEffects } from "./battleWeapons";
 import { getBattleTransform, renderBattleHud, renderBattleWorld } from "./battleRenderer";
 
 // ===== 七日新鲜感：机制辅助函数（与 H5 端保持同一套规则）=====
@@ -37,8 +37,47 @@ function stageModifiers(mech) {
 
 function getBossVillagerSolidObstacle(bv) {
   if (!bv || bv.phase === 'running' || bv.phase === 'rescued') return null;
-  // 用木笼最终落点作为固定碰撞盒，避免 casting 阶段插值导致宝箱被反复吸附而抖动
-  return { x: bv.targetX, y: bv.targetY, halfW: 42, halfH: 42 };
+  // 用木笼最终落点作为固定碰撞盒（半宽 24、半高 26 贴合 74px 木笼主体）
+  return { x: bv.targetX, y: bv.targetY, halfW: 24, halfH: 26 };
+}
+
+function pickBossVillagerRoute(topOverflow = 0) {
+  const randRange = (min, max) => min + Math.random() * (max - min);
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+  // 始终从战场上方道路入口跑下来，水平位置在左/右两条车道上方随机选择
+  const startInLeftLane = Math.random() < 0.5;
+  const startX = startInLeftLane
+    ? randRange(ROAD_LEFT + 24, 176)
+    : randRange(244, ROAD_RIGHT - 24);
+  const startY = -topOverflow - randRange(10, 26);
+
+  // 落点区域同时满足：
+  // 1) 74px 牢笼视觉半宽约 32px，左右边均严格落在左右石板路内（不压两侧石头护栏 46/374，也不压中间绿地 188~232）
+  // 2) 每条车道内侧/外侧始终保留 >=33px 怪物中心通行通道（75px+ 物理净宽），确保怪物不会被完全挡住
+  const targetZones = [
+    [84, 92],   // 左道靠外侧（不压左石栏，右侧留 >=44px 通道）
+    [146, 154], // 左道靠内侧（不压中间绿地，左侧留 >=33px 通道）
+    [266, 274], // 右道靠内侧（不压中间绿地，右侧留 >=33px 通道）
+    [328, 336], // 右道靠外侧（不压右石栏，左侧留 >=44px 通道）
+  ];
+  const distantZones = targetZones.filter(([lo, hi]) => Math.abs((lo + hi) * 0.5 - startX) >= 70);
+  const pool = distantZones.length > 0 ? distantZones : targetZones;
+  const chosenZone = pool[Math.floor(Math.random() * pool.length)];
+
+  const targetX = randRange(chosenZone[0], chosenZone[1]);
+  const targetY = randRange(248, 352);
+
+  const midX = (startX + targetX) * 0.5;
+  const swingDir = midX < WORLD_W * 0.5 ? 1 : -1;
+  const ctrlX = clamp(
+    midX + swingDir * randRange(20, 52) + randRange(-14, 14),
+    ROAD_LEFT + 34,
+    ROAD_RIGHT - 34
+  );
+  const ctrlY = clamp(randRange(140, 230), 120, targetY - 24);
+
+  return { startX, startY, ctrlX, ctrlY, targetX, targetY };
 }
 
 function separateCrates(crates) {
@@ -70,22 +109,40 @@ function separateCrates(crates) {
 function pushEnemyOutOfSolidObstacle(e, box, laneMin, laneMax, slowFactor, dt) {
   const top = box.y - box.halfH;
   const bot = box.y + box.halfH;
+  const leftRoom = box.x - box.halfW - e.radius - 2 >= laneMin;
+  const rightRoom = box.x + box.halfW + e.radius + 2 <= laneMax;
+  const leftSpace = box.x - box.halfW - laneMin;
+  const rightSpace = laneMax - (box.x + box.halfW);
 
-  // 与宝箱一致的提前侧移，让小怪能自然绕过木笼而不是直接穿过
+  const pickBypassDir = () => {
+    if (leftRoom && !rightRoom) return -1;
+    if (rightRoom && !leftRoom) return 1;
+    if (Math.abs(e.x - box.x) < 10) {
+      return leftSpace >= rightSpace ? -1 : 1;
+    }
+    return e.x < box.x ? -1 : 1;
+  };
+
+  // 与宝箱一致的提前侧移，让小怪能自然绕过木笼而不是顶在正上方卡住
   if (
     e.y < bot &&
-    top - e.y < e.radius + 52 &&
-    Math.abs(e.x - box.x) < box.halfW + e.radius + 8
+    top - e.y < e.radius + 76 &&
+    Math.abs(e.x - box.x) < box.halfW + e.radius + 10
   ) {
-    const leftRoom = box.x - box.halfW - e.radius - 2 >= laneMin;
-    const rightRoom = box.x + box.halfW + e.radius + 2 <= laneMax;
-    let dir = e.x < box.x ? -1 : 1;
-    if (dir === -1 && !leftRoom && rightRoom) dir = 1;
-    if (dir === 1 && !rightRoom && leftRoom) dir = -1;
-    e.x += dir * 95 * slowFactor * dt;
+    const dir =
+      e.y <= top + 6
+        ? pickBypassDir()
+        : e.x < box.x
+          ? leftRoom
+            ? -1
+            : 1
+          : rightRoom
+            ? 1
+            : -1;
+    e.x += dir * 135 * slowFactor * dt;
   }
 
-  // 硬碰撞兜底：即使来不及侧移，也不能穿进木笼
+  // 硬碰撞兜底：即使来不及侧移，也不能穿进木笼，并在顶住上沿时主动滑向可通行侧
   const closestX = Math.max(box.x - box.halfW, Math.min(box.x + box.halfW, e.x));
   const closestY = Math.max(top, Math.min(bot, e.y));
   const dx = e.x - closestX;
@@ -95,10 +152,16 @@ function pushEnemyOutOfSolidObstacle(e, box, laneMin, laneMax, slowFactor, dt) {
     const dist = Math.sqrt(distSq);
     if (dist < 0.001) {
       e.y = top - e.radius;
+      if (leftRoom || rightRoom) {
+        e.x += pickBypassDir() * 145 * slowFactor * dt;
+      }
     } else {
       const overlap = e.radius - dist;
       e.x += (dx / dist) * overlap;
       e.y += (dy / dist) * overlap;
+      if (dy < 0 && Math.abs(dx / dist) < 0.35 && (leftRoom || rightRoom)) {
+        e.x += pickBypassDir() * 115 * slowFactor * dt;
+      }
     }
   }
 }
@@ -237,6 +300,7 @@ class BattleArena {
       coins: 0,
       overdriveUntil: 0,
       muzzleFlash: 0,
+      heroHitFlash: 0,
       screenShake: 0,
       squad,
       affixFx,
@@ -247,6 +311,7 @@ class BattleArena {
       heroKills: Object.fromEntries(squad.map((id) => [id, 0])),
       modifiers: initialModifiers,
       bullets: [],
+      enemyBullets: [],
       cudgels: [],
       tornados: [],
       beams: [],
@@ -504,6 +569,7 @@ class BattleArena {
     }
     s.enemies = [];
     s.bullets = [];
+    s.enemyBullets = [];
 
     const debris = [];
     for (let i = 0; i < 10; i++) {
@@ -536,6 +602,7 @@ class BattleArena {
       bossY: boss.y,
       bossRadius: boss.radius,
       bossIsMajor: boss.kind === 'boss',
+      bossSpriteKey: boss.bossSpriteKey,
       beatIndex: 0,
       shockwaves: [
         {
@@ -563,6 +630,7 @@ class BattleArena {
     this.barricadeHp = 0;
     s.screenShake = 16;
     s.bullets = [];
+    s.enemyBullets = [];
     soundFX.playExplosion(true);
 
     const debris = [];
@@ -1074,6 +1142,7 @@ class BattleArena {
     s.vehicleX += (s.targetX - s.vehicleX) * Math.min(1, dt * 16);
 
     if (s.muzzleFlash > 0) s.muzzleFlash = Math.max(0, s.muzzleFlash - dt * 8);
+    if (s.heroHitFlash > 0) s.heroHitFlash = Math.max(0, s.heroHitFlash - dt * 5);
     if (s.screenShake > 0) s.screenShake = Math.max(0, s.screenShake - dt * 28);
 
     // ===== 第6关走位样板：三大"绑定战车 x"的威胁 =====
@@ -1530,20 +1599,19 @@ class BattleArena {
           ...s.rescuedNpcs,
         ];
         const pickedNpc = pickStageRescueNpc(this.stage.globalStage, knownOwned, []);
-        const startX = ROAD_LEFT + 28;
-        const startY = -(s.topOverflow || 0) - 22;
+        const route = pickBossVillagerRoute(s.topOverflow || 0);
         s.bossVillager = {
           npcId: pickedNpc,
           phase: 'running',
-          x: startX,
-          y: startY,
-          startX,
-          startY,
-          ctrlX: WORLD_W * 0.42,
-          ctrlY: 220,
-          targetX: ROAD_RIGHT - 62,
-          targetY: 312,
-          facingDir: 1,
+          x: route.startX,
+          y: route.startY,
+          startX: route.startX,
+          startY: route.startY,
+          ctrlX: route.ctrlX,
+          ctrlY: route.ctrlY,
+          targetX: route.targetX,
+          targetY: route.targetY,
+          facingDir: route.targetX >= route.startX ? 1 : -1,
           moveSpeed: 180,
           stepPhase: 0,
           age: 0,
@@ -1555,7 +1623,9 @@ class BattleArena {
           dustPuffs: [],
           groundRings: [],
         };
-        this._addFloatingText(s, ROAD_LEFT + 64, 52, '⚠ 发现受困村民！', '#fef08a', 1.15);
+        const alertX = Math.max(ROAD_LEFT + 62, Math.min(ROAD_RIGHT - 62, route.startX));
+        const alertY = Math.max(54, Math.min(300, route.startY + 24));
+        this._addFloatingText(s, alertX, alertY, '⚠ 发现受困村民！', '#fef08a', 1.15);
       }
     }
     if (s.bossWarningUntil > 0 && s.battleActiveSec >= s.bossWarningUntil) {
@@ -1568,8 +1638,11 @@ class BattleArena {
       s.bossSummonTimer = 3.8;
       const bossHp = Math.round(this.stage.bossHp * (this.mode === 'dungeon' ? 1.35 : 1));
       const initLane = Math.random() < 0.5 ? 0 : 1;
+      const isBeetleBoss =
+        this.stage.globalStage === 1 || this.stage.globalStage === 2;
+      const beetleVariant = this.stage.globalStage === 2 ? 2 : 1;
       const startLaneX =
-        this.mapCfg.bossType === 'bee'
+        isBeetleBoss || this.mapCfg.bossType === 'bee'
           ? WORLD_W / 2
           : initLane === 0
             ? LEFT_LANE_CENTER
@@ -1580,7 +1653,7 @@ class BattleArena {
         lane: initLane,
         x: startLaneX,
         y: -(s.topOverflow || 0) - 70,
-        radius: this.stage.isMajorBoss ? 48 : 36,
+        radius: this.stage.isMajorBoss ? 48 : isBeetleBoss ? 42 : 36,
         hp: bossHp,
         maxHp: bossHp,
         speed: (this.stage.isMajorBoss ? 14 : 18) * Math.min(1.25, this.stage.mobSpeedMult),
@@ -1594,6 +1667,19 @@ class BattleArena {
         targetY: 162,
         stepDustTimer: 0.35,
         bossState: 'patrol',
+        bossArchetype: isBeetleBoss ? 'beetle' : undefined,
+        bossSpriteKey: isBeetleBoss
+          ? beetleVariant === 2
+            ? 'boss_beetle_cobalt'
+            : 'boss_beetle_emerald'
+          : undefined,
+        beetleVariant: isBeetleBoss ? beetleVariant : 0,
+        enteredArena: false,
+        patrolPhase: 0,
+        shootTimer: isBeetleBoss ? 2.0 : 0,
+        shotCount: 0,
+        chargeTimer: isBeetleBoss ? (beetleVariant === 2 ? 6.0 : 6.5) : 0,
+        stunTimer: 0,
       });
       // ===== 七日新鲜感：Boss 登场初始化机制（与 H5 一致）=====
       if (this.stage.globalStage >= 4 && this.stage.mechanic) {
@@ -1645,8 +1731,9 @@ class BattleArena {
       const activeBoss = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
       const bossCanSummon = Boolean(
         activeBoss &&
+          activeBoss.bossArchetype !== 'beetle' &&
           s.scriptedLossPhase === 0 &&
-          (activeBoss.bossState || 'patrol') !== 'sieging'
+          (activeBoss.bossState || 'patrol') === 'patrol'
       );
       if (bossCanSummon) {
         s.bossSummonTimer -= dt;
@@ -1947,7 +2034,8 @@ class BattleArena {
           }
 
           this._spawnParticles(s, bv.x, bv.y + 14, '#fde68a', 14);
-          this._addFloatingText(s, bv.x - 16, bv.y - 54, '木笼砸落！击败首领营救', '#fef08a', 1.05);
+          const cageLabelX = Math.max(ROAD_LEFT + 60, Math.min(ROAD_RIGHT - 60, bv.x));
+          this._addFloatingText(s, cageLabelX, bv.y - 54, '木笼砸落！击败首领营救', '#fef08a', 1.05);
         }
       } else if (bv.phase === 'trapped') {
         bv.slamProgress = Math.min(1, bv.slamProgress + dt * 3.4);
@@ -1998,6 +2086,40 @@ class BattleArena {
     }
 
     if (updateBulletsAndEffects(weaponCtx, dt)) return;
+
+    // Update enemy projectiles (Beetle Boss shots targeting the hero)
+    if (s.enemyBullets && s.enemyBullets.length > 0) {
+      for (let bi = s.enemyBullets.length - 1; bi >= 0; bi--) {
+        const eb = s.enemyBullets[bi];
+        eb.x += eb.vx * dt;
+        eb.y += eb.vy * dt;
+        eb.age = (eb.age || 0) + dt;
+        const hitRadius = 22 + (eb.radius || 8);
+        if (Math.hypot(eb.x - s.vehicleX, eb.y - (VEHICLE_Y - 6)) <= hitRadius) {
+          s.enemyBullets.splice(bi, 1);
+          const hitDmg = Math.max(1, Math.round(eb.damage || 65));
+          s.barricadeHp = Math.max(0, s.barricadeHp - hitDmg);
+          s.heroHitFlash = 1;
+          s.screenShake = Math.max(s.screenShake, 7.5);
+          soundFX.playDamage();
+          this._spawnParticles(s, s.vehicleX, VEHICLE_Y - 8, eb.color || '#ef4444', 10);
+          this._addFloatingText(s, s.vehicleX, VEHICLE_Y - 38, `英雄 -${hitDmg}`, '#fda4af', 1.15);
+          if (s.barricadeHp <= 0) {
+            this._startPlayerDeathAnimation(s);
+            return;
+          }
+          continue;
+        }
+        if (
+          eb.y > WORLD_H + 50 ||
+          eb.y < -80 ||
+          eb.x < ROAD_LEFT - 32 ||
+          eb.x > ROAD_RIGHT + 32
+        ) {
+          s.enemyBullets.splice(bi, 1);
+        }
+      }
+    }
 
     // Move enemies & Boss patterns
     for (let i = s.enemies.length - 1; i >= 0; i--) {
@@ -2076,14 +2198,196 @@ class BattleArena {
         }
         const prevX = e.x;
         const bossState = e.bossState || 'patrol';
-        const trailColor =
-          this.mapCfg.bossType === 'bee'
+        const isBeetle = e.bossArchetype === 'beetle';
+        const trailColor = isBeetle
+          ? '#d6c29a'
+          : this.mapCfg.bossType === 'bee'
             ? '#fde047'
             : this.mapCfg.bossType === 'puffer'
               ? '#67e8f9'
               : '#fef08a';
 
-        if (bossState === 'sieging') {
+        if (isBeetle) {
+          if (bossState === 'charge_warn') {
+            e.chargeWarnTimer = Math.max(0, (e.chargeWarnTimer || 0) - dt);
+            const warnDur = 0.65;
+            const warnP = 1 - e.chargeWarnTimer / warnDur;
+            const baseY = e.chargeStartY !== undefined ? e.chargeStartY : e.y;
+            e.y = Math.max(68, baseY - Math.sin(warnP * Math.PI * 0.5) * 10);
+            e.x = Math.max(
+              ROAD_LEFT + 38,
+              Math.min(ROAD_RIGHT - 38, (e.chargeTargetX || e.x) + Math.sin(warnP * 42) * 3.5)
+            );
+            if (e.chargeWarnTimer <= 0) {
+              e.bossState = 'charge';
+              e.stepDustTimer = 0;
+              this._spawnParticles(s, e.x, e.y + 26, '#d6c29a', 10);
+            }
+          } else if (bossState === 'charge') {
+            const dashSpeed = e.beetleVariant === 2 ? 660 : 580;
+            e.y += dashSpeed * dt;
+            e.stepDustTimer = (e.stepDustTimer || 0) - dt;
+            if (e.stepDustTimer <= 0) {
+              e.stepDustTimer = 0.032;
+              s.particles.push({
+                x: e.x + (Math.random() - 0.5) * 34,
+                y: e.y + 24,
+                vx: (Math.random() - 0.5) * 42,
+                vy: -38 - Math.random() * 28,
+                life: 0.34,
+                maxLife: 0.34,
+                color: trailColor,
+                size: 4.5,
+              });
+            }
+            const impactY = BARRICADE_Y - e.radius - 4;
+            if (e.y >= impactY) {
+              e.y = impactY;
+              const ramDmg = e.beetleVariant === 2 ? 195 : 140;
+              s.barricadeHp = Math.max(0, s.barricadeHp - ramDmg);
+              s.screenShake = 12.5;
+              soundFX.playDamage();
+              this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 22);
+              this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 12);
+              this._addFloatingText(s, e.x, BARRICADE_Y - 28, `护栏撞击 -${ramDmg}`, '#fca5a5', 1.28);
+              if (s.barricadeHp <= 0) {
+                this._startPlayerDeathAnimation(s);
+                return;
+              }
+              e.bossState = 'stunned';
+              e.stunTimer = 3.0;
+              e.stunElapsed = 0;
+              e.stunImpactY = impactY;
+              this._addFloatingText(s, e.x, e.y - 48, '撞击眩晕 3秒！', '#fde047', 1.25);
+            }
+          } else if (bossState === 'stunned') {
+            e.stunElapsed = (e.stunElapsed || 0) + dt;
+            e.stunTimer = Math.max(0, (e.stunTimer || 0) - dt);
+            const recoilT = Math.min(1, e.stunElapsed / 0.24);
+            const impactY = e.stunImpactY !== undefined ? e.stunImpactY : BARRICADE_Y - e.radius - 4;
+            e.y = impactY - Math.sin(recoilT * Math.PI * 0.5) * 10;
+            if (e.stunTimer <= 0) {
+              e.bossState = 'returning';
+              e.returnElapsed = 0;
+              e.returnStartX = e.x;
+              e.returnStartY = e.y;
+              e.returnEndX = WORLD_W / 2;
+              e.returnEndY = 148;
+              s.bossSummonTimer = Math.min(s.bossSummonTimer, 1.0);
+              this._addFloatingText(s, e.x, e.y - 44, '甲虫爬回上方！', '#fde047', 1.15);
+              this._spawnParticles(s, e.x, e.y + 30, trailColor, 14);
+            }
+          } else if (bossState === 'returning') {
+            const returnDur = 1.35;
+            e.returnElapsed = (e.returnElapsed || 0) + dt;
+            const rawT = Math.min(1, e.returnElapsed / returnDur);
+            const ease =
+              rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+            const startX = e.returnStartX !== undefined ? e.returnStartX : e.x;
+            const startY = e.returnStartY !== undefined ? e.returnStartY : e.y;
+            const endX = e.returnEndX !== undefined ? e.returnEndX : WORLD_W / 2;
+            const endY = e.returnEndY !== undefined ? e.returnEndY : 148;
+            const arcDir = startX < WORLD_W / 2 ? 1 : -1;
+            const curveOffset = Math.sin(rawT * Math.PI) * arcDir * 24;
+
+            e.x = Math.max(
+              ROAD_LEFT + 38,
+              Math.min(ROAD_RIGHT - 38, startX + (endX - startX) * ease + curveOffset)
+            );
+            e.y = startY + (endY - startY) * ease;
+
+            e.stepDustTimer = (e.stepDustTimer || 0) - dt;
+            if (e.stepDustTimer <= 0) {
+              e.stepDustTimer = 0.055;
+              s.particles.push({
+                x: e.x + (Math.random() - 0.5) * 34,
+                y: e.y + 30 + Math.random() * 6,
+                vx: (Math.random() - 0.5) * 28,
+                vy: -10 - Math.random() * 14,
+                life: 0.36,
+                maxLife: 0.36,
+                color: trailColor,
+                size: 4.0,
+              });
+            }
+
+            if (rawT >= 1) {
+              e.bossState = 'patrol';
+              e.enteredArena = true;
+              e.patrolPhase = 0;
+              e.shootTimer = e.beetleVariant === 2 ? 1.5 : 1.7;
+              e.chargeTimer = e.beetleVariant === 2 ? 6.2 : 7.0;
+              this._spawnParticles(s, e.x, e.y + 30, trailColor, 12);
+            }
+          } else {
+            // Beetle Patrol: move left/right in upper area while slowly descending, fire periodic shots, periodic charge
+            if (!e.enteredArena && e.y < 128) {
+              e.y += 145 * dt;
+              e.vx = 0;
+              if (e.y >= 128) {
+                e.y = 128;
+                e.enteredArena = true;
+                e.patrolPhase = 0;
+              }
+            } else {
+              e.enteredArena = true;
+              e.patrolPhase =
+                (e.patrolPhase || 0) +
+                dt * (e.beetleVariant === 2 ? 1.48 : 1.25) * slowFactor;
+              const swingAmp = RIGHT_LANE_CENTER - WORLD_W / 2 + 24;
+              const desiredX = WORLD_W / 2 + Math.sin(e.patrolPhase) * swingAmp;
+              e.x += (desiredX - e.x) * Math.min(1, dt * 5.2 * slowFactor);
+              e.x = Math.max(ROAD_LEFT + 38, Math.min(ROAD_RIGHT - 38, e.x));
+              e.y += (e.beetleVariant === 2 ? 22 : 19) * dt * slowFactor;
+
+              // Periodic aimed projectile attack at hero
+              e.shootTimer = (e.shootTimer !== undefined ? e.shootTimer : 1.8) - dt * slowFactor;
+              if (e.shootTimer <= 0 && e.y >= 72 && e.y < BARRICADE_Y - 135) {
+                e.shootTimer = e.beetleVariant === 2 ? 2.2 : 2.55;
+                e.shotCount = (e.shotCount || 0) + 1;
+                const muzzleX = e.x;
+                const muzzleY = e.y + e.radius * 0.55;
+                const aimAngle = Math.atan2(VEHICLE_Y - 8 - muzzleY, s.vehicleX - muzzleX);
+                const bulletSpeed = e.beetleVariant === 2 ? 285 : 245;
+                const bulletDmg = e.beetleVariant === 2 ? 90 : 65;
+                const bulletColor = e.beetleVariant === 2 ? '#38bdf8' : '#4ade80';
+                const spreadOffsets =
+                  e.beetleVariant === 2 && e.shotCount % 2 === 0 ? [-0.18, 0.18] : [0];
+                for (const angOff of spreadOffsets) {
+                  const ang = aimAngle + angOff;
+                  s.enemyBullets.push({
+                    id: s.nextId++,
+                    x: muzzleX,
+                    y: muzzleY,
+                    vx: Math.cos(ang) * bulletSpeed,
+                    vy: Math.sin(ang) * bulletSpeed,
+                    radius: e.beetleVariant === 2 ? 8.5 : 8,
+                    damage: bulletDmg,
+                    color: bulletColor,
+                    coreColor: '#fef08a',
+                    variant: e.beetleVariant || 1,
+                    age: 0,
+                  });
+                }
+                this._spawnParticles(s, muzzleX, muzzleY, bulletColor, 8);
+              }
+
+              // Periodic charge toward barricade
+              e.chargeTimer = (e.chargeTimer !== undefined ? e.chargeTimer : 6.5) - dt * slowFactor;
+              if (
+                (e.chargeTimer <= 0 && e.y >= 115) ||
+                e.y + e.radius >= BARRICADE_Y - 125
+              ) {
+                e.bossState = 'charge_warn';
+                e.chargeWarnTimer = 0.65;
+                e.chargeStartY = e.y;
+                e.chargeTargetX = Math.max(ROAD_LEFT + 38, Math.min(ROAD_RIGHT - 38, e.x));
+                this._addFloatingText(s, e.x, e.y - 46, '甲虫蓄力冲撞！', '#fb923c', 1.2);
+                this._spawnParticles(s, e.x, e.y + 10, '#fb923c', 14);
+              }
+            }
+          }
+        } else if (bossState === 'sieging') {
           e.siegeElapsed = (e.siegeElapsed || 0) + dt;
           const se = e.siegeElapsed;
           const anchorY = e.siegeAnchorY !== undefined ? e.siegeAnchorY : (BARRICADE_Y - e.radius - 16);
@@ -2270,16 +2574,17 @@ class BattleArena {
         if ((e.bossState || 'patrol') === 'patrol') {
           e.stepDustTimer = (e.stepDustTimer !== undefined ? e.stepDustTimer : 0.35) - dt;
           if (e.stepDustTimer <= 0 && e.y > 40) {
-            e.stepDustTimer = this.mapCfg.bossType === 'bee' ? 0.24 : 0.36;
+            const isFlyingBeeDust = !isBeetle && this.mapCfg.bossType === 'bee';
+            e.stepDustTimer = isFlyingBeeDust ? 0.24 : isBeetle ? 0.28 : 0.36;
             s.particles.push({
-              x: e.x + (Math.random() - 0.5) * 26,
-              y: e.y + (this.mapCfg.bossType === 'bee' ? 38 : 28),
-              vx: -e.vx * 0.12 + (Math.random() - 0.5) * 14,
-              vy: -10 - Math.random() * 14,
-              life: 0.42,
-              maxLife: 0.42,
+              x: e.x + (Math.random() - 0.5) * (isBeetle ? 34 : 26),
+              y: e.y + (isFlyingBeeDust ? 38 : isBeetle ? 32 : 28),
+              vx: -e.vx * 0.14 + (Math.random() - 0.5) * 14,
+              vy: -8 - Math.random() * 12,
+              life: 0.38,
+              maxLife: 0.38,
               color: trailColor,
-              size: this.mapCfg.bossType === 'bee' ? 3.2 : 4.2,
+              size: isFlyingBeeDust ? 3.2 : 4.0,
             });
           }
         }
@@ -2472,7 +2777,7 @@ class BattleArena {
       if (
         villagerCrateBlocker &&
         c.y < villagerCrateBlocker.y &&
-        Math.abs(c.x - villagerCrateBlocker.x) < c.w * 0.5 + villagerCrateBlocker.halfW
+        Math.abs(c.x - villagerCrateBlocker.x) < c.w * 0.36 + villagerCrateBlocker.halfW
       ) {
         const blockerTop = villagerCrateBlocker.y - villagerCrateBlocker.halfH;
         stopY = Math.min(stopY, blockerTop - c.h / 2 - 2);

@@ -625,7 +625,11 @@ function updateHomelandState(lobby, dt) {
     } else if (hs.unlockAnim.phase === 'EMERGING' && hs.unlockAnim.elapsed >= 0.82) {
       const fid = hs.unlockAnim.featureId;
       hs.unlockAnim = null;
-      if (hs.featureCutscene && hs.featureCutscene.featureId === fid) {
+      if (fid === 'upgrade' && save.tutorialStep === 'HOMELAND_2') {
+        hs.featureCutscene = null;
+        hs.tutorialBubbleStep = 3;
+        lobby.handleTutorialSubStepChange(3);
+      } else if (hs.featureCutscene && hs.featureCutscene.featureId === fid) {
         hs.featureCutscene = {
           featureId: fid,
           stage: 'POST_BUBBLE',
@@ -954,7 +958,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     (save.tutorialStep === 'STAGE_1' || save.tutorialStep === 'STAGE_2') &&
     !hs.earlyEncourageDismissed;
   const isHomelandUpgradeUnlocking =
-    save.tutorialStep === 'HOMELAND_3_ENCOURAGE' &&
+    save.tutorialStep === 'HOMELAND_2' &&
     Boolean(
       (hs.featureCutscene && hs.featureCutscene.featureId === 'upgrade') ||
         (hs.unlockAnim && hs.unlockAnim.featureId === 'upgrade')
@@ -1006,8 +1010,11 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     Boolean(hs.featureCutscene) ||
     Boolean(hs.npcWelcomeCutscene);
 
+  const isHomelandUpgradeRevealed =
+    (save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3) ||
+    save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
   const showTopHudBar =
-    (!inTutorialOverlay || isHomelandUpgradeUnlocking) &&
+    (!inTutorialOverlay || isHomelandUpgradeUnlocking || isHomelandUpgradeRevealed) &&
     (!hs.featureCutscene ||
       hs.featureCutscene.stage === 'POST_BUBBLE' ||
       (hs.featureCutscene.stage === 'UNLOCK_ANIM' &&
@@ -1034,9 +1041,11 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
             ? save.tutorialUpgradedInForce
               ? 'battle'
               : 'upgrade'
-            : stage5Phase === 'GUIDING_UPGRADES' && hasAnyUpgradeNow
-              ? 'upgrade'
-            : null
+            : save.tutorialStep === 'STAGE_3_REMATCH'
+              ? 'battle'
+              : stage5Phase === 'GUIDING_UPGRADES' && hasAnyUpgradeNow
+                ? 'upgrade'
+                : null
       : null;
 
   const addMapHit = (hx, hy, hw, hh, fn) => {
@@ -1548,7 +1557,10 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     const upgradeUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'upgrade';
     const upgradeCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'upgrade';
     if (
+      (save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3) ||
       save.tutorialStep === 'HOMELAND_2_EQUIP' ||
+      save.tutorialStep === 'STAGE_3_LOSS' ||
+      save.tutorialStep === 'HOMELAND_3_ENCOURAGE' ||
       save.tutorialStep === 'FORCE_UPGRADE' ||
       save.tutorialStep === 'STAGE_3_REMATCH' ||
       save.tutorialStep === 'DONE' ||
@@ -1586,7 +1598,10 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           topColor: '#3b2563',
           bottomColor: '#2b1b47',
           borderColor:
-            isEmerging || isPostBubbleGlow || isGuidedUpg
+            isEmerging ||
+            isPostBubbleGlow ||
+            isGuidedUpg ||
+            (save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3)
               ? '#fde047'
               : 'rgba(196, 181, 253, 0.75)',
           borderWidth: 2,
@@ -1627,7 +1642,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
             }
           );
         }
-        if (!isBlocking && !dimmed) {
+        if (!isBlocking && !dimmed && !isAnyCutsceneActive) {
           hits.add(ux, hudY, btnSize, btnSize, () => {
             soundFX.playClick();
             lobby._heroDeploy = null; // 对齐 H5：每次打开上阵界面都重置为全新 state（默认 EQUIP）
@@ -2784,11 +2799,19 @@ function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
   const save = lobby.save;
   const meta =
     anim.featureId === 'upgrade'
-      ? {
-          title: '上阵武器',
-          subtitle: '武器店修复完毕 · 强化子弹开放',
-          npcId: (save.unlockedNpcs && save.unlockedNpcs[0]) || 'npc_scout',
-        }
+      ? save.tutorialStep === 'HOMELAND_2'
+        ? {
+            title: '强化入口',
+            subtitle: '战车装配与武器强化开放',
+            npcId:
+              (save.unlockedNpcs && save.unlockedNpcs[save.unlockedNpcs.length - 1]) ||
+              'npc_forager',
+          }
+        : {
+            title: '上阵武器',
+            subtitle: '武器店修复完毕 · 强化子弹开放',
+            npcId: (save.unlockedNpcs && save.unlockedNpcs[0]) || 'npc_scout',
+          }
       : FEATURE_UNLOCK_CONFIGS[anim.featureId];
   if (!meta) return;
 
@@ -3222,8 +3245,8 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
           },
           {
             speaker: 'npc',
-            text: '武器店和强化台都已经修缮完毕啦！我现在就把「上阵武器」的入口放到左上角，先强化一下火力再去迎战第 4 关吧！',
-            btnLabel: '点击继续',
+            text: '武器店和强化台都已经修缮完毕啦！快点开左上角「上阵武器」入口，先强化一下火力再去迎战第 4 关吧！',
+            btnLabel: '去强化武器！',
           },
         ];
 
@@ -3244,25 +3267,25 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
       hs.awaitingTutorialReward = true;
       lobby.handleTriggerTutorialRewardShowcase(phase, () => {
         hs.awaitingTutorialReward = false;
+        if (phase === 'HOMELAND_2') {
+          soundFX.playChestUnlock();
+          hs.featureCutscene = {
+            featureId: 'upgrade',
+            stage: 'UNLOCK_ANIM',
+            bubbleIdx: 0,
+          };
+          hs.unlockAnim = {
+            featureId: 'upgrade',
+            phase: 'POPUP',
+            elapsed: 0,
+            targetX: null,
+            targetY: null,
+          };
+          return;
+        }
         hs.tutorialBubbleStep = 3;
         lobby.handleTutorialSubStepChange(3);
       });
-      return;
-    }
-    if (phase === 'HOMELAND_3_ENCOURAGE') {
-      soundFX.playChestUnlock();
-      hs.featureCutscene = {
-        featureId: 'upgrade',
-        stage: 'UNLOCK_ANIM',
-        bubbleIdx: 0,
-      };
-      hs.unlockAnim = {
-        featureId: 'upgrade',
-        phase: 'POPUP',
-        elapsed: 0,
-        targetX: null,
-        targetY: null,
-      };
       return;
     }
     soundFX.playChestUnlock();

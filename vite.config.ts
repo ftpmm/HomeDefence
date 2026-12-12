@@ -53,7 +53,7 @@ export default defineConfig(() => {
                   'Cache-Control',
                   (req.url || '').includes('v=')
                     ? 'public, max-age=86400'
-                    : 'public, max-age=3600'
+                    : 'no-cache, must-revalidate'
                 );
                 if (req.headers['if-none-match'] === etag) {
                   res.statusCode = 304;

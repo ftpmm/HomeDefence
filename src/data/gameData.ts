@@ -3,6 +3,8 @@ const battleForestBg = 'assets/textures/map_forest.jpg';
 const battleUnderwaterBg = 'assets/textures/map_ocean.jpg';
 const bossDesertPharaoh = 'assets/sprites/boss_desert.png';
 const bossForestBee = 'assets/sprites/boss_forest.png';
+const bossForestBeetle1 = 'assets/sprites/boss_beetle_emerald.jpg';
+const bossForestBeetle2 = 'assets/sprites/boss_beetle_cobalt.png';
 const bossOceanLeviathan = 'assets/sprites/boss_ocean.png';
 const loadingForestBee = 'assets/textures/loading_forest_bee.jpg';
 const lobbyUnderwaterBg = 'assets/textures/map_ocean.jpg';
@@ -99,6 +101,8 @@ export const GAME_IMAGES = {
   monsterDesertScarab,
   monsterDesertScorpion,
   bossForestBee,
+  bossForestBeetle1,
+  bossForestBeetle2,
   bossOceanLeviathan,
   bossDesertPharaoh,
   heroBattleSprite,
@@ -1890,13 +1894,13 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
       mobHpMult = 0.42;
       mobSpeedMult = 0.85;
       crateHpMult = 0.42;
-      bossHp = 2400;
+      bossHp = 4800;
       durationSec = 28;
     } else if (globalStage === 2) {
       mobHpMult = 0.62;
       mobSpeedMult = 0.9;
       crateHpMult = 0.58;
-      bossHp = 5600;
+      bossHp = 11200;
       durationSec = 34;
     } else if (globalStage === 3) {
       mobHpMult = 0.82;
@@ -1910,12 +1914,21 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
       bossHp = 28000;
     }
 
+    const bossName =
+      globalStage === 1
+        ? '翠甲独角虫 (1-1)'
+        : globalStage === 2
+          ? '苍蓝双角甲王 (1-2)'
+          : isMajorBoss
+            ? map.majorBossName
+            : `${map.miniBossName} (${map.id}-${stageInMap})`;
+
     return {
       globalStage,
       mapId: map.id,
       stageInMap,
       isMajorBoss,
-      bossName: isMajorBoss ? map.majorBossName : `${map.miniBossName} (${map.id}-${stageInMap})`,
+      bossName,
       durationSec,
       mobHpMult,
       mobSpeedMult,

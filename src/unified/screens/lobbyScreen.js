@@ -640,7 +640,7 @@ class LobbyScreen {
       };
     });
     this.activeTab = 'IDLE';
-    this.showToast('「上阵武器」已开放！请点击左上角高亮按钮进入');
+    this.showToast('请点击左上角高亮入口，强化武器后再迎战第 4 关！');
   }
 
   handleSwitchHeroClass(classId) {
@@ -855,7 +855,6 @@ class LobbyScreen {
         heroLevels: { ...(prev.heroLevels || {}), [heroId]: wall ? curLv : curLv + 1 },
         weaponBreakthroughs: { ...(prev.weaponBreakthroughs || {}), [heroId]: wall ? curBt + 1 : curBt },
         tutorialUpgradedInForce: forceTutorial ? true : prev.tutorialUpgradedInForce,
-        tutorialStep: forceTutorial ? 'STAGE_3_REMATCH' : prev.tutorialStep,
         tutorialSubStep: forceTutorial ? 0 : prev.tutorialSubStep,
       });
     });
@@ -1485,6 +1484,13 @@ class LobbyScreen {
       drawVectorIcon(ctx, 'close', closeX + closeSize / 2, closePy + closeSize / 2, 15, '#ffffff', 2.4);
       hits.add(closeX - 4, closeY - 4, closeSize + 8, closeSize + 10, () => {
         soundFX.playClick();
+        if (this.save.tutorialStep === 'FORCE_UPGRADE' && this.save.tutorialUpgradedInForce) {
+          this.onUpdateSave((prev) =>
+            prev.tutorialStep === 'FORCE_UPGRADE' && prev.tutorialUpgradedInForce
+              ? { ...prev, tutorialStep: 'STAGE_3_REMATCH', tutorialSubStep: 0 }
+              : prev
+          );
+        }
         this.showStaminaCountdown = false;
         this.activeTab = 'IDLE';
       });
@@ -1496,6 +1502,7 @@ class LobbyScreen {
       isUpgrade &&
       this.save.tutorialStep === 'FORCE_UPGRADE' &&
       this.save.tutorialUpgradedInForce &&
+      !(this._heroDeploy && this._heroDeploy.pickingSlotIdx !== null) &&
       !this.hasBlockingModal();
     const showSausageEquipCloseArrow =
       isUpgrade &&
@@ -1508,7 +1515,7 @@ class LobbyScreen {
         ctx,
         W - 28,
         safeTop + 74,
-        showSausageEquipCloseArrow ? '已装备香肠！点击关闭返回家园' : '点击关闭回家园去出击',
+        showSausageEquipCloseArrow ? '已装备香肠！点击关闭返回家园' : '武器已强化！点击关闭返回家园',
         this.animTime,
         { maxW: W, direction: 'up' }
       );
@@ -2638,6 +2645,13 @@ class LobbyScreen {
 
     hits.add(btnX, btnY, btnW, btnH + 4, () => {
       soundFX.playClick();
+      if (this.save.tutorialStep === 'FORCE_UPGRADE' && this.save.tutorialUpgradedInForce) {
+        this.onUpdateSave((prev) =>
+          prev.tutorialStep === 'FORCE_UPGRADE' && prev.tutorialUpgradedInForce
+            ? { ...prev, tutorialStep: 'STAGE_3_REMATCH', tutorialSubStep: 0 }
+            : prev
+        );
+      }
       this.activeTab = 'IDLE';
     });
 
