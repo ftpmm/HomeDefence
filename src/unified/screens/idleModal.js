@@ -5,180 +5,181 @@ import { getImage, getSprite, getHeroClassAvatarImage } from "../utils/spriteLoa
 import { FONT_NUM, FONT_STACK, computeModalBox, draw3DButton, drawHeroIcon, drawNpcIcon, drawNpcHeadIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawTutorialGuideArrow, drawVectorIcon, getLobbyModalBounds, makeLinearGradient, wrapLines } from "../utils/canvasUi";
 import { advanceTypewriter, completeTypewriter, createTypewriterState, sliceQuotedWrappedLines } from "../utils/typewriter";
 
-// Connected cobblestone & sandy village lanes strictly mapped around fences, benches, flowerbeds, crates, buildings & water
+// Connected cobblestone & sandy village lanes — 适配新家园地图（homeland_village_map_v5_outpaint）
+// 坐标按整图百分比标注，全部沿石板路/门前空地分布，右下河流区域（紫线以下）不布点，避免 NPC 走进水里穿帮。
 const CAMP_ROAD_GRAPH = {
-  lane_nw_mine: { x: 32, y: 24.5, neighbors: ['lane_nw_mid'] },
-  lane_nw_mid: { x: 42, y: 29, neighbors: ['lane_nw_mine', 'lane_n_gate'] },
+  lane_nw_mine: { x: 28, y: 22, neighbors: ['lane_nw_mid'] },
+  lane_nw_mid: { x: 45, y: 30, neighbors: ['lane_nw_mine', 'lane_n_gate'] },
   lane_n_gate: {
-    x: 52.5,
-    y: 31,
+    x: 52,
+    y: 42,
     neighbors: ['lane_nw_mid', 'lane_ne_curve', 'street_upper_mid'],
   },
   lane_ne_curve: {
-    x: 64.5,
-    y: 27.5,
+    x: 64,
+    y: 40,
     neighbors: ['lane_n_gate', 'lane_ne_wood', 'street_upper_e'],
   },
-  lane_ne_wood: { x: 74.5, y: 22, neighbors: ['lane_ne_curve'] },
+  lane_ne_wood: { x: 70, y: 28, neighbors: ['lane_ne_curve'] },
 
-  street_forge_door: { x: 35.5, y: 40.5, neighbors: ['street_upper_w'] },
+  street_forge_door: { x: 34, y: 46, neighbors: ['street_upper_w'] },
   street_upper_w: {
-    x: 38,
-    y: 42.5,
+    x: 40,
+    y: 46,
     neighbors: ['street_forge_door', 'street_upper_mid', 'street_west_bend'],
   },
   street_upper_mid: {
     x: 50,
-    y: 38,
+    y: 44,
     neighbors: ['lane_n_gate', 'street_upper_w', 'street_upper_e'],
   },
   street_upper_e: {
-    x: 62.5,
-    y: 38.5,
+    x: 62,
+    y: 45,
     neighbors: ['lane_ne_curve', 'street_upper_mid', 'street_med_front'],
   },
   street_med_front: {
-    x: 71.5,
-    y: 41.5,
+    x: 72,
+    y: 47,
     neighbors: ['street_upper_e', 'street_east_bend'],
   },
 
   street_west_bend: {
-    x: 33,
-    y: 45.5,
+    x: 32,
+    y: 49,
     neighbors: ['street_upper_w', 'street_west_stone', 'street_west_gap'],
   },
   street_west_stone: {
-    x: 21,
-    y: 48,
+    x: 27,
+    y: 50,
     neighbors: ['street_west_bend', 'street_west_far'],
   },
   street_west_far: {
-    x: 12,
-    y: 49.5,
+    x: 9,
+    y: 48,
     neighbors: ['street_west_stone'],
   },
   street_west_gap: {
-    x: 35.5,
-    y: 51,
+    x: 38,
+    y: 52,
     neighbors: ['street_west_bend', 'plaza_w', 'street_west_eastlane'],
   },
   street_west_eastlane: {
-    x: 38,
-    y: 56.5,
+    x: 40,
+    y: 57,
     neighbors: ['street_west_gap', 'plaza_sw', 'street_sw_curve'],
   },
   street_sw_curve: {
-    x: 37,
-    y: 63,
+    x: 36,
+    y: 62,
     neighbors: ['street_west_eastlane', 'street_sw_corner'],
   },
   street_sw_corner: {
-    x: 33,
-    y: 69,
+    x: 28,
+    y: 66,
     neighbors: ['street_sw_curve', 'street_sw_fork'],
   },
   street_sw_fork: {
-    x: 29,
-    y: 73.5,
+    x: 22,
+    y: 66,
     neighbors: ['street_sw_corner', 'street_sw_lane', 'street_sw_south'],
   },
   street_sw_lane: {
-    x: 21.5,
-    y: 75.5,
+    x: 13,
+    y: 65,
     neighbors: ['street_sw_fork', 'street_sw_tavern'],
   },
   street_sw_tavern: {
-    x: 13.5,
-    y: 74.5,
+    x: 8,
+    y: 65,
     neighbors: ['street_sw_lane'],
   },
   street_sw_south: {
     x: 33,
-    y: 78.5,
+    y: 73,
     neighbors: ['street_sw_fork', 'market_apron_w'],
   },
 
   street_east_bend: {
-    x: 68.5,
-    y: 46,
+    x: 68,
+    y: 50,
     neighbors: ['street_med_front', 'street_east_lamp'],
   },
   street_east_lamp: {
-    x: 65.5,
-    y: 51,
+    x: 65,
+    y: 54,
     neighbors: ['street_east_bend', 'plaza_e', 'street_east_lane'],
   },
   street_east_lane: {
-    x: 65.5,
-    y: 57.5,
+    x: 63,
+    y: 59,
     neighbors: ['street_east_lamp', 'plaza_se', 'street_se_turn'],
   },
   street_se_turn: {
-    x: 68,
-    y: 64,
+    x: 65,
+    y: 67,
     neighbors: ['street_east_lane', 'street_herb_door', 'street_se_wagon'],
   },
   street_herb_door: {
-    x: 73.5,
-    y: 65.5,
+    x: 80,
+    y: 66,
     neighbors: ['street_se_turn'],
   },
   street_se_wagon: {
-    x: 69,
-    y: 71,
+    x: 66,
+    y: 68,
     neighbors: ['street_se_turn', 'street_se_fork'],
   },
   street_se_fork: {
-    x: 69.5,
-    y: 77.5,
+    x: 66,
+    y: 71,
     neighbors: ['street_se_wagon', 'market_apron_e', 'pier_approach'],
   },
 
   plaza_w: {
-    x: 42.5,
-    y: 53.5,
+    x: 44,
+    y: 52,
     neighbors: ['street_west_gap', 'plaza_sw'],
   },
   plaza_sw: {
-    x: 44.5,
-    y: 57.5,
+    x: 46,
+    y: 57,
     neighbors: ['plaza_w', 'street_west_eastlane', 'plaza_s'],
   },
   plaza_s: {
-    x: 51.5,
-    y: 59,
+    x: 52,
+    y: 58,
     neighbors: ['plaza_sw', 'plaza_se'],
   },
   plaza_se: {
-    x: 58.5,
-    y: 57.5,
+    x: 57,
+    y: 57,
     neighbors: ['plaza_s', 'plaza_e', 'street_east_lane'],
   },
   plaza_e: {
-    x: 60.5,
-    y: 53,
+    x: 59,
+    y: 52,
     neighbors: ['plaza_se', 'street_east_lamp'],
   },
 
   market_apron_w: {
-    x: 40.5,
-    y: 81.5,
+    x: 38,
+    y: 72,
     neighbors: ['street_sw_south', 'market_apron_mid'],
   },
   market_apron_mid: {
     x: 51,
-    y: 82,
+    y: 74,
     neighbors: ['market_apron_w', 'market_apron_e'],
   },
   market_apron_e: {
-    x: 62,
-    y: 81,
+    x: 64,
+    y: 72,
     neighbors: ['market_apron_mid', 'street_se_fork'],
   },
   pier_approach: {
-    x: 75,
-    y: 80.5,
+    x: 68,
+    y: 74,
     neighbors: ['street_se_fork'],
   },
 };
@@ -196,13 +197,14 @@ const START_ROAD_NODES = [
   'street_sw_fork',
 ];
 
+// 新家园地图（homeland_village_map_v5_outpaint）劳作落点：站在建筑门前的可站立路面，不压在建筑/菜地上
 const STATION_ANCHORS = {
-  forge: { x: 31.5, y: 38.5, gateNode: 'street_forge_door' },
-  watchtower: { x: 56.5, y: 29.5, gateNode: 'lane_n_gate' },
-  medical: { x: 76, y: 39.5, gateNode: 'street_med_front' },
-  kitchen: { x: 25.5, y: 71.5, gateNode: 'street_sw_fork' },
-  alchemy: { x: 79, y: 63, gateNode: 'street_herb_door' },
-  market: { x: 49.5, y: 80, gateNode: 'market_apron_mid' },
+  forge: { x: 24, y: 46, gateNode: 'street_forge_door' },
+  watchtower: { x: 53, y: 34, gateNode: 'lane_n_gate' },
+  medical: { x: 72, y: 47, gateNode: 'street_med_front' },
+  kitchen: { x: 18, y: 63, gateNode: 'street_sw_fork' },
+  alchemy: { x: 80, y: 66, gateNode: 'street_herb_door' },
+  market: { x: 51, y: 74, gateNode: 'market_apron_mid' },
 };
 
 const STATION_MULTI_OFFSETS = [
@@ -1085,29 +1087,17 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
       ctx.textBaseline = 'middle';
       ctx.fillText(lm.name, px + 23, py + pillH / 2 + 0.5);
 
-      const subW = 48;
-      const subY = py + pillH + 3;
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(lx - subW / 2, subY, subW, 15, 5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = `700 9px ${FONT_STACK}`;
-      ctx.fillStyle = '#a5f3fc';
-      ctx.textAlign = 'center';
-      ctx.fillText('点击探索', lx, subY + 7.5);
       ctx.restore();
 
-      addMapHit(px - 4, py - 4, pillW + 8, 46, () => {
+      addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
         soundFX.playClick();
         hs.inspectLandmark = lm;
       });
     });
 
+    // NPC 劳作场地名称标签已按要求隐藏（铁匠工坊/瞭望哨塔等），连点击热区一并去除，避免 invisible 点击区
     // Workstation Building Name Tags (hidden during dialogue cutscenes)
-    CAMP_STATIONS.forEach((st) => {
+    /* CAMP_STATIONS.forEach((st) => {
       const sx = ox + (st.labelXPct / 100) * mapW;
       const sy = oy + (st.labelYPct / 100) * mapH;
       if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) return;
@@ -1138,11 +1128,11 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
           lobby.showToast(`${st.name} · 伙伴们会自动前往劳作`);
         }
       });
-    });
+    }); */
 
-    // Central Village Wishing Well (51.5%, 54%) -> Stylized Circular Yield Button
+    // Central Village Wishing Well (新图水井 51.5%, 51%) -> Stylized Circular Yield Button
     const wellX = ox + 0.515 * mapW;
-    const wellY = oy + 0.54 * mapH;
+    const wellY = oy + 0.51 * mapH;
     if (wellX > -70 && wellX < W + 70 && wellY > -40 && wellY < H + 40) {
       const btnSize = 56;
       let ringAngle = 0;

@@ -1119,7 +1119,6 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     panTarget: null,
     panStartX: 0,
     panStartY: 0,
-    downOnButton: false,
     draggingBattle: false,
     pinch: {
       active: false,
@@ -1261,7 +1260,8 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     touchState.sliderTarget = null;
     touchState.scrollTarget = hits.findScroll(pt.x, pt.y);
     touchState.scrollStartOffset = touchState.scrollTarget ? touchState.scrollTarget.state.offset : 0;
-    touchState.downOnButton = Boolean(hits.hitTest(pt.x, pt.y));
+    // 按在地图热区（NPC / 探索入口 / 按钮）上同样允许拖动平移。
+    // 点击与拖动的区分交给 onPointerUp 的 moved 判定：轻点触发 onTap，滑动只平移不误触。
     touchState.panTarget = touchState.scrollTarget ? null : hits.findPan(pt.x, pt.y);
     touchState.panStartX =
       touchState.panTarget && Number.isFinite(touchState.panTarget.state.x)
@@ -1316,7 +1316,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
       return;
     }
 
-    if (touchState.panTarget && !touchState.downOnButton && dist > 4) {
+    if (touchState.panTarget && dist > 6) {
       touchState.moved = true;
       const pn = touchState.panTarget;
       const minX = Number.isFinite(pn.minX)

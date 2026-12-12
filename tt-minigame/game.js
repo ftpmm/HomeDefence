@@ -1,7 +1,7 @@
 try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e) {}
 (() => {
   // <define:__BUNDLED_ASSET_MANIFEST__>
-  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-12T06:15:47.140Z", totalFiles: 126, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_beetle_cobalt.png": "a217340f0e72", "assets/sprites/boss_beetle_emerald.jpg": "b4ed9110dd03", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "9020e26b62c1", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
+  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-12T06:54:07.217Z", totalFiles: 126, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_beetle_cobalt.png": "a217340f0e72", "assets/sprites/boss_beetle_emerald.jpg": "b4ed9110dd03", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "967ed630020b", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
 
   // <define:import.meta.env>
   var define_import_meta_env_default = {};
@@ -1990,60 +1990,60 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       id: "forge",
       name: "\u94C1\u5320\u5DE5\u574A",
       roleGroup: "\u5DE5\u5320\u953B\u9020",
-      xPct: 27,
-      yPct: 37,
-      labelXPct: 18,
-      labelYPct: 26,
+      xPct: 25,
+      yPct: 35,
+      labelXPct: 25,
+      labelYPct: 27,
       accentColor: "#f97316"
     },
     {
       id: "watchtower",
       name: "\u77AD\u671B\u54E8\u5854",
       roleGroup: "\u4FA6\u5BDF\u9632\u536B",
-      xPct: 58.5,
-      yPct: 26,
-      labelXPct: 54,
-      labelYPct: 14.5,
+      xPct: 52,
+      yPct: 25,
+      labelXPct: 52,
+      labelYPct: 16,
       accentColor: "#3b82f6"
     },
     {
       id: "medical",
       name: "\u6218\u5730\u533B\u52A1\u6240",
       roleGroup: "\u533B\u62A4\u6551\u63F4",
-      xPct: 79,
-      yPct: 37,
-      labelXPct: 84,
-      labelYPct: 26,
+      xPct: 77,
+      yPct: 36,
+      labelXPct: 77,
+      labelYPct: 28,
       accentColor: "#22d3ee"
     },
     {
       id: "kitchen",
       name: "\u7BDD\u706B\u708A\u4E8B\u53F0",
       roleGroup: "\u540E\u52E4\u8865\u7ED9",
-      xPct: 16,
-      yPct: 67.5,
-      labelXPct: 11,
-      labelYPct: 52,
+      xPct: 17,
+      yPct: 55,
+      labelXPct: 17,
+      labelYPct: 47,
       accentColor: "#fb923c"
     },
     {
       id: "alchemy",
       name: "\u8349\u836F\u70BC\u91D1\u53F0",
       roleGroup: "\u5B66\u5F92\u7814\u4E60",
-      xPct: 84,
-      yPct: 62,
-      labelXPct: 88,
-      labelYPct: 51,
+      xPct: 81,
+      yPct: 55,
+      labelXPct: 81,
+      labelYPct: 47,
       accentColor: "#a855f7"
     },
     {
       id: "market",
       name: "\u73CD\u5B9D\u5546\u94FA",
       roleGroup: "\u5546\u8D29\u6574\u5907",
-      xPct: 50,
-      yPct: 80,
+      xPct: 51,
+      yPct: 67,
       labelXPct: 51,
-      labelYPct: 67,
+      labelYPct: 59,
       accentColor: "#facc15"
     }
   ];
@@ -2055,8 +2055,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       futureGameplay: "\u77FF\u8F66\u6316\u6398 \xB7 \u5B9D\u77F3\u4E0E\u5F3A\u5316\u77FF\u77F3\u8FDC\u5F81",
       previewRewards: "\u5927\u91CF\u91D1\u5E01\u3001\u6B66\u5668\u5F3A\u5316\u788E\u7247",
       description: "\u6751\u5E84\u897F\u5317\u89D2\u5C71\u5D16\u4E0B\u7684\u53E4\u8001\u77FF\u9053\uFF0C\u94C1\u8F68\u4E0A\u8FD8\u505C\u7740\u88C5\u6EE1\u6676\u77F3\u7684\u77FF\u8F66\u3002\u672A\u6765\u53EF\u6D3E\u9063\u5DE5\u5320\u4F19\u4F34\u6DF1\u5165\u77FF\u8109\u9650\u65F6\u91C7\u6398\uFF01",
-      xPct: 18,
-      yPct: 12,
+      xPct: 24,
+      yPct: 20,
       accentColor: "#f59e0b"
     },
     {
@@ -2066,8 +2066,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       futureGameplay: "\u8FF7\u96FE\u63A2\u9669 \xB7 \u7A00\u6709\u8349\u836F\u4E0E\u795E\u79D8\u5B9D\u7BB1\u4E8B\u4EF6",
       previewRewards: "\u94BB\u77F3\u3001\u4F53\u529B\u70E4\u8089\u3001\u4F19\u4F34\u597D\u611F\u4FE1\u7269",
       description: "\u6751\u5317\u4E1C\u65B9\u6563\u53D1\u7740\u84DD\u8272\u7075\u5149\u7684\u795E\u79D8\u68EE\u6797\u77F3\u62F1\u95E8\uFF0C\u6797\u95F4\u6F5C\u85CF\u672A\u77E5\u5947\u9047\u3002\u540E\u7EED\u5C06\u5F00\u653E\u4F19\u4F34\u7EC4\u961F\u6797\u95F4\u63A2\u9669\u73A9\u6CD5\uFF01",
-      xPct: 84,
-      yPct: 12,
+      xPct: 75,
+      yPct: 24,
       accentColor: "#38bdf8"
     },
     {
@@ -2077,8 +2077,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       futureGameplay: "\u9057\u8FF9\u89E3\u8C1C \xB7 \u53E4\u4EE3\u5723\u7269\u94ED\u6587\u6FC0\u6D3B",
       previewRewards: "\u7A00\u6709/\u795E\u8BDD\u6B66\u5668\u788E\u7247\u3001\u5BB6\u56ED\u6548\u7387\u795D\u798F",
       description: "\u6751\u897F\u5357\u6797\u5730\u95F4\u957F\u6EE1\u9752\u82D4\u7684\u53E4\u4EE3\u7B26\u6587\u77F3\u7891\uFF0C\u523B\u7740\u5B88\u62A4\u6218\u8F66\u7684\u5931\u843D\u79D8\u672F\uFF0C\u656C\u8BF7\u671F\u5F85\u540E\u7EED\u9057\u8FF9\u6311\u6218\u73A9\u6CD5\u3002",
-      xPct: 14,
-      yPct: 88,
+      xPct: 21,
+      yPct: 80,
       accentColor: "#a855f7"
     },
     {
@@ -2088,8 +2088,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       futureGameplay: "\u4F11\u95F2\u5782\u9493 \xB7 \u8FDC\u822A\u5546\u8239\u6F02\u6D41\u5BFB\u5B9D",
       previewRewards: "\u94BB\u77F3\u3001\u4F53\u529B\u8865\u7ED9\u3001\u9650\u5B9A\u6536\u85CF\u5FBD\u7AE0",
       description: "\u6751\u4E1C\u5357\u78A7\u6CE2\u95EA\u70C1\u7684\u5C0F\u6EAA\u6728\u7801\u5934\uFF0C\u5C0F\u6728\u8239\u6B63\u9759\u9759\u6CCA\u5728\u5CB8\u8FB9\u3002\u540E\u7EED\u7248\u672C\u53EF\u5728\u6B64\u4F11\u95F2\u5782\u9493\u4E0E\u63A5\u5F85\u795E\u79D8\u5546\u8239\uFF01",
-      xPct: 83,
-      yPct: 87,
+      xPct: 74,
+      yPct: 78,
       accentColor: "#22d3ee"
     }
   ];
@@ -8239,173 +8239,173 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
 
   // src/unified/screens/idleModal.js
   var CAMP_ROAD_GRAPH = {
-    lane_nw_mine: { x: 32, y: 24.5, neighbors: ["lane_nw_mid"] },
-    lane_nw_mid: { x: 42, y: 29, neighbors: ["lane_nw_mine", "lane_n_gate"] },
+    lane_nw_mine: { x: 28, y: 22, neighbors: ["lane_nw_mid"] },
+    lane_nw_mid: { x: 45, y: 30, neighbors: ["lane_nw_mine", "lane_n_gate"] },
     lane_n_gate: {
-      x: 52.5,
-      y: 31,
+      x: 52,
+      y: 42,
       neighbors: ["lane_nw_mid", "lane_ne_curve", "street_upper_mid"]
     },
     lane_ne_curve: {
-      x: 64.5,
-      y: 27.5,
+      x: 64,
+      y: 40,
       neighbors: ["lane_n_gate", "lane_ne_wood", "street_upper_e"]
     },
-    lane_ne_wood: { x: 74.5, y: 22, neighbors: ["lane_ne_curve"] },
-    street_forge_door: { x: 35.5, y: 40.5, neighbors: ["street_upper_w"] },
+    lane_ne_wood: { x: 70, y: 28, neighbors: ["lane_ne_curve"] },
+    street_forge_door: { x: 34, y: 46, neighbors: ["street_upper_w"] },
     street_upper_w: {
-      x: 38,
-      y: 42.5,
+      x: 40,
+      y: 46,
       neighbors: ["street_forge_door", "street_upper_mid", "street_west_bend"]
     },
     street_upper_mid: {
       x: 50,
-      y: 38,
+      y: 44,
       neighbors: ["lane_n_gate", "street_upper_w", "street_upper_e"]
     },
     street_upper_e: {
-      x: 62.5,
-      y: 38.5,
+      x: 62,
+      y: 45,
       neighbors: ["lane_ne_curve", "street_upper_mid", "street_med_front"]
     },
     street_med_front: {
-      x: 71.5,
-      y: 41.5,
+      x: 72,
+      y: 47,
       neighbors: ["street_upper_e", "street_east_bend"]
     },
     street_west_bend: {
-      x: 33,
-      y: 45.5,
+      x: 32,
+      y: 49,
       neighbors: ["street_upper_w", "street_west_stone", "street_west_gap"]
     },
     street_west_stone: {
-      x: 21,
-      y: 48,
+      x: 27,
+      y: 50,
       neighbors: ["street_west_bend", "street_west_far"]
     },
     street_west_far: {
-      x: 12,
-      y: 49.5,
+      x: 9,
+      y: 48,
       neighbors: ["street_west_stone"]
     },
     street_west_gap: {
-      x: 35.5,
-      y: 51,
+      x: 38,
+      y: 52,
       neighbors: ["street_west_bend", "plaza_w", "street_west_eastlane"]
     },
     street_west_eastlane: {
-      x: 38,
-      y: 56.5,
+      x: 40,
+      y: 57,
       neighbors: ["street_west_gap", "plaza_sw", "street_sw_curve"]
     },
     street_sw_curve: {
-      x: 37,
-      y: 63,
+      x: 36,
+      y: 62,
       neighbors: ["street_west_eastlane", "street_sw_corner"]
     },
     street_sw_corner: {
-      x: 33,
-      y: 69,
+      x: 28,
+      y: 66,
       neighbors: ["street_sw_curve", "street_sw_fork"]
     },
     street_sw_fork: {
-      x: 29,
-      y: 73.5,
+      x: 22,
+      y: 66,
       neighbors: ["street_sw_corner", "street_sw_lane", "street_sw_south"]
     },
     street_sw_lane: {
-      x: 21.5,
-      y: 75.5,
+      x: 13,
+      y: 65,
       neighbors: ["street_sw_fork", "street_sw_tavern"]
     },
     street_sw_tavern: {
-      x: 13.5,
-      y: 74.5,
+      x: 8,
+      y: 65,
       neighbors: ["street_sw_lane"]
     },
     street_sw_south: {
       x: 33,
-      y: 78.5,
+      y: 73,
       neighbors: ["street_sw_fork", "market_apron_w"]
     },
     street_east_bend: {
-      x: 68.5,
-      y: 46,
+      x: 68,
+      y: 50,
       neighbors: ["street_med_front", "street_east_lamp"]
     },
     street_east_lamp: {
-      x: 65.5,
-      y: 51,
+      x: 65,
+      y: 54,
       neighbors: ["street_east_bend", "plaza_e", "street_east_lane"]
     },
     street_east_lane: {
-      x: 65.5,
-      y: 57.5,
+      x: 63,
+      y: 59,
       neighbors: ["street_east_lamp", "plaza_se", "street_se_turn"]
     },
     street_se_turn: {
-      x: 68,
-      y: 64,
+      x: 65,
+      y: 67,
       neighbors: ["street_east_lane", "street_herb_door", "street_se_wagon"]
     },
     street_herb_door: {
-      x: 73.5,
-      y: 65.5,
+      x: 80,
+      y: 66,
       neighbors: ["street_se_turn"]
     },
     street_se_wagon: {
-      x: 69,
-      y: 71,
+      x: 66,
+      y: 68,
       neighbors: ["street_se_turn", "street_se_fork"]
     },
     street_se_fork: {
-      x: 69.5,
-      y: 77.5,
+      x: 66,
+      y: 71,
       neighbors: ["street_se_wagon", "market_apron_e", "pier_approach"]
     },
     plaza_w: {
-      x: 42.5,
-      y: 53.5,
+      x: 44,
+      y: 52,
       neighbors: ["street_west_gap", "plaza_sw"]
     },
     plaza_sw: {
-      x: 44.5,
-      y: 57.5,
+      x: 46,
+      y: 57,
       neighbors: ["plaza_w", "street_west_eastlane", "plaza_s"]
     },
     plaza_s: {
-      x: 51.5,
-      y: 59,
+      x: 52,
+      y: 58,
       neighbors: ["plaza_sw", "plaza_se"]
     },
     plaza_se: {
-      x: 58.5,
-      y: 57.5,
+      x: 57,
+      y: 57,
       neighbors: ["plaza_s", "plaza_e", "street_east_lane"]
     },
     plaza_e: {
-      x: 60.5,
-      y: 53,
+      x: 59,
+      y: 52,
       neighbors: ["plaza_se", "street_east_lamp"]
     },
     market_apron_w: {
-      x: 40.5,
-      y: 81.5,
+      x: 38,
+      y: 72,
       neighbors: ["street_sw_south", "market_apron_mid"]
     },
     market_apron_mid: {
       x: 51,
-      y: 82,
+      y: 74,
       neighbors: ["market_apron_w", "market_apron_e"]
     },
     market_apron_e: {
-      x: 62,
-      y: 81,
+      x: 64,
+      y: 72,
       neighbors: ["market_apron_mid", "street_se_fork"]
     },
     pier_approach: {
-      x: 75,
-      y: 80.5,
+      x: 68,
+      y: 74,
       neighbors: ["street_se_fork"]
     }
   };
@@ -8422,12 +8422,12 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     "street_sw_fork"
   ];
   var STATION_ANCHORS = {
-    forge: { x: 31.5, y: 38.5, gateNode: "street_forge_door" },
-    watchtower: { x: 56.5, y: 29.5, gateNode: "lane_n_gate" },
-    medical: { x: 76, y: 39.5, gateNode: "street_med_front" },
-    kitchen: { x: 25.5, y: 71.5, gateNode: "street_sw_fork" },
-    alchemy: { x: 79, y: 63, gateNode: "street_herb_door" },
-    market: { x: 49.5, y: 80, gateNode: "market_apron_mid" }
+    forge: { x: 24, y: 46, gateNode: "street_forge_door" },
+    watchtower: { x: 53, y: 34, gateNode: "lane_n_gate" },
+    medical: { x: 72, y: 47, gateNode: "street_med_front" },
+    kitchen: { x: 18, y: 63, gateNode: "street_sw_fork" },
+    alchemy: { x: 80, y: 66, gateNode: "street_herb_door" },
+    market: { x: 51, y: 74, gateNode: "market_apron_mid" }
   };
   var STATION_MULTI_OFFSETS = [
     { dx: 0, dy: 0 },
@@ -9087,57 +9087,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         ctx.fillText(lm.name, px + 23, py + pillH / 2 + 0.5);
-        const subW = 48;
-        const subY = py + pillH + 3;
-        ctx.fillStyle = "rgba(2, 6, 23, 0.82)";
-        ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.roundRect(lx - subW / 2, subY, subW, 15, 5);
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = `700 9px ${FONT_STACK}`;
-        ctx.fillStyle = "#a5f3fc";
-        ctx.textAlign = "center";
-        ctx.fillText("\u70B9\u51FB\u63A2\u7D22", lx, subY + 7.5);
         ctx.restore();
-        addMapHit(px - 4, py - 4, pillW + 8, 46, () => {
+        addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
           soundFX.playClick();
           hs.inspectLandmark = lm;
         });
       });
-      CAMP_STATIONS.forEach((st) => {
-        const sx = ox + st.labelXPct / 100 * mapW;
-        const sy = oy + st.labelYPct / 100 * mapH;
-        if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) return;
-        ctx.font = `800 10px ${FONT_STACK}`;
-        const tagW = Math.max(56, Math.round(ctx.measureText(st.name).width + 16));
-        const tagH = 20;
-        ctx.save();
-        ctx.fillStyle = "rgba(43, 24, 12, 0.88)";
-        ctx.strokeStyle = "rgba(253, 230, 138, 0.55)";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(sx - tagW / 2, sy - tagH / 2, tagW, tagH, 7);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#fef3c7";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(st.name, sx, sy + 0.5);
-        ctx.restore();
-        addMapHit(sx - tagW / 2 - 4, sy - tagH / 2 - 4, tagW + 8, tagH + 8, () => {
-          soundFX.playClick();
-          if (save.tutorialStep === "DONE") {
-            hs.filterMode = "all";
-            hs.showRosterModal = true;
-          } else {
-            lobby.showToast(`${st.name} \xB7 \u4F19\u4F34\u4EEC\u4F1A\u81EA\u52A8\u524D\u5F80\u52B3\u4F5C`);
-          }
-        });
-      });
       const wellX = ox + 0.515 * mapW;
-      const wellY = oy + 0.54 * mapH;
+      const wellY = oy + 0.51 * mapH;
       if (wellX > -70 && wellX < W + 70 && wellY > -40 && wellY < H + 40) {
         const btnSize = 56;
         let ringAngle = 0;
@@ -24676,7 +24633,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       panTarget: null,
       panStartX: 0,
       panStartY: 0,
-      downOnButton: false,
       draggingBattle: false,
       pinch: {
         active: false,
@@ -24798,7 +24754,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       touchState.sliderTarget = null;
       touchState.scrollTarget = hits.findScroll(pt.x, pt.y);
       touchState.scrollStartOffset = touchState.scrollTarget ? touchState.scrollTarget.state.offset : 0;
-      touchState.downOnButton = Boolean(hits.hitTest(pt.x, pt.y));
       touchState.panTarget = touchState.scrollTarget ? null : hits.findPan(pt.x, pt.y);
       touchState.panStartX = touchState.panTarget && Number.isFinite(touchState.panTarget.state.x) ? touchState.panTarget.state.x : 0;
       touchState.panStartY = touchState.panTarget && Number.isFinite(touchState.panTarget.state.y) ? touchState.panTarget.state.y : 0;
@@ -24841,7 +24796,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         );
         return;
       }
-      if (touchState.panTarget && !touchState.downOnButton && dist > 4) {
+      if (touchState.panTarget && dist > 6) {
         touchState.moved = true;
         const pn = touchState.panTarget;
         const minX = Number.isFinite(pn.minX) ? pn.minX : Number.isFinite(pn.state && pn.state.minX) ? pn.state.minX : 0;
