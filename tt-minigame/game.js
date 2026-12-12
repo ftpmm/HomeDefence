@@ -1,7 +1,7 @@
 try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e) {}
 (() => {
   // <define:__BUNDLED_ASSET_MANIFEST__>
-  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-11T16:10:04.710Z", totalFiles: 124, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "9020e26b62c1", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
+  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-12T06:15:47.140Z", totalFiles: 126, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_beetle_cobalt.png": "a217340f0e72", "assets/sprites/boss_beetle_emerald.jpg": "b4ed9110dd03", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "9020e26b62c1", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
 
   // <define:import.meta.env>
   var define_import_meta_env_default = {};
@@ -12,6 +12,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   var battleUnderwaterBg = "assets/textures/map_ocean.jpg";
   var bossDesertPharaoh = "assets/sprites/boss_desert.png";
   var bossForestBee = "assets/sprites/boss_forest.png";
+  var bossForestBeetle1 = "assets/sprites/boss_beetle_emerald.jpg";
+  var bossForestBeetle2 = "assets/sprites/boss_beetle_cobalt.png";
   var bossOceanLeviathan = "assets/sprites/boss_ocean.png";
   var loadingForestBee = "assets/textures/loading_forest_bee.jpg";
   var lobbyUnderwaterBg = "assets/textures/map_ocean.jpg";
@@ -78,6 +80,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     monsterDesertScarab,
     monsterDesertScorpion,
     bossForestBee,
+    bossForestBeetle1,
+    bossForestBeetle2,
     bossOceanLeviathan,
     bossDesertPharaoh,
     heroBattleSprite,
@@ -1686,13 +1690,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         mobHpMult = 0.42;
         mobSpeedMult = 0.85;
         crateHpMult = 0.42;
-        bossHp = 2400;
+        bossHp = 4800;
         durationSec = 28;
       } else if (globalStage === 2) {
         mobHpMult = 0.62;
         mobSpeedMult = 0.9;
         crateHpMult = 0.58;
-        bossHp = 5600;
+        bossHp = 11200;
         durationSec = 34;
       } else if (globalStage === 3) {
         mobHpMult = 0.82;
@@ -1705,12 +1709,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         crateHpMult = 1.02;
         bossHp = 28e3;
       }
+      const bossName = globalStage === 1 ? "\u7FE0\u7532\u72EC\u89D2\u866B (1-1)" : globalStage === 2 ? "\u82CD\u84DD\u53CC\u89D2\u7532\u738B (1-2)" : isMajorBoss ? map.majorBossName : `${map.miniBossName} (${map.id}-${stageInMap})`;
       return {
         globalStage,
         mapId: map.id,
         stageInMap,
         isMajorBoss,
-        bossName: isMajorBoss ? map.majorBossName : `${map.miniBossName} (${map.id}-${stageInMap})`,
+        bossName,
         durationSec,
         mobHpMult,
         mobSpeedMult,
@@ -4448,6 +4453,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   // src/unified/utils/spriteLoader.js
   var SPRITE_FILES = {
     boss_forest: "assets/sprites/boss_forest.png",
+    boss_beetle_emerald: "assets/sprites/boss_beetle_emerald.jpg",
+    boss_beetle_cobalt: "assets/sprites/boss_beetle_cobalt.png",
     boss_ocean: "assets/sprites/boss_ocean.png",
     boss_desert: "assets/sprites/boss_desert.png",
     hero_battle: "assets/sprites/hero_battle.png",
@@ -4516,6 +4523,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     GAME_IMAGES2.uiWoodFramePanel
   ].filter(Boolean);
   var WHITE_KEY_SPRITES = /* @__PURE__ */ new Set([
+    "boss_beetle_emerald",
     "rescue_cage",
     "wooden_trap_cage",
     "boss_warning_art",
@@ -4877,8 +4885,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   function processSpriteKey(key, img) {
     let baseImg = img;
     if (WHITE_KEY_SPRITES.has(key)) {
-      const tw = key === "reward_ribbon_header" ? 768 : key === "boss_warning_art" ? 640 : 256;
-      const th = key === "reward_ribbon_header" ? 432 : key === "boss_warning_art" ? 360 : 256;
+      const isBeetleBossSprite = key === "boss_beetle_emerald";
+      const tw = key === "reward_ribbon_header" ? 768 : key === "boss_warning_art" ? 640 : isBeetleBossSprite ? 384 : 256;
+      const th = key === "reward_ribbon_header" ? 432 : key === "boss_warning_art" ? 360 : isBeetleBossSprite ? 384 : 256;
       const removeInterior = key === "wooden_trap_cage";
       const processed = buildWhiteKeyCanvas(img, tw, th, removeInterior);
       processedSpriteCache.set(key, processed);
@@ -4953,7 +4962,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     return loadImage(key);
   }
   function getBiomeSpriteKeys(bossType) {
-    const keys = bossType === "bee" ? ["boss_forest", "monster_forest", "monster_forest_wasp", "monster_forest_beetle"] : bossType === "pharaoh" ? ["boss_desert", "monster_desert", "monster_desert_scorpion", "monster_desert_scarab"] : ["boss_ocean", "monster_ocean", "monster_ocean_jelly", "monster_ocean_crab"];
+    const keys = bossType === "bee" ? ["boss_forest", "boss_beetle_emerald", "boss_beetle_cobalt", "monster_forest", "monster_forest_wasp", "monster_forest_beetle"] : bossType === "pharaoh" ? ["boss_desert", "monster_desert", "monster_desert_scorpion", "monster_desert_scarab"] : ["boss_ocean", "monster_ocean", "monster_ocean_jelly", "monster_ocean_crab"];
     keys.push(
       "hero_battle",
       "chest_wood",
@@ -8762,7 +8771,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       } else if (hs.unlockAnim.phase === "EMERGING" && hs.unlockAnim.elapsed >= 0.82) {
         const fid = hs.unlockAnim.featureId;
         hs.unlockAnim = null;
-        if (hs.featureCutscene && hs.featureCutscene.featureId === fid) {
+        if (fid === "upgrade" && save.tutorialStep === "HOMELAND_2") {
+          hs.featureCutscene = null;
+          hs.tutorialBubbleStep = 3;
+          lobby.handleTutorialSubStepChange(3);
+        } else if (hs.featureCutscene && hs.featureCutscene.featureId === fid) {
           hs.featureCutscene = {
             featureId: fid,
             stage: "POST_BUBBLE",
@@ -9026,7 +9039,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     const inTutorialOverlay = save.tutorialStep === "HOMELAND_1" || save.tutorialStep === "HOMELAND_2" || save.tutorialStep === "HOMELAND_3_ENCOURAGE";
     const isEarlyStageHeroEncourage = (save.tutorialStep === "STAGE_1" || save.tutorialStep === "STAGE_2") && !hs.earlyEncourageDismissed;
-    const isHomelandUpgradeUnlocking = save.tutorialStep === "HOMELAND_3_ENCOURAGE" && Boolean(
+    const isHomelandUpgradeUnlocking = save.tutorialStep === "HOMELAND_2" && Boolean(
       hs.featureCutscene && hs.featureCutscene.featureId === "upgrade" || hs.unlockAnim && hs.unlockAnim.featureId === "upgrade"
     );
     const hasOtherOverlay = Boolean(
@@ -9038,11 +9051,12 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const hasPendingWelcome = save.tutorialStep === "DONE" && !hasOtherOverlay && !hasPendingFeature && !hs.featureCutscene && !hs.unlockAnim && Boolean(save.pendingNpcWelcomes && save.pendingNpcWelcomes.find((id) => id in NPCS));
     const isStage5DialogueActive = !inTutorialOverlay && !isEarlyStageHeroEncourage && !hasPendingFeature && !hasPendingWelcome && !hs.featureCutscene && !hs.npcWelcomeCutscene && !hs.unlockAnim && !hasOtherOverlay && (stage5Phase === "PRE_UPGRADE_DIALOGUE" || stage5Phase === "POST_UPGRADE_DIALOGUE" || stage5Phase === "NO_UPGRADE_DIALOGUE");
     const isAnyCutsceneActive = inTutorialOverlay || isEarlyStageHeroEncourage || isStage5DialogueActive || Boolean(hs.featureCutscene) || Boolean(hs.npcWelcomeCutscene);
-    const showTopHudBar = (!inTutorialOverlay || isHomelandUpgradeUnlocking) && (!hs.featureCutscene || hs.featureCutscene.stage === "POST_BUBBLE" || hs.featureCutscene.stage === "UNLOCK_ANIM" && Boolean(hs.unlockAnim && hs.unlockAnim.phase !== "POPUP"));
+    const isHomelandUpgradeRevealed = save.tutorialStep === "HOMELAND_2" && hs.tutorialBubbleStep >= 3 || save.tutorialStep === "HOMELAND_3_ENCOURAGE";
+    const showTopHudBar = (!inTutorialOverlay || isHomelandUpgradeUnlocking || isHomelandUpgradeRevealed) && (!hs.featureCutscene || hs.featureCutscene.stage === "POST_BUBBLE" || hs.featureCutscene.stage === "UNLOCK_ANIM" && Boolean(hs.unlockAnim && hs.unlockAnim.phase !== "POPUP"));
     const showBottomActionAndYield = !isAnyCutsceneActive;
     const showMapLabelsAndWell = !isAnyCutsceneActive;
     const isSausageEquippedInH2 = save.tutorialStep === "HOMELAND_2_EQUIP" && (save.equippedSlots || []).includes("sausage");
-    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene ? save.guidedFeature ? save.guidedFeature : save.tutorialStep === "HOMELAND_2_EQUIP" ? isSausageEquippedInH2 ? "battle" : "upgrade" : save.tutorialStep === "FORCE_UPGRADE" ? save.tutorialUpgradedInForce ? "battle" : "upgrade" : stage5Phase === "GUIDING_UPGRADES" && hasAnyUpgradeNow ? "upgrade" : null : null;
+    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene ? save.guidedFeature ? save.guidedFeature : save.tutorialStep === "HOMELAND_2_EQUIP" ? isSausageEquippedInH2 ? "battle" : "upgrade" : save.tutorialStep === "FORCE_UPGRADE" ? save.tutorialUpgradedInForce ? "battle" : "upgrade" : save.tutorialStep === "STAGE_3_REMATCH" ? "battle" : stage5Phase === "GUIDING_UPGRADES" && hasAnyUpgradeNow ? "upgrade" : null : null;
     const addMapHit = (hx, hy, hw, hh, fn) => {
       if (isBlocking || activeSpotlightTarget) return;
       const cy = hy + hh / 2;
@@ -9463,7 +9477,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       let lx = 10;
       const upgradeUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === "upgrade";
       const upgradeCutscene = hs.featureCutscene && hs.featureCutscene.featureId === "upgrade";
-      if (save.tutorialStep === "HOMELAND_2_EQUIP" || save.tutorialStep === "FORCE_UPGRADE" || save.tutorialStep === "STAGE_3_REMATCH" || save.tutorialStep === "DONE" || upgradeUnlocking || upgradeCutscene) {
+      if (save.tutorialStep === "HOMELAND_2" && hs.tutorialBubbleStep >= 3 || save.tutorialStep === "HOMELAND_2_EQUIP" || save.tutorialStep === "STAGE_3_LOSS" || save.tutorialStep === "HOMELAND_3_ENCOURAGE" || save.tutorialStep === "FORCE_UPGRADE" || save.tutorialStep === "STAGE_3_REMATCH" || save.tutorialStep === "DONE" || upgradeUnlocking || upgradeCutscene) {
         const ux = lx;
         hs.hudAnchors.upgrade = { x: ux + btnSize / 2, y: hudY + btnSize / 2 };
         const hideBtn = upgradeUnlocking && (hs.unlockAnim.phase === "POPUP" || hs.unlockAnim.phase === "FLYING");
@@ -9483,7 +9497,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             radius: 10,
             topColor: "#3b2563",
             bottomColor: "#2b1b47",
-            borderColor: isEmerging || isPostBubbleGlow || isGuidedUpg ? "#fde047" : "rgba(196, 181, 253, 0.75)",
+            borderColor: isEmerging || isPostBubbleGlow || isGuidedUpg || save.tutorialStep === "HOMELAND_2" && hs.tutorialBubbleStep >= 3 ? "#fde047" : "rgba(196, 181, 253, 0.75)",
             borderWidth: 2,
             lipColor: "#160b29",
             lipDepth: 2
@@ -9515,7 +9529,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
               }
             );
           }
-          if (!isBlocking && !dimmed) {
+          if (!isBlocking && !dimmed && !isAnyCutsceneActive) {
             hits.add(ux, hudY, btnSize, btnSize, () => {
               soundFX.playClick();
               lobby._heroDeploy = null;
@@ -10477,7 +10491,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const anim = hs.unlockAnim;
     if (!anim) return;
     const save = lobby.save;
-    const meta = anim.featureId === "upgrade" ? {
+    const meta = anim.featureId === "upgrade" ? save.tutorialStep === "HOMELAND_2" ? {
+      title: "\u5F3A\u5316\u5165\u53E3",
+      subtitle: "\u6218\u8F66\u88C5\u914D\u4E0E\u6B66\u5668\u5F3A\u5316\u5F00\u653E",
+      npcId: save.unlockedNpcs && save.unlockedNpcs[save.unlockedNpcs.length - 1] || "npc_forager"
+    } : {
       title: "\u4E0A\u9635\u6B66\u5668",
       subtitle: "\u6B66\u5668\u5E97\u4FEE\u590D\u5B8C\u6BD5 \xB7 \u5F3A\u5316\u5B50\u5F39\u5F00\u653E",
       npcId: save.unlockedNpcs && save.unlockedNpcs[0] || "npc_scout"
@@ -10855,8 +10873,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       },
       {
         speaker: "npc",
-        text: "\u6B66\u5668\u5E97\u548C\u5F3A\u5316\u53F0\u90FD\u5DF2\u7ECF\u4FEE\u7F2E\u5B8C\u6BD5\u5566\uFF01\u6211\u73B0\u5728\u5C31\u628A\u300C\u4E0A\u9635\u6B66\u5668\u300D\u7684\u5165\u53E3\u653E\u5230\u5DE6\u4E0A\u89D2\uFF0C\u5148\u5F3A\u5316\u4E00\u4E0B\u706B\u529B\u518D\u53BB\u8FCE\u6218\u7B2C 4 \u5173\u5427\uFF01",
-        btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
+        text: "\u6B66\u5668\u5E97\u548C\u5F3A\u5316\u53F0\u90FD\u5DF2\u7ECF\u4FEE\u7F2E\u5B8C\u6BD5\u5566\uFF01\u5FEB\u70B9\u5F00\u5DE6\u4E0A\u89D2\u300C\u4E0A\u9635\u6B66\u5668\u300D\u5165\u53E3\uFF0C\u5148\u5F3A\u5316\u4E00\u4E0B\u706B\u529B\u518D\u53BB\u8FCE\u6218\u7B2C 4 \u5173\u5427\uFF01",
+        btnLabel: "\u53BB\u5F3A\u5316\u6B66\u5668\uFF01"
       }
     ];
     const stepIdx = Math.max(0, Math.min(dialogueBeats.length - 1, hs.tutorialBubbleStep || 0));
@@ -10875,25 +10893,25 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         hs.awaitingTutorialReward = true;
         lobby.handleTriggerTutorialRewardShowcase(phase, () => {
           hs.awaitingTutorialReward = false;
+          if (phase === "HOMELAND_2") {
+            soundFX.playChestUnlock();
+            hs.featureCutscene = {
+              featureId: "upgrade",
+              stage: "UNLOCK_ANIM",
+              bubbleIdx: 0
+            };
+            hs.unlockAnim = {
+              featureId: "upgrade",
+              phase: "POPUP",
+              elapsed: 0,
+              targetX: null,
+              targetY: null
+            };
+            return;
+          }
           hs.tutorialBubbleStep = 3;
           lobby.handleTutorialSubStepChange(3);
         });
-        return;
-      }
-      if (phase === "HOMELAND_3_ENCOURAGE") {
-        soundFX.playChestUnlock();
-        hs.featureCutscene = {
-          featureId: "upgrade",
-          stage: "UNLOCK_ANIM",
-          bubbleIdx: 0
-        };
-        hs.unlockAnim = {
-          featureId: "upgrade",
-          phase: "POPUP",
-          elapsed: 0,
-          targetX: null,
-          targetY: null
-        };
         return;
       }
       soundFX.playChestUnlock();
@@ -13613,6 +13631,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const sausageEquipped = currentLoadoutForGuide.includes("sausage");
     const needsEquipSausage = isSausageEquipGuide && !sausageEquipped;
     const finishedEquipSausage = isSausageEquipGuide && sausageEquipped;
+    const finishedForceUpgrade = save.tutorialStep === "FORCE_UPGRADE" && Boolean(save.tutorialUpgradedInForce);
     if (force || isSausageEquipGuide) {
       st.portraitOnly = false;
       st.viewingClass = "gun";
@@ -13754,7 +13773,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.restore();
     }
     if (!force) {
-      if (finishedEquipSausage && st.pickingSlotIdx === null) {
+      if ((finishedEquipSausage || finishedForceUpgrade) && st.pickingSlotIdx === null) {
         const pulseClose = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
         ctx.save();
         ctx.strokeStyle = `rgba(253, 224, 71, ${pulseClose.toFixed(2)})`;
@@ -13777,6 +13796,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       drawVectorIcon(ctx, "close", closeX + closeSize / 2, closePy + closeSize / 2, 15, "#ffffff", 2.6);
       hits.add(closeX - 2, topY - 2, closeSize + 4, closeSize + 6, () => {
         soundFX.playClick();
+        if (save.tutorialStep === "FORCE_UPGRADE" && save.tutorialUpgradedInForce) {
+          lobby.onUpdateSave(
+            (prev) => prev.tutorialStep === "FORCE_UPGRADE" && prev.tutorialUpgradedInForce ? { ...prev, tutorialStep: "STAGE_3_REMATCH", tutorialSubStep: 0 } : prev
+          );
+        }
         lobby.activeTab = "IDLE";
       });
     }
@@ -14728,12 +14752,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           const wasForce = save.tutorialStep === "FORCE_UPGRADE" && !save.tutorialUpgradedInForce;
           lobby.handleUpgradeHero(sel.id);
           if (wasForce && !atWall && canUp) {
-            const finish = () => {
-              lobby.activeTab = "IDLE";
-              lobby.showToast && lobby.showToast("\u6B66\u5668\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u5E95\u90E8\u300C\u51FA\u51FB\u300D\u6311\u6218\u7B2C 4 \u5173\uFF01");
-            };
-            if (typeof setTimeout !== "undefined") setTimeout(finish, 420);
-            else finish();
+            lobby.showToast && lobby.showToast("\u6B66\u5668\u5DF2\u5F3A\u5316\uFF01\u8BF7\u70B9\u51FB\u53F3\u4E0A\u89D2\u5173\u95ED\u8FD4\u56DE\u5BB6\u56ED");
           }
         });
       }
@@ -15624,7 +15643,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         };
       });
       this.activeTab = "IDLE";
-      this.showToast("\u300C\u4E0A\u9635\u6B66\u5668\u300D\u5DF2\u5F00\u653E\uFF01\u8BF7\u70B9\u51FB\u5DE6\u4E0A\u89D2\u9AD8\u4EAE\u6309\u94AE\u8FDB\u5165");
+      this.showToast("\u8BF7\u70B9\u51FB\u5DE6\u4E0A\u89D2\u9AD8\u4EAE\u5165\u53E3\uFF0C\u5F3A\u5316\u6B66\u5668\u540E\u518D\u8FCE\u6218\u7B2C 4 \u5173\uFF01");
     }
     handleSwitchHeroClass(classId) {
       if (!HERO_CLASSES[classId]) return;
@@ -15826,7 +15845,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           heroLevels: { ...prev.heroLevels || {}, [heroId]: wall ? curLv : curLv + 1 },
           weaponBreakthroughs: { ...prev.weaponBreakthroughs || {}, [heroId]: wall ? curBt + 1 : curBt },
           tutorialUpgradedInForce: forceTutorial ? true : prev.tutorialUpgradedInForce,
-          tutorialStep: forceTutorial ? "STAGE_3_REMATCH" : prev.tutorialStep,
           tutorialSubStep: forceTutorial ? 0 : prev.tutorialSubStep
         });
       });
@@ -16327,18 +16345,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         drawVectorIcon(ctx, "close", closeX + closeSize / 2, closePy + closeSize / 2, 15, "#ffffff", 2.4);
         hits.add(closeX - 4, closeY - 4, closeSize + 8, closeSize + 10, () => {
           soundFX.playClick();
+          if (this.save.tutorialStep === "FORCE_UPGRADE" && this.save.tutorialUpgradedInForce) {
+            this.onUpdateSave(
+              (prev) => prev.tutorialStep === "FORCE_UPGRADE" && prev.tutorialUpgradedInForce ? { ...prev, tutorialStep: "STAGE_3_REMATCH", tutorialSubStep: 0 } : prev
+            );
+          }
           this.showStaminaCountdown = false;
           this.activeTab = "IDLE";
         });
       }
-      const showForceUpgradeCloseArrow = isUpgrade && this.save.tutorialStep === "FORCE_UPGRADE" && this.save.tutorialUpgradedInForce && !this.hasBlockingModal();
+      const showForceUpgradeCloseArrow = isUpgrade && this.save.tutorialStep === "FORCE_UPGRADE" && this.save.tutorialUpgradedInForce && !(this._heroDeploy && this._heroDeploy.pickingSlotIdx !== null) && !this.hasBlockingModal();
       const showSausageEquipCloseArrow = isUpgrade && this.save.tutorialStep === "HOMELAND_2_EQUIP" && getHeroActiveLoadout(this.save).includes("sausage") && !(this._heroDeploy && this._heroDeploy.pickingSlotIdx !== null) && !this.hasBlockingModal();
       if (showForceUpgradeCloseArrow || showSausageEquipCloseArrow) {
         drawTutorialGuideArrow(
           ctx,
           W - 28,
           safeTop + 74,
-          showSausageEquipCloseArrow ? "\u5DF2\u88C5\u5907\u9999\u80A0\uFF01\u70B9\u51FB\u5173\u95ED\u8FD4\u56DE\u5BB6\u56ED" : "\u70B9\u51FB\u5173\u95ED\u56DE\u5BB6\u56ED\u53BB\u51FA\u51FB",
+          showSausageEquipCloseArrow ? "\u5DF2\u88C5\u5907\u9999\u80A0\uFF01\u70B9\u51FB\u5173\u95ED\u8FD4\u56DE\u5BB6\u56ED" : "\u6B66\u5668\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u5173\u95ED\u8FD4\u56DE\u5BB6\u56ED",
           this.animTime,
           { maxW: W, direction: "up" }
         );
@@ -17335,6 +17358,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       });
       hits.add(btnX, btnY, btnW, btnH + 4, () => {
         soundFX.playClick();
+        if (this.save.tutorialStep === "FORCE_UPGRADE" && this.save.tutorialUpgradedInForce) {
+          this.onUpdateSave(
+            (prev) => prev.tutorialStep === "FORCE_UPGRADE" && prev.tutorialUpgradedInForce ? { ...prev, tutorialStep: "STAGE_3_REMATCH", tutorialSubStep: 0 } : prev
+          );
+        }
         this.activeTab = "IDLE";
       });
       if (isReadyRematch && !this.hasBlockingModal()) {
@@ -18562,7 +18590,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     for (let i = 0; i < s.enemies.length; i++) {
       const e = s.enemies[i];
       const isBoss = e.kind === "boss" || e.kind === "miniboss";
-      const bossReturning = isBoss && (e.bossState || "patrol") === "returning";
+      const isBeetle = e.bossArchetype === "beetle";
+      const bossReturning = isBoss && !isBeetle && (e.bossState || "patrol") === "returning";
       const sortY = bossReturning ? 9999 : e.y + e.radius * 0.45;
       depthItems.push({ kind: "enemy", sortY, id: e.id, enemy: e });
     }
@@ -18609,28 +18638,78 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.save();
       if (e.kind === "boss" || e.kind === "miniboss") {
         const isMajor = e.kind === "boss";
-        const drawSize = isMajor ? 124 : 90;
-        const isFlyingBoss = mapCfg.bossType === "bee";
+        const isBeetle = e.bossArchetype === "beetle";
+        const drawSize = isMajor ? 124 : isBeetle ? 108 : 90;
+        const isFlyingBoss = !isBeetle && mapCfg.bossType === "bee";
         const bossState = e.bossState || "patrol";
         const stepPhase = e.age * (isFlyingBoss ? 9 : 6) + e.wobbleOffset;
-        const hoverBob = bossState === "sieging" ? Math.sin(stepPhase * 0.7) * 2 : bossState === "returning" ? Math.sin(stepPhase * 1.4) * 3 : isFlyingBoss ? Math.sin(stepPhase) * 4.5 : -Math.abs(Math.sin(stepPhase)) * 4.5;
-        const retP = bossState === "returning" ? Math.min(1, (e.returnElapsed || 0) / 1.65) : 0;
-        const altArc = bossState === "returning" ? Math.sin(retP * Math.PI) : 0;
-        const shadowOffsetY = (isFlyingBoss ? drawSize * 0.48 - hoverBob * 0.7 : drawSize * 0.36) + altArc * 44;
-        const shadowScale = (isFlyingBoss ? 0.88 - hoverBob * 0.012 : 1 - Math.abs(hoverBob) * 0.015) * (1 - altArc * 0.34);
+        const hoverBob = isBeetle ? 0 : bossState === "stunned" ? Math.sin(simNowMs * 0.018) * 1.5 : bossState === "charge" || bossState === "charge_warn" ? 0 : bossState === "sieging" ? Math.sin(stepPhase * 0.7) * 2 : bossState === "returning" ? Math.sin(stepPhase * 1.4) * 3 : isFlyingBoss ? Math.sin(stepPhase) * 4.5 : -Math.abs(Math.sin(stepPhase)) * 4.5;
+        const retP = bossState === "returning" ? Math.min(1, (e.returnElapsed || 0) / (isBeetle ? 1.35 : 1.65)) : 0;
+        const altArc = !isBeetle && bossState === "returning" ? Math.sin(retP * Math.PI) : 0;
+        const shadowOffsetY = isBeetle ? drawSize * 0.3 : (isFlyingBoss ? drawSize * 0.48 - hoverBob * 0.7 : drawSize * 0.36) + altArc * 44;
+        const shadowScale = isBeetle ? bossState === "charge_warn" ? 1.05 : bossState === "charge" ? 0.94 : 1 : (isFlyingBoss ? 0.88 - hoverBob * 0.012 : 1 - Math.abs(hoverBob) * 0.015) * (1 - altArc * 0.34);
         ctx.translate(e.x, e.y + hoverBob - altArc * 16);
-        ctx.fillStyle = `rgba(15, 23, 42, ${(0.34 * (1 - altArc * 0.35)).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.ellipse(
-          0,
-          shadowOffsetY,
-          e.radius * 0.92 * shadowScale,
-          e.radius * 0.3 * shadowScale,
-          0,
-          0,
-          Math.PI * 2
-        );
-        ctx.fill();
+        if (isBeetle) {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.44)";
+          ctx.beginPath();
+          ctx.ellipse(
+            0,
+            shadowOffsetY,
+            e.radius * 1.12 * shadowScale,
+            e.radius * 0.25 * shadowScale,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+          ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+          ctx.beginPath();
+          ctx.ellipse(
+            0,
+            shadowOffsetY - 1,
+            e.radius * 0.84 * shadowScale,
+            e.radius * 0.16 * shadowScale,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        } else {
+          ctx.fillStyle = `rgba(15, 23, 42, ${(0.34 * (1 - altArc * 0.35)).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(
+            0,
+            shadowOffsetY,
+            e.radius * 0.92 * shadowScale,
+            e.radius * 0.3 * shadowScale,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
+        if (bossState === "charge_warn") {
+          const pulse = 0.5 + 0.5 * Math.sin(simNowMs * 0.025);
+          const targetDistY = Math.max(40, BARRICADE_Y - e.y - hoverBob);
+          ctx.save();
+          ctx.fillStyle = `rgba(239, 68, 68, ${(0.12 + pulse * 0.14).toFixed(2)})`;
+          ctx.fillRect(-e.radius * 0.72, 0, e.radius * 1.44, targetDistY);
+          ctx.strokeStyle = `rgba(249, 115, 22, ${(0.55 + pulse * 0.35).toFixed(2)})`;
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(-e.radius * 0.72, 0);
+          ctx.lineTo(-e.radius * 0.72, targetDistY);
+          ctx.moveTo(e.radius * 0.72, 0);
+          ctx.lineTo(e.radius * 0.72, targetDistY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.ellipse(0, targetDistY, e.radius * (1.05 + pulse * 0.12), 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
         if (bossState === "sieging") {
           const se = e.siegeElapsed || 0;
           if (se >= 1.3 && se < 2 || se >= 4.9 && se < 5.6) {
@@ -18652,14 +18731,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             ctx.stroke();
           }
         }
-        ctx.strokeStyle = e.y < 36 ? "rgba(56, 189, 248, 0.85)" : bossState === "returning" ? "rgba(56, 189, 248, 0.72)" : bossState === "sieging" ? "rgba(249, 115, 22, 0.85)" : isMajor ? "rgba(239, 68, 68, 0.75)" : "rgba(250, 204, 21, 0.65)";
+        ctx.strokeStyle = e.y < 36 ? "rgba(56, 189, 248, 0.85)" : bossState === "stunned" ? "rgba(250, 204, 21, 0.88)" : bossState === "charge" || bossState === "charge_warn" ? "rgba(239, 68, 68, 0.92)" : bossState === "returning" ? "rgba(56, 189, 248, 0.72)" : bossState === "sieging" ? "rgba(249, 115, 22, 0.85)" : isMajor ? "rgba(239, 68, 68, 0.75)" : "rgba(250, 204, 21, 0.65)";
         ctx.lineWidth = isMajor ? 4 : 3;
         ctx.beginPath();
         ctx.ellipse(
           0,
           shadowOffsetY,
-          e.radius * 1.05 * shadowScale,
-          e.radius * 0.36 * shadowScale,
+          (isBeetle ? e.radius * 1.15 : e.radius * 1.05) * shadowScale,
+          (isBeetle ? e.radius * 0.28 : e.radius * 0.36) * shadowScale,
           0,
           0,
           Math.PI * 2
@@ -18880,17 +18959,29 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.save();
       if (e.kind === "boss" || e.kind === "miniboss") {
         const isMajor = e.kind === "boss";
-        const drawSize = isMajor ? 124 : 90;
-        const isFlyingBoss = mapCfg.bossType === "bee";
+        const isBeetle = e.bossArchetype === "beetle";
+        const activeBossSpriteKey = e.bossSpriteKey || bossSpriteKey;
+        const activeBossSprite = getSprite(activeBossSpriteKey) || bossSprite;
+        const drawSize = isMajor ? 124 : isBeetle ? 108 : 90;
+        const isFlyingBoss = !isBeetle && mapCfg.bossType === "bee";
         const bossState = e.bossState || "patrol";
         const stepPhase = e.age * (isFlyingBoss ? 9 : 6) + e.wobbleOffset;
-        const hoverBob = bossState === "sieging" ? Math.sin(stepPhase * 0.7) * 2 : bossState === "returning" ? Math.sin(stepPhase * 1.4) * 3 : isFlyingBoss ? Math.sin(stepPhase) * 4.5 : -Math.abs(Math.sin(stepPhase)) * 4.5;
-        const retP = bossState === "returning" ? Math.min(1, (e.returnElapsed || 0) / 1.65) : 0;
-        const altArc = bossState === "returning" ? Math.sin(retP * Math.PI) : 0;
+        const hoverBob = isBeetle ? 0 : bossState === "stunned" ? Math.sin(simNowMs * 0.018) * 1.5 : bossState === "charge" || bossState === "charge_warn" ? 0 : bossState === "sieging" ? Math.sin(stepPhase * 0.7) * 2 : bossState === "returning" ? Math.sin(stepPhase * 1.4) * 3 : isFlyingBoss ? Math.sin(stepPhase) * 4.5 : -Math.abs(Math.sin(stepPhase)) * 4.5;
+        const retP = bossState === "returning" ? Math.min(1, (e.returnElapsed || 0) / (isBeetle ? 1.35 : 1.65)) : 0;
+        const altArc = !isBeetle && bossState === "returning" ? Math.sin(retP * Math.PI) : 0;
         const returnScale = 1 + altArc * 0.24;
         let siegeStretchX = 1;
         let siegeStretchY = 1;
-        if (bossState === "sieging") {
+        if (bossState === "charge_warn") {
+          siegeStretchX = 1.07;
+          siegeStretchY = 0.92;
+        } else if (bossState === "charge") {
+          siegeStretchX = 0.91;
+          siegeStretchY = 1.11;
+        } else if (bossState === "stunned") {
+          siegeStretchX = 1.04 + Math.sin(simNowMs * 0.022) * 0.03;
+          siegeStretchY = 0.95 - Math.sin(simNowMs * 0.022) * 0.03;
+        } else if (bossState === "sieging") {
           const se = e.siegeElapsed || 0;
           if (se >= 1.3 && se < 2 || se >= 4.9 && se < 5.6) {
             siegeStretchX = 0.94;
@@ -18900,31 +18991,53 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             siegeStretchY = 0.91;
           }
         }
-        const leanTilt = Math.max(
+        const leanTilt = isBeetle ? bossState === "stunned" ? Math.sin(simNowMs * 0.018) * 0.08 : bossState === "charge" ? 0 : bossState === "charge_warn" ? Math.sin(simNowMs * 0.045) * 0.04 : bossState === "returning" ? Math.sin(simNowMs * 0.032) * 0.085 : Math.max(
+          -0.08,
+          Math.min(0.08, (e.vx || 0) * 1e-3 + Math.sin(stepPhase * 1.35) * 0.045)
+        ) : bossState === "stunned" ? Math.sin(simNowMs * 0.016) * 0.14 : bossState === "charge" ? 0 : Math.max(
           -0.18,
           Math.min(
             0.18,
             (e.vx || 0) * 18e-4 + Math.sin(stepPhase) * (isFlyingBoss ? 0.03 : 0.05)
           )
         );
-        const stretchY = (isFlyingBoss ? 1 : 1 + Math.sin(stepPhase * 2) * 0.035) * siegeStretchY * returnScale;
-        const stretchX = (isFlyingBoss ? 1 : 1 - Math.sin(stepPhase * 2) * 0.035) * siegeStretchX * returnScale;
+        const crawlOsc = isBeetle ? bossState === "returning" ? Math.sin(simNowMs * 0.064) * 0.035 : bossState === "patrol" ? Math.sin(stepPhase * 2.7) * 0.025 : 0 : isFlyingBoss ? 0 : Math.sin(stepPhase * 2) * 0.035;
+        const stretchY = (1 + crawlOsc) * siegeStretchY * returnScale;
+        const stretchX = (1 - crawlOsc) * siegeStretchX * returnScale;
         ctx.translate(e.x, e.y + hoverBob - altArc * 16);
-        if (bossState === "returning" && bossSprite) {
+        const showDashGhost = activeBossSprite && (bossState === "charge" || !isBeetle && bossState === "returning");
+        if (showDashGhost) {
+          const ghostStepY = bossState === "charge" ? -18 : 16;
           for (const ghostIdx of [2, 1]) {
             ctx.save();
             ctx.globalAlpha = ghostIdx === 2 ? 0.16 : 0.28;
-            ctx.translate(0, ghostIdx * 16);
-            ctx.rotate(leanTilt * 0.8);
-            ctx.scale(stretchX * 0.94, stretchY * 0.94);
-            ctx.drawImage(bossSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+            ctx.translate(0, ghostIdx * ghostStepY);
+            if (isBeetle) {
+              const groundPivotY = drawSize * 0.3;
+              ctx.translate(0, groundPivotY);
+              ctx.rotate(leanTilt * 0.8);
+              ctx.scale(stretchX * 0.94, stretchY * 0.94);
+              ctx.translate(0, -groundPivotY);
+            } else {
+              ctx.rotate(leanTilt * 0.8);
+              ctx.scale(stretchX * 0.94, stretchY * 0.94);
+            }
+            ctx.drawImage(activeBossSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
             ctx.restore();
           }
         }
         ctx.save();
-        ctx.rotate(leanTilt);
-        ctx.scale(stretchX, stretchY);
-        if (!drawSpriteWithFlash(ctx, bossSpriteKey, -drawSize / 2, -drawSize / 2, drawSize, drawSize, e.hitFlash > 0 ? 0.65 : 0)) {
+        if (isBeetle) {
+          const groundPivotY = drawSize * 0.3;
+          ctx.translate(0, groundPivotY);
+          ctx.rotate(leanTilt);
+          ctx.scale(stretchX, stretchY);
+          ctx.translate(0, -groundPivotY);
+        } else {
+          ctx.rotate(leanTilt);
+          ctx.scale(stretchX, stretchY);
+        }
+        if (!drawSpriteWithFlash(ctx, activeBossSpriteKey, -drawSize / 2, -drawSize / 2, drawSize, drawSize, e.hitFlash > 0 ? 0.65 : 0)) {
           ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : isMajor ? "#ef4444" : "#f59e0b";
           ctx.strokeStyle = "#3d2314";
           ctx.lineWidth = 4;
@@ -18934,6 +19047,38 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ctx.stroke();
         }
         ctx.restore();
+        if (bossState === "stunned") {
+          const orbitY = -drawSize * 0.42;
+          ctx.save();
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, orbitY, 26, 7.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let si = 0; si < 3; si++) {
+            const ang = simNowMs * 65e-4 + si * Math.PI * 2 / 3;
+            const sx = Math.cos(ang) * 26;
+            const sy = orbitY + Math.sin(ang) * 7.5;
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(ang * 1.4);
+            ctx.fillStyle = "#fde047";
+            ctx.strokeStyle = "#451a03";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (let p = 0; p < 8; p++) {
+              const r = p % 2 === 0 ? 6.5 : 2.6;
+              const pa = Math.PI * p / 4;
+              if (p === 0) ctx.moveTo(Math.cos(pa) * r, Math.sin(pa) * r);
+              else ctx.lineTo(Math.cos(pa) * r, Math.sin(pa) * r);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.restore();
+        }
         if (s.scriptedLossPhase >= 1) {
           const shieldPulse = 0.72 + Math.sin(simNowMs * 0.018) * 0.25;
           ctx.save();
@@ -18991,8 +19136,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
           ctx.fillRect(-bossBarW / 2 + 2, bossBarY + 1.2, Math.max(0, fillW - 2), 1.6);
         }
-        const roleTag = s.scriptedLossPhase >= 2 ? "\u72C2\u66B4\u78BE\u538B" : s.scriptedLossPhase === 1 ? "\u72C2\u66B4\u62A4\u7532 \xB7 \u514D\u75AB" : e.y < 36 ? "\u767B\u573A\u62A4\u76FE" : bossState === "sieging" ? "\u5F3A\u653B\u9632\u7EBF" : bossState === "returning" ? "\u5347\u7A7A\u5F52\u4F4D" : isMajor ? "\u5927Boss" : "\u5C0FBoss";
-        const roleColor = s.scriptedLossPhase >= 1 ? "#fda4af" : bossState === "sieging" ? "#fb923c" : bossState === "returning" ? "#7dd3fc" : isMajor ? "#fde047" : "#7dd3fc";
+        const roleTag = s.scriptedLossPhase >= 2 ? "\u72C2\u66B4\u78BE\u538B" : s.scriptedLossPhase === 1 ? "\u72C2\u66B4\u62A4\u7532 \xB7 \u514D\u75AB" : e.y < 36 ? "\u767B\u573A\u62A4\u76FE" : bossState === "stunned" ? `\u7729\u6655 ${Math.max(0, e.stunTimer || 0).toFixed(1)}s` : bossState === "charge_warn" ? "\u84C4\u529B\u51B2\u649E\uFF01" : bossState === "charge" ? "\u9AD8\u901F\u51B2\u649E\uFF01" : bossState === "sieging" ? "\u5F3A\u653B\u9632\u7EBF" : bossState === "returning" ? isBeetle ? "\u722C\u56DE\u4E0A\u65B9" : "\u5347\u7A7A\u5F52\u4F4D" : isMajor ? "\u5927Boss" : "\u5C0FBoss";
+        const roleColor = s.scriptedLossPhase >= 1 ? "#fda4af" : bossState === "stunned" ? "#fde047" : bossState === "charge" ? "#ef4444" : bossState === "charge_warn" || bossState === "sieging" ? "#fb923c" : bossState === "returning" ? "#7dd3fc" : isMajor ? "#fde047" : "#7dd3fc";
         drawOutlinedText(ctx, roleTag, 0, bossBarY - 4, {
           font: `800 10px ${FONT_STACK}`,
           fill: roleColor,
@@ -19603,6 +19748,35 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       }
       ctx.restore();
     }
+    if (s.enemyBullets && s.enemyBullets.length > 0) {
+      for (let i = 0; i < s.enemyBullets.length; i++) {
+        const eb = s.enemyBullets[i];
+        const r = eb.radius || 8;
+        const ang = Math.atan2(eb.vy, eb.vx);
+        ctx.save();
+        ctx.translate(eb.x, eb.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = eb.variant === 2 ? "rgba(56, 189, 248, 0.36)" : "rgba(74, 222, 128, 0.34)";
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.85);
+        ctx.lineTo(-r * 2.5, 0);
+        ctx.lineTo(0, r * 0.85);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = eb.color || "#4ade80";
+        ctx.strokeStyle = "#451a03";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = eb.coreColor || "#fef08a";
+        ctx.beginPath();
+        ctx.arc(1.5, -1, r * 0.46, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
     if (s.endingAnim && s.endingAnim.type === "boss_death") {
       const anim = s.endingAnim;
       const t = anim.elapsed;
@@ -19649,7 +19823,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         ctx.scale(scale2, scale2);
         ctx.globalAlpha = alpha;
         const strobe = Math.sin(t * 36) > 0.35 || t > 2.65;
-        if (!drawSpriteWithFlash(ctx, bossSpriteKey, -drawSize / 2, -drawSize / 2, drawSize, drawSize, strobe ? 0.85 : 0)) {
+        const deathSpriteKey = anim.bossSpriteKey || bossSpriteKey;
+        if (!drawSpriteWithFlash(ctx, deathSpriteKey, -drawSize / 2, -drawSize / 2, drawSize, drawSize, strobe ? 0.85 : 0)) {
           ctx.fillStyle = strobe ? "#fffbeb" : "#ef4444";
           ctx.strokeStyle = "#0f172a";
           ctx.lineWidth = 4;
@@ -19717,7 +19892,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ctx.stroke();
           ctx.restore();
         });
-        const bx = bv.x - 4;
+        const bx = Math.max(42, Math.min(WORLD_W - 42, bv.x - 4));
+        const tailX = Math.max(bx - 24, Math.min(bx + 24, bv.x));
         const by = bv.y + hop - 38;
         ctx.fillStyle = "#fffbeb";
         ctx.strokeStyle = "#3b1e0a";
@@ -19727,9 +19903,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         ctx.fill();
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(bx - 4, by + 11);
-        ctx.lineTo(bx + 2, by + 17);
-        ctx.lineTo(bx + 6, by + 11);
+        ctx.moveTo(tailX - 4, by + 11);
+        ctx.lineTo(tailX + 2, by + 17);
+        ctx.lineTo(tailX + 6, by + 11);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -19747,7 +19923,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const shadowAlpha = bv.phase === "trapped" ? 0.38 : 0.14 + fallP * 0.24;
         ctx.fillStyle = `rgba(15, 23, 42, ${shadowAlpha})`;
         ctx.beginPath();
-        ctx.ellipse(vx, vy + 24, 37 * shadowScale, 12 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.ellipse(vx, vy + 21, 31 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
         ctx.fill();
         (bv.groundRings || []).forEach((gr) => {
           const gAlpha = Math.max(0, gr.life / gr.maxLife);
@@ -19762,11 +19938,12 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const villagerBreathe = 0.5 - 0.5 * Math.cos(simNowMs / 2600 * Math.PI * 2);
         const villagerIdleSx = 1 + villagerBreathe * 0.025;
         const villagerIdleSy = 1 - villagerBreathe * 0.025;
+        const cagedVillagerSize = Math.round(HERO_DRAW_SIZE * 0.88);
         ctx.save();
-        ctx.translate(vx, vy + 4 + HERO_DRAW_SIZE / 2);
+        ctx.translate(vx, vy + 3 + cagedVillagerSize / 2);
         ctx.scale(villagerIdleSx, villagerIdleSy);
-        ctx.translate(0, -HERO_DRAW_SIZE / 2);
-        drawNpcIcon(ctx, bv.npcId, 0, 0, HERO_DRAW_SIZE);
+        ctx.translate(0, -cagedVillagerSize / 2);
+        drawNpcIcon(ctx, bv.npcId, 0, 0, cagedVillagerSize);
         ctx.restore();
         const dropY = bv.phase === "casting" ? -460 * Math.pow(1 - fallP, 2.15) : 0;
         let bounceY = 0;
@@ -19781,17 +19958,17 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           const sl = bv.slamProgress || 0;
           if (sl < 0.34) {
             const sq = Math.sin(sl / 0.34 * Math.PI);
-            scaleX = 1 + sq * 0.2;
-            scaleY = 1 - sq * 0.18;
-            bounceY = sq * 5;
+            scaleX = 1 + sq * 0.14;
+            scaleY = 1 - sq * 0.14;
+            bounceY = sq * 4;
           } else {
             const rb = Math.sin((sl - 0.34) / 0.66 * Math.PI);
-            scaleX = 1 - rb * 0.05;
-            scaleY = 1 + rb * 0.05;
-            bounceY = -rb * 8;
+            scaleX = 1 - rb * 0.04;
+            scaleY = 1 + rb * 0.04;
+            bounceY = -rb * 7;
           }
         }
-        const cageSize = 92;
+        const cageSize = 74;
         ctx.save();
         ctx.translate(vx, vy + dropY + bounceY);
         ctx.rotate(tilt);
@@ -19801,18 +19978,19 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ctx.drawImage(woodenCageSprite, -cageSize / 2, -cageSize / 2, cageSize, cageSize);
         } else {
           ctx.strokeStyle = "#92400e";
-          ctx.lineWidth = 4;
+          ctx.lineWidth = 3.5;
           ctx.beginPath();
-          ctx.roundRect(-32, -34, 64, 68, 21);
+          ctx.roundRect(-27, -28, 54, 56, 17);
           ctx.stroke();
         }
         ctx.restore();
-        const badgeY = vy - 52;
+        const badgeX = Math.max(ROAD_LEFT + 46, Math.min(ROAD_RIGHT - 46, vx));
+        const badgeY = vy - 45;
         ctx.fillStyle = "#451a03";
         ctx.strokeStyle = "#fde68a";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(vx - 46, badgeY - 10, 92, 20, 9);
+        ctx.roundRect(badgeX - 46, badgeY - 10, 92, 20, 9);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = "#fef08a";
@@ -19821,7 +19999,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         ctx.textBaseline = "middle";
         ctx.fillText(
           bv.phase === "casting" ? "\u5C0F\u5FC3\u5934\u9876\uFF01" : "\u51FB\u9000\u9996\u9886\u8425\u6551",
-          vx,
+          badgeX,
           badgeY + 0.5
         );
       } else if (bv.phase === "rescued") {
@@ -19915,7 +20093,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     ctx.ellipse(0, HERO_DRAW_SIZE / 2 - 2, HERO_DRAW_SIZE * 0.28, HERO_DRAW_SIZE * 0.09, 0, 0, Math.PI * 2);
     ctx.fill();
     const isBurnedHero = Boolean(playerAnim && playerAnim.elapsed >= 1.15);
-    const heroFlash = playerAnim && !isBurnedHero && Math.sin(playerAnim.elapsed * 32) > 0.4 ? 0.55 : 0;
+    const heroFlash = playerAnim ? !isBurnedHero && Math.sin(playerAnim.elapsed * 32) > 0.4 ? 0.55 : 0 : Math.min(0.68, (s.heroHitFlash || 0) * 0.68);
     ctx.save();
     ctx.translate(0, HERO_DRAW_SIZE / 2);
     ctx.rotate(poseRot);
@@ -21076,7 +21254,38 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   }
   function getBossVillagerSolidObstacle(bv) {
     if (!bv || bv.phase === "running" || bv.phase === "rescued") return null;
-    return { x: bv.targetX, y: bv.targetY, halfW: 42, halfH: 42 };
+    return { x: bv.targetX, y: bv.targetY, halfW: 24, halfH: 26 };
+  }
+  function pickBossVillagerRoute(topOverflow = 0) {
+    const randRange = (min, max) => min + Math.random() * (max - min);
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const startInLeftLane = Math.random() < 0.5;
+    const startX = startInLeftLane ? randRange(ROAD_LEFT + 24, 176) : randRange(244, ROAD_RIGHT - 24);
+    const startY = -topOverflow - randRange(10, 26);
+    const targetZones = [
+      [94, 102],
+      // 左道靠外侧（左缘 >=52 不压左石栏，右侧留 >=46px 通道）
+      [128, 136],
+      // 左道靠内侧（右缘 <=180 不压中间绿地，左侧留 >=38px 通道）
+      [284, 292],
+      // 右道靠内侧（左缘 >=240 不压中间绿地，右侧留 >=38px 通道）
+      [318, 326]
+      // 右道靠外侧（右缘 <=370 不压右石栏，左侧留 >=46px 通道）
+    ];
+    const distantZones = targetZones.filter(([lo, hi]) => Math.abs((lo + hi) * 0.5 - startX) >= 70);
+    const pool = distantZones.length > 0 ? distantZones : targetZones;
+    const chosenZone = pool[Math.floor(Math.random() * pool.length)];
+    const targetX = randRange(chosenZone[0], chosenZone[1]);
+    const targetY = randRange(400, 440);
+    const midX = (startX + targetX) * 0.5;
+    const swingDir = midX < WORLD_W * 0.5 ? 1 : -1;
+    const ctrlX = clamp(
+      midX + swingDir * randRange(20, 52) + randRange(-14, 14),
+      ROAD_LEFT + 34,
+      ROAD_RIGHT - 34
+    );
+    const ctrlY = clamp(randRange(140, 230), 120, targetY - 24);
+    return { startX, startY, ctrlX, ctrlY, targetX, targetY };
   }
   function separateCrates(crates) {
     for (let pass = 0; pass < 3; pass++) {
@@ -21103,13 +21312,21 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   function pushEnemyOutOfSolidObstacle(e, box, laneMin, laneMax, slowFactor, dt) {
     const top = box.y - box.halfH;
     const bot = box.y + box.halfH;
-    if (e.y < bot && top - e.y < e.radius + 52 && Math.abs(e.x - box.x) < box.halfW + e.radius + 8) {
-      const leftRoom = box.x - box.halfW - e.radius - 2 >= laneMin;
-      const rightRoom = box.x + box.halfW + e.radius + 2 <= laneMax;
-      let dir = e.x < box.x ? -1 : 1;
-      if (dir === -1 && !leftRoom && rightRoom) dir = 1;
-      if (dir === 1 && !rightRoom && leftRoom) dir = -1;
-      e.x += dir * 95 * slowFactor * dt;
+    const leftRoom = box.x - box.halfW - e.radius - 2 >= laneMin;
+    const rightRoom = box.x + box.halfW + e.radius + 2 <= laneMax;
+    const leftSpace = box.x - box.halfW - laneMin;
+    const rightSpace = laneMax - (box.x + box.halfW);
+    const pickBypassDir = () => {
+      if (leftRoom && !rightRoom) return -1;
+      if (rightRoom && !leftRoom) return 1;
+      if (Math.abs(e.x - box.x) < 10) {
+        return leftSpace >= rightSpace ? -1 : 1;
+      }
+      return e.x < box.x ? -1 : 1;
+    };
+    if (e.y < bot && top - e.y < e.radius + 76 && Math.abs(e.x - box.x) < box.halfW + e.radius + 10) {
+      const dir = e.y <= top + 6 ? pickBypassDir() : e.x < box.x ? leftRoom ? -1 : 1 : rightRoom ? 1 : -1;
+      e.x += dir * 135 * slowFactor * dt;
     }
     const closestX = Math.max(box.x - box.halfW, Math.min(box.x + box.halfW, e.x));
     const closestY = Math.max(top, Math.min(bot, e.y));
@@ -21120,10 +21337,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const dist = Math.sqrt(distSq);
       if (dist < 1e-3) {
         e.y = top - e.radius;
+        if (leftRoom || rightRoom) {
+          e.x += pickBypassDir() * 145 * slowFactor * dt;
+        }
       } else {
         const overlap = e.radius - dist;
         e.x += dx / dist * overlap;
         e.y += dy / dist * overlap;
+        if (dy < 0 && Math.abs(dx / dist) < 0.35 && (leftRoom || rightRoom)) {
+          e.x += pickBypassDir() * 115 * slowFactor * dt;
+        }
       }
     }
   }
@@ -21241,6 +21464,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         coins: 0,
         overdriveUntil: 0,
         muzzleFlash: 0,
+        heroHitFlash: 0,
         screenShake: 0,
         squad,
         affixFx,
@@ -21251,6 +21475,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         heroKills: Object.fromEntries(squad.map((id) => [id, 0])),
         modifiers: initialModifiers,
         bullets: [],
+        enemyBullets: [],
         cudgels: [],
         tornados: [],
         beams: [],
@@ -21482,6 +21707,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       }
       s.enemies = [];
       s.bullets = [];
+      s.enemyBullets = [];
       const debris = [];
       for (let i = 0; i < 10; i++) {
         const ang = Math.PI * 2 * i / 10 + Math.random() * 0.3;
@@ -21512,6 +21738,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         bossY: boss.y,
         bossRadius: boss.radius,
         bossIsMajor: boss.kind === "boss",
+        bossSpriteKey: boss.bossSpriteKey,
         beatIndex: 0,
         shockwaves: [
           {
@@ -21538,6 +21765,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.barricadeHp = 0;
       s.screenShake = 16;
       s.bullets = [];
+      s.enemyBullets = [];
       soundFX.playExplosion(true);
       const debris = [];
       for (let i = 0; i < 12; i++) {
@@ -22021,6 +22249,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       s.targetX = Math.max(ROAD_LEFT + 16, Math.min(ROAD_RIGHT - 16, s.targetX));
       s.vehicleX += (s.targetX - s.vehicleX) * Math.min(1, dt * 16);
       if (s.muzzleFlash > 0) s.muzzleFlash = Math.max(0, s.muzzleFlash - dt * 8);
+      if (s.heroHitFlash > 0) s.heroHitFlash = Math.max(0, s.heroHitFlash - dt * 5);
       if (s.screenShake > 0) s.screenShake = Math.max(0, s.screenShake - dt * 28);
       if (this.stage.globalStage === 6 && !s.scriptedLossPhase && !s.endingAnim) {
         const m = s.mech;
@@ -22230,12 +22459,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
                 s.modifiers.damageMult = Number((s.modifiers.damageMult + 0.08).toFixed(2));
                 this._addFloatingText(s, c.x, c.y, "\u5B9D\u7BB1\u5F3A\u5316\uFF1A\u53CC\u7FFC\u6563\u5C04\uFF01", "#6ee7b7", 1.25);
                 break;
-              case "heal": {
-                const healVal = Math.round(s.maxBarricadeHp * 0.25);
-                s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + healVal);
-                this._addFloatingText(s, c.x, c.y, `\u9632\u7EBF\u4FEE\u590D +${healVal}\uFF01`, "#fda4af", 1.25);
-                break;
-              }
               default:
                 this._addFloatingText(s, c.x, c.y, "\u91D1\u5E01 +16", "#fbbf24", 1.15);
             }
@@ -22437,20 +22660,19 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             ...s.rescuedNpcs
           ];
           const pickedNpc = pickStageRescueNpc(this.stage.globalStage, knownOwned, []);
-          const startX = ROAD_LEFT + 28;
-          const startY = -(s.topOverflow || 0) - 22;
+          const route = pickBossVillagerRoute(s.topOverflow || 0);
           s.bossVillager = {
             npcId: pickedNpc,
             phase: "running",
-            x: startX,
-            y: startY,
-            startX,
-            startY,
-            ctrlX: WORLD_W * 0.42,
-            ctrlY: 220,
-            targetX: ROAD_RIGHT - 62,
-            targetY: 312,
-            facingDir: 1,
+            x: route.startX,
+            y: route.startY,
+            startX: route.startX,
+            startY: route.startY,
+            ctrlX: route.ctrlX,
+            ctrlY: route.ctrlY,
+            targetX: route.targetX,
+            targetY: route.targetY,
+            facingDir: route.targetX >= route.startX ? 1 : -1,
             moveSpeed: 180,
             stepPhase: 0,
             age: 0,
@@ -22462,7 +22684,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             dustPuffs: [],
             groundRings: []
           };
-          this._addFloatingText(s, ROAD_LEFT + 64, 52, "\u26A0 \u53D1\u73B0\u53D7\u56F0\u6751\u6C11\uFF01", "#fef08a", 1.15);
+          const alertX = Math.max(ROAD_LEFT + 62, Math.min(ROAD_RIGHT - 62, route.startX));
+          const alertY = Math.max(54, Math.min(300, route.startY + 24));
+          this._addFloatingText(s, alertX, alertY, "\u26A0 \u53D1\u73B0\u53D7\u56F0\u6751\u6C11\uFF01", "#fef08a", 1.15);
         }
       }
       if (s.bossWarningUntil > 0 && s.battleActiveSec >= s.bossWarningUntil) {
@@ -22474,14 +22698,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         s.bossSummonTimer = 3.8;
         const bossHp = Math.round(this.stage.bossHp * (this.mode === "dungeon" ? 1.35 : 1));
         const initLane = Math.random() < 0.5 ? 0 : 1;
-        const startLaneX = this.mapCfg.bossType === "bee" ? WORLD_W / 2 : initLane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+        const isBeetleBoss = this.stage.globalStage === 1 || this.stage.globalStage === 2;
+        const beetleVariant = this.stage.globalStage === 2 ? 2 : 1;
+        const startLaneX = isBeetleBoss || this.mapCfg.bossType === "bee" ? WORLD_W / 2 : initLane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
         s.enemies.push({
           id: s.nextId++,
           kind: this.stage.isMajorBoss ? "boss" : "miniboss",
           lane: initLane,
           x: startLaneX,
           y: -(s.topOverflow || 0) - 70,
-          radius: this.stage.isMajorBoss ? 48 : 36,
+          radius: this.stage.isMajorBoss ? 48 : isBeetleBoss ? 42 : 36,
           hp: bossHp,
           maxHp: bossHp,
           speed: (this.stage.isMajorBoss ? 14 : 18) * Math.min(1.25, this.stage.mobSpeedMult),
@@ -22494,7 +22720,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           targetX: startLaneX,
           targetY: 162,
           stepDustTimer: 0.35,
-          bossState: "patrol"
+          bossState: "patrol",
+          bossArchetype: isBeetleBoss ? "beetle" : void 0,
+          bossSpriteKey: isBeetleBoss ? beetleVariant === 2 ? "boss_beetle_cobalt" : "boss_beetle_emerald" : void 0,
+          beetleVariant: isBeetleBoss ? beetleVariant : 0,
+          enteredArena: false,
+          patrolPhase: 0,
+          shootTimer: isBeetleBoss ? 2 : 0,
+          shotCount: 0,
+          chargeTimer: isBeetleBoss ? beetleVariant === 2 ? 6 : 6.5 : 0,
+          stunTimer: 0
         });
         if (this.stage.globalStage >= 4 && this.stage.mechanic) {
           const bm = this.stage.mechanic.bossMechanic;
@@ -22544,7 +22779,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       } else if (s.bossSpawned) {
         const activeBoss = s.enemies.find((e) => e.kind === "boss" || e.kind === "miniboss");
         const bossCanSummon = Boolean(
-          activeBoss && s.scriptedLossPhase === 0 && (activeBoss.bossState || "patrol") !== "sieging"
+          activeBoss && activeBoss.bossArchetype !== "beetle" && s.scriptedLossPhase === 0 && (activeBoss.bossState || "patrol") === "patrol"
         );
         if (bossCanSummon) {
           s.bossSummonTimer -= dt;
@@ -22690,7 +22925,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             { type: "crit", label: "\u66B4\u51FB+10%" },
             { type: "spread", label: "\u6563\u5C04\u9635\u578B" }
           ];
-          const chosen = s.barricadeHp < s.maxBarricadeHp * 0.75 && Math.random() < 0.25 ? { type: "heal", label: "\u9632\u7EBF\u4FEE\u590D" } : crateBuffPool[Math.floor(Math.random() * crateBuffPool.length)];
+          const chosen = crateBuffPool[Math.floor(Math.random() * crateBuffPool.length)];
           s.crates.push({
             id: s.nextId++,
             lane,
@@ -22787,7 +23022,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
               });
             }
             this._spawnParticles(s, bv.x, bv.y + 14, "#fde68a", 14);
-            this._addFloatingText(s, bv.x - 16, bv.y - 54, "\u6728\u7B3C\u7838\u843D\uFF01\u51FB\u8D25\u9996\u9886\u8425\u6551", "#fef08a", 1.05);
+            const cageLabelX = Math.max(ROAD_LEFT + 60, Math.min(ROAD_RIGHT - 60, bv.x));
+            this._addFloatingText(s, cageLabelX, bv.y - 54, "\u6728\u7B3C\u7838\u843D\uFF01\u51FB\u8D25\u9996\u9886\u8425\u6551", "#fef08a", 1.05);
           }
         } else if (bv.phase === "trapped") {
           bv.slamProgress = Math.min(1, bv.slamProgress + dt * 3.4);
@@ -22836,6 +23072,33 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         }
       }
       if (updateBulletsAndEffects(weaponCtx, dt)) return;
+      if (s.enemyBullets && s.enemyBullets.length > 0) {
+        for (let bi = s.enemyBullets.length - 1; bi >= 0; bi--) {
+          const eb = s.enemyBullets[bi];
+          eb.x += eb.vx * dt;
+          eb.y += eb.vy * dt;
+          eb.age = (eb.age || 0) + dt;
+          const hitRadius = 22 + (eb.radius || 8);
+          if (Math.hypot(eb.x - s.vehicleX, eb.y - (VEHICLE_Y - 6)) <= hitRadius) {
+            s.enemyBullets.splice(bi, 1);
+            const hitDmg = Math.max(1, Math.round(eb.damage || 65));
+            s.barricadeHp = Math.max(0, s.barricadeHp - hitDmg);
+            s.heroHitFlash = 1;
+            s.screenShake = Math.max(s.screenShake, 7.5);
+            soundFX.playDamage();
+            this._spawnParticles(s, s.vehicleX, VEHICLE_Y - 8, eb.color || "#ef4444", 10);
+            this._addFloatingText(s, s.vehicleX, VEHICLE_Y - 38, `\u82F1\u96C4 -${hitDmg}`, "#fda4af", 1.15);
+            if (s.barricadeHp <= 0) {
+              this._startPlayerDeathAnimation(s);
+              return;
+            }
+            continue;
+          }
+          if (eb.y > WORLD_H + 50 || eb.y < -80 || eb.x < ROAD_LEFT - 32 || eb.x > ROAD_RIGHT + 32) {
+            s.enemyBullets.splice(bi, 1);
+          }
+        }
+      }
       for (let i = s.enemies.length - 1; i >= 0; i--) {
         const e = s.enemies[i];
         e.age += dt;
@@ -22907,8 +23170,174 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           }
           const prevX = e.x;
           const bossState = e.bossState || "patrol";
-          const trailColor = this.mapCfg.bossType === "bee" ? "#fde047" : this.mapCfg.bossType === "puffer" ? "#67e8f9" : "#fef08a";
-          if (bossState === "sieging") {
+          const isBeetle = e.bossArchetype === "beetle";
+          const trailColor = isBeetle ? "#d6c29a" : this.mapCfg.bossType === "bee" ? "#fde047" : this.mapCfg.bossType === "puffer" ? "#67e8f9" : "#fef08a";
+          if (isBeetle) {
+            if (bossState === "charge_warn") {
+              e.chargeWarnTimer = Math.max(0, (e.chargeWarnTimer || 0) - dt);
+              const warnDur = 0.65;
+              const warnP = 1 - e.chargeWarnTimer / warnDur;
+              const baseY = e.chargeStartY !== void 0 ? e.chargeStartY : e.y;
+              e.y = Math.max(68, baseY - Math.sin(warnP * Math.PI * 0.5) * 10);
+              e.x = Math.max(
+                ROAD_LEFT + 38,
+                Math.min(ROAD_RIGHT - 38, (e.chargeTargetX || e.x) + Math.sin(warnP * 42) * 3.5)
+              );
+              if (e.chargeWarnTimer <= 0) {
+                e.bossState = "charge";
+                e.stepDustTimer = 0;
+                this._spawnParticles(s, e.x, e.y + 26, "#d6c29a", 10);
+              }
+            } else if (bossState === "charge") {
+              const dashSpeed = e.beetleVariant === 2 ? 660 : 580;
+              e.y += dashSpeed * dt;
+              e.stepDustTimer = (e.stepDustTimer || 0) - dt;
+              if (e.stepDustTimer <= 0) {
+                e.stepDustTimer = 0.032;
+                s.particles.push({
+                  x: e.x + (Math.random() - 0.5) * 34,
+                  y: e.y + 24,
+                  vx: (Math.random() - 0.5) * 42,
+                  vy: -38 - Math.random() * 28,
+                  life: 0.34,
+                  maxLife: 0.34,
+                  color: trailColor,
+                  size: 4.5
+                });
+              }
+              const impactY = BARRICADE_Y - e.radius - 4;
+              if (e.y >= impactY) {
+                e.y = impactY;
+                const ramDmg = e.beetleVariant === 2 ? 195 : 140;
+                s.barricadeHp = Math.max(0, s.barricadeHp - ramDmg);
+                s.screenShake = 12.5;
+                soundFX.playDamage();
+                this._spawnParticles(s, e.x, BARRICADE_Y - 2, "#ef4444", 22);
+                this._spawnParticles(s, e.x, BARRICADE_Y - 4, "#fde047", 12);
+                this._addFloatingText(s, e.x, BARRICADE_Y - 28, `\u62A4\u680F\u649E\u51FB -${ramDmg}`, "#fca5a5", 1.28);
+                if (s.barricadeHp <= 0) {
+                  this._startPlayerDeathAnimation(s);
+                  return;
+                }
+                e.bossState = "stunned";
+                e.stunTimer = 3;
+                e.stunElapsed = 0;
+                e.stunImpactY = impactY;
+                this._addFloatingText(s, e.x, e.y - 48, "\u649E\u51FB\u7729\u6655 3\u79D2\uFF01", "#fde047", 1.25);
+              }
+            } else if (bossState === "stunned") {
+              e.stunElapsed = (e.stunElapsed || 0) + dt;
+              e.stunTimer = Math.max(0, (e.stunTimer || 0) - dt);
+              const recoilT = Math.min(1, e.stunElapsed / 0.24);
+              const impactY = e.stunImpactY !== void 0 ? e.stunImpactY : BARRICADE_Y - e.radius - 4;
+              e.y = impactY - Math.sin(recoilT * Math.PI * 0.5) * 10;
+              if (e.stunTimer <= 0) {
+                e.bossState = "returning";
+                e.returnElapsed = 0;
+                e.returnStartX = e.x;
+                e.returnStartY = e.y;
+                e.returnEndX = WORLD_W / 2;
+                e.returnEndY = 148;
+                s.bossSummonTimer = Math.min(s.bossSummonTimer, 1);
+                this._addFloatingText(s, e.x, e.y - 44, "\u7532\u866B\u722C\u56DE\u4E0A\u65B9\uFF01", "#fde047", 1.15);
+                this._spawnParticles(s, e.x, e.y + 30, trailColor, 14);
+              }
+            } else if (bossState === "returning") {
+              const returnDur = 1.35;
+              e.returnElapsed = (e.returnElapsed || 0) + dt;
+              const rawT = Math.min(1, e.returnElapsed / returnDur);
+              const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+              const startX = e.returnStartX !== void 0 ? e.returnStartX : e.x;
+              const startY = e.returnStartY !== void 0 ? e.returnStartY : e.y;
+              const endX = e.returnEndX !== void 0 ? e.returnEndX : WORLD_W / 2;
+              const endY = e.returnEndY !== void 0 ? e.returnEndY : 148;
+              const arcDir = startX < WORLD_W / 2 ? 1 : -1;
+              const curveOffset = Math.sin(rawT * Math.PI) * arcDir * 24;
+              e.x = Math.max(
+                ROAD_LEFT + 38,
+                Math.min(ROAD_RIGHT - 38, startX + (endX - startX) * ease + curveOffset)
+              );
+              e.y = startY + (endY - startY) * ease;
+              e.stepDustTimer = (e.stepDustTimer || 0) - dt;
+              if (e.stepDustTimer <= 0) {
+                e.stepDustTimer = 0.055;
+                s.particles.push({
+                  x: e.x + (Math.random() - 0.5) * 34,
+                  y: e.y + 30 + Math.random() * 6,
+                  vx: (Math.random() - 0.5) * 28,
+                  vy: -10 - Math.random() * 14,
+                  life: 0.36,
+                  maxLife: 0.36,
+                  color: trailColor,
+                  size: 4
+                });
+              }
+              if (rawT >= 1) {
+                e.bossState = "patrol";
+                e.enteredArena = true;
+                e.patrolPhase = 0;
+                e.shootTimer = e.beetleVariant === 2 ? 1.5 : 1.7;
+                e.chargeTimer = e.beetleVariant === 2 ? 6.2 : 7;
+                this._spawnParticles(s, e.x, e.y + 30, trailColor, 12);
+              }
+            } else {
+              if (!e.enteredArena && e.y < 128) {
+                e.y += 145 * dt;
+                e.vx = 0;
+                if (e.y >= 128) {
+                  e.y = 128;
+                  e.enteredArena = true;
+                  e.patrolPhase = 0;
+                }
+              } else {
+                e.enteredArena = true;
+                e.patrolPhase = (e.patrolPhase || 0) + dt * (e.beetleVariant === 2 ? 1.48 : 1.25) * slowFactor;
+                const swingAmp = RIGHT_LANE_CENTER - WORLD_W / 2 + 24;
+                const desiredX = WORLD_W / 2 + Math.sin(e.patrolPhase) * swingAmp;
+                e.x += (desiredX - e.x) * Math.min(1, dt * 5.2 * slowFactor);
+                e.x = Math.max(ROAD_LEFT + 38, Math.min(ROAD_RIGHT - 38, e.x));
+                e.y += (e.beetleVariant === 2 ? 22 : 19) * dt * slowFactor;
+                e.shootTimer = (e.shootTimer !== void 0 ? e.shootTimer : 1.8) - dt * slowFactor;
+                if (e.shootTimer <= 0 && e.y >= 72 && e.y < BARRICADE_Y - 135) {
+                  e.shootTimer = e.beetleVariant === 2 ? 2.2 : 2.55;
+                  e.shotCount = (e.shotCount || 0) + 1;
+                  const muzzleX = e.x;
+                  const muzzleY = e.y + e.radius * 0.55;
+                  const aimAngle = Math.atan2(VEHICLE_Y - 8 - muzzleY, s.vehicleX - muzzleX);
+                  const bulletSpeed = e.beetleVariant === 2 ? 285 : 245;
+                  const bulletDmg = e.beetleVariant === 2 ? 90 : 65;
+                  const bulletColor = e.beetleVariant === 2 ? "#38bdf8" : "#4ade80";
+                  const spreadOffsets = e.beetleVariant === 2 && e.shotCount % 2 === 0 ? [-0.18, 0.18] : [0];
+                  for (const angOff of spreadOffsets) {
+                    const ang = aimAngle + angOff;
+                    s.enemyBullets.push({
+                      id: s.nextId++,
+                      x: muzzleX,
+                      y: muzzleY,
+                      vx: Math.cos(ang) * bulletSpeed,
+                      vy: Math.sin(ang) * bulletSpeed,
+                      radius: e.beetleVariant === 2 ? 8.5 : 8,
+                      damage: bulletDmg,
+                      color: bulletColor,
+                      coreColor: "#fef08a",
+                      variant: e.beetleVariant || 1,
+                      age: 0
+                    });
+                  }
+                  this._spawnParticles(s, muzzleX, muzzleY, bulletColor, 8);
+                }
+                e.chargeTimer = (e.chargeTimer !== void 0 ? e.chargeTimer : 6.5) - dt * slowFactor;
+                if (e.chargeTimer <= 0 && e.y >= 115 || e.y + e.radius >= BARRICADE_Y - 125) {
+                  e.bossState = "charge_warn";
+                  e.chargeWarnTimer = 0.65;
+                  e.chargeStartY = e.y;
+                  e.chargeTargetX = Math.max(ROAD_LEFT + 38, Math.min(ROAD_RIGHT - 38, e.x));
+                  this._addFloatingText(s, e.x, e.y - 46, "\u7532\u866B\u84C4\u529B\u51B2\u649E\uFF01", "#fb923c", 1.2);
+                  this._spawnParticles(s, e.x, e.y + 10, "#fb923c", 14);
+                }
+              }
+            }
+          } else if (bossState === "sieging") {
             e.siegeElapsed = (e.siegeElapsed || 0) + dt;
             const se = e.siegeElapsed;
             const anchorY = e.siegeAnchorY !== void 0 ? e.siegeAnchorY : BARRICADE_Y - e.radius - 16;
@@ -23071,16 +23500,17 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           if ((e.bossState || "patrol") === "patrol") {
             e.stepDustTimer = (e.stepDustTimer !== void 0 ? e.stepDustTimer : 0.35) - dt;
             if (e.stepDustTimer <= 0 && e.y > 40) {
-              e.stepDustTimer = this.mapCfg.bossType === "bee" ? 0.24 : 0.36;
+              const isFlyingBeeDust = !isBeetle && this.mapCfg.bossType === "bee";
+              e.stepDustTimer = isFlyingBeeDust ? 0.24 : isBeetle ? 0.28 : 0.36;
               s.particles.push({
-                x: e.x + (Math.random() - 0.5) * 26,
-                y: e.y + (this.mapCfg.bossType === "bee" ? 38 : 28),
-                vx: -e.vx * 0.12 + (Math.random() - 0.5) * 14,
-                vy: -10 - Math.random() * 14,
-                life: 0.42,
-                maxLife: 0.42,
+                x: e.x + (Math.random() - 0.5) * (isBeetle ? 34 : 26),
+                y: e.y + (isFlyingBeeDust ? 38 : isBeetle ? 32 : 28),
+                vx: -e.vx * 0.14 + (Math.random() - 0.5) * 14,
+                vy: -8 - Math.random() * 12,
+                life: 0.38,
+                maxLife: 0.38,
                 color: trailColor,
-                size: this.mapCfg.bossType === "bee" ? 3.2 : 4.2
+                size: isFlyingBeeDust ? 3.2 : 4
               });
             }
           }
@@ -23237,7 +23667,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         if (c.hitFlash > 0) c.hitFlash = Math.max(0, c.hitFlash - dt * 8);
         const nextY = c.y + c.speed * dt;
         let stopY = Infinity;
-        if (villagerCrateBlocker && c.y < villagerCrateBlocker.y && Math.abs(c.x - villagerCrateBlocker.x) < c.w * 0.5 + villagerCrateBlocker.halfW) {
+        if (villagerCrateBlocker && c.y < villagerCrateBlocker.y && Math.abs(c.x - villagerCrateBlocker.x) < c.w * 0.36 + villagerCrateBlocker.halfW) {
           const blockerTop = villagerCrateBlocker.y - villagerCrateBlocker.halfH;
           stopY = Math.min(stopY, blockerTop - c.h / 2 - 2);
         }

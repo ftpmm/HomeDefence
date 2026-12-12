@@ -53,20 +53,25 @@ function pickBossVillagerRoute(topOverflow = 0) {
   const startY = -topOverflow - randRange(10, 26);
 
   // 落点区域同时满足：
-  // 1) 74px 牢笼视觉半宽约 32px，左右边均严格落在左右石板路内（不压两侧石头护栏 46/374，也不压中间绿地 188~232）
+  // 1) 牢笼素材近乎撑满 74px 画布，落地砸击阶段 scaleX 峰值 1.14，实际视觉半宽约 42px
+  //    （旧注释按 32px 估算偏小，导致最外侧落点压到左右石栏）。这里统一按 44px 留余量：
+  //    牢笼左右边缘严格落在石板路内，不压两侧石头护栏 46/374，也不压中间绿地 188~232
   // 2) 每条车道内侧/外侧始终保留 >=33px 怪物中心通行通道（75px+ 物理净宽），确保怪物不会被完全挡住
   const targetZones = [
-    [84, 92],   // 左道靠外侧（不压左石栏，右侧留 >=44px 通道）
-    [146, 154], // 左道靠内侧（不压中间绿地，左侧留 >=33px 通道）
-    [266, 274], // 右道靠内侧（不压中间绿地，右侧留 >=33px 通道）
-    [328, 336], // 右道靠外侧（不压右石栏，左侧留 >=44px 通道）
+    [94, 102],  // 左道靠外侧（左缘 >=52 不压左石栏，右侧留 >=46px 通道）
+    [128, 136], // 左道靠内侧（右缘 <=180 不压中间绿地，左侧留 >=38px 通道）
+    [284, 292], // 右道靠内侧（左缘 >=240 不压中间绿地，右侧留 >=38px 通道）
+    [318, 326], // 右道靠外侧（右缘 <=370 不压右石栏，左侧留 >=46px 通道）
   ];
   const distantZones = targetZones.filter(([lo, hi]) => Math.abs((lo + hi) * 0.5 - startX) >= 70);
   const pool = distantZones.length > 0 ? distantZones : targetZones;
   const chosenZone = pool[Math.floor(Math.random() * pool.length)];
 
   const targetX = randRange(chosenZone[0], chosenZone[1]);
-  const targetY = randRange(248, 352);
+  // 被困落点定在画面上部的石头路面区（world y≈400~440，中心 420）。
+  // 牢笼以落点为中心半高 37px，顶部"击退首领营救"提示在 y-45（≈375，仍在可见区内）；
+  // 之前 490~550 偏下、248~352 又太靠上（几乎在可见区外），取中间值后再整体上移 40px。
+  const targetY = randRange(400, 440);
 
   const midX = (startX + targetX) * 0.5;
   const swingDir = midX < WORLD_W * 0.5 ? 1 : -1;
@@ -1367,12 +1372,6 @@ class BattleArena {
               s.modifiers.damageMult = Number((s.modifiers.damageMult + 0.08).toFixed(2));
               this._addFloatingText(s, c.x, c.y, '宝箱强化：双翼散射！', '#6ee7b7', 1.25);
               break;
-            case 'heal': {
-              const healVal = Math.round(s.maxBarricadeHp * 0.25);
-              s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + healVal);
-              this._addFloatingText(s, c.x, c.y, `防线修复 +${healVal}！`, '#fda4af', 1.25);
-              break;
-            }
             default:
               this._addFloatingText(s, c.x, c.y, '金币 +16', '#fbbf24', 1.15);
           }
@@ -1918,10 +1917,8 @@ class BattleArena {
           { type: 'crit', label: '暴击+10%' },
           { type: 'spread', label: '散射阵型' },
         ];
-        const chosen =
-          s.barricadeHp < s.maxBarricadeHp * 0.75 && Math.random() < 0.25
-            ? { type: 'heal', label: '防线修复' }
-            : crateBuffPool[Math.floor(Math.random() * crateBuffPool.length)];
+        // 已移除回血宝箱：宝箱只提供增益，不再随机产出「防线修复」。
+        const chosen = crateBuffPool[Math.floor(Math.random() * crateBuffPool.length)];
 
         s.crates.push({
           id: s.nextId++,
