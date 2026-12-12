@@ -129,11 +129,23 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
     const isBeetle = e.bossArchetype === 'beetle';
     const bossReturning = isBoss && !isBeetle && (e.bossState || 'patrol') === 'returning';
-    const sortY = bossReturning ? 9999 : e.y + e.radius * 0.45;
+    // 深度排序按精灵脚底中心（越靠下越在前）。Boss 精灵比碰撞半径大得多，
+    // 底部偏移必须用实际绘制尺寸，否则大 Boss 会被误排到牢笼等小单位后面。
+    const drawSize = e.kind === 'boss' ? 124 : isBeetle ? 108 : 90;
+    const footOffset = isBoss ? drawSize / 2 : e.radius * 0.45;
+    const sortY = bossReturning ? 9999 : e.y + footOffset;
     depthItems.push({ kind: 'enemy', sortY, id: e.id, enemy: e });
   }
   if (s.bossVillager) {
-    depthItems.push({ kind: 'villager', sortY: s.bossVillager.y + 34, id: -1 });
+    const bv = s.bossVillager;
+    // 牢笼脚底中心 = 图片底部（cageSize=74 → 半高 37），而非笼子中心附近。
+    // 施法坠落阶段叠加 dropY，让高空中的牢笼排到地面单位之后。
+    let cageFootY = bv.y + 37;
+    if (bv.phase === 'casting') {
+      const fallP = Math.max(0, Math.min(1, bv.spellProgress || 0));
+      cageFootY += -460 * Math.pow(1 - fallP, 2.15);
+    }
+    depthItems.push({ kind: 'villager', sortY: cageFootY, id: -1 });
   }
   depthItems.sort((a, b) => a.sortY - b.sortY || a.id - b.id);
 
