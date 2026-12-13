@@ -2963,7 +2963,18 @@ function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
     tw = hs.dialogueTypewriter;
   }
 
-  hits.add(0, 0, W, H, () => {});
+  // 对话期间像聚光灯一样锁住底层交互：清掉地图拖动命中（pan 是独立命中列表，
+  // 全屏点击拦截挡不住拖动），并让点击对话框外的任意位置也能推进对话。
+  hits.pans.length = 0;
+  const advanceDialogue = () => {
+    if (tw && !tw.completed) {
+      completeTypewriter(tw);
+      soundFX.playClick();
+      return;
+    }
+    if (onAdvance) onAdvance();
+  };
+  hits.add(0, 0, W, H, advanceDialogue);
   ctx.fillStyle = `rgba(2, 6, 23, ${scrimAlpha})`;
   ctx.fillRect(0, 0, W, H);
 
@@ -3153,16 +3164,8 @@ function renderComicDialogueBubbleCard(ctx, W, H, hits, opts) {
     maxWidth: btnW - 10,
   });
 
-  // Tapping while typing completes full line immediately; tapping after completion advances dialogue
-  const handleBubbleTap = () => {
-    if (tw && !tw.completed) {
-      completeTypewriter(tw);
-      soundFX.playClick();
-      return;
-    }
-    if (onAdvance) onAdvance();
-  };
-  hits.add(bubbleX, bubbleY, bubbleW, bubbleH, handleBubbleTap);
+  // 点气泡仍走同一套推进逻辑（打字中先补完，完成则进入下一步）
+  hits.add(bubbleX, bubbleY, bubbleW, bubbleH, advanceDialogue);
 }
 
 function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
