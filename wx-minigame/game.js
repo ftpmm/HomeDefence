@@ -1,7 +1,7 @@
 try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e) {}
 (() => {
   // <define:__BUNDLED_ASSET_MANIFEST__>
-  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-12T07:05:52.658Z", totalFiles: 126, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_beetle_cobalt.png": "a217340f0e72", "assets/sprites/boss_beetle_emerald.jpg": "b4ed9110dd03", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "967ed630020b", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
+  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-13T05:18:41.119Z", totalFiles: 126, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_beetle_cobalt.png": "a217340f0e72", "assets/sprites/boss_beetle_emerald.jpg": "b4ed9110dd03", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "967ed630020b", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
 
   // <define:import.meta.env>
   var define_import_meta_env_default = {};
@@ -632,8 +632,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u5411\u524D\u65B9\u76EE\u6807\u70B9\u6295\u63B7\u65CB\u8F6C\u91D1\u7B8D\u68D2\uFF0C\u5230\u8FBE\u76EE\u6807\u4F4D\u7F6E\u540E\u60AC\u505C\u65CB\u8F6C\uFF0C\u5BF9\u5706\u5F62\u8303\u56F4\u5185\u6240\u6709\u654C\u4EBA\u95F4\u9694\u9020\u6210\u6301\u7EED\u4F24\u5BB3\u3002",
       attackSummary: "\u98DE\u51FA\u60AC\u505C\u65CB\u8F6C \xB7 \u8303\u56F4\u6301\u7EED\u4F24\u5BB3",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u65CB\u98CE\u51B2\u51FB\u4F24\u5BB3\uFF1B\u7A81\u7834\u89E3\u653E\u9AD8\u9636\u9762\u677F\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C3\u5173\u540E\u5F00\u653E",
-      unlockStage: 3,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u5982\u610F\u91D1\u7B8D\u68D2",
       baseDamage: 24,
       fireIntervalMs: 1350,
@@ -670,7 +669,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       attackSummary: "\u6247\u5F62\u5149\u675F\u7167\u5C04 \xB7 \u8303\u56F4\u5185\u7FA4\u4F53\u4F24\u5BB3",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u5149\u675F\u4F24\u5BB3\uFF1B\u7A81\u7834\u63D0\u9AD8\u7B49\u7EA7\u4E0E\u9762\u677F\u500D\u7387",
       unlockNote: "\u7B2C1\u5173\u8425\u6551\u963F\u6728\u83B7\u8D60",
-      unlockStage: 1,
       weaponName: "\u5F3A\u5149\u5C04\u7EBF",
       baseDamage: 26,
       fireIntervalMs: 480,
@@ -724,8 +722,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u8FDE\u73E0\u53D1\u5C04\u9971\u6EE1\u7FE0\u7EFF\u8C4C\u8C46\u70AE\u5F39\uFF0C\u5C04\u901F\u8F7B\u5FEB\u7A33\u5B9A\uFF0C\u6301\u4E45\u538B\u5236\u524D\u6392\u602A\u6F6E\u3002",
       attackSummary: "\u591A\u53D1\u8FDE\u7EED\u901F\u5C04 \xB7 \u7A33\u5B9A\u8FDE\u53D1\u8F93\u51FA",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u70AE\u5F39\u5A01\u529B\uFF1B\u7A81\u7834\u63D0\u9AD8\u7B49\u7EA7\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C8\u5173\u6216\u62BD\u5361\u89E3\u9501",
-      unlockStage: 8,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u8FDE\u53D1\u8C4C\u8C46\u70AE",
       baseDamage: 26,
       fireIntervalMs: 360,
@@ -744,7 +741,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       attackSummary: "\u7A7F\u523A\u591A\u540D\u654C\u4EBA \xB7 \u9644\u5E26\u51FB\u9000\u6548\u679C",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u7A7F\u900F\u4F24\u5BB3\uFF1B\u7A81\u7834\u89E3\u9501\u9AD8\u9636\u5F3A\u5316\u4E0A\u9650",
       unlockNote: "\u7B2C2\u5173\u8425\u6551\u5C0F\u827E\u83B7\u8D60",
-      unlockStage: 2,
       weaponName: "\u9738\u738B\u70E4\u80A0",
       baseDamage: 36,
       fireIntervalMs: 540,
@@ -762,8 +758,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u77AC\u53D1\u4E00\u9053\u9AD8\u80FD\u9752\u8272\u6FC0\u5149\u5C04\u7EBF\u76F4\u901A\u6218\u573A\u5C3D\u5934\uFF0C\u5149\u675F\u8DEF\u5F84\u4E0A\u7684\u6240\u6709\u654C\u4EBA\u4E0E\u6728\u7BB1\u90FD\u4F1A\u540C\u65F6\u53D7\u5230\u8D2F\u7A7F\u4F24\u5BB3\u3002",
       attackSummary: "\u5168\u7EB5\u6DF1\u77AC\u95F4\u6FC0\u5149 \xB7 \u6574\u5217\u5168\u7A7F\u900F",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u6FC0\u5149\u7834\u574F\u529B\uFF1B\u7A81\u7834\u63D0\u5347\u9762\u677F\u4F24\u5BB3\u500D\u7387",
-      unlockNote: "\u901A\u5173\u7B2C6\u5173\u89E3\u9501",
-      unlockStage: 6,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u8109\u51B2\u6FC0\u5149\u675F",
       baseDamage: 38,
       fireIntervalMs: 680,
@@ -781,8 +776,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u5411\u524D\u5439\u51FA\u5F3A\u52B2\u87BA\u65CB\u98D3\u98CE\u6CE2\uFF0C\u5927\u8303\u56F4\u51FB\u9000\u524D\u65B9\u602A\u6F6E\u5E76\u77ED\u6682\u51CF\u901F\uFF0C\u4E3A\u8F93\u51FA\u4E89\u53D6\u5145\u88D5\u65F6\u95F4\u3002",
       attackSummary: "\u5BBD\u5E45\u5F3A\u98CE\u51B2\u51FB \xB7 \u7FA4\u4F53\u5927\u5E45\u51FB\u9000",
       upgradeSummary: "\u5347\u7EA7\u63D0\u9AD8\u98CE\u538B\u4F24\u5BB3\uFF1B\u7A81\u7834\u89E3\u653E\u9AD8\u9636\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C7\u5173\u89E3\u9501",
-      unlockStage: 7,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u65CB\u98CE\u5F3A\u529B\u6247",
       baseDamage: 28,
       fireIntervalMs: 760,
@@ -800,8 +794,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u5411\u524D\u65B9\u6247\u5F62\u9F50\u5C04\u6570\u679A\u950B\u5229\u51B0\u9525\uFF0C\u7A7F\u900F\u654C\u4EBA\u5E76\u65BD\u52A045%\u6781\u5BD2\u51CF\u901F\uFF0C\u51BB\u7ED3\u6574\u7247\u602A\u7FA4\u63A8\u8FDB\u8282\u594F\u3002",
       attackSummary: "\u591A\u53D1\u51B0\u9525\u6247\u5C04 \xB7 \u7A7F\u900F+45%\u51CF\u901F",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u5BD2\u51B0\u7A7F\u523A\u4F24\u5BB3\uFF1B\u7A81\u7834\u89E3\u9501\u66F4\u9AD8\u9636\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C8\u5173\u89E3\u9501",
-      unlockStage: 8,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u6781\u5BD2\u51B0\u9525\u9635",
       baseDamage: 27,
       fireIntervalMs: 540,
@@ -819,8 +812,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u53EC\u5524\u4E00\u80A1\u547C\u5578\u6E38\u8D70\u7684\u9F99\u5377\u98CE\u5E2D\u5377\u9053\u8DEF\uFF0C\u6301\u7EED\u5C06\u5468\u56F4\u602A\u7269\u5438\u5411\u98CE\u773C\u5E76\u6253\u51FA\u9AD8\u9891\u7EDE\u6740\u4F24\u5BB3\u3002",
       attackSummary: "\u6E38\u8D70\u6DA1\u6D41\u65CB\u98CE \xB7 \u805A\u602A\u7275\u5F15+\u591A\u6BB5\u7EDE\u6740",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u98CE\u773C\u7EDE\u6740\u4F24\u5BB3\uFF1B\u7A81\u7834\u89E3\u9501\u66F4\u9AD8\u9762\u677F\u500D\u7387",
-      unlockNote: "\u901A\u5173\u7B2C13\u5173\u89E3\u9501",
-      unlockStage: 13,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u72C2\u66B4\u9F99\u5377\u98CE",
       baseDamage: 24,
       fireIntervalMs: 1450,
@@ -838,8 +830,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u8FDC\u6295\u51B0\u9547\u7EA2\u8336\u74F6\u788E\u88C2\u94FA\u5F00\u8D85\u5927\u9762\u79EF\u5BD2\u51B0\u9886\u57DF\uFF0C\u5BF9\u9886\u57DF\u5185\u6240\u6709\u654C\u4EBA\u9020\u6210\u6301\u7EED\u51B0\u51BB\u4F24\u5BB3\u4E0E50%\u5F3A\u51CF\u901F\u3002",
       attackSummary: "\u8D85\u8FDC\u51B0\u8336\u70B8\u88C2 \xB7 \u5927\u8303\u56F4\u51B0\u57DF\u6301\u7EED\u51CF\u901F",
       upgradeSummary: "\u5347\u7EA7\u63D0\u9AD8\u51B0\u57DF\u51BB\u4F24\uFF1B\u7A81\u7834\u89E3\u9501\u66F4\u9AD8\u5F3A\u5316\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C18\u5173\u6216\u65B0\u4EBA\u597D\u793C1\u89E3\u9501",
-      unlockStage: 18,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u6781\u51B0\u7EA2\u8336\u7206\u5F39",
       baseDamage: 28,
       fireIntervalMs: 820,
@@ -857,8 +848,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u653E\u98DE\u8F7B\u76C8\u94F6\u8272\u7EB8\u98DE\u673A\u6CBF\u7075\u52A8\u66F2\u7EBF\u6ED1\u7FD4\u7A7F\u68AD\uFF0C\u9AD8\u901F\u8FDE\u7EED\u7A7F\u900F\u591A\u540D\u654C\u4EBA\u540E\u98DE\u79BB\u6218\u573A\u3002",
       attackSummary: "S\u5F62\u66F2\u7EBF\u6ED1\u7FD4 \xB7 \u9AD8\u901F\u591A\u76EE\u6807\u7A7F\u900F",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u6ED1\u7FD4\u5207\u5272\u4F24\u5BB3\uFF1B\u7A81\u7834\u63D0\u5347\u4F24\u5BB3\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C18\u5173\u89E3\u9501",
-      unlockStage: 18,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u75BE\u98CE\u7EB8\u98DE\u673A",
       baseDamage: 32,
       fireIntervalMs: 490,
@@ -876,8 +866,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u53D1\u5C04\u9AD8\u80FD\u7535\u6C60\u5F39\u547D\u4E2D\u540E\u91CA\u653E\u73AF\u5F62\u7535\u78C1\u8109\u51B2\u9707\u8361\uFF0C\u5BF9\u5468\u56F4\u6240\u6709\u654C\u519B\u6253\u51FA\u8303\u56F4\u611F\u7535\u7206\u53D1\u4F24\u5BB3\u3002",
       attackSummary: "\u547D\u4E2D\u5F15\u7206\u7535\u78C1\u73AF \xB7 \u7FA4\u4F53\u611F\u7535\u51B2\u51FB",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u611F\u7535\u8109\u51B2\u4F24\u5BB3\uFF1B\u7A81\u7834\u89E3\u653E\u7B49\u7EA7\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C5\u5173\u89E3\u9501",
-      unlockStage: 5,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u8D85\u8F7D\u7535\u6C60\u5F39",
       baseDamage: 42,
       fireIntervalMs: 600,
@@ -895,8 +884,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u63B7\u51FA\u65CB\u8F6C\u5927\u9999\u8549\u6CBF\u5F27\u7EBF\u98DE\u51FA\u518D\u56DE\u65CB\u8FD4\u56DE\u6218\u8F66\uFF0C\u547D\u4E2D\u654C\u4EBA\u4F7F\u5176\u6253\u6ED1\u51CF\u901F\u5E76\u53D7\u5230\u5F80\u8FD4\u53CC\u6BB5\u4F24\u5BB3\u3002",
       attackSummary: "\u9999\u8549\u56DE\u65CB\u4E24\u6BB5\u4F24\u5BB3 \xB7 \u547D\u4E2D\u6253\u6ED1\u51CF\u901F",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u56DE\u65CB\u7206\u53D1\uFF1B\u7A81\u7834\u89E3\u653E\u66F4\u9AD8\u9762\u677F",
-      unlockNote: "\u901A\u5173\u7B2C18\u5173\u89E3\u9501",
-      unlockStage: 18,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u6ED1\u7A3D\u56DE\u65CB\u8549",
       baseDamage: 34,
       fireIntervalMs: 560,
@@ -914,8 +902,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u53EC\u5524\u91D1\u8272\u795E\u9F99\u547C\u5578\u5347\u817E\u51B2\u950B\uFF0C\u6240\u8FC7\u4E4B\u5904\u78BE\u538B\u8D2F\u7A7F\u6574\u6392\u602A\u7269\u5E76\u8FF8\u53D1\u91D1\u8272\u7B26\u6587\u51B2\u51FB\u3002",
       attackSummary: "\u91D1\u9F99\u76F4\u7EBF\u5486\u54EE\u51B2\u950B \xB7 \u5BBD\u5E45\u5168\u8D2F\u7A7F",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u795E\u9F99\u7206\u53D1\u529B\uFF1B\u7A81\u7834\u89E3\u9501\u9AD8\u9636\u4F24\u5BB3\u52A0\u6210",
-      unlockNote: "\u901A\u5173\u7B2C18\u5173\u89E3\u9501",
-      unlockStage: 18,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u5927\u5A01\u5929\u9F99\u8BC0",
       baseDamage: 54,
       fireIntervalMs: 780,
@@ -933,8 +920,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u8F70\u51FA\u5F39\u6027\u5341\u8DB3\u7684\u6781\u901F\u7BEE\u7403\uFF0C\u5728\u8FB9\u754C\u4E0E\u654C\u4EBA\u4E4B\u95F4\u8FDE\u7EED\u9AD8\u901F\u5F39\u5C04\u591A\u6B21\uFF0C\u8D8A\u72ED\u7A84\u7684\u602A\u7FA4\u5F39\u8DF3\u8D8A\u723D\u5FEB\u3002",
       attackSummary: "\u654C\u7FA4\u4E0E\u8FB9\u754C\u8FDE\u73AF\u5F39\u5C04 \xB7 \u591A\u6B21\u78B0\u649E\u4F24\u5BB3",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u91CD\u6263\u51B2\u51FB\uFF1B\u7A81\u7834\u89E3\u653E\u9AD8\u9636\u9762\u677F\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C18\u5173\u89E3\u9501",
-      unlockStage: 18,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u65CB\u98CE\u704C\u7BEE\u5F39",
       baseDamage: 38,
       fireIntervalMs: 550,
@@ -952,8 +938,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u53D1\u5C04\u8BE1\u5F02\u7684\u602A\u517D\u9B54\u773C\u80FD\u91CF\u7403\u81EA\u52A8\u9501\u5B9A\u8FFD\u51FB\u76EE\u6807\uFF0C\u547D\u4E2D\u540E\u70B8\u5F00\u4E00\u5708\u7D2B\u7EA2\u7075\u80FD\u9707\u8361\u6CE2\u3002",
       attackSummary: "\u81EA\u52A8\u8FFD\u8E2A\u7D22\u654C \xB7 \u547D\u4E2D\u8303\u56F4\u7075\u80FD\u7206\u7834",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u7075\u80FD\u9707\u8361\u4F24\u5BB3\uFF1B\u7A81\u7834\u89E3\u653E\u9AD8\u7B49\u7EA7\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C18\u5173\u89E3\u9501",
-      unlockStage: 18,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u51DD\u89C6\u9B54\u773C\u7403",
       baseDamage: 44,
       fireIntervalMs: 590,
@@ -971,8 +956,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       description: "\u540C\u65F6\u6FC0\u5C04\u5DE6\u4E2D\u53F3\u4E09\u9053\u7D2B\u9752\u9AD8\u80FD\u5C04\u7EBF\u8D2F\u7A7F\u4E09\u8DEF\u654C\u9635\uFF0C\u5927\u8303\u56F4\u8986\u76D6\u6218\u573A\u6E05\u602A\u6548\u7387\u6781\u9AD8\u3002",
       attackSummary: "\u4E09\u675F\u9AD8\u80FD\u5C04\u7EBF\u9F50\u53D1 \xB7 \u4E09\u7EBF\u7A7F\u900F\u4F24\u5BB3",
       upgradeSummary: "\u5347\u7EA7\u63D0\u5347\u4E09\u7EBF\u5C04\u7EBF\u7834\u574F\u529B\uFF1B\u7A81\u7834\u63D0\u5347\u8F93\u51FA\u4E0A\u9650",
-      unlockNote: "\u901A\u5173\u7B2C10\u5173\u89E3\u9501",
-      unlockStage: 10,
+      unlockNote: "\u6B66\u5668\u62BD\u5361\u89E3\u9501",
       weaponName: "\u795E\u5A01\u4E09\u773C\u5C04\u7EBF",
       baseDamage: 30,
       fireIntervalMs: 520,
@@ -1516,26 +1500,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     return unique.slice(0, maxSlots);
   }
-  function getStageMaterialDrops(globalStage, mode, victory) {
-    const scale = mode === "campaign" ? 1 : 1.45;
-    const factor = victory ? 1 : 0.45;
-    const drops = {};
-    const greenCount = Math.max(victory ? 2 : 1, Math.round((3 + Math.min(8, Math.floor(globalStage * 0.45))) * scale * factor));
-    drops.green = greenCount;
-    if (globalStage >= 3) {
-      const blueCount = Math.max(victory ? 1 : 0, Math.round((1 + Math.floor((globalStage - 2) * 0.4)) * scale * factor));
-      if (blueCount > 0) drops.blue = blueCount;
-    }
-    if (globalStage >= 6) {
-      const purpleCount = Math.max(victory ? 1 : 0, Math.round((1 + Math.floor((globalStage - 5) * 0.28)) * scale * factor));
-      if (purpleCount > 0) drops.purple = purpleCount;
-    }
-    if (globalStage >= 10) {
-      const goldCount = Math.max(victory && globalStage % 5 === 0 ? 2 : victory ? 1 : 0, Math.round(Math.floor((globalStage - 8) * 0.22) * scale * factor));
-      if (goldCount > 0) drops.gold = goldCount;
-    }
-    return drops;
-  }
   var MAP_MECHANICS = {
     1: {
       bossMechanic: "none",
@@ -1874,7 +1838,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     },
     weaponBreakthroughs: {},
     materials: {
-      green: 4,
+      green: 0,
       blue: 0,
       purple: 0,
       gold: 0
@@ -1909,7 +1873,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     pendingNpcWelcomes: [],
     stage5LostPending: false,
     stage5FailGuidePhase: "NONE",
-    stage3VictoryGuidePending: false
+    stage3VictoryGuidePending: false,
+    stage2LaunchGuidePending: false
   };
   var FEATURE_UNLOCK_ORDER = [
     "checkin",
@@ -7749,6 +7714,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       stage5LostPending: Boolean(parsed.stage5LostPending),
       stage5FailGuidePhase: sanitizeStage5FailGuidePhase(parsed.stage5FailGuidePhase),
       stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
+      stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
       staminaLastRegenAt: typeof parsed.staminaLastRegenAt === "number" && parsed.staminaLastRegenAt > 0 ? parsed.staminaLastRegenAt : 0,
       idleLastClaimAt: typeof parsed.idleLastClaimAt === "number" && parsed.idleLastClaimAt > 0 ? parsed.idleLastClaimAt : Date.now(),
       idleQuickUsedToday: typeof parsed.idleQuickUsedToday === "number" && parsed.idleQuickUsedToday >= 0 ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday)) : 0,
@@ -8677,6 +8643,25 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     return raw >= 0 && raw <= 3 ? raw : 0;
   }
+  function resolveBattleGuideLabel(save, isSausageEquippedInH2, stage5Phase) {
+    const step = save.tutorialStep;
+    if (step === "HOMELAND_2_EQUIP" && !isSausageEquippedInH2) return null;
+    if (step === "FORCE_UPGRADE" && !save.tutorialUpgradedInForce) return null;
+    if (save.stage2LaunchGuidePending && step === "STAGE_2") return "\u70B9\u51FB\u8FD9\u91CC\u51FA\u51FB \xB7 \u7B2C 2 \u5173";
+    if (step === "STAGE_1") return "\u70B9\u51FB\u7EE7\u7EED\u95EF\u5173 \xB7 \u7B2C 1 \u5173";
+    if (step === "STAGE_2") return "\u70B9\u51FB\u7EE7\u7EED\u95EF\u5173 \xB7 \u7B2C 2 \u5173";
+    if (step === "HOMELAND_2_EQUIP" && isSausageEquippedInH2) return "\u9999\u80A0\u5DF2\u4E0A\u9635\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 3 \u5173";
+    if (step === "STAGE_3_LOSS") return "\u70B9\u51FB\u51FA\u51FB\u8FCE\u6218\u7B2C 3 \u5173";
+    if (step === "FORCE_UPGRADE" && save.tutorialUpgradedInForce) return "\u6218\u529B\u63D0\u5347\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 4 \u5173";
+    if (step === "STAGE_3_REMATCH") return "\u706B\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 4 \u5173";
+    if (stage5Phase === "READY_TO_CHALLENGE" && save.selectedStage === 5 && !(save.clearedStages || []).includes(5)) {
+      return "\u6218\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u518D\u6218\u7B2C 5 \u5173 Boss";
+    }
+    if (save.stage3VictoryGuidePending && save.selectedStage === 4 && !(save.clearedStages || []).includes(4)) {
+      return "\u518D\u63A5\u518D\u5389\uFF01\u70B9\u51FB\u51FA\u51FB\u7EE7\u7EED\u6311\u6218\u7B2C 4 \u5173";
+    }
+    return null;
+  }
   function updateHomelandState(lobby, dt) {
     const hs = lobby.homelandState;
     if (!hs) return;
@@ -8989,7 +8974,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     else drawVectorIcon(ctx, "coins", 0, 0, 12, "#fde047", 2);
     ctx.restore();
   }
-  function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
+  function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTopBar = null) {
     const { save, currentStage } = lobby;
     const hs = lobby.homelandState;
     const nowMs = Date.now();
@@ -9038,7 +9023,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       });
     }
     const inTutorialOverlay = save.tutorialStep === "HOMELAND_1" || save.tutorialStep === "HOMELAND_2" || save.tutorialStep === "HOMELAND_3_ENCOURAGE";
-    const isEarlyStageHeroEncourage = (save.tutorialStep === "STAGE_1" || save.tutorialStep === "STAGE_2") && !hs.earlyEncourageDismissed;
+    const isEarlyStageHeroEncourage = (save.tutorialStep === "STAGE_1" || save.tutorialStep === "STAGE_2" && !save.stage2LaunchGuidePending) && !hs.earlyEncourageDismissed;
     const isHomelandUpgradeUnlocking = save.tutorialStep === "HOMELAND_2" && Boolean(
       hs.featureCutscene && hs.featureCutscene.featureId === "upgrade" || hs.unlockAnim && hs.unlockAnim.featureId === "upgrade"
     );
@@ -9056,7 +9041,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const showBottomActionAndYield = !isAnyCutsceneActive;
     const showMapLabelsAndWell = !isAnyCutsceneActive;
     const isSausageEquippedInH2 = save.tutorialStep === "HOMELAND_2_EQUIP" && (save.equippedSlots || []).includes("sausage");
-    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene ? save.guidedFeature ? save.guidedFeature : save.tutorialStep === "HOMELAND_2_EQUIP" ? isSausageEquippedInH2 ? "battle" : "upgrade" : save.tutorialStep === "FORCE_UPGRADE" ? save.tutorialUpgradedInForce ? "battle" : "upgrade" : save.tutorialStep === "STAGE_3_REMATCH" ? "battle" : stage5Phase === "GUIDING_UPGRADES" && hasAnyUpgradeNow ? "upgrade" : null : null;
+    const battleGuideLabel = resolveBattleGuideLabel(save, isSausageEquippedInH2, stage5Phase);
+    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene ? battleGuideLabel ? "battle" : save.guidedFeature ? save.guidedFeature : save.tutorialStep === "HOMELAND_2_EQUIP" || save.tutorialStep === "FORCE_UPGRADE" ? "upgrade" : stage5Phase === "GUIDING_UPGRADES" && hasAnyUpgradeNow ? "upgrade" : null : null;
     const addMapHit = (hx, hy, hw, hh, fn) => {
       if (isBlocking || activeSpotlightTarget) return;
       const cy = hy + hh / 2;
@@ -9410,6 +9396,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ]);
       ctx.fillRect(0, 0, W, 114 + safeTop);
     }
+    if (typeof renderTopBar === "function") renderTopBar();
     const renderSpotlightOverlay = () => {
       if (!activeSpotlightTarget) return;
       ctx.fillStyle = "rgba(2, 6, 23, 0.58)";
@@ -9428,7 +9415,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     };
     let spotlightDrawFn = null;
     if (showTopHudBar) {
-      const hudY = 66 + safeTop;
+      const hudY = 82 + safeTop;
       const btnSize = 36;
       const gap = 6;
       let lx = 10;
@@ -9726,7 +9713,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       });
       ctx.restore();
       const drawBattleBtn = () => {
-        const battleGuideLabel = save.tutorialStep === "STAGE_1" ? "\u70B9\u51FB\u7EE7\u7EED\u95EF\u5173 \xB7 \u7B2C 1 \u5173" : save.tutorialStep === "STAGE_2" ? "\u70B9\u51FB\u7EE7\u7EED\u95EF\u5173 \xB7 \u7B2C 2 \u5173" : save.tutorialStep === "HOMELAND_2_EQUIP" && isSausageEquippedInH2 ? "\u9999\u80A0\u5DF2\u4E0A\u9635\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 3 \u5173" : save.tutorialStep === "STAGE_3_LOSS" ? "\u70B9\u51FB\u51FA\u51FB\u8FCE\u6218\u7B2C 3 \u5173" : save.tutorialStep === "FORCE_UPGRADE" && save.tutorialUpgradedInForce ? "\u6218\u529B\u63D0\u5347\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 4 \u5173" : save.tutorialStep === "STAGE_3_REMATCH" ? "\u706B\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 4 \u5173" : stage5Phase === "READY_TO_CHALLENGE" && save.selectedStage === 5 && !(save.clearedStages || []).includes(5) ? "\u6218\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u518D\u6218\u7B2C 5 \u5173 Boss" : save.stage3VictoryGuidePending && save.selectedStage === 4 && !(save.clearedStages || []).includes(4) ? "\u518D\u63A5\u518D\u5389\uFF01\u70B9\u51FB\u51FA\u51FB\u7EE7\u7EED\u6311\u6218\u7B2C 4 \u5173" : null;
         const dimmedBattle = Boolean(activeSpotlightTarget && activeSpotlightTarget !== "battle");
         ctx.save();
         if (dimmedBattle) ctx.globalAlpha = 0.25;
@@ -9799,7 +9785,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     if (!hs) return;
     hs._dialogueRenderedThisFrame = false;
     const isTutOverlay = save.tutorialStep === "HOMELAND_1" || save.tutorialStep === "HOMELAND_2" || save.tutorialStep === "HOMELAND_3_ENCOURAGE";
-    const isEarlyStageHeroEncourage = (save.tutorialStep === "STAGE_1" || save.tutorialStep === "STAGE_2") && !hs.earlyEncourageDismissed;
+    const isEarlyStageHeroEncourage = (save.tutorialStep === "STAGE_1" || save.tutorialStep === "STAGE_2" && !save.stage2LaunchGuidePending) && !hs.earlyEncourageDismissed;
     const hasOtherOverlay = Boolean(
       lobby.selectedHeroInspect || lobby.modal && lobby.modal !== "NONE" || lobby.pendingDiamondPack || lobby.pendingAdAction || lobby.rewardShowcase || hs.showRosterModal || hs.inspectNpc || hs.inspectLandmark
     );
@@ -10789,7 +10775,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       {
         speaker: "npc",
         text: "\u8FD9\u679A\u94F6\u9488\u80FD\u8FDE\u73AF\u7A7F\u900F\u4E00\u6574\u6392\u602A\u7269\uFF01\u6709\u5B83\u88C5\u5728\u6218\u8F66\u4E0A\uFF0C\u7B2C 2 \u5173\u4E00\u5B9A\u987A\u98CE\u987A\u6C34\uFF0C\u5FEB\u51FA\u53D1\u6551\u56DE\u66F4\u591A\u4F19\u4F34\u5427\uFF01",
-        btnLabel: "\u7ACB\u5373\u51FA\u51FB \xB7 \u7B2C 2 \u5173"
+        btnLabel: "\u7ED3\u675F\u5BF9\u8BDD"
       }
     ] : isH2 ? [
       {
@@ -10871,7 +10857,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         });
         return;
       }
-      soundFX.playChestUnlock();
+      if (phase === "HOMELAND_1") soundFX.playClick();
+      else soundFX.playChestUnlock();
       lobby.handleTutorialHomelandAction(phase);
     };
     renderComicDialogueBubbleCard(ctx, W, H, hits, {
@@ -11962,7 +11949,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         });
         drawOutlinedText(
           ctx,
-          hero.unlockStage ? `\u8FD4\u56DE\u5BB6\u56ED\u51FA\u51FB\u7B2C ${hero.unlockStage} \u5173` : lobby.hasShopUnlocked ? "\u524D\u5F80\u5B9D\u7BB1\u5546\u5E97\u62BD\u5361\u89E3\u9501" : "\u901A\u5173\u7B2C 5 \u5173\u89E3\u9501\u73CD\u5B9D\u5546\u5E97\u62BD\u5361",
+          lobby.hasShopUnlocked ? "\u524D\u5F80\u5B9D\u7BB1\u5546\u5E97\u62BD\u5361\u89E3\u9501" : "\u901A\u5173\u7B2C 5 \u5173\u89E3\u9501\u73CD\u5B9D\u5546\u5E97\u62BD\u5361",
           btnX + btnW / 2,
           py + btnH / 2 + 0.5,
           {
@@ -11973,14 +11960,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           }
         );
         hitIfBodyVisible(btnX, y, btnW, btnH, () => {
-          if (!hero.unlockStage && !lobby.hasShopUnlocked) {
+          if (!lobby.hasShopUnlocked) {
             soundFX.playDamage();
             lobby.showToast("\u901A\u5173\u7B2C 5 \u5173\u89E3\u9501\u73CD\u5B9D\u5546\u5E97\u540E\u5373\u53EF\u62BD\u5361\u83B7\u53D6");
             return;
           }
           soundFX.playClick();
           lobby.selectedHeroInspect = null;
-          lobby.activeTab = hero.unlockStage ? "IDLE" : "SHOP";
+          lobby.activeTab = "SHOP";
         });
       }
     }
@@ -13273,7 +13260,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const iy = cy + row * (cardH + cardGap);
       rowItems.forEach((it, col) => {
         const ix = rowStartX + col * (cardW + cardGap);
-        const tColor = it.type === "coin" ? "#fcd34d" : it.type === "gem" ? "#6ee7b7" : it.type === "meat" ? "#fdba74" : it.type === "ticket" ? "#fef08a" : "#67e8f9";
+        const tColor = it.type === "coin" ? "#fcd34d" : it.type === "gem" ? "#6ee7b7" : it.type === "meat" ? "#fdba74" : it.type === "ticket" ? "#fef08a" : it.type === "material" ? MATERIAL_TIERS[it.tier] && MATERIAL_TIERS[it.tier].color || "#4ade80" : "#67e8f9";
         ctx.save();
         ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
         ctx.shadowBlur = 12;
@@ -13297,6 +13284,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           if (it.heroId) {
             drawHeroIcon(ctx, it.heroId, ix + cardW / 2, iconY, isCompactGrid ? 24 : 28);
           }
+        } else if (it.type === "material") {
+          drawMaterialIcon(ctx, it.tier || "green", ix + cardW / 2, iconY, isCompactGrid ? 26 : 32);
         } else if (it.type === "hero" && it.heroId) {
           drawHeroIcon(ctx, it.heroId, ix + cardW / 2, iconY, isCompactGrid ? 30 : 36);
         } else if (it.type !== "hero") {
@@ -14048,6 +14037,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             lobby.showToast("\u8BF7\u5148\u70B9\u51FB\u53F3\u4FA7\u7A7A\u88C5\u5907\u69FD\uFF0C\u88C5\u914D\u65B0\u83B7\u5F97\u7684\u300C\u9999\u80A0\u300D\uFF01");
             return;
           }
+          if (force && t.id !== "ENHANCE") {
+            lobby.showToast("\u8BF7\u5148\u6309\u5F15\u5BFC\u5B8C\u6210\u6B66\u5668\u5F3A\u5316\u3002");
+            return;
+          }
           st.sideTab = t.id;
           st.pickingSlotIdx = null;
           clearAffixTip(st);
@@ -14706,11 +14699,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       if (!maxed) {
         hits.add(uBtnX, uBtnY, uBtnW, uBtnH + 3, () => {
           soundFX.playClick();
-          const wasForce = save.tutorialStep === "FORCE_UPGRADE" && !save.tutorialUpgradedInForce;
           lobby.handleUpgradeHero(sel.id);
-          if (wasForce && !atWall && canUp) {
-            lobby.showToast && lobby.showToast("\u6B66\u5668\u5DF2\u5F3A\u5316\uFF01\u8BF7\u70B9\u51FB\u53F3\u4E0A\u89D2\u5173\u95ED\u8FD4\u56DE\u5BB6\u56ED");
-          }
         });
       }
       if (showEquipBtn) {
@@ -15497,6 +15486,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         };
         return;
       }
+      const equippedWeapons = (this.save.equippedSlots || []).filter(
+        (id) => id && !isDefaultHeroWeapon(id)
+      );
+      const upgradeTargets = equippedWeapons.length ? equippedWeapons : ["sausage"];
+      let materialNeed = { tier: "green", amount: 2 };
+      upgradeTargets.forEach((wid) => {
+        const lv = this.save.heroLevels && this.save.heroLevels[wid] || 1;
+        const bt = this.save.weaponBreakthroughs && this.save.weaponBreakthroughs[wid] || 0;
+        const wall = lv >= getWeaponMaxLevelForBreakthrough(bt) && lv < MAX_WEAPON_LEVEL && bt < 3;
+        const c = wall ? getWeaponBreakthroughCost(wid, bt) : getWeaponUpgradeCost(wid, lv);
+        const needIdx = MATERIAL_TIERS[c.tier] && MATERIAL_TIERS[c.tier].tierIndex || 1;
+        const curIdx = MATERIAL_TIERS[materialNeed.tier] && MATERIAL_TIERS[materialNeed.tier].tierIndex || 1;
+        if (needIdx > curIdx || needIdx === curIdx && c.amount > materialNeed.amount) {
+          materialNeed = { tier: c.tier, amount: c.amount };
+        }
+      });
+      const materialName = MATERIAL_TIERS[materialNeed.tier] && MATERIAL_TIERS[materialNeed.tier].name || "\u5F3A\u5316\u6750\u6599";
       this.onUpdateSave((prev) => {
         const claimed = prev.tutorialRewardClaimedSteps || [];
         const alreadyClaimed = claimed.includes("HOMELAND_3_ENCOURAGE");
@@ -15510,7 +15516,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           levels[hid] = levels[hid] || 1;
           if (!equipped.includes(hid) && equipped.length < 4) equipped.push(hid);
         });
-        materials.green = Math.max(materials.green || 0, 8);
+        if (!alreadyClaimed) {
+          materials[materialNeed.tier] = (materials[materialNeed.tier] || 0) + materialNeed.amount;
+        }
         return {
           ...prev,
           unlockedHeroes: unlocked,
@@ -15524,10 +15532,15 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       });
       this.rewardShowcase = {
         title: "\u83B7\u5F97\u5DE5\u574A\u652F\u63F4",
-        subtitle: "\u4E61\u4EB2\u4EEC\u51D1\u9F50\u4E86\u4E09\u6B3E\u6B66\u5668\u7684\u5347\u7EA7\u788E\u7247\u4E0E\u91D1\u5E01\uFF01",
+        subtitle: "\u4E61\u4EB2\u4EEC\u51D1\u9F50\u4E86\u521A\u597D\u591F\u5F3A\u5316\u4E00\u6B21\u7684\u6750\u6599\u4E0E\u91D1\u5E01\uFF01",
         giverNpcId: this.save.unlockedNpcs && this.save.unlockedNpcs[0] || "npc_scout",
         items: [
-          { type: "hero", heroId: "bullet", label: "\u6B66\u5668\u788E\u7247\u7EC4", amountText: "+6" },
+          {
+            type: "material",
+            tier: materialNeed.tier,
+            label: materialName,
+            amountText: `+${materialNeed.amount}`
+          },
           { type: "coin", label: "\u5F3A\u5316\u91D1\u5E01", amountText: "+240" }
         ],
         onClose: onClosed
@@ -15546,14 +15559,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             maxUnlockedStage: Math.max(2, prev.maxUnlockedStage),
             unlockedHeroes: unlocked,
             equippedSlots: equipped,
-            heroLevels: { ...prev.heroLevels, needle: prev.heroLevels.needle || 1 }
+            heroLevels: { ...prev.heroLevels, needle: prev.heroLevels.needle || 1 },
+            stage2LaunchGuidePending: true
           };
         });
-        if (this.onLaunchTutorialStage) {
-          this.onLaunchTutorialStage(2);
-        } else {
-          this.onStartBattle("normal");
-        }
         return;
       }
       if (phase === "HOMELAND_2") {
@@ -15578,18 +15587,15 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const unlocked = [...prev.unlockedHeroes];
         const levels = { ...prev.heroLevels };
         const equipped = [...prev.equippedSlots];
-        const materials = { ...prev.materials || {} };
         trio.forEach((hid) => {
           if (!unlocked.includes(hid)) unlocked.push(hid);
           levels[hid] = levels[hid] || 1;
           if (!equipped.includes(hid) && equipped.length < 4) equipped.push(hid);
         });
-        materials.green = Math.max(materials.green || 0, 8);
         return {
           ...prev,
           unlockedHeroes: unlocked,
           heroLevels: levels,
-          materials,
           equippedSlots: equipped.slice(0, 4),
           coins: Math.max(prev.coins, 240),
           selectedStage: Math.max(4, prev.selectedStage),
@@ -15651,6 +15657,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       if (!HERO_CLASSES[classId]) return;
       const unlocked = this.save.unlockedHeroClasses || ["gun"];
       if (!unlocked.includes(classId)) return;
+      if (this.save.tutorialStep === "FORCE_UPGRADE" && !this.save.tutorialUpgradedInForce) {
+        soundFX.playDamage();
+        this.showToast("\u8BF7\u5148\u6309\u5F15\u5BFC\u5B8C\u6210\u6B66\u5668\u5F3A\u5316\uFF0C\u518D\u5F3A\u5316\u82F1\u96C4");
+        return;
+      }
       const lv = this.save.heroCharacterLevels && this.save.heroCharacterLevels[classId] || 1;
       const bt = this.save.heroCharacterBreakthroughs && this.save.heroCharacterBreakthroughs[classId] || 0;
       const atWall = lv >= getHeroMaxLevelForBreakthrough(bt) && lv < MAX_HERO_LEVEL && bt < 3;
@@ -15717,7 +15728,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         });
         return { ...prev, equippedSlots: deduped.slice(0, realCap) };
       });
-      this.showToast(`\u5DF2\u5C06\u300C${HEROES[weaponId].name}\u300D\u88C5\u914D\u81F3 ${slotIdx + 1} \u53F7\u4F4D`);
     }
     // 对齐 H5 HeroDeployModal handleUnequipSlot：卸下指定槽位的武器
     handleUnequipClassSlot(slotIdx) {
@@ -15805,7 +15815,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           tutorialSubStep: forceTutorial ? 0 : prev.tutorialSubStep
         });
       });
-      this.showToast(atWall ? `\u7A81\u7834\u81F3 ${bt + 1} \u9636\uFF01` : `${hero.name} \u5347\u81F3 Lv.${lv + 1}\uFF01`);
     }
     handleUnlockByShards(heroId) {
       const hero = HEROES[heroId];
@@ -16176,7 +16185,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ),
           tutorialStep: prev.tutorialStep === "HOMELAND_2_EQUIP" ? "STAGE_3_LOSS" : prev.tutorialStep === "FORCE_UPGRADE" && prev.tutorialUpgradedInForce ? "STAGE_3_REMATCH" : prev.tutorialStep,
           stage5FailGuidePhase: prev.stage5FailGuidePhase === "READY_TO_CHALLENGE" && prev.selectedStage === 5 ? "COMPLETED" : prev.stage5FailGuidePhase,
-          stage3VictoryGuidePending: prev.selectedStage >= 4 ? false : prev.stage3VictoryGuidePending
+          stage3VictoryGuidePending: prev.selectedStage >= 4 ? false : prev.stage3VictoryGuidePending,
+          stage2LaunchGuidePending: false
         }));
         this.onStartBattle("normal");
       } else {
@@ -16217,8 +16227,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.fillStyle = "#1e311c";
       ctx.fillRect(0, 0, W, H);
       if (!isPopup) {
-        renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, this);
-        this._renderTopBar(ctx, W, topBarY, hits, false);
+        renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, this, () => {
+          this._renderTopBar(ctx, W, topBarY, hits, false);
+        });
         renderLobbyModals(ctx, W, H, hits, this);
         return;
       }
@@ -20763,6 +20774,56 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         }
       });
     }
+    if (!arena.endResult && !arena.paused && !(arena.sim && arena.sim.endingAnim)) {
+      const dbgH = 34;
+      const dbgW = 84;
+      const dbgGap = 8;
+      const dbgRight = W - 12;
+      const dbgY = botBase - dbgH;
+      const loseX = dbgRight - dbgW;
+      const winX = loseX - dbgGap - dbgW;
+      const pyWin = draw3DButton(ctx, winX, dbgY, dbgW, dbgH, {
+        radius: 10,
+        topColor: "#34d399",
+        bottomColor: "#059669",
+        borderColor: "#064e3b",
+        borderWidth: 2.2,
+        lipColor: "#064e3b",
+        lipDepth: 3,
+        gloss: true
+      });
+      const pyLose = draw3DButton(ctx, loseX, dbgY, dbgW, dbgH, {
+        radius: 10,
+        topColor: "#fb7185",
+        bottomColor: "#e11d48",
+        borderColor: "#4c0519",
+        borderWidth: 2.2,
+        lipColor: "#4c0519",
+        lipDepth: 3,
+        gloss: true
+      });
+      drawOutlinedText(ctx, "\u76F4\u63A5\u80DC\u5229", winX + dbgW / 2, pyWin + dbgH / 2 + 0.5, {
+        font: `800 13px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: "#064e3b",
+        lineWidth: 2.6
+      });
+      drawOutlinedText(ctx, "\u76F4\u63A5\u5931\u8D25", loseX + dbgW / 2, pyLose + dbgH / 2 + 0.5, {
+        font: `800 13px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: "#4c0519",
+        lineWidth: 2.6
+      });
+      ctx.textAlign = "left";
+      hits.add(winX, dbgY, dbgW, dbgH, () => {
+        soundFX.playClick();
+        arena.debugForceFinish(true);
+      });
+      hits.add(loseX, dbgY, dbgW, dbgH, () => {
+        soundFX.playClick();
+        arena.debugForceFinish(false);
+      });
+    }
     if (arena.paused && !arena.endResult) {
       ctx.fillStyle = "rgba(36, 21, 12, 0.7)";
       ctx.fillRect(0, 0, W, H);
@@ -20837,11 +20898,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       hits.add(0, 0, W, H, () => {
       });
       const stats = arena.damageStats || [];
-      const materialEntries = res.materialDrops ? ["green", "blue", "purple", "gold"].filter((t) => (res.materialDrops[t] || 0) > 0) : [];
-      const weaponShardEntries = res.victory && res.shardDrops ? Object.entries(res.shardDrops).filter(([, amt]) => amt > 0) : [];
       const rescuedNpcEntries = res.rescuedNpcs || [];
       const npcShardEntries = res.npcShardDrops ? Object.entries(res.npcShardDrops).filter(([, amt]) => amt > 0) : [];
-      const itemCount = materialEntries.length + weaponShardEntries.length + rescuedNpcEntries.length + npcShardEntries.length;
+      const itemCount = rescuedNpcEntries.length + npcShardEntries.length;
       const itemRows = itemCount > 0 ? Math.ceil(itemCount / 4) : 0;
       const itemBoxH = itemCount > 0 ? 36 + itemRows * 60 : 0;
       const desiredH = 268 + stats.length * 22 + (itemBoxH > 0 ? itemBoxH + 10 : 0);
@@ -20954,7 +21013,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         ctx.font = `800 11px ${FONT_STACK}`;
         ctx.fillStyle = "#4a2b13";
         ctx.textAlign = "left";
-        ctx.fillText("\u83B7\u5F97\u7269\u54C1", mx + 24, curY + 17);
+        ctx.fillText("\u83B7\u5F97", mx + 24, curY + 17);
         const rarityMap = { green: "common", blue: "uncommon", purple: "epic", gold: "rare" };
         const rarityBg = (rarity) => getRarityColors(rarity || "common", true);
         const cardSize = 52;
@@ -21052,18 +21111,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             "#e11d48"
           );
         });
-        weaponShardEntries.forEach(([id, amt]) => {
-          const hero = HEROES[id];
-          drawItemCard(
-            hero && hero.rarity || "common",
-            (bx, by) => {
-              drawHeroIcon(ctx, id, bx + cardSize / 2, by + cardSize / 2, 36);
-              drawShardIcon(ctx, bx + 9, by + 9, 13);
-              drawCountBadge(bx, by, amt);
-            },
-            null
-          );
-        });
         npcShardEntries.forEach(([npcId, amt]) => {
           const npc = NPCS[npcId];
           drawItemCard(
@@ -21071,17 +21118,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             (bx, by) => {
               drawNpcIcon(ctx, npcId, bx + cardSize / 2, by + cardSize / 2, 40);
               drawShardIcon(ctx, bx + 9, by + 9, 13);
-              drawCountBadge(bx, by, amt);
-            },
-            null
-          );
-        });
-        materialEntries.forEach((tier) => {
-          const amt = res.materialDrops[tier] || 0;
-          drawItemCard(
-            rarityMap[tier] || "common",
-            (bx, by) => {
-              drawMaterialIcon(ctx, tier, bx + cardSize / 2, by + cardSize / 2, 34);
               drawCountBadge(bx, by, amt);
             },
             null
@@ -21590,6 +21626,28 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const relX = (logicalX - offsetX) / Math.max(1e-3, scale);
       this.sim.targetX = Math.max(ROAD_LEFT + 16, Math.min(ROAD_RIGHT - 16, relX));
     }
+    // 测试用：跳过战斗过程，直接进入胜/负结算（走与正常结束相同的结算与存档链路）。
+    debugForceFinish(victory) {
+      const s = this.sim;
+      if (!s || s.ended || s.endingAnim || this.endResult) return;
+      if (victory && this.mode === "normal") {
+        const bv = s.bossVillager;
+        if (!bv || !bv.rescueGranted) {
+          const knownOwned = [...this.save.unlockedNpcs || [], ...s.rescuedNpcs];
+          const npcId = bv && bv.npcId ? bv.npcId : pickStageRescueNpc(this.stage.globalStage, knownOwned, []);
+          if (npcId && NPCS[npcId]) {
+            if (!knownOwned.includes(npcId)) {
+              s.rescuedNpcs.push(npcId);
+            } else {
+              const shardGain = this.stage.isMajorBoss ? 3 : 2;
+              s.npcShardDrops[npcId] = (s.npcShardDrops[npcId] || 0) + shardGain;
+            }
+            if (bv) bv.rescueGranted = true;
+          }
+        }
+      }
+      this._finishBattle(s, !!victory);
+    }
     _addFloatingText(s, x, y, text, color, scale = 1) {
       if (s.floaters.length > 36) s.floaters.shift();
       s.floaters.push({ x, y, text, color, life: 0.72, scale });
@@ -21613,7 +21671,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     _finishBattle(s, victory) {
       if (s.ended) return;
       const pct = victory ? 100 : Math.min(99, Math.round(s.elapsed / s.totalDuration * 100));
-      const curSave = this.save;
       const luckyCatBonus = s.squad.includes("luckycat") ? 1.2 : 1;
       const lootMult = luckyCatBonus * (s.affixFx && s.affixFx.lootMult || 1);
       const baseWinCoins = Math.round(this.stage.rewardCoins * (this.mode === "dungeon" ? 1.6 : 1));
@@ -21621,26 +21678,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         (victory ? s.coins + baseWinCoins : Math.round(s.coins * 0.65)) * lootMult
       );
       const gems = victory ? Math.round(this.stage.rewardGems * (this.mode === "dungeon" ? 1.4 : 1)) : 0;
-      const shardDrops = {};
-      if (victory) {
-        const dropCount = (this.mode === "dungeon" ? 5 : 3) + this.stage.mapId;
-        const equippableOwned = (curSave.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
-        const pool = equippableOwned.length > 0 ? equippableOwned : ["flashlight", "sausage", "wukong", "pea"];
-        for (let i = 0; i < dropCount; i++) {
-          const pick = pool[Math.floor(Math.random() * pool.length)];
-          shardDrops[pick] = (shardDrops[pick] || 0) + 1;
-        }
-      }
-      const rawMaterialDrops = getStageMaterialDrops(
-        this.stage.globalStage,
-        this.mode === "dungeon" ? "boss_dungeon" : "campaign",
-        victory
-      );
-      const materialDrops = {};
-      Object.keys(rawMaterialDrops).forEach((t) => {
-        const amt = rawMaterialDrops[t];
-        if (amt > 0) materialDrops[t] = Math.max(1, Math.round(amt * lootMult));
-      });
       soundFX.setBgmDucked(true);
       if (victory) soundFX.playVictory();
       else soundFX.playDefeat();
@@ -21651,8 +21688,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         coinsEarned: totalCoins,
         gemsEarned: gems,
         kills: s.kills,
-        shardDrops: victory ? shardDrops : void 0,
-        materialDrops: victory || Object.keys(materialDrops).length > 0 ? materialDrops : void 0,
         rescuedNpcs: s.rescuedNpcs && s.rescuedNpcs.length > 0 ? [...s.rescuedNpcs] : void 0,
         npcShardDrops: s.npcShardDrops && Object.keys(s.npcShardDrops).length > 0 ? { ...s.npcShardDrops } : void 0
       };
@@ -23897,14 +23932,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     });
     EQUIPPABLE_WEAPON_ORDER.forEach((heroId) => {
       if (unlockedHeroes.includes(heroId)) return;
-      const cfg = HEROES[heroId];
-      const stageReached = typeof (cfg == null ? void 0 : cfg.unlockStage) === "number" && (cleared.includes(cfg.unlockStage) || maxCleared >= cfg.unlockStage);
       const shards = weaponShards[heroId] || 0;
-      if (stageReached) {
-        unlockedHeroes.push(heroId);
-        heroLevels[heroId] = heroLevels[heroId] || 1;
-        changed = true;
-      } else if (shards >= unlockReq) {
+      if (shards >= unlockReq) {
         unlockedHeroes.push(heroId);
         heroLevels[heroId] = heroLevels[heroId] || 1;
         weaponShards[heroId] = shards - unlockReq;
@@ -23923,6 +23952,17 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     if (!changed && nextSave === save) return save;
     return nextSave;
   }
+  function getForceUpgradeWeaponCost(save) {
+    var _a, _b;
+    const equipped = Array.isArray(save.equippedSlots) ? save.equippedSlots : [];
+    const unlocked = Array.isArray(save.unlockedHeroes) ? save.unlockedHeroes : [];
+    const isKnownWeapon = (id) => Boolean(id) && !isDefaultHeroWeapon(id) && Object.prototype.hasOwnProperty.call(HEROES, id);
+    const weaponId = equipped.find((id) => isKnownWeapon(id)) || unlocked.find((id) => isKnownWeapon(id)) || EQUIPPABLE_WEAPON_ORDER[0] || "wukong";
+    const lv = Math.max(1, Math.floor(((_a = save.heroLevels) == null ? void 0 : _a[weaponId]) || 1));
+    const bt = Math.max(0, Math.floor(((_b = save.weaponBreakthroughs) == null ? void 0 : _b[weaponId]) || 0));
+    const atWall = lv >= getWeaponMaxLevelForBreakthrough(bt) && lv < MAX_WEAPON_LEVEL && bt < 3;
+    return atWall ? getWeaponBreakthroughCost(weaponId, bt) : getWeaponUpgradeCost(weaponId, lv);
+  }
   function repairTutorialProgress(save) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
     const step = save.tutorialStep || "DONE";
@@ -23937,7 +23977,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const weaponShards = { ...save.weaponShards || {} };
     const gunLoadout = [];
     const materials = {
-      green: (_b = (_a = save.materials) == null ? void 0 : _a.green) != null ? _b : 4,
+      green: (_b = (_a = save.materials) == null ? void 0 : _a.green) != null ? _b : 0,
       blue: (_d = (_c = save.materials) == null ? void 0 : _c.blue) != null ? _d : 0,
       purple: (_f = (_e = save.materials) == null ? void 0 : _e.purple) != null ? _f : 0,
       gold: (_h = (_g = save.materials) == null ? void 0 : _g.gold) != null ? _h : 0
@@ -24010,9 +24050,18 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
       ensureNpc("npc_cook");
+      coins = Math.max(coins, 240);
       if (!tutorialUpgradedInForce) {
-        materials.green = Math.max(materials.green, 8);
-        coins = Math.max(coins, 240);
+        const forcedCost = getForceUpgradeWeaponCost({
+          ...save,
+          heroLevels,
+          weaponBreakthroughs: save.weaponBreakthroughs || {},
+          unlockedHeroes,
+          equippedSlots: gunLoadout
+        });
+        const have = materials[forcedCost.tier] || 0;
+        if (have < forcedCost.amount) materials[forcedCost.tier] = forcedCost.amount;
+        coins = Math.max(coins, forcedCost.coins);
       }
     } else if (step === "STAGE_3_REMATCH") {
       selectedStage = Math.max(4, save.selectedStage);
@@ -24213,6 +24262,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           stage5LostPending: Boolean(parsed.stage5LostPending),
           stage5FailGuidePhase: rawStage5Phase,
           stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
+          stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
           staminaLastRegenAt: typeof parsed.staminaLastRegenAt === "number" && parsed.staminaLastRegenAt > 0 ? parsed.staminaLastRegenAt : 0,
           idleLastClaimAt,
           idleQuickUsedToday,
@@ -24247,7 +24297,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ...prelimSave,
       stage5LostPending: reconciledStage5Pending,
       stage5FailGuidePhase: reconciledStage5Phase,
-      stage3VictoryGuidePending: Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4)
+      stage3VictoryGuidePending: Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
+      stage2LaunchGuidePending: Boolean(prelimSave.stage2LaunchGuidePending) && prelimSave.tutorialStep === "STAGE_2" && !prelimSave.clearedStages.includes(2)
     };
   }
   function loadSaveData() {
@@ -24469,29 +24520,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           battleMode,
           (result) => {
             updateSave((prev) => {
-              var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h;
               const cleared = result.victory && !prev.clearedStages.includes(result.globalStage) ? [...prev.clearedStages, result.globalStage] : prev.clearedStages;
               const nextUnlock = result.victory ? Math.min(30, Math.max(prev.maxUnlockedStage, result.globalStage + 1)) : prev.maxUnlockedStage;
               const nextSelected = result.victory && battleMode === "normal" ? Math.min(30, result.globalStage + 1) : prev.selectedStage;
-              const nextShards = { ...prev.weaponShards || {} };
-              if (result.shardDrops) {
-                Object.entries(result.shardDrops).forEach(([id, amt]) => {
-                  if (amt > 0) {
-                    nextShards[id] = (nextShards[id] || 0) + amt;
-                  }
-                });
-              }
-              const nextMaterials = {
-                green: (_b2 = (_a2 = prev.materials) == null ? void 0 : _a2.green) != null ? _b2 : 0,
-                blue: (_d2 = (_c2 = prev.materials) == null ? void 0 : _c2.blue) != null ? _d2 : 0,
-                purple: (_f2 = (_e2 = prev.materials) == null ? void 0 : _e2.purple) != null ? _f2 : 0,
-                gold: (_h = (_g = prev.materials) == null ? void 0 : _g.gold) != null ? _h : 0
-              };
-              if (result.materialDrops) {
-                Object.entries(result.materialDrops).forEach(([tier, amt]) => {
-                  if (amt > 0 && tier in nextMaterials) nextMaterials[tier] += amt;
-                });
-              }
               const prevUnlockedSet = new Set(prev.unlockedNpcs || []);
               const nextUnlockedNpcs = [...prev.unlockedNpcs || []];
               const nextNpcLevels = { ...prev.npcLevels || {} };
@@ -24561,8 +24592,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
                   clearedStages: cleared,
                   maxUnlockedStage: nextUnlock,
                   selectedStage: tutorialSelectedStage,
-                  weaponShards: nextShards,
-                  materials: nextMaterials,
                   unlockedNpcs: nextUnlockedNpcs,
                   npcLevels: nextNpcLevels,
                   npcRescuedByHero: nextNpcRescuedByHero,

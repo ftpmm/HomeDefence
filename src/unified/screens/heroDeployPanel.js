@@ -674,6 +674,10 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
           lobby.showToast('请先点击右侧空装备槽，装配新获得的「香肠」！');
           return;
         }
+        if (force && t.id !== 'ENHANCE') {
+          lobby.showToast('请先按引导完成武器强化。');
+          return;
+        }
         st.sideTab = t.id;
         st.pickingSlotIdx = null;
         clearAffixTip(st);
@@ -1238,11 +1242,7 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
     if (!maxed) {
       hits.add(uBtnX, uBtnY, uBtnW, uBtnH + 3, () => {
         soundFX.playClick();
-        const wasForce = save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce;
         lobby.handleUpgradeHero(sel.id);
-        if (wasForce && !atWall && canUp) {
-          lobby.showToast && lobby.showToast('武器已强化！请点击右上角关闭返回家园');
-        }
       });
     }
     if (showEquipBtn) {

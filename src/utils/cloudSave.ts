@@ -365,6 +365,7 @@ export function normalizeCloudSaveData(
     stage5LostPending: Boolean(parsed.stage5LostPending),
     stage5FailGuidePhase: sanitizeStage5FailGuidePhase(parsed.stage5FailGuidePhase),
     stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
+    stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
     staminaLastRegenAt:
       typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
         ? parsed.staminaLastRegenAt

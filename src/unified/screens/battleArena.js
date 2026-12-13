@@ -1,4 +1,4 @@
-import { HEROES, MAPS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, getHeroDefaultWeapon, getHeroMaxSlotCount, getStageMaterialDrops, isDefaultHeroWeapon } from "../data/gameData";
+import { HEROES, MAPS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, getHeroDefaultWeapon, getHeroMaxSlotCount } from "../data/gameData";
 import { pickStageRescueNpc } from "../utils/idleSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, preloadAsset, preloadBiomeSprites } from "../utils/spriteLoader";
@@ -475,6 +475,36 @@ class BattleArena {
     this.sim.targetX = Math.max(ROAD_LEFT + 16, Math.min(ROAD_RIGHT - 16, relX));
   }
 
+  // 测试用：跳过战斗过程，直接进入胜/负结算（走与正常结束相同的结算与存档链路）。
+  debugForceFinish(victory) {
+    const s = this.sim;
+    if (!s || s.ended || s.endingAnim || this.endResult) return;
+
+    // 正常胜利时，本关营救 NPC 由 Boss 木笼在击败动画里写入 s.rescuedNpcs / s.npcShardDrops。
+    // 测试胜利跳过了战斗，这里按同一规则补发，保证结算/存档能拿到 NPC（含已拥有则发碎片）。
+    if (victory && this.mode === 'normal') {
+      const bv = s.bossVillager;
+      if (!bv || !bv.rescueGranted) {
+        const knownOwned = [...(this.save.unlockedNpcs || []), ...s.rescuedNpcs];
+        const npcId =
+          bv && bv.npcId
+            ? bv.npcId
+            : pickStageRescueNpc(this.stage.globalStage, knownOwned, []);
+        if (npcId && NPCS[npcId]) {
+          if (!knownOwned.includes(npcId)) {
+            s.rescuedNpcs.push(npcId);
+          } else {
+            const shardGain = this.stage.isMajorBoss ? 3 : 2;
+            s.npcShardDrops[npcId] = (s.npcShardDrops[npcId] || 0) + shardGain;
+          }
+          if (bv) bv.rescueGranted = true;
+        }
+      }
+    }
+
+    this._finishBattle(s, !!victory);
+  }
+
   _addFloatingText(s, x, y, text, color, scale = 1) {
     if (s.floaters.length > 36) s.floaters.shift();
     s.floaters.push({ x, y, text, color, life: 0.72, scale });
@@ -502,7 +532,6 @@ class BattleArena {
     const pct = victory
       ? 100
       : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
-    const curSave = this.save;
     const luckyCatBonus = s.squad.includes('luckycat') ? 1.2 : 1;
     const lootMult = luckyCatBonus * ((s.affixFx && s.affixFx.lootMult) || 1);
     const baseWinCoins = Math.round(this.stage.rewardCoins * (this.mode === 'dungeon' ? 1.6 : 1));
@@ -513,29 +542,8 @@ class BattleArena {
       ? Math.round(this.stage.rewardGems * (this.mode === 'dungeon' ? 1.4 : 1))
       : 0;
 
-    const shardDrops = {};
-    if (victory) {
-      const dropCount = (this.mode === 'dungeon' ? 5 : 3) + this.stage.mapId;
-      const equippableOwned = (curSave.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
-      const pool = equippableOwned.length > 0
-        ? equippableOwned
-        : ['flashlight', 'sausage', 'wukong', 'pea'];
-      for (let i = 0; i < dropCount; i++) {
-        const pick = pool[Math.floor(Math.random() * pool.length)];
-        shardDrops[pick] = (shardDrops[pick] || 0) + 1;
-      }
-    }
-
-    const rawMaterialDrops = getStageMaterialDrops(
-      this.stage.globalStage,
-      this.mode === 'dungeon' ? 'boss_dungeon' : 'campaign',
-      victory
-    );
-    const materialDrops = {};
-    Object.keys(rawMaterialDrops).forEach((t) => {
-      const amt = rawMaterialDrops[t];
-      if (amt > 0) materialDrops[t] = Math.max(1, Math.round(amt * lootMult));
-    });
+    // 关卡不再掉落武器碎片与强化材料：shardDrops / materialDrops 一律不再产出。
+    // 金币、钻石、营救 NPC 及其碎片照旧结算。
 
     soundFX.setBgmDucked(true);
     if (victory) soundFX.playVictory();
@@ -548,8 +556,6 @@ class BattleArena {
       coinsEarned: totalCoins,
       gemsEarned: gems,
       kills: s.kills,
-      shardDrops: victory ? shardDrops : undefined,
-      materialDrops: victory || Object.keys(materialDrops).length > 0 ? materialDrops : undefined,
       rescuedNpcs: s.rescuedNpcs && s.rescuedNpcs.length > 0 ? [...s.rescuedNpcs] : undefined,
       npcShardDrops:
         s.npcShardDrops && Object.keys(s.npcShardDrops).length > 0

@@ -707,8 +707,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '向前方目标点投掷旋转金箍棒，到达目标位置后悬停旋转，对圆形范围内所有敌人间隔造成持续伤害。',
     attackSummary: '飞出悬停旋转 · 范围持续伤害',
     upgradeSummary: '升级提升旋风冲击伤害；突破解放高阶面板上限',
-    unlockNote: '通关第3关后开放',
-    unlockStage: 3,
+    unlockNote: '武器抽卡解锁',
     weaponName: '如意金箍棒',
     baseDamage: 24,
     fireIntervalMs: 1350,
@@ -745,7 +744,6 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     attackSummary: '扇形光束照射 · 范围内群体伤害',
     upgradeSummary: '升级提升光束伤害；突破提高等级与面板倍率',
     unlockNote: '第1关营救阿木获赠',
-    unlockStage: 1,
     weaponName: '强光射线',
     baseDamage: 26,
     fireIntervalMs: 480,
@@ -799,8 +797,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '连珠发射饱满翠绿豌豆炮弹，射速轻快稳定，持久压制前排怪潮。',
     attackSummary: '多发连续速射 · 稳定连发输出',
     upgradeSummary: '升级提升炮弹威力；突破提高等级上限',
-    unlockNote: '通关第8关或抽卡解锁',
-    unlockStage: 8,
+    unlockNote: '武器抽卡解锁',
     weaponName: '连发豌豆炮',
     baseDamage: 26,
     fireIntervalMs: 360,
@@ -819,7 +816,6 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     attackSummary: '穿刺多名敌人 · 附带击退效果',
     upgradeSummary: '升级提升穿透伤害；突破解锁高阶强化上限',
     unlockNote: '第2关营救小艾获赠',
-    unlockStage: 2,
     weaponName: '霸王烤肠',
     baseDamage: 36,
     fireIntervalMs: 540,
@@ -837,8 +833,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '瞬发一道高能青色激光射线直通战场尽头，光束路径上的所有敌人与木箱都会同时受到贯穿伤害。',
     attackSummary: '全纵深瞬间激光 · 整列全穿透',
     upgradeSummary: '升级提升激光破坏力；突破提升面板伤害倍率',
-    unlockNote: '通关第6关解锁',
-    unlockStage: 6,
+    unlockNote: '武器抽卡解锁',
     weaponName: '脉冲激光束',
     baseDamage: 38,
     fireIntervalMs: 680,
@@ -856,8 +851,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '向前吹出强劲螺旋飓风波，大范围击退前方怪潮并短暂减速，为输出争取充裕时间。',
     attackSummary: '宽幅强风冲击 · 群体大幅击退',
     upgradeSummary: '升级提高风压伤害；突破解放高阶上限',
-    unlockNote: '通关第7关解锁',
-    unlockStage: 7,
+    unlockNote: '武器抽卡解锁',
     weaponName: '旋风强力扇',
     baseDamage: 28,
     fireIntervalMs: 760,
@@ -875,8 +869,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '向前方扇形齐射数枚锋利冰锥，穿透敌人并施加45%极寒减速，冻结整片怪群推进节奏。',
     attackSummary: '多发冰锥扇射 · 穿透+45%减速',
     upgradeSummary: '升级提升寒冰穿刺伤害；突破解锁更高阶上限',
-    unlockNote: '通关第8关解锁',
-    unlockStage: 8,
+    unlockNote: '武器抽卡解锁',
     weaponName: '极寒冰锥阵',
     baseDamage: 27,
     fireIntervalMs: 540,
@@ -894,8 +887,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '召唤一股呼啸游走的龙卷风席卷道路，持续将周围怪物吸向风眼并打出高频绞杀伤害。',
     attackSummary: '游走涡流旋风 · 聚怪牵引+多段绞杀',
     upgradeSummary: '升级提升风眼绞杀伤害；突破解锁更高面板倍率',
-    unlockNote: '通关第13关解锁',
-    unlockStage: 13,
+    unlockNote: '武器抽卡解锁',
     weaponName: '狂暴龙卷风',
     baseDamage: 24,
     fireIntervalMs: 1450,
@@ -913,8 +905,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '远投冰镇红茶瓶碎裂铺开超大面积寒冰领域，对领域内所有敌人造成持续冰冻伤害与50%强减速。',
     attackSummary: '超远冰茶炸裂 · 大范围冰域持续减速',
     upgradeSummary: '升级提高冰域冻伤；突破解锁更高强化上限',
-    unlockNote: '通关第18关或新人好礼1解锁',
-    unlockStage: 18,
+    unlockNote: '武器抽卡解锁',
     weaponName: '极冰红茶爆弹',
     baseDamage: 28,
     fireIntervalMs: 820,
@@ -932,8 +923,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '放飞轻盈银色纸飞机沿灵动曲线滑翔穿梭，高速连续穿透多名敌人后飞离战场。',
     attackSummary: 'S形曲线滑翔 · 高速多目标穿透',
     upgradeSummary: '升级提升滑翔切割伤害；突破提升伤害上限',
-    unlockNote: '通关第18关解锁',
-    unlockStage: 18,
+    unlockNote: '武器抽卡解锁',
     weaponName: '疾风纸飞机',
     baseDamage: 32,
     fireIntervalMs: 490,
@@ -951,8 +941,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '发射高能电池弹命中后释放环形电磁脉冲震荡，对周围所有敌军打出范围感电爆发伤害。',
     attackSummary: '命中引爆电磁环 · 群体感电冲击',
     upgradeSummary: '升级提升感电脉冲伤害；突破解放等级上限',
-    unlockNote: '通关第5关解锁',
-    unlockStage: 5,
+    unlockNote: '武器抽卡解锁',
     weaponName: '超载电池弹',
     baseDamage: 42,
     fireIntervalMs: 600,
@@ -970,8 +959,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '掷出旋转大香蕉沿弧线飞出再回旋返回战车，命中敌人使其打滑减速并受到往返双段伤害。',
     attackSummary: '香蕉回旋两段伤害 · 命中打滑减速',
     upgradeSummary: '升级提升回旋爆发；突破解放更高面板',
-    unlockNote: '通关第18关解锁',
-    unlockStage: 18,
+    unlockNote: '武器抽卡解锁',
     weaponName: '滑稽回旋蕉',
     baseDamage: 34,
     fireIntervalMs: 560,
@@ -989,8 +977,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '召唤金色神龙呼啸升腾冲锋，所过之处碾压贯穿整排怪物并迸发金色符文冲击。',
     attackSummary: '金龙直线咆哮冲锋 · 宽幅全贯穿',
     upgradeSummary: '升级提升神龙爆发力；突破解锁高阶伤害加成',
-    unlockNote: '通关第18关解锁',
-    unlockStage: 18,
+    unlockNote: '武器抽卡解锁',
     weaponName: '大威天龙诀',
     baseDamage: 54,
     fireIntervalMs: 780,
@@ -1008,8 +995,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '轰出弹性十足的极速篮球，在边界与敌人之间连续高速弹射多次，越狭窄的怪群弹跳越爽快。',
     attackSummary: '敌群与边界连环弹射 · 多次碰撞伤害',
     upgradeSummary: '升级提升重扣冲击；突破解放高阶面板上限',
-    unlockNote: '通关第18关解锁',
-    unlockStage: 18,
+    unlockNote: '武器抽卡解锁',
     weaponName: '旋风灌篮弹',
     baseDamage: 38,
     fireIntervalMs: 550,
@@ -1027,8 +1013,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '发射诡异的怪兽魔眼能量球自动锁定追击目标，命中后炸开一圈紫红灵能震荡波。',
     attackSummary: '自动追踪索敌 · 命中范围灵能爆破',
     upgradeSummary: '升级提升灵能震荡伤害；突破解放高等级上限',
-    unlockNote: '通关第18关解锁',
-    unlockStage: 18,
+    unlockNote: '武器抽卡解锁',
     weaponName: '凝视魔眼球',
     baseDamage: 44,
     fireIntervalMs: 590,
@@ -1046,8 +1031,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '同时激射左中右三道紫青高能射线贯穿三路敌阵，大范围覆盖战场清怪效率极高。',
     attackSummary: '三束高能射线齐发 · 三线穿透伤害',
     upgradeSummary: '升级提升三线射线破坏力；突破提升输出上限',
-    unlockNote: '通关第10关解锁',
-    unlockStage: 10,
+    unlockNote: '武器抽卡解锁',
     weaponName: '神威三眼射线',
     baseDamage: 30,
     fireIntervalMs: 520,
@@ -1715,33 +1699,6 @@ export function getHeroActiveLoadout(
   return unique.slice(0, maxSlots);
 }
 
-export function getStageMaterialDrops(
-  globalStage: number,
-  mode: 'campaign' | 'boss_dungeon' | 'gem_dungeon',
-  victory: boolean
-): Partial<Record<MaterialTier, number>> {
-  const scale = mode === 'campaign' ? 1 : 1.45;
-  const factor = victory ? 1 : 0.45;
-  const drops: Partial<Record<MaterialTier, number>> = {};
-
-  const greenCount = Math.max(victory ? 2 : 1, Math.round((3 + Math.min(8, Math.floor(globalStage * 0.45))) * scale * factor));
-  drops.green = greenCount;
-
-  if (globalStage >= 3) {
-    const blueCount = Math.max(victory ? 1 : 0, Math.round((1 + Math.floor((globalStage - 2) * 0.4)) * scale * factor));
-    if (blueCount > 0) drops.blue = blueCount;
-  }
-  if (globalStage >= 6) {
-    const purpleCount = Math.max(victory ? 1 : 0, Math.round((1 + Math.floor((globalStage - 5) * 0.28)) * scale * factor));
-    if (purpleCount > 0) drops.purple = purpleCount;
-  }
-  if (globalStage >= 10) {
-    const goldCount = Math.max(victory && globalStage % 5 === 0 ? 2 : victory ? 1 : 0, Math.round((Math.floor((globalStage - 8) * 0.22)) * scale * factor));
-    if (goldCount > 0) drops.gold = goldCount;
-  }
-  return drops;
-}
-
 // 六张地图各自的独特机制：让每一段旅程都有"没见过的东西"，而非单纯堆数值。
 // 地图 1 为教学区保持 mechanics 全 none；地图 2~6 逐级引入不同 Boss 技能与小怪行为。
 export const MAP_MECHANICS: Record<number, MapMechanic> = {
@@ -2094,7 +2051,7 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   },
   weaponBreakthroughs: {},
   materials: {
-    green: 4,
+    green: 0,
     blue: 0,
     purple: 0,
     gold: 0,
@@ -2130,6 +2087,7 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   stage5LostPending: false,
   stage5FailGuidePhase: 'NONE',
   stage3VictoryGuidePending: false,
+  stage2LaunchGuidePending: false,
 };
 
 export interface FeatureUnlockConfig {

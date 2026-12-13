@@ -2,7 +2,7 @@ import { ADS_ENABLED, CHECK_IN_REWARDS, EQUIPPABLE_WEAPON_ORDER, GAME_IMAGES, HE
 import { getStaminaRegenStatus } from "../utils/staminaSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, getHeroClassAvatarImage, getHeroClassPoseImage, getNpcHeadIcon, getShopGraphic, getSprite } from "../utils/spriteLoader";
-import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawChestGraphic, drawHeroIcon, drawNpcIcon, drawNpcHeadIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawVectorIcon, makeLinearGradient, wrapLines, getLobbyModalBounds, computeModalBox, drawTutorialGuideArrow } from "../utils/canvasUi";
+import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawChestGraphic, drawHeroIcon, drawNpcIcon, drawNpcHeadIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawMaterialIcon, drawVectorIcon, makeLinearGradient, wrapLines, getLobbyModalBounds, computeModalBox, drawTutorialGuideArrow } from "../utils/canvasUi";
 import { formatCloudTime } from "../utils/cloudSave";
 import { renderHomelandModals } from "./idleModal";
 
@@ -786,11 +786,7 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
       });
       drawOutlinedText(
         ctx,
-        hero.unlockStage
-          ? `返回家园出击第 ${hero.unlockStage} 关`
-          : lobby.hasShopUnlocked
-            ? '前往宝箱商店抽卡解锁'
-            : '通关第 5 关解锁珍宝商店抽卡',
+        lobby.hasShopUnlocked ? '前往宝箱商店抽卡解锁' : '通关第 5 关解锁珍宝商店抽卡',
         btnX + btnW / 2,
         py + btnH / 2 + 0.5,
         {
@@ -801,14 +797,14 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
         }
       );
       hitIfBodyVisible(btnX, y, btnW, btnH, () => {
-        if (!hero.unlockStage && !lobby.hasShopUnlocked) {
+        if (!lobby.hasShopUnlocked) {
           soundFX.playDamage();
           lobby.showToast('通关第 5 关解锁珍宝商店后即可抽卡获取');
           return;
         }
         soundFX.playClick();
         lobby.selectedHeroInspect = null;
-        lobby.activeTab = hero.unlockStage ? 'IDLE' : 'SHOP';
+        lobby.activeTab = 'SHOP';
       });
     }
   }
@@ -2285,7 +2281,9 @@ function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
               ? '#fdba74'
               : it.type === 'ticket'
                 ? '#fef08a'
-                : '#67e8f9';
+                : it.type === 'material'
+                  ? ((MATERIAL_TIERS[it.tier] && MATERIAL_TIERS[it.tier].color) || '#4ade80')
+                  : '#67e8f9';
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
@@ -2317,6 +2315,8 @@ function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
         if (it.heroId) {
           drawHeroIcon(ctx, it.heroId, ix + cardW / 2, iconY, isCompactGrid ? 24 : 28);
         }
+      } else if (it.type === 'material') {
+        drawMaterialIcon(ctx, it.tier || 'green', ix + cardW / 2, iconY, isCompactGrid ? 26 : 32);
       } else if (it.type === 'hero' && it.heroId) {
         drawHeroIcon(ctx, it.heroId, ix + cardW / 2, iconY, isCompactGrid ? 30 : 36);
       } else if (it.type !== 'hero') {

@@ -10,13 +10,17 @@ import {
   HERO_CLASS_ORDER,
   MAPS,
   MAX_DAILY_QUICK_IDLE,
+  MAX_WEAPON_LEVEL,
   MATERIAL_TIER_ORDER,
   NPCS,
   NPC_MAX_LEVEL,
   STAGES,
   getHeroActiveLoadout,
   getHeroDefaultWeapon,
+  getWeaponBreakthroughCost,
+  getWeaponMaxLevelForBreakthrough,
   getWeaponShardsRequired,
+  getWeaponUpgradeCost,
   hasStage5FailUpgradeAvailable,
   isDefaultHeroWeapon,
 } from './data/gameData';
@@ -225,16 +229,8 @@ function applyShardUnlocks(save: any): any {
   });
   EQUIPPABLE_WEAPON_ORDER.forEach((heroId) => {
     if (unlockedHeroes.includes(heroId)) return;
-    const cfg = HEROES[heroId];
-    const stageReached =
-      typeof cfg?.unlockStage === 'number' &&
-      (cleared.includes(cfg.unlockStage) || maxCleared >= cfg.unlockStage);
     const shards = weaponShards[heroId] || 0;
-    if (stageReached) {
-      unlockedHeroes.push(heroId);
-      heroLevels[heroId] = heroLevels[heroId] || 1;
-      changed = true;
-    } else if (shards >= unlockReq) {
+    if (shards >= unlockReq) {
       unlockedHeroes.push(heroId);
       heroLevels[heroId] = heroLevels[heroId] || 1;
       weaponShards[heroId] = shards - unlockReq;
@@ -252,6 +248,24 @@ function applyShardUnlocks(save: any): any {
   });
   if (!changed && nextSave === save) return save;
   return nextSave;
+}
+
+// 与 heroDeployPanel.ensureState 的选中武器保持一致：优先已装备的非默认武器。
+// 用于给「FORCE_UPGRADE 未完成」的存档兜底补足刚好一次武器强化所需材料。
+function getForceUpgradeWeaponCost(save: any) {
+  const equipped = Array.isArray(save.equippedSlots) ? save.equippedSlots : [];
+  const unlocked = Array.isArray(save.unlockedHeroes) ? save.unlockedHeroes : [];
+  const isKnownWeapon = (id: any) =>
+    Boolean(id) && !isDefaultHeroWeapon(id) && Object.prototype.hasOwnProperty.call(HEROES, id);
+  const weaponId =
+    equipped.find((id: any) => isKnownWeapon(id)) ||
+    unlocked.find((id: any) => isKnownWeapon(id)) ||
+    EQUIPPABLE_WEAPON_ORDER[0] ||
+    'wukong';
+  const lv = Math.max(1, Math.floor(save.heroLevels?.[weaponId] || 1));
+  const bt = Math.max(0, Math.floor(save.weaponBreakthroughs?.[weaponId] || 0));
+  const atWall = lv >= getWeaponMaxLevelForBreakthrough(bt) && lv < MAX_WEAPON_LEVEL && bt < 3;
+  return atWall ? getWeaponBreakthroughCost(weaponId, bt) : getWeaponUpgradeCost(weaponId, lv);
 }
 
 function repairTutorialProgress(save: any): any {
@@ -275,7 +289,7 @@ function repairTutorialProgress(save: any): any {
   const weaponShards = { ...(save.weaponShards || {}) };
   const gunLoadout: string[] = [];
   const materials = {
-    green: save.materials?.green ?? 4,
+    green: save.materials?.green ?? 0,
     blue: save.materials?.blue ?? 0,
     purple: save.materials?.purple ?? 0,
     gold: save.materials?.gold ?? 0,
@@ -349,9 +363,20 @@ function repairTutorialProgress(save: any): any {
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
     ensureNpc('npc_cook');
+    // 强化材料只在第三关回家园的 NPC 对话里按成本发放。
+    // 兜底：未完成武器强化引导时，若材料被挪去做英雄升级，补足刚好一次武器强化的缺口，避免引导卡死。
+    coins = Math.max(coins, 240);
     if (!tutorialUpgradedInForce) {
-      materials.green = Math.max(materials.green, 8);
-      coins = Math.max(coins, 240);
+      const forcedCost = getForceUpgradeWeaponCost({
+        ...save,
+        heroLevels,
+        weaponBreakthroughs: save.weaponBreakthroughs || {},
+        unlockedHeroes,
+        equippedSlots: gunLoadout,
+      });
+      const have = materials[forcedCost.tier] || 0;
+      if (have < forcedCost.amount) materials[forcedCost.tier] = forcedCost.amount;
+      coins = Math.max(coins, forcedCost.coins);
     }
   } else if (step === 'STAGE_3_REMATCH') {
     selectedStage = Math.max(4, save.selectedStage);
@@ -598,6 +623,7 @@ function sanitizeSaveObject(parsed: any): any {
         stage5LostPending: Boolean(parsed.stage5LostPending),
         stage5FailGuidePhase: rawStage5Phase,
         stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
+        stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
         staminaLastRegenAt:
           typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
             ? parsed.staminaLastRegenAt
@@ -645,6 +671,10 @@ function sanitizeSaveObject(parsed: any): any {
     stage5FailGuidePhase: reconciledStage5Phase,
     stage3VictoryGuidePending:
       Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
+    stage2LaunchGuidePending:
+      Boolean(prelimSave.stage2LaunchGuidePending) &&
+      prelimSave.tutorialStep === 'STAGE_2' &&
+      !prelimSave.clearedStages.includes(2),
   };
 }
 
@@ -912,26 +942,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
                 ? Math.min(30, result.globalStage + 1)
                 : prev.selectedStage;
 
-            const nextShards = { ...(prev.weaponShards || {}) };
-            if (result.shardDrops) {
-              Object.entries(result.shardDrops).forEach(([id, amt]: [string, any]) => {
-                if (amt > 0) {
-                  nextShards[id] = (nextShards[id] || 0) + amt;
-                }
-              });
-            }
-
-            const nextMaterials = {
-              green: prev.materials?.green ?? 0,
-              blue: prev.materials?.blue ?? 0,
-              purple: prev.materials?.purple ?? 0,
-              gold: prev.materials?.gold ?? 0,
-            } as Record<string, number>;
-            if (result.materialDrops) {
-              Object.entries(result.materialDrops).forEach(([tier, amt]: [string, any]) => {
-                if (amt > 0 && tier in nextMaterials) nextMaterials[tier] += amt;
-              });
-            }
+            // 关卡不再掉落武器碎片与强化材料，存档中的 weaponShards/materials 由 ...prev 原样保留。
 
             const prevUnlockedSet = new Set(prev.unlockedNpcs || []);
             const nextUnlockedNpcs = [...(prev.unlockedNpcs || [])];
@@ -1031,8 +1042,6 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
                 clearedStages: cleared,
                 maxUnlockedStage: nextUnlock,
                 selectedStage: tutorialSelectedStage,
-                weaponShards: nextShards,
-                materials: nextMaterials,
                 unlockedNpcs: nextUnlockedNpcs,
                 npcLevels: nextNpcLevels,
                 npcRescuedByHero: nextNpcRescuedByHero,

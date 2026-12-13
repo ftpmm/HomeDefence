@@ -492,6 +492,41 @@ function resolveTutorialBubbleStep(save) {
   return raw >= 0 && raw <= 3 ? raw : 0;
 }
 
+// 统一的「强制出击」箭头文案判定：有文案即代表该阶段应锁定聚光灯到出击按钮。
+// 箭头与聚光灯共用此函数，避免两套独立判定不同步（曾导致重登后行为不一致）。
+function resolveBattleGuideLabel(save, isSausageEquippedInH2, stage5Phase) {
+  const step = save.tutorialStep;
+
+  // 前置引导未完成时必须继续锁定强化入口：handleLaunchGame 对这些状态会拦截出击并打开上阵界面。
+  // 否则会出现「箭头/聚光灯指出击，点了却跳强化」的不一致（例如重登后
+  // stage3VictoryGuidePending + FORCE_UPGRADE 未完成同时成立）。
+  if (step === 'HOMELAND_2_EQUIP' && !isSausageEquippedInH2) return null;
+  if (step === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce) return null;
+
+  if (save.stage2LaunchGuidePending && step === 'STAGE_2') return '点击这里出击 · 第 2 关';
+  if (step === 'STAGE_1') return '点击继续闯关 · 第 1 关';
+  if (step === 'STAGE_2') return '点击继续闯关 · 第 2 关';
+  if (step === 'HOMELAND_2_EQUIP' && isSausageEquippedInH2) return '香肠已上阵！点击出击挑战第 3 关';
+  if (step === 'STAGE_3_LOSS') return '点击出击迎战第 3 关';
+  if (step === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce) return '战力提升！点击出击挑战第 4 关';
+  if (step === 'STAGE_3_REMATCH') return '火力已强化！点击出击挑战第 4 关';
+  if (
+    stage5Phase === 'READY_TO_CHALLENGE' &&
+    save.selectedStage === 5 &&
+    !(save.clearedStages || []).includes(5)
+  ) {
+    return '战力已强化！点击出击再战第 5 关 Boss';
+  }
+  if (
+    save.stage3VictoryGuidePending &&
+    save.selectedStage === 4 &&
+    !(save.clearedStages || []).includes(4)
+  ) {
+    return '再接再厉！点击出击继续挑战第 4 关';
+  }
+  return null;
+}
+
 function updateHomelandState(lobby, dt) {
   const hs = lobby.homelandState;
   if (!hs) return;
@@ -886,7 +921,7 @@ function drawStationWorkTool(ctx, stationId, cx, cy, animTime) {
   ctx.restore();
 }
 
-function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
+function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTopBar = null) {
   const { save, currentStage } = lobby;
   const hs = lobby.homelandState;
   const nowMs = Date.now();
@@ -957,7 +992,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     save.tutorialStep === 'HOMELAND_2' ||
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
   const isEarlyStageHeroEncourage =
-    (save.tutorialStep === 'STAGE_1' || save.tutorialStep === 'STAGE_2') &&
+    (save.tutorialStep === 'STAGE_1' ||
+      (save.tutorialStep === 'STAGE_2' && !save.stage2LaunchGuidePending)) &&
     !hs.earlyEncourageDismissed;
   const isHomelandUpgradeUnlocking =
     save.tutorialStep === 'HOMELAND_2' &&
@@ -1028,26 +1064,24 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     save.tutorialStep === 'HOMELAND_2_EQUIP' &&
     (save.equippedSlots || []).includes('sausage');
 
+  // 与箭头提示共用同一判定：只要应显示「强制出击」箭头，就把聚光灯锁定到出击按钮。
+  // 这样重登后不会因为两套判定不同而出现「有箭头但能随便点」的情况。
+  const battleGuideLabel = resolveBattleGuideLabel(save, isSausageEquippedInH2, stage5Phase);
+
   const activeSpotlightTarget =
     !hasOtherOverlay &&
     !isAnyCutsceneActive &&
     !hs.unlockAnim &&
     !hs.npcWelcomeCutscene
-      ? save.guidedFeature
-        ? save.guidedFeature
-        : save.tutorialStep === 'HOMELAND_2_EQUIP'
-          ? isSausageEquippedInH2
-            ? 'battle'
-            : 'upgrade'
-          : save.tutorialStep === 'FORCE_UPGRADE'
-            ? save.tutorialUpgradedInForce
-              ? 'battle'
-              : 'upgrade'
-            : save.tutorialStep === 'STAGE_3_REMATCH'
-              ? 'battle'
-              : stage5Phase === 'GUIDING_UPGRADES' && hasAnyUpgradeNow
-                ? 'upgrade'
-                : null
+      ? battleGuideLabel
+        ? 'battle'
+        : save.guidedFeature
+          ? save.guidedFeature
+          : save.tutorialStep === 'HOMELAND_2_EQUIP' || save.tutorialStep === 'FORCE_UPGRADE'
+            ? 'upgrade'
+            : stage5Phase === 'GUIDING_UPGRADES' && hasAnyUpgradeNow
+              ? 'upgrade'
+              : null
       : null;
 
   const addMapHit = (hx, hy, hw, hh, fn) => {
@@ -1507,6 +1541,10 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     ctx.fillRect(0, 0, W, 114 + safeTop);
   }
 
+  // 顶部资源栏必须在聚光灯遮罩之前绘制：否则头像/体力/金币/钻石会浮在遮罩之上，
+  // 且命中区后注册会盖掉遮罩的全屏拦截，导致强制引导期间仍可点击顶部资源入口。
+  if (typeof renderTopBar === 'function') renderTopBar();
+
   // Post-Unlock / Tutorial Spotlight Backdrop (dims map so player taps the exact highlighted icon)
   const renderSpotlightOverlay = () => {
     if (!activeSpotlightTarget) return;
@@ -1538,7 +1576,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
 
   // Floating Homeland HUD (revealed during gameplay & unlock FLYING/EMERGING/POST_BUBBLE)
   if (showTopHudBar) {
-    const hudY = 66 + safeTop;
+    // HUD 按钮下移，避开体力 pill 下方的恢复倒计时弹窗（弹窗底部约在 78 + safeTop）
+    const hudY = 82 + safeTop;
     const btnSize = 36;
     const gap = 6;
     let lx = 10;
@@ -1914,28 +1953,6 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby) {
     ctx.restore();
 
     const drawBattleBtn = () => {
-      const battleGuideLabel =
-        save.tutorialStep === 'STAGE_1'
-          ? '点击继续闯关 · 第 1 关'
-          : save.tutorialStep === 'STAGE_2'
-            ? '点击继续闯关 · 第 2 关'
-            : save.tutorialStep === 'HOMELAND_2_EQUIP' && isSausageEquippedInH2
-              ? '香肠已上阵！点击出击挑战第 3 关'
-              : save.tutorialStep === 'STAGE_3_LOSS'
-                ? '点击出击迎战第 3 关'
-                : save.tutorialStep === 'FORCE_UPGRADE' && save.tutorialUpgradedInForce
-                  ? '战力提升！点击出击挑战第 4 关'
-                  : save.tutorialStep === 'STAGE_3_REMATCH'
-                    ? '火力已强化！点击出击挑战第 4 关'
-                    : stage5Phase === 'READY_TO_CHALLENGE' &&
-                        save.selectedStage === 5 &&
-                        !(save.clearedStages || []).includes(5)
-                      ? '战力已强化！点击出击再战第 5 关 Boss'
-                      : save.stage3VictoryGuidePending &&
-                          save.selectedStage === 4 &&
-                          !(save.clearedStages || []).includes(4)
-                        ? '再接再厉！点击出击继续挑战第 4 关'
-                        : null;
       const dimmedBattle = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'battle');
 
       ctx.save();
@@ -2025,7 +2042,8 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
 
   const isEarlyStageHeroEncourage =
-    (save.tutorialStep === 'STAGE_1' || save.tutorialStep === 'STAGE_2') &&
+    (save.tutorialStep === 'STAGE_1' ||
+      (save.tutorialStep === 'STAGE_2' && !save.stage2LaunchGuidePending)) &&
     !hs.earlyEncourageDismissed;
 
   const hasOtherOverlay = Boolean(
@@ -3191,7 +3209,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
         {
           speaker: 'npc',
           text: '这枚银针能连环穿透一整排怪物！有它装在战车上，第 2 关一定顺风顺水，快出发救回更多伙伴吧！',
-          btnLabel: '立即出击 · 第 2 关',
+          btnLabel: '结束对话',
         },
       ]
     : isH2
@@ -3278,7 +3296,8 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
       });
       return;
     }
-    soundFX.playChestUnlock();
+    if (phase === 'HOMELAND_1') soundFX.playClick();
+    else soundFX.playChestUnlock();
     lobby.handleTutorialHomelandAction(phase);
   };
 

@@ -2697,6 +2697,60 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     });
   }
 
+  // 测试按钮（右下角）：直接胜利 / 直接失败，仅战斗进行中可见
+  if (!arena.endResult && !arena.paused && !(arena.sim && arena.sim.endingAnim)) {
+    const dbgH = 34;
+    const dbgW = 84;
+    const dbgGap = 8;
+    const dbgRight = W - 12;
+    const dbgY = botBase - dbgH;
+    const loseX = dbgRight - dbgW;
+    const winX = loseX - dbgGap - dbgW;
+
+    const pyWin = draw3DButton(ctx, winX, dbgY, dbgW, dbgH, {
+      radius: 10,
+      topColor: '#34d399',
+      bottomColor: '#059669',
+      borderColor: '#064e3b',
+      borderWidth: 2.2,
+      lipColor: '#064e3b',
+      lipDepth: 3,
+      gloss: true,
+    });
+    const pyLose = draw3DButton(ctx, loseX, dbgY, dbgW, dbgH, {
+      radius: 10,
+      topColor: '#fb7185',
+      bottomColor: '#e11d48',
+      borderColor: '#4c0519',
+      borderWidth: 2.2,
+      lipColor: '#4c0519',
+      lipDepth: 3,
+      gloss: true,
+    });
+    drawOutlinedText(ctx, '直接胜利', winX + dbgW / 2, pyWin + dbgH / 2 + 0.5, {
+      font: `800 13px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#064e3b',
+      lineWidth: 2.6,
+    });
+    drawOutlinedText(ctx, '直接失败', loseX + dbgW / 2, pyLose + dbgH / 2 + 0.5, {
+      font: `800 13px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#4c0519',
+      lineWidth: 2.6,
+    });
+    ctx.textAlign = 'left';
+
+    hits.add(winX, dbgY, dbgW, dbgH, () => {
+      soundFX.playClick();
+      arena.debugForceFinish(true);
+    });
+    hits.add(loseX, dbgY, dbgW, dbgH, () => {
+      soundFX.playClick();
+      arena.debugForceFinish(false);
+    });
+  }
+
   // Pause Modal（H5 新版暖色木质风）
   if (arena.paused && !arena.endResult) {
     ctx.fillStyle = 'rgba(36, 21, 12, 0.7)';
@@ -2778,19 +2832,12 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     hits.add(0, 0, W, H, () => {});
 
     const stats = arena.damageStats || [];
-    const materialEntries = res.materialDrops
-      ? ['green', 'blue', 'purple', 'gold'].filter((t) => (res.materialDrops[t] || 0) > 0)
-      : [];
-    const weaponShardEntries =
-      res.victory && res.shardDrops
-        ? Object.entries(res.shardDrops).filter(([, amt]) => amt > 0)
-        : [];
+    // 关卡不再掉落武器碎片与强化材料，结算只展示营救 NPC 及其碎片。
     const rescuedNpcEntries = res.rescuedNpcs || [];
     const npcShardEntries = res.npcShardDrops
       ? Object.entries(res.npcShardDrops).filter(([, amt]) => amt > 0)
       : [];
-    const itemCount =
-      materialEntries.length + weaponShardEntries.length + rescuedNpcEntries.length + npcShardEntries.length;
+    const itemCount = rescuedNpcEntries.length + npcShardEntries.length;
     // H5: flex-wrap gap-2，w-13 h-13(52px)，弹窗内宽每行约 4 个
     const itemRows = itemCount > 0 ? Math.ceil(itemCount / 4) : 0;
     const itemBoxH = itemCount > 0 ? 36 + itemRows * 60 : 0;
@@ -2911,7 +2958,7 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     });
     curY = dmgCardTop + dmgBoxH + 6;
 
-    // 统一「获得物品」稀有度卡片网格
+    // 统一「获得」稀有度卡片网格
     if (itemCount > 0) {
       ctx.fillStyle = '#fffdf7';
       ctx.strokeStyle = '#b78958';
@@ -2923,7 +2970,7 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       ctx.font = `800 11px ${FONT_STACK}`;
       ctx.fillStyle = '#4a2b13';
       ctx.textAlign = 'left';
-      ctx.fillText('获得物品', mx + 24, curY + 17);
+      ctx.fillText('获得', mx + 24, curY + 17);
 
       const rarityMap = { green: 'common', blue: 'uncommon', purple: 'epic', gold: 'rare' };
       const rarityBg = (rarity) => getRarityColors(rarity || 'common', true);
@@ -3029,19 +3076,6 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
           '#e11d48'
         );
       });
-      // 武器碎片（H5: HeroAvatar size=36 + ShardIcon 13px 左上 + ×amt 右下）
-      weaponShardEntries.forEach(([id, amt]) => {
-        const hero = HEROES[id];
-        drawItemCard(
-          (hero && hero.rarity) || 'common',
-          (bx, by) => {
-            drawHeroIcon(ctx, id, bx + cardSize / 2, by + cardSize / 2, 36);
-            drawShardIcon(ctx, bx + 9, by + 9, 13);
-            drawCountBadge(bx, by, amt);
-          },
-          null
-        );
-      });
       // NPC 碎片（H5: NpcAvatar 全身像 size=40 + ShardIcon 13px 左上 + ×amt 右下）
       npcShardEntries.forEach(([npcId, amt]) => {
         const npc = NPCS[npcId];
@@ -3050,18 +3084,6 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
           (bx, by) => {
             drawNpcIcon(ctx, npcId, bx + cardSize / 2, by + cardSize / 2, 40);
             drawShardIcon(ctx, bx + 9, by + 9, 13);
-            drawCountBadge(bx, by, amt);
-          },
-          null
-        );
-      });
-      // 锻造材料（H5: MaterialIcon size=34 + ×amt 右下，不再用文字简称）
-      materialEntries.forEach((tier) => {
-        const amt = res.materialDrops[tier] || 0;
-        drawItemCard(
-          rarityMap[tier] || 'common',
-          (bx, by) => {
-            drawMaterialIcon(ctx, tier, bx + cardSize / 2, by + cardSize / 2, 34);
             drawCountBadge(bx, by, amt);
           },
           null

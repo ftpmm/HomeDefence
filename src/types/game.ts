@@ -413,6 +413,7 @@ export interface PlayerSaveData {
   stage5LostPending?: boolean;
   stage5FailGuidePhase?: Stage5FailGuidePhase;
   stage3VictoryGuidePending?: boolean;
+  stage2LaunchGuidePending?: boolean;
 }
 
 export type Stage5FailGuidePhase =

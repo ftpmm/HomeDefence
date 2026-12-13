@@ -524,7 +524,26 @@ class LobbyScreen {
       return;
     }
 
-    // HOMELAND_3_ENCOURAGE
+    // HOMELAND_3_ENCOURAGE：NPC 恰好给够「强化武器一次」所需的材料（按当前装备武器的实际成本计算），
+    // 不在引导之外的任何阶段提前发放强化材料。
+    const equippedWeapons = (this.save.equippedSlots || []).filter(
+      (id) => id && !isDefaultHeroWeapon(id)
+    );
+    const upgradeTargets = equippedWeapons.length ? equippedWeapons : ['sausage'];
+    let materialNeed = { tier: 'green', amount: 2 };
+    upgradeTargets.forEach((wid) => {
+      const lv = (this.save.heroLevels && this.save.heroLevels[wid]) || 1;
+      const bt = (this.save.weaponBreakthroughs && this.save.weaponBreakthroughs[wid]) || 0;
+      const wall = lv >= getWeaponMaxLevelForBreakthrough(bt) && lv < MAX_WEAPON_LEVEL && bt < 3;
+      const c = wall ? getWeaponBreakthroughCost(wid, bt) : getWeaponUpgradeCost(wid, lv);
+      const needIdx = (MATERIAL_TIERS[c.tier] && MATERIAL_TIERS[c.tier].tierIndex) || 1;
+      const curIdx = (MATERIAL_TIERS[materialNeed.tier] && MATERIAL_TIERS[materialNeed.tier].tierIndex) || 1;
+      if (needIdx > curIdx || (needIdx === curIdx && c.amount > materialNeed.amount)) {
+        materialNeed = { tier: c.tier, amount: c.amount };
+      }
+    });
+    const materialName = (MATERIAL_TIERS[materialNeed.tier] && MATERIAL_TIERS[materialNeed.tier].name) || '强化材料';
+
     this.onUpdateSave((prev) => {
       const claimed = prev.tutorialRewardClaimedSteps || [];
       const alreadyClaimed = claimed.includes('HOMELAND_3_ENCOURAGE');
@@ -538,7 +557,9 @@ class LobbyScreen {
         levels[hid] = levels[hid] || 1;
         if (!equipped.includes(hid) && equipped.length < 4) equipped.push(hid);
       });
-      materials.green = Math.max(materials.green || 0, 8);
+      if (!alreadyClaimed) {
+        materials[materialNeed.tier] = (materials[materialNeed.tier] || 0) + materialNeed.amount;
+      }
       return {
         ...prev,
         unlockedHeroes: unlocked,
@@ -554,10 +575,15 @@ class LobbyScreen {
     });
     this.rewardShowcase = {
       title: '获得工坊支援',
-      subtitle: '乡亲们凑齐了三款武器的升级碎片与金币！',
+      subtitle: '乡亲们凑齐了刚好够强化一次的材料与金币！',
       giverNpcId: (this.save.unlockedNpcs && this.save.unlockedNpcs[0]) || 'npc_scout',
       items: [
-        { type: 'hero', heroId: 'bullet', label: '武器碎片组', amountText: '+6' },
+        {
+          type: 'material',
+          tier: materialNeed.tier,
+          label: materialName,
+          amountText: `+${materialNeed.amount}`,
+        },
         { type: 'coin', label: '强化金币', amountText: '+240' },
       ],
       onClose: onClosed,
@@ -566,6 +592,7 @@ class LobbyScreen {
 
   handleTutorialHomelandAction(phase) {
     if (phase === 'HOMELAND_1') {
+      // 对话结束后不直接进战斗：标记待引导出击，由底部「出击」按钮上的箭头+提示强制引导玩家点击。
       this.onUpdateSave((prev) => {
         const unlocked = prev.unlockedHeroes.includes('flashlight')
           ? prev.unlockedHeroes
@@ -582,13 +609,9 @@ class LobbyScreen {
           unlockedHeroes: unlocked,
           equippedSlots: equipped,
           heroLevels: { ...prev.heroLevels, needle: prev.heroLevels.needle || 1 },
+          stage2LaunchGuidePending: true,
         };
       });
-      if (this.onLaunchTutorialStage) {
-        this.onLaunchTutorialStage(2);
-      } else {
-        this.onStartBattle('normal');
-      }
       return;
     }
 
@@ -612,24 +635,21 @@ class LobbyScreen {
       return;
     }
 
-    // HOMELAND_3_ENCOURAGE -> unlock UPGRADE, guarantee shards & coins for 3 starter bullets
+    // HOMELAND_3_ENCOURAGE -> unlock UPGRADE；材料已在收下奖励时按成本发放，这里只解锁武器与装备。
     this.onUpdateSave((prev) => {
       const trio = ['bullet', 'flashlight', 'sausage'];
       const unlocked = [...prev.unlockedHeroes];
       const levels = { ...prev.heroLevels };
       const equipped = [...prev.equippedSlots];
-      const materials = { ...(prev.materials || {}) };
       trio.forEach((hid) => {
         if (!unlocked.includes(hid)) unlocked.push(hid);
         levels[hid] = levels[hid] || 1;
         if (!equipped.includes(hid) && equipped.length < 4) equipped.push(hid);
       });
-      materials.green = Math.max(materials.green || 0, 8);
       return {
         ...prev,
         unlockedHeroes: unlocked,
         heroLevels: levels,
-        materials,
         equippedSlots: equipped.slice(0, 4),
         coins: Math.max(prev.coins, 240),
         selectedStage: Math.max(4, prev.selectedStage),
@@ -697,6 +717,13 @@ class LobbyScreen {
     if (!HERO_CLASSES[classId]) return;
     const unlocked = this.save.unlockedHeroClasses || ['gun'];
     if (!unlocked.includes(classId)) return;
+    // FORCE_UPGRADE 的材料是定向发放给武器强化引导的：此时禁止挪去升英雄，
+    // 否则 tutorialUpgradedInForce 永远不会置位，引导会卡死。
+    if (this.save.tutorialStep === 'FORCE_UPGRADE' && !this.save.tutorialUpgradedInForce) {
+      soundFX.playDamage();
+      this.showToast('请先按引导完成武器强化，再强化英雄');
+      return;
+    }
     const lv = (this.save.heroCharacterLevels && this.save.heroCharacterLevels[classId]) || 1;
     const bt = (this.save.heroCharacterBreakthroughs && this.save.heroCharacterBreakthroughs[classId]) || 0;
     const atWall = lv >= getHeroMaxLevelForBreakthrough(bt) && lv < MAX_HERO_LEVEL && bt < 3;
@@ -767,7 +794,6 @@ class LobbyScreen {
       });
       return { ...prev, equippedSlots: deduped.slice(0, realCap) };
     });
-    this.showToast(`已将「${HEROES[weaponId].name}」装配至 ${slotIdx + 1} 号位`);
   }
 
   // 对齐 H5 HeroDeployModal handleUnequipSlot：卸下指定槽位的武器
@@ -858,7 +884,6 @@ class LobbyScreen {
         tutorialSubStep: forceTutorial ? 0 : prev.tutorialSubStep,
       });
     });
-    this.showToast(atWall ? `突破至 ${bt + 1} 阶！` : `${hero.name} 升至 Lv.${lv + 1}！`);
   }
 
   handleUnlockByShards(heroId) {
@@ -1316,6 +1341,7 @@ class LobbyScreen {
             : prev.stage5FailGuidePhase,
         stage3VictoryGuidePending:
           prev.selectedStage >= 4 ? false : prev.stage3VictoryGuidePending,
+        stage2LaunchGuidePending: false,
       }));
       this.onStartBattle('normal');
     } else {
@@ -1365,9 +1391,11 @@ class LobbyScreen {
     ctx.fillStyle = '#1e311c';
     ctx.fillRect(0, 0, W, H);
     if (!isPopup) {
-      renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, this);
-      // IDLE 时的 Top Header（头像 + 资源条）
-      this._renderTopBar(ctx, W, topBarY, hits, false);
+      // IDLE 时的 Top Header（头像 + 资源条）作为回调交给家园渲染：
+      // 让它在聚光灯遮罩之前绘制/注册命中，避免顶栏浮在遮罩上且仍可点击。
+      renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, this, () => {
+        this._renderTopBar(ctx, W, topBarY, hits, false);
+      });
       renderLobbyModals(ctx, W, H, hits, this);
       return;
     }
