@@ -183,6 +183,12 @@ class BattleArena {
     this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
     this.mapCfg = MAPS.find((m) => m.id === this.stage.mapId) || MAPS[0];
 
+    // 第 5 关首次挑战：未通关且未失败过，则 Boss 血量锁在 20%，无法击杀（需经历一次失败）。
+    this.stage5HpLock =
+      this.stage.globalStage === 5 &&
+      !(save.clearedStages || []).includes(5) &&
+      !save.stage5LostPending;
+
     const hid = save.activeHeroClass || 'gun';
     const hLv = (save.heroCharacterLevels && save.heroCharacterLevels[hid]) || 1;
     const hBt = (save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[hid]) || 0;
@@ -525,6 +531,21 @@ class BattleArena {
         size: 3 + Math.random() * 3.5,
       });
     }
+  }
+
+  // 第 5 关首次挑战：把 Boss 血量钳制在 20% 下限，打不死，只能被防线攻破自然失败。
+  _applyStage5HpLock(s, e) {
+    if (!this.stage5HpLock) return false;
+    if (e.kind !== 'boss' && e.kind !== 'miniboss') return false;
+    const floor = e.maxHp * 0.2;
+    if (e.hp >= floor) return false;
+    e.hp = floor;
+    const now = this.simNowMs || 0;
+    if (now - (s.stage5LockHintAt || 0) > 900) {
+      s.stage5LockHintAt = now;
+      this._addFloatingText(s, e.x, e.y - 36, '首领垂死挣扎 · 血量锁定！', '#fde047', 1.0);
+    }
+    return true;
   }
 
   _finishBattle(s, victory) {
@@ -1446,6 +1467,7 @@ class BattleArena {
       if (e.isPhantom) actualDamage = damage;
 
       e.hp -= actualDamage;
+      this._applyStage5HpLock(s, e);
       e.hitFlash = 1;
       s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + actualDamage;
       soundFX.playHit();
@@ -2133,6 +2155,7 @@ class BattleArena {
       if (e.burnUntil && e.burnUntil > now && e.burnDps && e.burnHeroId) {
         const burnDmg = e.burnDps * dt;
         e.hp -= burnDmg;
+        this._applyStage5HpLock(s, e);
         s.heroDamage[e.burnHeroId] = (s.heroDamage[e.burnHeroId] || 0) + burnDmg;
         if (e.hp <= 0) {
           s.kills += 1;

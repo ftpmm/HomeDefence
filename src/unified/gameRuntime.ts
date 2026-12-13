@@ -21,7 +21,6 @@ import {
   getWeaponMaxLevelForBreakthrough,
   getWeaponShardsRequired,
   getWeaponUpgradeCost,
-  hasStage5FailUpgradeAvailable,
   isDefaultHeroWeapon,
 } from './data/gameData';
 import { getMiniGameApi, isMiniGameRuntime, registerAndroidBackHandler } from './platform';
@@ -58,21 +57,6 @@ const VALID_TUTORIAL_STEPS = [
   'STAGE_3_REMATCH',
   'DONE',
 ];
-
-const VALID_STAGE5_GUIDE_PHASES = [
-  'NONE',
-  'PRE_UPGRADE_DIALOGUE',
-  'GUIDING_UPGRADES',
-  'POST_UPGRADE_DIALOGUE',
-  'READY_TO_CHALLENGE',
-  'NO_UPGRADE_DIALOGUE',
-  'COMPLETED',
-];
-
-function sanitizeStage5FailGuidePhase(raw: unknown): string {
-  if (typeof raw === 'string' && VALID_STAGE5_GUIDE_PHASES.includes(raw)) return raw;
-  return 'NONE';
-}
 
 function sanitizeTutorialStep(raw: unknown, clearedStages: number[], unlockedHeroes: string[]): string {
   if (typeof raw === 'string' && VALID_TUTORIAL_STEPS.includes(raw)) return raw;
@@ -593,7 +577,6 @@ function sanitizeSaveObject(parsed: any): any {
       )
     : [];
 
-  const rawStage5Phase = sanitizeStage5FailGuidePhase(parsed.stage5FailGuidePhase);
   const prelimSave = applyTimedStaminaRegen(
     repairTutorialProgress(
       applyShardUnlocks({
@@ -621,7 +604,6 @@ function sanitizeSaveObject(parsed: any): any {
         guidedFeature,
         pendingNpcWelcomes,
         stage5LostPending: Boolean(parsed.stage5LostPending),
-        stage5FailGuidePhase: rawStage5Phase,
         stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
         stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
         staminaLastRegenAt:
@@ -640,35 +622,13 @@ function sanitizeSaveObject(parsed: any): any {
     )
   );
 
+  // stage5LostPending 仅作为「第 5 关已失败过一次」的标记，用于首次挑战的血量锁定判定。
   const hasClearedStage5 = prelimSave.clearedStages.includes(5);
-  let reconciledStage5Pending = Boolean(prelimSave.stage5LostPending) && !hasClearedStage5;
-  let reconciledStage5Phase = prelimSave.stage5FailGuidePhase || 'NONE';
-  if (hasClearedStage5) {
-    reconciledStage5Pending = false;
-    reconciledStage5Phase =
-      reconciledStage5Phase === 'NONE' || reconciledStage5Phase === 'COMPLETED'
-        ? reconciledStage5Phase
-        : 'COMPLETED';
-  } else if (reconciledStage5Pending) {
-    const hasUpgradesNow = hasStage5FailUpgradeAvailable(prelimSave);
-    if (
-      reconciledStage5Phase !== 'POST_UPGRADE_DIALOGUE' &&
-      reconciledStage5Phase !== 'READY_TO_CHALLENGE'
-    ) {
-      if (hasUpgradesNow) {
-        reconciledStage5Phase = 'PRE_UPGRADE_DIALOGUE';
-      } else if (reconciledStage5Phase === 'GUIDING_UPGRADES') {
-        reconciledStage5Phase = 'POST_UPGRADE_DIALOGUE';
-      } else {
-        reconciledStage5Phase = 'NO_UPGRADE_DIALOGUE';
-      }
-    }
-  }
+  const reconciledStage5Pending = Boolean(prelimSave.stage5LostPending) && !hasClearedStage5;
 
   return {
     ...prelimSave,
     stage5LostPending: reconciledStage5Pending,
-    stage5FailGuidePhase: reconciledStage5Phase,
     stage3VictoryGuidePending:
       Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
     stage2LaunchGuidePending:
@@ -818,11 +778,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
             enterScreen('COMIC');
             return;
           }
-          lobbyForcedTab =
-            save.tutorialStep !== 'DONE' ||
-            (save.stage5LostPending && !(save.clearedStages || []).includes(5))
-              ? 'IDLE'
-              : null;
+          lobbyForcedTab = save.tutorialStep !== 'DONE' ? 'IDLE' : null;
           loadingTarget = 'LOBBY';
           enterScreen('LOADING');
         },
@@ -1057,18 +1013,12 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
               })
             );
 
+            // 第 5 关首次挑战失败后仅记录标记，用于解锁再次挑战时的血量锁定；不再触发强化引导。
             let nextStage5LostPending = Boolean(prev.stage5LostPending);
-            let nextStage5FailGuidePhase = prev.stage5FailGuidePhase || 'NONE';
-
             if (result.globalStage === 5 && result.victory) {
               nextStage5LostPending = false;
-              nextStage5FailGuidePhase = 'COMPLETED';
             } else if (result.globalStage === 5 && !result.victory && !cleared.includes(5)) {
-              const hasUpgradesNow = hasStage5FailUpgradeAvailable(nextBaseSave);
               nextStage5LostPending = true;
-              nextStage5FailGuidePhase = hasUpgradesNow
-                ? 'PRE_UPGRADE_DIALOGUE'
-                : 'NO_UPGRADE_DIALOGUE';
             }
 
             let nextStage3VictoryGuidePending = Boolean(prev.stage3VictoryGuidePending);
@@ -1081,7 +1031,6 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
             return {
               ...nextBaseSave,
               stage5LostPending: nextStage5LostPending,
-              stage5FailGuidePhase: nextStage5FailGuidePhase,
               stage3VictoryGuidePending: nextStage3VictoryGuidePending,
             };
           });

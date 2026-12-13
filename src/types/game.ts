@@ -411,19 +411,9 @@ export interface PlayerSaveData {
   guidedFeature?: UnlockableFeatureId | null;
   pendingNpcWelcomes?: NpcId[];
   stage5LostPending?: boolean;
-  stage5FailGuidePhase?: Stage5FailGuidePhase;
   stage3VictoryGuidePending?: boolean;
   stage2LaunchGuidePending?: boolean;
 }
-
-export type Stage5FailGuidePhase =
-  | 'NONE'
-  | 'PRE_UPGRADE_DIALOGUE'
-  | 'GUIDING_UPGRADES'
-  | 'POST_UPGRADE_DIALOGUE'
-  | 'READY_TO_CHALLENGE'
-  | 'NO_UPGRADE_DIALOGUE'
-  | 'COMPLETED';
 
 export interface HeroDamageStat {
   heroId: HeroId;

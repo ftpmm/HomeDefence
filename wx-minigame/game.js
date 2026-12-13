@@ -1,7 +1,7 @@
 try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e) {}
 (() => {
   // <define:__BUNDLED_ASSET_MANIFEST__>
-  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-13T05:28:55.710Z", totalFiles: 126, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_beetle_cobalt.png": "a217340f0e72", "assets/sprites/boss_beetle_emerald.jpg": "b4ed9110dd03", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "967ed630020b", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
+  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-13T07:14:51.888Z", totalFiles: 126, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_beetle_cobalt.png": "a217340f0e72", "assets/sprites/boss_beetle_emerald.jpg": "b4ed9110dd03", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "967ed630020b", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
 
   // <define:import.meta.env>
   var define_import_meta_env_default = {};
@@ -1401,10 +1401,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const unlocked = (save.unlockedHeroes || []).filter((wid) => !isDefaultHeroWeapon(wid));
     return unlocked.some((wid) => canWeaponUpgradeOrBreakthrough(save, wid));
   }
-  function hasStage5FailUpgradeAvailable(save) {
-    const activeHeroClass = save.activeHeroClass || "gun";
-    return canHeroClassUpgradeOrBreakthrough(save, activeHeroClass) || hasAnyWeaponUpgradeAvailable(save);
-  }
   function getHeroAffixEffects(heroId, heroLevel, btRank) {
     const lv = Math.max(1, heroLevel);
     const bt = Math.max(0, btRank);
@@ -1872,7 +1868,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     guidedFeature: null,
     pendingNpcWelcomes: [],
     stage5LostPending: false,
-    stage5FailGuidePhase: "NONE",
     stage3VictoryGuidePending: false,
     stage2LaunchGuidePending: false
   };
@@ -7511,18 +7506,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   function sanitizeFeatureId(id) {
     return id in FEATURE_UNLOCK_CONFIGS ? id : null;
   }
-  var VALID_STAGE5_GUIDE_PHASES = [
-    "NONE",
-    "PRE_UPGRADE_DIALOGUE",
-    "GUIDING_UPGRADES",
-    "POST_UPGRADE_DIALOGUE",
-    "READY_TO_CHALLENGE",
-    "NO_UPGRADE_DIALOGUE",
-    "COMPLETED"
-  ];
-  function sanitizeStage5FailGuidePhase(val) {
-    return VALID_STAGE5_GUIDE_PHASES.includes(val) ? val : "NONE";
-  }
   function normalizeCloudSaveData(parsed) {
     if (!parsed || typeof parsed !== "object") {
       return { ...DEFAULT_SAVE, idleLastClaimAt: Date.now() };
@@ -7712,7 +7695,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       guidedFeature,
       pendingNpcWelcomes,
       stage5LostPending: Boolean(parsed.stage5LostPending),
-      stage5FailGuidePhase: sanitizeStage5FailGuidePhase(parsed.stage5FailGuidePhase),
       stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
       stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
       staminaLastRegenAt: typeof parsed.staminaLastRegenAt === "number" && parsed.staminaLastRegenAt > 0 ? parsed.staminaLastRegenAt : 0,
@@ -8643,7 +8625,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     return raw >= 0 && raw <= 3 ? raw : 0;
   }
-  function resolveBattleGuideLabel(save, isSausageEquippedInH2, stage5Phase) {
+  function resolveBattleGuideLabel(save, isSausageEquippedInH2) {
     const step = save.tutorialStep;
     if (step === "HOMELAND_2_EQUIP" && !isSausageEquippedInH2) return null;
     if (step === "FORCE_UPGRADE" && !save.tutorialUpgradedInForce) return null;
@@ -8654,9 +8636,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     if (step === "STAGE_3_LOSS") return "\u70B9\u51FB\u51FA\u51FB\u8FCE\u6218\u7B2C 3 \u5173";
     if (step === "FORCE_UPGRADE" && save.tutorialUpgradedInForce) return "\u6218\u529B\u63D0\u5347\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 4 \u5173";
     if (step === "STAGE_3_REMATCH") return "\u706B\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u6311\u6218\u7B2C 4 \u5173";
-    if (stage5Phase === "READY_TO_CHALLENGE" && save.selectedStage === 5 && !(save.clearedStages || []).includes(5)) {
-      return "\u6218\u529B\u5DF2\u5F3A\u5316\uFF01\u70B9\u51FB\u51FA\u51FB\u518D\u6218\u7B2C 5 \u5173 Boss";
-    }
     if (save.stage3VictoryGuidePending && save.selectedStage === 4 && !(save.clearedStages || []).includes(4)) {
       return "\u518D\u63A5\u518D\u5389\uFF01\u70B9\u51FB\u51FA\u51FB\u7EE7\u7EED\u6311\u6218\u7B2C 4 \u5173";
     }
@@ -8684,25 +8663,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       hs.earlyEncourageDismissed = false;
     } else if ((save.tutorialStep === "HOMELAND_1" || save.tutorialStep === "HOMELAND_2" || save.tutorialStep === "HOMELAND_3_ENCOURAGE") && Array.isArray(save.tutorialRewardClaimedSteps) && save.tutorialRewardClaimedSteps.includes(save.tutorialStep) && hs.tutorialBubbleStep < 3) {
       hs.tutorialBubbleStep = 3;
-    }
-    const stage5Phase = save.stage5FailGuidePhase || "NONE";
-    if (hs.lastStage5Phase !== stage5Phase) {
-      hs.lastStage5Phase = stage5Phase;
-      hs.stage5DialogueBeat = 0;
-    }
-    const hasAnyUpgradeNow = hasStage5FailUpgradeAvailable(save);
-    if (save.clearedStages && save.clearedStages.includes(5)) {
-      if (stage5Phase !== "NONE" && stage5Phase !== "COMPLETED") {
-        lobby.handleStage5GuideAction && lobby.handleStage5GuideAction("COMPLETED", { clearPending: true });
-      }
-    } else if (save.stage5LostPending) {
-      if (stage5Phase === "GUIDING_UPGRADES" && !hasAnyUpgradeNow) {
-        lobby.handleStage5GuideAction && lobby.handleStage5GuideAction("POST_UPGRADE_DIALOGUE");
-      } else if (stage5Phase === "PRE_UPGRADE_DIALOGUE" && !hasAnyUpgradeNow) {
-        lobby.handleStage5GuideAction && lobby.handleStage5GuideAction("NO_UPGRADE_DIALOGUE");
-      } else if (stage5Phase === "NO_UPGRADE_DIALOGUE" && hasAnyUpgradeNow) {
-        lobby.handleStage5GuideAction && lobby.handleStage5GuideAction("PRE_UPGRADE_DIALOGUE");
-      }
     }
     if (hs.floatingPopups && hs.floatingPopups.length > 0) {
       for (let i = hs.floatingPopups.length - 1; i >= 0; i--) {
@@ -9030,19 +8990,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const hasOtherOverlay = Boolean(
       lobby.selectedHeroInspect || lobby.modal && lobby.modal !== "NONE" || lobby.pendingDiamondPack || lobby.pendingAdAction || lobby.rewardShowcase || hs.showRosterModal || hs.inspectNpc || hs.inspectLandmark
     );
-    const stage5Phase = save.stage5FailGuidePhase || "NONE";
-    const hasAnyUpgradeNow = hasStage5FailUpgradeAvailable(save);
     const hasPendingFeature = save.tutorialStep === "DONE" && !hasOtherOverlay && !hs.npcWelcomeCutscene && Boolean(save.pendingFeatureUnlocks && save.pendingFeatureUnlocks[0]);
     const hasPendingWelcome = save.tutorialStep === "DONE" && !hasOtherOverlay && !hasPendingFeature && !hs.featureCutscene && !hs.unlockAnim && Boolean(save.pendingNpcWelcomes && save.pendingNpcWelcomes.find((id) => id in NPCS));
-    const isStage5DialogueActive = !inTutorialOverlay && !isEarlyStageHeroEncourage && !hasPendingFeature && !hasPendingWelcome && !hs.featureCutscene && !hs.npcWelcomeCutscene && !hs.unlockAnim && !hasOtherOverlay && (stage5Phase === "PRE_UPGRADE_DIALOGUE" || stage5Phase === "POST_UPGRADE_DIALOGUE" || stage5Phase === "NO_UPGRADE_DIALOGUE");
-    const isAnyCutsceneActive = inTutorialOverlay || isEarlyStageHeroEncourage || isStage5DialogueActive || Boolean(hs.featureCutscene) || Boolean(hs.npcWelcomeCutscene);
+    const isAnyCutsceneActive = inTutorialOverlay || isEarlyStageHeroEncourage || Boolean(hs.featureCutscene) || Boolean(hs.npcWelcomeCutscene);
     const isHomelandUpgradeRevealed = save.tutorialStep === "HOMELAND_2" && hs.tutorialBubbleStep >= 3 || save.tutorialStep === "HOMELAND_3_ENCOURAGE";
     const showTopHudBar = (!inTutorialOverlay || isHomelandUpgradeUnlocking || isHomelandUpgradeRevealed) && (!hs.featureCutscene || hs.featureCutscene.stage === "POST_BUBBLE" || hs.featureCutscene.stage === "UNLOCK_ANIM" && Boolean(hs.unlockAnim && hs.unlockAnim.phase !== "POPUP"));
     const showBottomActionAndYield = !isAnyCutsceneActive;
     const showMapLabelsAndWell = !isAnyCutsceneActive;
     const isSausageEquippedInH2 = save.tutorialStep === "HOMELAND_2_EQUIP" && (save.equippedSlots || []).includes("sausage");
-    const battleGuideLabel = resolveBattleGuideLabel(save, isSausageEquippedInH2, stage5Phase);
-    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene ? battleGuideLabel ? "battle" : save.guidedFeature ? save.guidedFeature : save.tutorialStep === "HOMELAND_2_EQUIP" || save.tutorialStep === "FORCE_UPGRADE" ? "upgrade" : stage5Phase === "GUIDING_UPGRADES" && hasAnyUpgradeNow ? "upgrade" : null : null;
+    const battleGuideLabel = resolveBattleGuideLabel(save, isSausageEquippedInH2);
+    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene ? battleGuideLabel ? "battle" : save.guidedFeature ? save.guidedFeature : save.tutorialStep === "HOMELAND_2_EQUIP" || save.tutorialStep === "FORCE_UPGRADE" ? "upgrade" : null : null;
     const addMapHit = (hx, hy, hw, hh, fn) => {
       if (isBlocking || activeSpotlightTarget) return;
       const cy = hy + hh / 2;
@@ -9409,7 +9366,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         }
         const label = activeSpotlightTarget === "upgrade" ? "\u82F1\u96C4\u51FA\u9635" : FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget] && FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget].title || "\u529F\u80FD";
         lobby.showToast(
-          save.tutorialStep === "HOMELAND_2_EQUIP" ? "\u8BF7\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u5F3A\u5316\u5165\u53E3\u88C5\u5907\u300C\u9999\u80A0\u300D" : stage5Phase === "GUIDING_UPGRADES" ? "\u8BF7\u5148\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u300C\u82F1\u96C4\u51FA\u9635\u300D\u5B8C\u6210\u6240\u6709\u53EF\u5F3A\u5316\u9879\u76EE" : `\u8BF7\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u300C${label}\u300D\u56FE\u6807\u524D\u5F80\u4F7F\u7528`
+          save.tutorialStep === "HOMELAND_2_EQUIP" ? "\u8BF7\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u5F3A\u5316\u5165\u53E3\u88C5\u5907\u300C\u9999\u80A0\u300D" : `\u8BF7\u70B9\u51FB\u4E0A\u65B9\u9AD8\u4EAE\u7684\u300C${label}\u300D\u56FE\u6807\u524D\u5F80\u4F7F\u7528`
         );
       });
     };
@@ -9429,7 +9386,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const isPostBubbleGlow = hs.featureCutscene && hs.featureCutscene.stage === "POST_BUBBLE" && hs.featureCutscene.featureId === "upgrade";
         const isGuidedUpg = !upgradeUnlocking && activeSpotlightTarget === "upgrade";
         const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpg);
-        const showUpgradeRedDot = save.tutorialStep === "HOMELAND_2_EQUIP" && !isSausageEquippedInH2 || (stage5Phase === "GUIDING_UPGRADES" ? hasStage5FailUpgradeAvailable(save) : hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save));
+        const showUpgradeRedDot = save.tutorialStep === "HOMELAND_2_EQUIP" && !isSausageEquippedInH2 || hasAnyHeroUpgradeAvailable(save) || hasAnyWeaponUpgradeAvailable(save);
         const drawUpgradeBtn = () => {
           if (hideBtn) return;
           const uScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
@@ -9465,7 +9422,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
               ctx,
               ux + btnSize / 2,
               hudY + btnSize + 4,
-              save.tutorialStep === "HOMELAND_2_EQUIP" ? "\u70B9\u51FB\u8FDB\u5165\u5F3A\u5316\u88C5\u5907\u300C\u9999\u80A0\u300D" : stage5Phase === "GUIDING_UPGRADES" ? "\u70B9\u51FB\u524D\u5F80\u5B8C\u6210\u5168\u90E8\u5F3A\u5316" : "\u70B9\u51FB\u8FDB\u5165\u300C\u82F1\u96C4\u51FA\u9635\u300D",
+              save.tutorialStep === "HOMELAND_2_EQUIP" ? "\u70B9\u51FB\u8FDB\u5165\u5F3A\u5316\u88C5\u5907\u300C\u9999\u80A0\u300D" : "\u70B9\u51FB\u8FDB\u5165\u300C\u82F1\u96C4\u51FA\u9635\u300D",
               lobby.animTime,
               {
                 maxW: W,
@@ -9791,8 +9748,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     );
     const hasPendingFeature = save.tutorialStep === "DONE" && !hasOtherOverlay && !hs.npcWelcomeCutscene && Boolean(save.pendingFeatureUnlocks && save.pendingFeatureUnlocks[0]);
     const hasPendingWelcome = save.tutorialStep === "DONE" && !hasOtherOverlay && !hasPendingFeature && !hs.featureCutscene && !hs.unlockAnim && Boolean(save.pendingNpcWelcomes && save.pendingNpcWelcomes.find((id) => id in NPCS));
-    const stage5Phase = save.stage5FailGuidePhase || "NONE";
-    const isStage5DialogueActive = !isTutOverlay && !isEarlyStageHeroEncourage && !hasPendingFeature && !hasPendingWelcome && !hs.featureCutscene && !hs.npcWelcomeCutscene && !hs.unlockAnim && !hasOtherOverlay && (stage5Phase === "PRE_UPGRADE_DIALOGUE" || stage5Phase === "POST_UPGRADE_DIALOGUE" || stage5Phase === "NO_UPGRADE_DIALOGUE");
     if (hs.showRosterModal) {
       renderRosterModal(ctx, W, H, hits, lobby);
     }
@@ -9816,9 +9771,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     if (hs.npcWelcomeCutscene && !hs.featureCutscene && !hs.unlockAnim) {
       renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby);
-    }
-    if (isStage5DialogueActive) {
-      renderStage5GuideDialogueBubble(ctx, W, H, hits, lobby);
     }
   }
   function renderRosterModal(ctx, W, H, hits, lobby) {
@@ -11121,102 +11073,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       safeBottom,
       scrimAlpha: 0.42,
       onAdvance: handleAdvanceEncourage
-    });
-  }
-  function renderStage5GuideDialogueBubble(ctx, W, H, hits, lobby) {
-    const { save } = lobby;
-    const hs = lobby.homelandState;
-    const stage5Phase = save.stage5FailGuidePhase || "NONE";
-    const stage5GuideNpcId = (save.unlockedNpcs || []).includes("npc_tinker") ? "npc_tinker" : (save.unlockedNpcs || [])[0] || "npc_scout";
-    const npcCfg = NPCS[stage5GuideNpcId] || NPCS.npc_scout;
-    const activeHeroClassId = save.activeHeroClass || "gun";
-    const heroCfg = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
-    const fallbackWeaponId = save.equippedSlots && save.equippedSlots[0] || getHeroDefaultWeapon(activeHeroClassId);
-    const safeBottom = lobby._layoutBounds && lobby._layoutBounds.safeBottom || 0;
-    const stage5Beats = stage5Phase === "PRE_UPGRADE_DIALOGUE" ? [
-      {
-        speaker: "npc",
-        text: `\u6307\u6325\u5B98\u3001${heroCfg.name}\uFF0C\u4F60\u4EEC\u5E73\u5B89\u64A4\u56DE\u6765\u4E86\uFF01\u7B2C 5 \u5173\u7684\u300C\u8702\u738B\u67F4\u72AC\u9886\u4E3B\u300D\u62A4\u7532\u539A\u5B9E\u3001\u653B\u52BF\u51F6\u731B\uFF0C\u786C\u62FC\u786E\u5B9E\u592A\u5403\u4E8F\u4E86\u3002`,
-        btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
-      },
-      {
-        speaker: "player",
-        text: "\u786E\u5B9E\u5982\u6B64\uFF01\u4E0D\u8FC7\u6211\u521A\u6838\u5BF9\u4E86\u8425\u5730\u5E93\u5B58\uFF0C\u54B1\u4EEC\u624B\u5934\u7684\u91D1\u5E01\u548C\u5F3A\u5316\u6750\u6599\u8DB3\u591F\u8BA9\u5F53\u524D\u51FA\u6218\u82F1\u96C4\u4E0E\u88C5\u5907\u518D\u63D0\u5347\u4E00\u622A\uFF01",
-        btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
-      },
-      {
-        speaker: "npc",
-        text: "\u90A3\u6B63\u597D\uFF01\u5148\u53BB\u300C\u82F1\u96C4\u51FA\u9635\u300D\u628A\u5F53\u524D\u51FA\u6218\u82F1\u96C4\u4E0E\u6240\u6709\u5E26\u7EA2\u70B9\u6B66\u5668\u5F3A\u5316\u5168\u90E8\u70B9\u6EE1\uFF0C\u7B51\u7262\u6218\u529B\u540E\u54B1\u4EEC\u518D\u8C08\u4E0B\u4E00\u6B65\uFF01",
-        btnLabel: "\u524D\u5F80\u5B8C\u6210\u5F3A\u5316"
-      }
-    ] : stage5Phase === "POST_UPGRADE_DIALOGUE" ? [
-      {
-        speaker: "npc",
-        text: "\u592A\u68D2\u4E86\uFF01\u5F53\u524D\u51FA\u6218\u82F1\u96C4\u548C\u80FD\u5F3A\u5316\u7684\u6B66\u5668\u90FD\u5DF2\u7ECF\u9524\u70BC\u5230\u4F4D\uFF0C\u8FD9\u80A1\u706B\u529B\u63D0\u5347\u7B80\u76F4\u8131\u80CE\u6362\u9AA8\uFF01",
-        btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
-      },
-      {
-        speaker: "player",
-        text: "\u4E0D\u4EC5\u6B66\u5668\u5A01\u529B\u5927\u6DA8\uFF0C\u9632\u7EBF\u8010\u4E45\u4E5F\u5145\u5B9E\u4E86\u8BB8\u591A\uFF01\u73B0\u5728\u518D\u78B0\u4E0A\u7B2C 5 \u5173\u7684\u300C\u8702\u738B\u67F4\u72AC\u9886\u4E3B\u300D\uFF0C\u6211\u4EEC\u4E00\u5B9A\u80FD\u7A33\u7A33\u538B\u5236\u5B83\uFF01",
-        btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
-      },
-      {
-        speaker: "npc",
-        text: "\u6211\u5DF2\u5728\u300C\u51FA\u51FB\u300D\u6309\u94AE\u65C1\u4E3A\u60A8\u505A\u597D\u6807\u8BB0\u5566\uFF01\u968F\u65F6\u51C6\u5907\u597D\u4E86\u5C31\u53EF\u4EE5\u51FA\u6218\u7B2C 5 \u5173\uFF0C\u6216\u8005\u5148\u5728\u5BB6\u56ED\u8F6C\u8F6C\uFF0C\u5168\u51ED\u6307\u6325\u5B98\u51B3\u5B9A\uFF01",
-        btnLabel: "\u7ED3\u675F\u5BF9\u8BDD"
-      }
-    ] : [
-      {
-        speaker: "npc",
-        text: "\u6307\u6325\u5B98\u8F9B\u82E6\u4E86\uFF01\u7B2C 5 \u5173\u7684\u300C\u8702\u738B\u67F4\u72AC\u9886\u4E3B\u300D\u786E\u5B9E\u5F88\u5F3A\uFF0C\u6211\u67E5\u8FC7\u5DE5\u574A\u5E93\u5B58\uFF0C\u76EE\u524D\u6682\u65F6\u6CA1\u6709\u53EF\u5F3A\u5316\u7684\u51FA\u6218\u82F1\u96C4\u6216\u6B66\u5668\u4E86\u3002",
-        btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
-      },
-      {
-        speaker: "npc",
-        text: "\u5EFA\u8BAE\u60A8\u591A\u53BB\u6311\u6218\u524D\u9762\u5DF2\u89E3\u9501\u7684\u5173\u5361\uFF0C\u591A\u6536\u96C6\u4E00\u4E9B\u91D1\u5E01\u3001\u7CBE\u94C1\u96F6\u4EF6\u4E0E\u79D8\u94F6\u6838\u5FC3\uFF0C\u9010\u6B65\u628A\u81EA\u8EAB\u548C\u6B66\u5668\u7B49\u7EA7\u517B\u8D77\u6765\u3002",
-        btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
-      },
-      {
-        speaker: "npc",
-        text: "\u7B49\u6512\u591F\u6750\u6599\u5B8C\u6210\u5347\u7EA7\u5F3A\u5316\uFF0C\u518D\u53BB\u6311\u6218\u7B2C 5 \u5173 Boss \u5C31\u80FD\u987A\u5229\u653B\u514B\u5566\uFF01\u968F\u65F6\u6311\u559C\u6B22\u7684\u5173\u5361\u51FA\u53D1\u79EF\u6512\u8D44\u6E90\u5427\uFF01",
-        btnLabel: "\u77E5\u9053\u4E86"
-      }
-    ];
-    const idx = Math.min(hs.stage5DialogueBeat || 0, stage5Beats.length - 1);
-    const beat = stage5Beats[idx] || stage5Beats[0];
-    const isLastBeat = idx >= stage5Beats.length - 1;
-    const isPlayerBeat = beat.speaker === "player";
-    const bannerLabel = stage5Phase === "PRE_UPGRADE_DIALOGUE" ? `\u6218\u540E\u6574\u5907 \xB7 ${npcCfg.name} \xD7 ${heroCfg.name}` : stage5Phase === "POST_UPGRADE_DIALOGUE" ? `\u5F3A\u5316\u8FBE\u6210 \xB7 ${npcCfg.name} \xD7 ${heroCfg.name}` : `\u5DE5\u574A\u5EFA\u8BAE \xB7 ${npcCfg.name}`;
-    const handleAdvanceStage5Dialogue = () => {
-      if (!isLastBeat) {
-        soundFX.playClick();
-        hs.stage5DialogueBeat = Math.min(2, idx + 1);
-        return;
-      }
-      soundFX.playChestUnlock();
-      if (stage5Phase === "PRE_UPGRADE_DIALOGUE") {
-        lobby.handleStage5GuideAction("GUIDING_UPGRADES");
-      } else if (stage5Phase === "POST_UPGRADE_DIALOGUE") {
-        lobby.handleStage5GuideAction("READY_TO_CHALLENGE", { clearPending: true });
-      } else {
-        lobby.handleStage5GuideAction("COMPLETED", { clearPending: true });
-      }
-    };
-    renderComicDialogueBubbleCard(ctx, W, H, hits, {
-      hs,
-      topPillText: bannerLabel,
-      isPlayerBeat,
-      speakerName: isPlayerBeat ? heroCfg.name : npcCfg.name,
-      playerStarterId: fallbackWeaponId,
-      heroClassId: activeHeroClassId,
-      npcId: stage5GuideNpcId,
-      text: beat.text,
-      progressLabel: `${idx + 1} / ${stage5Beats.length}`,
-      btnLabel: beat.btnLabel,
-      isActionBtnGreen: isLastBeat,
-      safeBottom,
-      scrimAlpha: 0.42,
-      onAdvance: handleAdvanceStage5Dialogue
     });
   }
 
@@ -13586,25 +13442,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       st.sideTab = "EQUIP";
     }
     st._guideEquipSlotAnchor = null;
-    const isStage5UpgradeGuide = !force && !isSausageEquipGuide && save.stage5FailGuidePhase === "GUIDING_UPGRADES";
-    if (st._prevStage5Phase === void 0) {
-      st._prevStage5Phase = save.stage5FailGuidePhase;
-    } else {
-      const prevPhase = st._prevStage5Phase;
-      st._prevStage5Phase = save.stage5FailGuidePhase;
-      if (prevPhase === "GUIDING_UPGRADES" && save.stage5FailGuidePhase === "POST_UPGRADE_DIALOGUE" && !st._stage5CloseScheduled) {
-        st._stage5CloseScheduled = true;
-        lobby.showToast && lobby.showToast("\u5168\u90E8\u53EF\u5F3A\u5316\u9879\u5DF2\u5B8C\u6210\uFF01\u8FD4\u56DE\u5BB6\u56ED\u7EE7\u7EED\u5BF9\u8BDD");
-        const finishStage5 = () => {
-          st._stage5CloseScheduled = false;
-          if (lobby.activeTab === "UPGRADE") {
-            lobby.activeTab = "IDLE";
-          }
-        };
-        if (typeof setTimeout !== "undefined") setTimeout(finishStage5, 480);
-        else finishStage5();
-      }
-    }
     ctx.fillStyle = "#24150c";
     ctx.fillRect(0, 0, W, H);
     const backdrop = getImage(GAME_IMAGES2.armoryStageBackdrop) || getShopGraphic("workshop_banner");
@@ -13686,38 +13523,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const otherHeroCanUpgrade = unlockedClasses.some(
       (cid) => cid !== classId && canHeroClassUpgradeOrBreakthrough(save, cid)
     );
-    const activeHeroClassId = save.activeHeroClass || "gun";
-    const isViewingActiveHero = classId === activeHeroClassId;
-    const activeHeroCanUpgrade = canHeroClassUpgradeOrBreakthrough(save, activeHeroClassId);
-    const activeHeroConfig = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
-    const showRightArrowDot = isStage5UpgradeGuide ? !isViewingActiveHero && activeHeroCanUpgrade : otherHeroCanUpgrade;
+    const showRightArrowDot = otherHeroCanUpgrade;
     const topY = barY + barH + 6;
     const headerH = 32;
     const closeSize = 32;
     const closeX = W - 12 - closeSize;
-    if (isStage5UpgradeGuide) {
-      const guideText = !isViewingActiveHero && activeHeroCanUpgrade ? anyWeaponCanUpgrade ? `\u5DE5\u5320\u6307\u5F15\uFF1A\u8BF7\u5207\u56DE\u51FA\u6218\u82F1\u96C4\u300C${activeHeroConfig.name}\u300D\u5E76\u5B8C\u6210\u82F1\u96C4\u4E0E\u6B66\u5668\u5F3A\u5316` : `\u5DE5\u5320\u6307\u5F15\uFF1A\u8BF7\u5207\u56DE\u51FA\u6218\u82F1\u96C4\u300C${activeHeroConfig.name}\u300D\u5B8C\u6210\u5F3A\u5316` : activeHeroCanUpgrade && anyWeaponCanUpgrade ? "\u5DE5\u5320\u6307\u5F15\uFF1A\u8BF7\u5B8C\u6210\u5F53\u524D\u51FA\u6218\u82F1\u96C4\u4E0E\u6240\u6709\u5E26\u7EA2\u70B9\u6B66\u5668\u5F3A\u5316" : activeHeroCanUpgrade ? "\u5DE5\u5320\u6307\u5F15\uFF1A\u8BF7\u5347\u7EA7\u6216\u7A81\u7834\u5F53\u524D\u51FA\u6218\u82F1\u96C4\uFF08\u5E26\u7EA2\u70B9\uFF09" : "\u5DE5\u5320\u6307\u5F15\uFF1A\u8BF7\u70B9\u51FB\u300C\u5F3A\u5316\u300D\u5B8C\u6210\u6240\u6709\u5E26\u7EA2\u70B9\u6B66\u5668";
-      const maxPillW = Math.max(120, closeX - 20);
-      ctx.font = `900 10.5px ${FONT_STACK}`;
-      const pillW = Math.min(maxPillW, Math.round(ctx.measureText(guideText).width + 32));
-      const pillH = 26;
-      const pillX = 12;
-      const pillY = topY + 3;
-      ctx.save();
-      ctx.fillStyle = "rgba(251, 191, 36, 0.96)";
-      ctx.strokeStyle = "#3b1e0a";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
-      ctx.fill();
-      ctx.stroke();
-      drawVectorIcon(ctx, "hammer", pillX + 14, pillY + pillH / 2, 13, "#7c2d12", 2);
-      ctx.fillStyle = "#2b180c";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(guideText, pillX + 24, pillY + pillH / 2 + 0.5, pillW - 32);
-      ctx.restore();
-    }
     if (!force) {
       if ((finishedEquipSausage || finishedForceUpgrade) && st.pickingSlotIdx === null) {
         const pulseClose = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
@@ -13790,15 +13600,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const pulseAlpha = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
       [-1, 1].forEach((dir) => {
         const ax = dir < 0 ? 6 : W - 6 - arrowW;
-        if (dir > 0 && isStage5UpgradeGuide && !isViewingActiveHero && activeHeroCanUpgrade) {
-          ctx.save();
-          ctx.strokeStyle = `rgba(253, 224, 71, ${pulseAlpha.toFixed(2)})`;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(ax - 3, arrowY - 3, arrowW + 6, arrowH + 6, 13);
-          ctx.stroke();
-          ctx.restore();
-        }
         const arrPy = draw3DButton(ctx, ax, arrowY, arrowW, arrowH, {
           radius: 11,
           topColor: "#784824",
@@ -13961,7 +13762,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
                 heroCharacterLevels: { ...prev.heroCharacterLevels || {}, [classId]: ((_a = prev.heroCharacterLevels) == null ? void 0 : _a[classId]) || 1 },
                 heroCharacterBreakthroughs: { ...prev.heroCharacterBreakthroughs || {}, [classId]: (_c = (_b = prev.heroCharacterBreakthroughs) == null ? void 0 : _b[classId]) != null ? _c : 0 }
               };
-              return lobby._applyStage5UpgradeCheck ? lobby._applyStage5UpgradeCheck(prev, next) : next;
+              return next;
             });
             lobby.showToast(`\u5DF2\u62DB\u52DF\u300C${cfg.name}\u300D\uFF01`);
           } else {
@@ -13977,25 +13778,15 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const tabH = 48, tabGap = 6;
       const tabBottom = contentBottom - 16;
       const tabs = [
-        { id: "EQUIP", label: "\u88C5\u5907", icon: "shield", dot: isStage5UpgradeGuide ? isViewingActiveHero && activeHeroCanUpgrade : heroCanUpgradeOrBt },
+        { id: "EQUIP", label: "\u88C5\u5907", icon: "shield", dot: heroCanUpgradeOrBt },
         { id: "ENHANCE", label: "\u5F3A\u5316", icon: "hammer", dot: anyWeaponCanUpgrade }
       ];
-      const tabPulseAlpha = 0.55 + 0.45 * Math.sin((lobby.animTime || 0) * 6);
       tabs.forEach((t, i) => {
         const active = st.sideTab === t.id;
         const tabW = active ? 46 : 41;
         const tabX = px - tabW + 2;
         const ty = tabBottom - (tabs.length - i) * (tabH + tabGap) + tabGap;
         const lr = [12, 0, 0, 12];
-        if (isStage5UpgradeGuide && t.dot && !active) {
-          ctx.save();
-          ctx.strokeStyle = `rgba(253, 224, 71, ${tabPulseAlpha.toFixed(2)})`;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(tabX - 2, ty - 2, tabW + 2, tabH + 4, lr);
-          ctx.stroke();
-          ctx.restore();
-        }
         ctx.fillStyle = "rgba(43,24,12,0.7)";
         ctx.beginPath();
         ctx.roundRect(tabX, ty + 3, tabW, tabH, lr);
@@ -14068,7 +13859,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           maxSlots,
           combat,
           force,
-          isStage5UpgradeGuide,
           needsEquipSausage
         });
       } else {
@@ -14293,7 +14083,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         align: "left"
       });
     }
-    if ((canUp || canBt) && (!info.isStage5UpgradeGuide || info.isActive)) {
+    if (canUp || canBt) {
       ctx.fillStyle = "#ef4444";
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 1;
@@ -15118,8 +14908,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         awaitingTutorialReward: false,
         earlyEncourageBeat: 0,
         earlyEncourageDismissed: false,
-        stage5DialogueBeat: 0,
-        lastStage5Phase: null,
         hudAnchors: {},
         filterMode: "all",
         inspectNpc: null,
@@ -15625,7 +15413,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const hBt = prev.heroCharacterBreakthroughs && prev.heroCharacterBreakthroughs[classId] || 0;
         heroLevels[def] = hLv;
         weaponBreakthroughs[def] = hBt;
-        return this._applyStage5UpgradeCheck(prev, {
+        return {
           ...prev,
           activeHeroClass: classId,
           avatarHeroClass: classId,
@@ -15633,24 +15421,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           heroLevels,
           weaponBreakthroughs,
           equippedSlots: getHeroActiveLoadout(prev)
-        });
-      });
-    }
-    handleStage5GuideAction(phase, opts) {
-      this.onUpdateSave((prev) => ({
-        ...prev,
-        stage5FailGuidePhase: phase,
-        ...opts && opts.clearPending ? { stage5LostPending: false } : {}
-      }));
-    }
-    _applyStage5UpgradeCheck(prev, next) {
-      if (prev.stage5FailGuidePhase === "GUIDING_UPGRADES" && !hasStage5FailUpgradeAvailable(next)) {
-        return {
-          ...next,
-          stage5FailGuidePhase: "POST_UPGRADE_DIALOGUE"
         };
-      }
-      return next;
+      });
     }
     handleUpgradeHeroClass(classId) {
       var _a;
@@ -15685,7 +15457,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const nextLv = wall ? curLv : curLv + 1;
         const nextBt = wall ? curBt + 1 : curBt;
         const def = getHeroDefaultWeapon(classId);
-        return this._applyStage5UpgradeCheck(prev, {
+        return {
           ...prev,
           coins: prev.coins - c.coins,
           materials: { ...prev.materials || {}, [c.tier]: (((_b = prev.materials) == null ? void 0 : _b[c.tier]) || 0) - c.amount },
@@ -15693,7 +15465,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           heroCharacterBreakthroughs: { ...prev.heroCharacterBreakthroughs || {}, [classId]: nextBt },
           heroLevels: { ...prev.heroLevels || {}, [def]: nextLv },
           weaponBreakthroughs: { ...prev.weaponBreakthroughs || {}, [def]: nextBt }
-        });
+        };
       });
       this.showToast(atWall ? `\u7A81\u7834\u81F3 ${bt + 1} \u9636\uFF01` : `${HERO_CLASSES[classId].name} \u5347\u81F3 Lv.${lv + 1}\uFF01`);
     }
@@ -15805,7 +15577,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         const c = wall ? getWeaponBreakthroughCost(heroId, curBt) : getWeaponUpgradeCost(heroId, curLv);
         if ((((_a2 = prev.materials) == null ? void 0 : _a2[c.tier]) || 0) < c.amount || prev.coins < c.coins) return prev;
         const forceTutorial = prev.tutorialStep === "FORCE_UPGRADE" && !wall;
-        return this._applyStage5UpgradeCheck(prev, {
+        return {
           ...prev,
           coins: prev.coins - c.coins,
           materials: { ...prev.materials || {}, [c.tier]: (((_b = prev.materials) == null ? void 0 : _b[c.tier]) || 0) - c.amount },
@@ -15813,7 +15585,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           weaponBreakthroughs: { ...prev.weaponBreakthroughs || {}, [heroId]: wall ? curBt + 1 : curBt },
           tutorialUpgradedInForce: forceTutorial ? true : prev.tutorialUpgradedInForce,
           tutorialSubStep: forceTutorial ? 0 : prev.tutorialSubStep
-        });
+        };
       });
     }
     handleUnlockByShards(heroId) {
@@ -16184,7 +15956,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             prev.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0
           ),
           tutorialStep: prev.tutorialStep === "HOMELAND_2_EQUIP" ? "STAGE_3_LOSS" : prev.tutorialStep === "FORCE_UPGRADE" && prev.tutorialUpgradedInForce ? "STAGE_3_REMATCH" : prev.tutorialStep,
-          stage5FailGuidePhase: prev.stage5FailGuidePhase === "READY_TO_CHALLENGE" && prev.selectedStage === 5 ? "COMPLETED" : prev.stage5FailGuidePhase,
           stage3VictoryGuidePending: prev.selectedStage >= 4 ? false : prev.stage3VictoryGuidePending,
           stage2LaunchGuidePending: false
         }));
@@ -21361,6 +21132,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.lockedStageNum = save.selectedStage || 1;
       this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
       this.mapCfg = MAPS2.find((m) => m.id === this.stage.mapId) || MAPS2[0];
+      this.stage5HpLock = this.stage.globalStage === 5 && !(save.clearedStages || []).includes(5) && !save.stage5LostPending;
       const hid = save.activeHeroClass || "gun";
       const hLv = save.heroCharacterLevels && save.heroCharacterLevels[hid] || 1;
       const hBt = save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[hid] || 0;
@@ -21667,6 +21439,20 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           size: 3 + Math.random() * 3.5
         });
       }
+    }
+    // 第 5 关首次挑战：把 Boss 血量钳制在 20% 下限，打不死，只能被防线攻破自然失败。
+    _applyStage5HpLock(s, e) {
+      if (!this.stage5HpLock) return false;
+      if (e.kind !== "boss" && e.kind !== "miniboss") return false;
+      const floor = e.maxHp * 0.2;
+      if (e.hp >= floor) return false;
+      e.hp = floor;
+      const now = this.simNowMs || 0;
+      if (now - (s.stage5LockHintAt || 0) > 900) {
+        s.stage5LockHintAt = now;
+        this._addFloatingText(s, e.x, e.y - 36, "\u9996\u9886\u5782\u6B7B\u6323\u624E \xB7 \u8840\u91CF\u9501\u5B9A\uFF01", "#fde047", 1);
+      }
+      return true;
     }
     _finishBattle(s, victory) {
       if (s.ended) return;
@@ -22520,6 +22306,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         }
         if (e.isPhantom) actualDamage = damage;
         e.hp -= actualDamage;
+        this._applyStage5HpLock(s, e);
         e.hitFlash = 1;
         s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + actualDamage;
         soundFX.playHit();
@@ -23106,6 +22893,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         if (e.burnUntil && e.burnUntil > now && e.burnDps && e.burnHeroId) {
           const burnDmg = e.burnDps * dt;
           e.hp -= burnDmg;
+          this._applyStage5HpLock(s, e);
           s.heroDamage[e.burnHeroId] = (s.heroDamage[e.burnHeroId] || 0) + burnDmg;
           if (e.hp <= 0) {
             s.kills += 1;
@@ -23792,19 +23580,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     "STAGE_3_REMATCH",
     "DONE"
   ];
-  var VALID_STAGE5_GUIDE_PHASES2 = [
-    "NONE",
-    "PRE_UPGRADE_DIALOGUE",
-    "GUIDING_UPGRADES",
-    "POST_UPGRADE_DIALOGUE",
-    "READY_TO_CHALLENGE",
-    "NO_UPGRADE_DIALOGUE",
-    "COMPLETED"
-  ];
-  function sanitizeStage5FailGuidePhase2(raw) {
-    if (typeof raw === "string" && VALID_STAGE5_GUIDE_PHASES2.includes(raw)) return raw;
-    return "NONE";
-  }
   function sanitizeTutorialStep(raw, clearedStages, unlockedHeroes) {
     if (typeof raw === "string" && VALID_TUTORIAL_STEPS.includes(raw)) return raw;
     return clearedStages.length > 0 || unlockedHeroes.length > 1 ? "DONE" : "INTRO_COMIC";
@@ -24232,7 +24007,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         parsed.pendingNpcWelcomes.map((id) => sanitizeNpcId2(String(id))).filter((id) => id && unlockedNpcs.includes(id))
       )
     ) : [];
-    const rawStage5Phase = sanitizeStage5FailGuidePhase2(parsed.stage5FailGuidePhase);
     const prelimSave = applyTimedStaminaRegen(
       repairTutorialProgress(
         applyShardUnlocks({
@@ -24260,7 +24034,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           guidedFeature,
           pendingNpcWelcomes,
           stage5LostPending: Boolean(parsed.stage5LostPending),
-          stage5FailGuidePhase: rawStage5Phase,
           stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
           stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
           staminaLastRegenAt: typeof parsed.staminaLastRegenAt === "number" && parsed.staminaLastRegenAt > 0 ? parsed.staminaLastRegenAt : 0,
@@ -24276,27 +24049,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       )
     );
     const hasClearedStage5 = prelimSave.clearedStages.includes(5);
-    let reconciledStage5Pending = Boolean(prelimSave.stage5LostPending) && !hasClearedStage5;
-    let reconciledStage5Phase = prelimSave.stage5FailGuidePhase || "NONE";
-    if (hasClearedStage5) {
-      reconciledStage5Pending = false;
-      reconciledStage5Phase = reconciledStage5Phase === "NONE" || reconciledStage5Phase === "COMPLETED" ? reconciledStage5Phase : "COMPLETED";
-    } else if (reconciledStage5Pending) {
-      const hasUpgradesNow = hasStage5FailUpgradeAvailable(prelimSave);
-      if (reconciledStage5Phase !== "POST_UPGRADE_DIALOGUE" && reconciledStage5Phase !== "READY_TO_CHALLENGE") {
-        if (hasUpgradesNow) {
-          reconciledStage5Phase = "PRE_UPGRADE_DIALOGUE";
-        } else if (reconciledStage5Phase === "GUIDING_UPGRADES") {
-          reconciledStage5Phase = "POST_UPGRADE_DIALOGUE";
-        } else {
-          reconciledStage5Phase = "NO_UPGRADE_DIALOGUE";
-        }
-      }
-    }
+    const reconciledStage5Pending = Boolean(prelimSave.stage5LostPending) && !hasClearedStage5;
     return {
       ...prelimSave,
       stage5LostPending: reconciledStage5Pending,
-      stage5FailGuidePhase: reconciledStage5Phase,
       stage3VictoryGuidePending: Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
       stage2LaunchGuidePending: Boolean(prelimSave.stage2LaunchGuidePending) && prelimSave.tutorialStep === "STAGE_2" && !prelimSave.clearedStages.includes(2)
     };
@@ -24419,7 +24175,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
               enterScreen("COMIC");
               return;
             }
-            lobbyForcedTab = save.tutorialStep !== "DONE" || save.stage5LostPending && !(save.clearedStages || []).includes(5) ? "IDLE" : null;
+            lobbyForcedTab = save.tutorialStep !== "DONE" ? "IDLE" : null;
             loadingTarget = "LOBBY";
             enterScreen("LOADING");
           },
@@ -24607,14 +24363,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
                 })
               );
               let nextStage5LostPending = Boolean(prev.stage5LostPending);
-              let nextStage5FailGuidePhase = prev.stage5FailGuidePhase || "NONE";
               if (result.globalStage === 5 && result.victory) {
                 nextStage5LostPending = false;
-                nextStage5FailGuidePhase = "COMPLETED";
               } else if (result.globalStage === 5 && !result.victory && !cleared.includes(5)) {
-                const hasUpgradesNow = hasStage5FailUpgradeAvailable(nextBaseSave);
                 nextStage5LostPending = true;
-                nextStage5FailGuidePhase = hasUpgradesNow ? "PRE_UPGRADE_DIALOGUE" : "NO_UPGRADE_DIALOGUE";
               }
               let nextStage3VictoryGuidePending = Boolean(prev.stage3VictoryGuidePending);
               if (result.globalStage === 3 && result.victory && !cleared.includes(4)) {
@@ -24625,7 +24377,6 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
               return {
                 ...nextBaseSave,
                 stage5LostPending: nextStage5LostPending,
-                stage5FailGuidePhase: nextStage5FailGuidePhase,
                 stage3VictoryGuidePending: nextStage3VictoryGuidePending
               };
             });

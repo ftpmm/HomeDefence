@@ -1,4 +1,4 @@
-import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_TIERS, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getNpcShardsRequired, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, hasStage5FailUpgradeAvailable, isDefaultHeroWeapon } from "../data/gameData";
+import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_TIERS, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getNpcShardsRequired, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
 import { getTodayKey, createCanvasElement } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import * as cloudSave from "../utils/cloudSave";
@@ -62,8 +62,6 @@ class LobbyScreen {
       awaitingTutorialReward: false,
       earlyEncourageBeat: 0,
       earlyEncourageDismissed: false,
-      stage5DialogueBeat: 0,
-      lastStage5Phase: null,
       hudAnchors: {},
       filterMode: 'all',
       inspectNpc: null,
@@ -680,7 +678,7 @@ class LobbyScreen {
       const hBt = (prev.heroCharacterBreakthroughs && prev.heroCharacterBreakthroughs[classId]) || 0;
       heroLevels[def] = hLv;
       weaponBreakthroughs[def] = hBt;
-      return this._applyStage5UpgradeCheck(prev, {
+      return {
         ...prev,
         activeHeroClass: classId,
         avatarHeroClass: classId,
@@ -688,29 +686,8 @@ class LobbyScreen {
         heroLevels,
         weaponBreakthroughs,
         equippedSlots: getHeroActiveLoadout(prev),
-      });
-    });
-  }
-
-  handleStage5GuideAction(phase, opts) {
-    this.onUpdateSave((prev) => ({
-      ...prev,
-      stage5FailGuidePhase: phase,
-      ...(opts && opts.clearPending ? { stage5LostPending: false } : {}),
-    }));
-  }
-
-  _applyStage5UpgradeCheck(prev, next) {
-    if (
-      prev.stage5FailGuidePhase === 'GUIDING_UPGRADES' &&
-      !hasStage5FailUpgradeAvailable(next)
-    ) {
-      return {
-        ...next,
-        stage5FailGuidePhase: 'POST_UPGRADE_DIALOGUE',
       };
-    }
-    return next;
+    });
   }
 
   handleUpgradeHeroClass(classId) {
@@ -750,7 +727,7 @@ class LobbyScreen {
       const nextLv = wall ? curLv : curLv + 1;
       const nextBt = wall ? curBt + 1 : curBt;
       const def = getHeroDefaultWeapon(classId);
-      return this._applyStage5UpgradeCheck(prev, {
+      return {
         ...prev,
         coins: prev.coins - c.coins,
         materials: { ...(prev.materials || {}), [c.tier]: (prev.materials?.[c.tier] || 0) - c.amount },
@@ -758,7 +735,7 @@ class LobbyScreen {
         heroCharacterBreakthroughs: { ...(prev.heroCharacterBreakthroughs || {}), [classId]: nextBt },
         heroLevels: { ...(prev.heroLevels || {}), [def]: nextLv },
         weaponBreakthroughs: { ...(prev.weaponBreakthroughs || {}), [def]: nextBt },
-      });
+      };
     });
     this.showToast(atWall ? `突破至 ${bt + 1} 阶！` : `${HERO_CLASSES[classId].name} 升至 Lv.${lv + 1}！`);
   }
@@ -874,7 +851,7 @@ class LobbyScreen {
       const c = wall ? getWeaponBreakthroughCost(heroId, curBt) : getWeaponUpgradeCost(heroId, curLv);
       if ((prev.materials?.[c.tier] || 0) < c.amount || prev.coins < c.coins) return prev;
       const forceTutorial = prev.tutorialStep === 'FORCE_UPGRADE' && !wall;
-      return this._applyStage5UpgradeCheck(prev, {
+      return {
         ...prev,
         coins: prev.coins - c.coins,
         materials: { ...(prev.materials || {}), [c.tier]: (prev.materials?.[c.tier] || 0) - c.amount },
@@ -882,7 +859,7 @@ class LobbyScreen {
         weaponBreakthroughs: { ...(prev.weaponBreakthroughs || {}), [heroId]: wall ? curBt + 1 : curBt },
         tutorialUpgradedInForce: forceTutorial ? true : prev.tutorialUpgradedInForce,
         tutorialSubStep: forceTutorial ? 0 : prev.tutorialSubStep,
-      });
+      };
     });
   }
 
@@ -1335,10 +1312,6 @@ class LobbyScreen {
             : prev.tutorialStep === 'FORCE_UPGRADE' && prev.tutorialUpgradedInForce
               ? 'STAGE_3_REMATCH'
               : prev.tutorialStep,
-        stage5FailGuidePhase:
-          prev.stage5FailGuidePhase === 'READY_TO_CHALLENGE' && prev.selectedStage === 5
-            ? 'COMPLETED'
-            : prev.stage5FailGuidePhase,
         stage3VictoryGuidePending:
           prev.selectedStage >= 4 ? false : prev.stage3VictoryGuidePending,
         stage2LaunchGuidePending: false,
