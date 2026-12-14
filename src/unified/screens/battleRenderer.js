@@ -2929,9 +2929,7 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
         : '采掘撤离'
       : res.victory
         ? '胜利结算'
-        : res.staminaRefunded > 0
-          ? '失败结算 · 仅扣1体力'
-          : '失败结算';
+        : '失败结算';
     ctx.font = `800 10px ${FONT_STACK}`;
     const badgeW = ctx.measureText(badgeText).width + 16;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
