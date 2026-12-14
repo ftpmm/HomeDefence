@@ -413,6 +413,104 @@ export interface PlayerSaveData {
   stage5LostPending?: boolean;
   stage3VictoryGuidePending?: boolean;
   stage2LaunchGuidePending?: boolean;
+  mineActivityUnlocked?: boolean;
+  mineActivityGuidePending?: boolean;
+  mineActivityClears?: number;
+  mineActivitySelectedTier?: number;
+  minePoints?: number;
+  mineDeepestFloor?: number;
+  mineToolLevels?: Record<MineToolId, number>;
+  minePickaxeTier?: 1 | 2 | 3;
+  mineDailyRunsUsed?: number;
+  mineBossCores?: Partial<Record<string, number>>;
+}
+
+export type BattleMode = 'normal' | 'dungeon' | 'mine';
+
+export type MineToolId = 'drill' | 'lamp' | 'radar';
+
+export interface MineBossCoreConfig {
+  id: string;
+  name: string;
+  dropStage: number;
+  dropBossName: string;
+  accentColor: string;
+  desc: string;
+}
+
+export interface MinePickaxeTierConfig {
+  tier: 1 | 2 | 3;
+  name: string;
+  subtitle: string;
+  dailyLimit: number;
+  unlockBossCoreId?: string;
+  unlockBossCoreName?: string;
+  unlockBossStage?: number;
+  upgradeMatTier?: MaterialTier;
+  upgradeMatAmount?: number;
+  upgradePoints?: number;
+  dropCaps: Record<MaterialTier, number>;
+  guaranteedExtract: Partial<Record<MaterialTier, number>>;
+  rewardCoins: number;
+  accentColor: string;
+}
+
+export interface MineToolConfig {
+  id: MineToolId;
+  name: string;
+  shortName: string;
+  desc: string;
+  maxLevel: number;
+  baseCostPoints: number;
+  costStepPoints: number;
+  accentColor: string;
+}
+
+export interface MineRelicConfig {
+  id: string;
+  name: string;
+  desc: string;
+  accentColor: string;
+}
+
+export type MineMonsterRarity = 'common' | 'uncommon' | 'rare' | 'boss';
+
+export interface MineMonsterConfig {
+  id: string;
+  name: string;
+  rarity: MineMonsterRarity;
+  rarityLabel: string;
+  spriteKey: 'mine_mob_mole' | 'mine_mob_spore' | 'mine_mob_crystal' | 'mine_mob_golem';
+  accentColor: string;
+  powerMult: number;
+  energyPenalty: number;
+  minFloor: number;
+  rewardCoins: number;
+  rewardPoints: number;
+  dropTier: MaterialTier;
+  dropAmount: number;
+  desc: string;
+}
+
+export interface MineTierConfig {
+  id: number;
+  name: string;
+  subtitle: string;
+  staminaCost: number;
+  unlockClears: number;
+  unlockDeepestFloor: number;
+  startFloor: number;
+  recommendedPower: number;
+  durationSec: number;
+  mobHpMult: number;
+  mobSpeedMult: number;
+  crateHpMult: number;
+  bossName: string;
+  bossHp: number;
+  rewardCoins: number;
+  guaranteedMaterials: Partial<Record<MaterialTier, number>>;
+  dropPool: Array<{ tier: MaterialTier; min: number; max: number; weight: number }>;
+  accentColor: string;
 }
 
 export interface HeroDamageStat {

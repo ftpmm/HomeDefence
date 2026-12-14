@@ -348,6 +348,62 @@ export function normalizeCloudSaveData(
     stage5LostPending: Boolean(parsed.stage5LostPending),
     stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
     stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
+    mineActivityUnlocked: Boolean(
+      parsed.mineActivityUnlocked ||
+        parsed.stage5LostPending ||
+        clearedList.includes(5) ||
+        Number(parsed.mineActivityClears || 0) > 0
+    ),
+    mineActivityGuidePending: Boolean(parsed.mineActivityGuidePending),
+    mineActivityClears:
+      typeof parsed.mineActivityClears === 'number' && parsed.mineActivityClears >= 0
+        ? Math.floor(parsed.mineActivityClears)
+        : 0,
+    mineActivitySelectedTier:
+      typeof parsed.mineActivitySelectedTier === 'number' && parsed.mineActivitySelectedTier >= 1
+        ? Math.min(3, Math.floor(parsed.mineActivitySelectedTier))
+        : 1,
+    minePoints:
+      typeof parsed.minePoints === 'number' && parsed.minePoints >= 0
+        ? Math.floor(parsed.minePoints)
+        : 0,
+    mineDeepestFloor:
+      typeof parsed.mineDeepestFloor === 'number' && parsed.mineDeepestFloor >= 0
+        ? Math.floor(parsed.mineDeepestFloor)
+        : 0,
+    mineToolLevels: {
+      drill: Math.max(1, Math.min(10, Math.floor((parsed.mineToolLevels && parsed.mineToolLevels.drill) || 1))),
+      lamp: Math.max(1, Math.min(10, Math.floor((parsed.mineToolLevels && parsed.mineToolLevels.lamp) || 1))),
+      radar: Math.max(1, Math.min(10, Math.floor((parsed.mineToolLevels && parsed.mineToolLevels.radar) || 1))),
+    },
+    minePickaxeTier: (
+      typeof parsed.minePickaxeTier === 'number'
+        ? Math.max(1, Math.min(3, Math.floor(parsed.minePickaxeTier)))
+        : 1
+    ) as 1 | 2 | 3,
+    mineDailyRunsUsed:
+      typeof parsed.mineDailyRunsUsed === 'number' && parsed.mineDailyRunsUsed >= 0
+        ? Math.floor(parsed.mineDailyRunsUsed)
+        : 0,
+    mineBossCores: (() => {
+      const cores: Record<string, number> = {};
+      if (parsed.mineBossCores && typeof parsed.mineBossCores === 'object') {
+        Object.entries(parsed.mineBossCores).forEach(([k, v]) => {
+          if (typeof v === 'number' && v >= 0) cores[k] = Math.floor(v);
+        });
+      }
+      const pTier =
+        typeof parsed.minePickaxeTier === 'number'
+          ? Math.max(1, Math.min(3, Math.floor(parsed.minePickaxeTier)))
+          : 1;
+      if (clearedList.includes(5) && pTier < 2 && !(cores.stage5_bee > 0)) {
+        cores.stage5_bee = 1;
+      }
+      if (clearedList.includes(10) && pTier < 3 && !(cores.stage10_puffer > 0)) {
+        cores.stage10_puffer = 1;
+      }
+      return cores;
+    })(),
     staminaLastRegenAt:
       typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
         ? parsed.staminaLastRegenAt

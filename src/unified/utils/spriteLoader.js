@@ -26,6 +26,10 @@ const SPRITE_FILES = {
   monster_desert: 'assets/sprites/monster_desert.png',
   monster_desert_scorpion: 'assets/sprites/monster_desert_scorpion.png',
   monster_desert_scarab: 'assets/sprites/monster_desert_scarab.png',
+  mine_mob_mole: 'assets/sprites/mine_mob_mole.jpg',
+  mine_mob_spore: 'assets/sprites/mine_mob_spore.jpg',
+  mine_mob_crystal: 'assets/sprites/mine_mob_crystal.jpg',
+  mine_mob_golem: 'assets/sprites/mine_mob_golem.jpg',
 };
 
 const ICON_FILES = {
@@ -64,6 +68,11 @@ const TEXTURE_FILES = [
   'assets/textures/map_forest_dark.jpg',
   'assets/textures/map_ocean_abyss.jpg',
   'assets/textures/map_desert_tomb.jpg',
+  'assets/mine/mine_cavern_backdrop.jpg',
+  'assets/mine/mine_modal_banner.jpg',
+  'assets/mine/mine_relic_altar.jpg',
+  'assets/mine/mine_tool_bomb.jpg',
+  'assets/mine/mine_crystal_cluster.jpg',
 ];
 
 const COMIC_FILES = [
@@ -88,6 +97,10 @@ const WHITE_KEY_SPRITES = new Set([
   'boss_warning_art',
   'reward_ribbon_header',
   'homeland_yield_btn',
+  'mine_mob_mole',
+  'mine_mob_spore',
+  'mine_mob_crystal',
+  'mine_mob_golem',
 ]);
 
 const imageCache = new Map();
@@ -514,8 +527,14 @@ function processSpriteKey(key, img) {
     baseImg = processed;
   }
   flashCache.set(key, buildTintCanvas(baseImg, 'rgba(255, 255, 255, 0.72)'));
-  if (key === 'hero_battle') {
-    darkCache.set(key, buildTintCanvas(baseImg, 'rgba(15, 23, 42, 0.58)'));
+  if (key === 'hero_battle' || key.startsWith('mine_mob_')) {
+    darkCache.set(
+      key,
+      buildTintCanvas(
+        baseImg,
+        key.startsWith('mine_mob_') ? 'rgba(6, 9, 20, 0.94)' : 'rgba(15, 23, 42, 0.58)'
+      )
+    );
   }
 }
 
@@ -592,6 +611,13 @@ function preloadAsset(src) {
   if (key === 'assets/comics/comic_cta_button.jpg') {
     return loadImage(key, processComicCtaButton);
   }
+  const matchedSprite = Object.entries(SPRITE_FILES).find(
+    ([, spPath]) => normalizeRelPath(spPath) === key
+  );
+  if (matchedSprite) {
+    const [spKey] = matchedSprite;
+    return loadImage(key, (img) => processSpriteKey(spKey, img));
+  }
   return loadImage(key);
 }
 
@@ -643,6 +669,16 @@ function getAllImageTaskEntries(options = {}) {
   HERO_CLASS_EXTRA_FILES.forEach((src) => addTask(src));
   addTask('assets/textures/loading_forest_bee.jpg');
   addTask('assets/textures/homeland_village_map.jpg');
+  addTask('assets/mine/mine_modal_banner.jpg');
+  addTask('assets/mine/mine_cavern_backdrop.jpg');
+  addTask('assets/mine/mine_relic_altar.jpg');
+  addTask('assets/mine/mine_tool_bomb.jpg');
+  addTask('assets/mine/mine_crystal_cluster.jpg');
+  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem'].forEach((key) => {
+    if (SPRITE_FILES[key]) {
+      addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
+    }
+  });
   ['reward_ribbon_header', 'homeland_yield_btn'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));

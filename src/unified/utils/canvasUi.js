@@ -841,6 +841,60 @@ function drawVectorIcon(ctx, name, cx, cy, size = 18, color = '#ffffff', lineWid
       ctx.lineTo(12, 5);
       ctx.stroke();
       break;
+    case 'arrowDown':
+      ctx.beginPath();
+      ctx.moveTo(12, 5);
+      ctx.lineTo(12, 19);
+      ctx.moveTo(5, 12);
+      ctx.lineTo(12, 19);
+      ctx.lineTo(19, 12);
+      ctx.stroke();
+      break;
+    case 'star': {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const r = i % 2 === 0 ? 9.5 : 4.4;
+        const px = 12 + Math.cos(a) * r;
+        const py = 12 + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.fill();
+      ctx.restore();
+      ctx.stroke();
+      break;
+    }
+    case 'gem':
+      ctx.beginPath();
+      ctx.moveTo(6, 4.5);
+      ctx.lineTo(18, 4.5);
+      ctx.lineTo(21.5, 9.5);
+      ctx.lineTo(12, 20.5);
+      ctx.lineTo(2.5, 9.5);
+      ctx.closePath();
+      ctx.save();
+      ctx.globalAlpha = 0.26;
+      ctx.fill();
+      ctx.restore();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(2.5, 9.5);
+      ctx.lineTo(21.5, 9.5);
+      ctx.moveTo(6, 4.5);
+      ctx.lineTo(9, 9.5);
+      ctx.lineTo(12, 20.5);
+      ctx.moveTo(18, 4.5);
+      ctx.lineTo(15, 9.5);
+      ctx.lineTo(12, 20.5);
+      ctx.moveTo(9, 9.5);
+      ctx.lineTo(12, 4.5);
+      ctx.lineTo(15, 9.5);
+      ctx.stroke();
+      break;
     default:
       break;
   }
@@ -1347,6 +1401,175 @@ function drawMaterialIcon(ctx, tier, cx, cy, size) {
   ctx.restore();
 }
 
+function drawBossCoreIcon(ctx, coreId, cx, cy, size = 34) {
+  const isOcean = coreId === 'stage10_puffer';
+  const s = size / 36;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Soft outer energy halo
+  const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 17);
+  if (isOcean) {
+    aura.addColorStop(0, 'rgba(103, 232, 249, 0.72)');
+    aura.addColorStop(0.65, 'rgba(168, 85, 247, 0.25)');
+    aura.addColorStop(1, 'rgba(168, 85, 247, 0)');
+  } else {
+    aura.addColorStop(0, 'rgba(125, 211, 252, 0.75)');
+    aura.addColorStop(0.65, 'rgba(249, 115, 22, 0.26)');
+    aura.addColorStop(1, 'rgba(249, 115, 22, 0)');
+  }
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 17, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (isOcean) {
+    // Abyssal puffer-spike crown ring
+    ctx.fillStyle = '#312e81';
+    ctx.strokeStyle = '#0b0d14';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    const spikes = 8;
+    for (let i = 0; i < spikes * 2; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / spikes;
+      const r = i % 2 === 0 ? 15.2 : 10.6;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner deep-sea crystal core
+    const gemGrad = ctx.createLinearGradient(-8, -10, 8, 11);
+    gemGrad.addColorStop(0, '#a5f3fc');
+    gemGrad.addColorStop(0.45, '#38bdf8');
+    gemGrad.addColorStop(1, '#7e22ce');
+    ctx.fillStyle = gemGrad;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(0, -10.5);
+    ctx.lineTo(8.5, -3);
+    ctx.lineTo(6.8, 7.5);
+    ctx.lineTo(0, 11.2);
+    ctx.lineTo(-6.8, 7.5);
+    ctx.lineTo(-8.5, -3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Facet highlights
+    ctx.fillStyle = 'rgba(255,255,255,0.48)';
+    ctx.beginPath();
+    ctx.moveTo(0, -10.2);
+    ctx.lineTo(8.2, -3);
+    ctx.lineTo(0, -0.2);
+    ctx.lineTo(-8.2, -3);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(0, 10.8);
+    ctx.moveTo(-8, -2.8);
+    ctx.lineTo(0, -0.2);
+    ctx.lineTo(8, -2.8);
+    ctx.stroke();
+  } else {
+    // Bee Queen Core: stylized twin royal wing fins + amber honeycomb crest + azure resonance prism
+    ctx.fillStyle = '#fffbeb';
+    ctx.strokeStyle = '#2b1406';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(-10.2, -3.2, 5.2, 3.2, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(10.2, -3.2, 5.2, 3.2, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Outer hexagonal amber-bronze housing
+    const hexGrad = ctx.createLinearGradient(-11, -13, 11, 13);
+    hexGrad.addColorStop(0, '#fbbf24');
+    hexGrad.addColorStop(0.55, '#ea580c');
+    hexGrad.addColorStop(1, '#7c2d12');
+    ctx.fillStyle = hexGrad;
+    ctx.strokeStyle = '#1f0f04';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 3;
+      const px = Math.cos(a) * 13.5;
+      const py = Math.sin(a) * 13.5;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Small golden crown crest on top vertex
+    ctx.fillStyle = '#fef08a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-5.2, -10.5);
+    ctx.lineTo(-4.4, -15.2);
+    ctx.lineTo(-1.8, -12.6);
+    ctx.lineTo(0, -16.2);
+    ctx.lineTo(1.8, -12.6);
+    ctx.lineTo(4.4, -15.2);
+    ctx.lineTo(5.2, -10.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner radiant cyan-blue resonance crystal (matches #38bdf8 & pops on gold card)
+    const coreGrad = ctx.createLinearGradient(-6, -8, 6, 9);
+    coreGrad.addColorStop(0, '#e0f2fe');
+    coreGrad.addColorStop(0.42, '#38bdf8');
+    coreGrad.addColorStop(1, '#0369a1');
+    ctx.fillStyle = coreGrad;
+    ctx.strokeStyle = '#0b192c';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -8.5);
+    ctx.lineTo(7.4, 0);
+    ctx.lineTo(0, 8.5);
+    ctx.lineTo(-7.4, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Upper crystal facet
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(0, -8.2);
+    ctx.lineTo(6.8, -0.2);
+    ctx.lineTo(0, -1.6);
+    ctx.lineTo(-6.8, -0.2);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Glossy specular sparkle
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(-2.4, -3.5, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(2.3, 2.2, 1.0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export {
   FONT_STACK,
   FONT_NUM,
@@ -1363,6 +1586,7 @@ export {
   drawChestGraphic,
   drawShardIcon,
   drawMaterialIcon,
+  drawBossCoreIcon,
   drawLockBadgeIcon,
   drawPlusBadge,
   drawVectorIcon,

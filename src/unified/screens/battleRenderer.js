@@ -1,7 +1,7 @@
-import { GAME_IMAGES, HEROES, NPCS, getHeroDefaultWeapon, getTutorialUiFlags } from "../data/gameData";
+import { BATTLE_STAMINA_COST, GAME_IMAGES, HEROES, HERO_CLASSES, MATERIAL_TIERS, MINE_BOSS_CORES, MINE_STAMINA_COST, NPCS, getHeroDefaultWeapon, getTutorialUiFlags } from "../data/gameData";
 import { soundFX } from "../utils/sound";
-import { getDarkSprite, getFlashSprite, getHeroIcon, getImage, getSprite } from "../utils/spriteLoader";
-import { FONT_NUM, FONT_STACK, draw3DButton, drawHeroIcon, drawNpcIcon, drawMaterialIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawVectorIcon, drawTutorialGuideArrow, getRarityColors, makeLinearGradient, wrapLines, computeModalBox } from "../utils/canvasUi";
+import { getDarkSprite, getFlashSprite, getHeroClassAvatarImage, getHeroIcon, getImage, getSprite } from "../utils/spriteLoader";
+import { FONT_NUM, FONT_STACK, draw3DButton, drawBossCoreIcon, drawCoverImage, drawHeroIcon, drawNpcIcon, drawMaterialIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawVectorIcon, drawTutorialGuideArrow, getRarityColors, makeLinearGradient, wrapLines, computeModalBox } from "../utils/canvasUi";
 import { BARRICADE_Y, ROAD_LEFT, ROAD_RIGHT, VEHICLE_Y, WORLD_H, WORLD_W } from "./battleWeapons";
 
 const HERO_DRAW_SIZE = 69;
@@ -501,17 +501,29 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         continue;
       }
 
-      const spriteKey = c.isGolden ? 'chest_gold' : 'chest_wood';
+      const isOreCrate = Boolean(c.isMineOre && c.dropTier);
+      const oreTierCfg = isOreCrate ? MATERIAL_TIERS[c.dropTier] : null;
+      const oreColor = (oreTierCfg && oreTierCfg.color) || '#38bdf8';
+      const spriteKey = c.isGolden || (isOreCrate && (c.dropTier === 'purple' || c.dropTier === 'gold')) ? 'chest_gold' : 'chest_wood';
       const drawW = c.isGolden ? 78 : 74;
       const drawH = c.isGolden ? 76 : 72;
 
       ctx.save();
       ctx.translate(c.x, chestY);
+      if (isOreCrate) {
+        ctx.save();
+        ctx.globalAlpha = 0.34;
+        ctx.fillStyle = oreColor;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 34, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       if (c.hitFlash > 0) {
         ctx.scale(1 + c.hitFlash * 0.06, 1 - c.hitFlash * 0.05);
       }
       if (!drawSpriteWithFlash(ctx, spriteKey, -drawW / 2, -drawH / 2, drawW, drawH, c.hitFlash > 0 ? 0.65 : 0)) {
-        ctx.fillStyle = c.hitFlash > 0 ? '#fef08a' : c.isGolden ? '#eab308' : '#b45309';
+        ctx.fillStyle = c.hitFlash > 0 ? '#fef08a' : isOreCrate ? oreColor : c.isGolden ? '#eab308' : '#b45309';
         ctx.strokeStyle = '#291509';
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -521,10 +533,10 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       }
       ctx.restore();
 
-      const tagW = c.isGolden && c.rewardHero ? 82 : 68;
+      const tagW = (c.isGolden && c.rewardHero) || isOreCrate ? 84 : 68;
       const tagY = chestY - drawH * 0.48;
-      ctx.fillStyle = c.isGolden ? '#0f172a' : '#1e293b';
-      ctx.strokeStyle = c.isGolden ? '#fde047' : '#fbbf24';
+      ctx.fillStyle = c.isGolden || isOreCrate ? '#0f172a' : '#1e293b';
+      ctx.strokeStyle = isOreCrate ? oreColor : c.isGolden ? '#fde047' : '#fbbf24';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.roundRect(c.x - tagW / 2, tagY - 10, tagW, 20, 7);
@@ -532,7 +544,14 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.stroke();
 
       const rewardIcon = c.isGolden && c.rewardHero ? getHeroIcon(c.rewardHero) : null;
-      if (rewardIcon) {
+      if (isOreCrate) {
+        drawMaterialIcon(ctx, c.dropTier, c.x - tagW / 2 + 12, tagY, 15);
+        ctx.fillStyle = oreColor;
+        ctx.font = `800 10px ${FONT_STACK}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(c.badgeLabel, c.x + 8, tagY + 0.5);
+      } else if (rewardIcon) {
         ctx.drawImage(rewardIcon, c.x - tagW / 2 + 4, tagY - 8, 16, 16);
         ctx.fillStyle = '#fde047';
         ctx.font = `800 10px ${FONT_STACK}`;
@@ -2395,7 +2414,12 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
 
   // Top-Center Stage + Coins（与 H5 一致，不额外展示 Boss 血量）
   {
-    const stageStr = `第${stage.globalStage}关${stage.isMajorBoss ? ' · 大Boss' : ''}`;
+    const stageStr =
+      arena.mode === 'mine' && arena.mineTier
+        ? `矿洞·${arena.mineTier.name}`
+        : arena.mode === 'dungeon'
+          ? `悬赏·${stage.bossName}`
+          : `第${stage.globalStage}关${stage.isMajorBoss ? ' · 大Boss' : ''}`;
     const coinStr = String(arena.coinsEarned);
     // H5 顶部胶囊按内容自适应（px-3.5 / gap-3）；按文本宽度测量，保留安全上限避免与左右按钮/胶囊重叠
     ctx.font = `800 12px ${FONT_STACK}`;
@@ -2781,15 +2805,23 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
 
     ctx.font = `700 12px ${FONT_NUM}`;
     ctx.fillStyle = '#7c4d25';
-    const infoStr = `第 ${stage.globalStage} 关 · 进度 ${arena.progressPct}% · 防线耐久 ${arena.barricadeHp}/${arena.maxBarricadeHp}`;
+    const infoStr =
+      arena.mode === 'mine' && arena.mineTier
+        ? `废弃矿洞 · ${arena.mineTier.name} · 进度 ${arena.progressPct}% · 耐久 ${arena.barricadeHp}/${arena.maxBarricadeHp}`
+        : `第 ${stage.globalStage} 关 · 进度 ${arena.progressPct}% · 防线耐久 ${arena.barricadeHp}/${arena.maxBarricadeHp}`;
     const infoLines = wrapLines(ctx, infoStr, mw - 44);
     infoLines.forEach((ln, i) => ctx.fillText(ln, W / 2, my + 58 + i * 15));
 
-    const btns = [
-      { label: '继续战斗', icon: 'play', top: '#fbbf24', bot: '#f59e0b', stroke: '#78350f', act: () => arena.togglePause() },
-      { label: '重新开始', icon: 'rotateCcw', top: '#784824', bot: '#4a2b13', stroke: '#2b180c', act: () => arena.initSimulation() },
-      { label: '撤退返回主界面', icon: 'home', top: '#fb7185', bot: '#e11d48', stroke: '#4c0519', act: () => arena.onExitToLobby() },
-    ];
+    const btns = arena.mode === 'mine'
+      ? [
+          { label: '继续战斗', icon: 'play', top: '#fbbf24', bot: '#f59e0b', stroke: '#78350f', act: () => arena.togglePause() },
+          { label: '撤退返回家园', icon: 'home', top: '#fb7185', bot: '#e11d48', stroke: '#4c0519', act: () => arena.onExitToLobby() },
+        ]
+      : [
+          { label: '继续战斗', icon: 'play', top: '#fbbf24', bot: '#f59e0b', stroke: '#78350f', act: () => arena.togglePause() },
+          { label: '重新开始', icon: 'rotateCcw', top: '#784824', bot: '#4a2b13', stroke: '#2b180c', act: () => arena.initSimulation() },
+          { label: '撤退返回主界面', icon: 'home', top: '#fb7185', bot: '#e11d48', stroke: '#4c0519', act: () => arena.onExitToLobby() },
+        ];
     btns.forEach((b, idx) => {
       const by = my + 92 + idx * 48;
       const py = draw3DButton(ctx, mx + 20, by, mw - 40, 40, {
@@ -2832,12 +2864,29 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     hits.add(0, 0, W, H, () => {});
 
     const stats = arena.damageStats || [];
-    // 关卡不再掉落武器碎片与强化材料，结算只展示营救 NPC 及其碎片。
     const rescuedNpcEntries = res.rescuedNpcs || [];
     const npcShardEntries = res.npcShardDrops
       ? Object.entries(res.npcShardDrops).filter(([, amt]) => amt > 0)
       : [];
-    const itemCount = rescuedNpcEntries.length + npcShardEntries.length;
+    const tierOrder = { gold: 0, purple: 1, blue: 2, green: 3 };
+    const materialDropEntries = res.materialDrops
+      ? Object.entries(res.materialDrops)
+          .filter(([, amt]) => Number(amt) > 0)
+          .sort((a, b) => (tierOrder[a[0]] ?? 9) - (tierOrder[b[0]] ?? 9))
+      : [];
+    const bossCoreCfg =
+      res.bossCoreDrop && MINE_BOSS_CORES[res.bossCoreDrop]
+        ? MINE_BOSS_CORES[res.bossCoreDrop]
+        : null;
+    const unlockedHeroEntries = Array.isArray(res.unlockedHeroClasses)
+      ? res.unlockedHeroClasses.filter((cid) => Boolean(HERO_CLASSES[cid]))
+      : [];
+    const itemCount =
+      unlockedHeroEntries.length +
+      rescuedNpcEntries.length +
+      npcShardEntries.length +
+      materialDropEntries.length +
+      (bossCoreCfg ? 1 : 0);
     // H5: flex-wrap gap-2，w-13 h-13(52px)，弹窗内宽每行约 4 个
     const itemRows = itemCount > 0 ? Math.ceil(itemCount / 4) : 0;
     const itemBoxH = itemCount > 0 ? 36 + itemRows * 60 : 0;
@@ -2873,7 +2922,16 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     ctx.fill();
     ctx.stroke();
 
-    const badgeText = res.victory ? '胜利结算' : '失败结算';
+    const isMineSettlement = arena.mode === 'mine' && Boolean(arena.mineTier);
+    const badgeText = isMineSettlement
+      ? res.victory
+        ? '采掘胜利'
+        : '采掘撤离'
+      : res.victory
+        ? '胜利结算'
+        : res.staminaRefunded > 0
+          ? '失败结算 · 仅扣1体力'
+          : '失败结算';
     ctx.font = `800 10px ${FONT_STACK}`;
     const badgeW = ctx.measureText(badgeText).width + 16;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
@@ -2887,11 +2945,20 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
 
     ctx.font = `900 22px ${FONT_STACK}`;
     ctx.fillStyle = res.victory ? '#fcd34d' : '#fda4af';
-    ctx.fillText(res.victory ? '防线守护成功！' : '防线被攻破了', cx, my + 48);
+    const settleTitle = isMineSettlement
+      ? res.victory
+        ? '矿洞晶石采掘成功！'
+        : '携带部分晶矿撤离'
+      : res.victory
+        ? '防线守护成功！'
+        : '防线被攻破了';
+    ctx.fillText(settleTitle, cx, my + 48);
 
     ctx.font = `600 10px ${FONT_NUM}`;
     ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
-    const sub = `第 ${stage.globalStage} 关（${mapCfg.name}）· 进度 ${res.progressPct}% · 击退 ${res.kills} 怪`;
+    const sub = isMineSettlement
+      ? `废弃矿洞 · ${arena.mineTier.name} · 进度 ${res.progressPct}% · 击退 ${res.kills} 怪`
+      : `第 ${stage.globalStage} 关（${mapCfg.name}）· 进度 ${res.progressPct}% · 击退 ${res.kills} 怪`;
     const subLines = wrapLines(ctx, sub, mw - 40);
     ctx.fillText(subLines[0] || '', cx, my + 68);
 
@@ -3066,6 +3133,36 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
         ctx.restore();
       };
 
+      // 剧情新解锁英雄（菲娜 / 羽汐 / 洛琳）
+      unlockedHeroEntries.forEach((cid) => {
+        const heroCfg = HERO_CLASSES[cid];
+        drawItemCard(
+          'epic',
+          (bx, by) => {
+            const avatar = getHeroClassAvatarImage(cid);
+            if (avatar) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.roundRect(bx + 7, by + 5, cardSize - 14, cardSize - 18, 8);
+              ctx.clip();
+              drawCoverImage(ctx, avatar, bx + 7, by + 5, cardSize - 14, cardSize - 18);
+              ctx.restore();
+            }
+            drawOutlinedText(ctx, heroCfg.name, bx + cardSize / 2, by + cardSize - 5, {
+              font: `900 9px ${FONT_STACK}`,
+              fill: '#ffffff',
+              stroke: '#0b0d14',
+              lineWidth: 2.6,
+              align: 'center',
+              baseline: 'alphabetic',
+              maxWidth: cardSize - 4,
+            });
+          },
+          '新英雄',
+          heroCfg.accentColor
+        );
+      });
+
       // 新解救 NPC（H5: NpcAvatar 全身像 size=40 + NEW 角标）
       rescuedNpcEntries.forEach((npcId) => {
         const npc = NPCS[npcId];
@@ -3084,6 +3181,37 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
           (bx, by) => {
             drawNpcIcon(ctx, npcId, bx + cardSize / 2, by + cardSize / 2, 40);
             drawShardIcon(ctx, bx + 9, by + 9, 13);
+            drawCountBadge(bx, by, amt);
+          },
+          null
+        );
+      });
+      // Boss 核心掉落（蜂王核心 / 深海晶核）
+      if (bossCoreCfg) {
+        drawItemCard(
+          bossCoreCfg.dropStage >= 10 ? 'epic' : 'rare',
+          (bx, by) => {
+            drawBossCoreIcon(ctx, bossCoreCfg.id, bx + cardSize / 2, by + cardSize / 2 - 4, 29);
+            drawOutlinedText(ctx, bossCoreCfg.name, bx + cardSize / 2, by + cardSize - 5, {
+              font: `900 8.5px ${FONT_STACK}`,
+              fill: '#ffffff',
+              stroke: '#0b0d14',
+              lineWidth: 2.6,
+              align: 'center',
+              baseline: 'alphabetic',
+              maxWidth: cardSize - 4,
+            });
+          },
+          '核心',
+          bossCoreCfg.accentColor
+        );
+      }
+      // 矿洞强化材料掉落（绿色精铁 -> 金色神铸圣晶）
+      materialDropEntries.forEach(([tier, amt]) => {
+        drawItemCard(
+          rarityMap[tier] || 'common',
+          (bx, by) => {
+            drawMaterialIcon(ctx, tier, bx + cardSize / 2, by + cardSize / 2 - 2, 34);
             drawCountBadge(bx, by, amt);
           },
           null
@@ -3110,7 +3238,76 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       (arena.save && arena.save.pendingNpcWelcomes && arena.save.pendingNpcWelcomes.length > 0) ||
       (arena.save && arena.save.pendingFeatureUnlocks && arena.save.pendingFeatureUnlocks.length > 0);
 
-    if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Win || hasEscort) {
+    if (isMineSettlement) {
+      const mineCost = (arena.mineTier && arena.mineTier.staminaCost) || MINE_STAMINA_COST;
+      const canReplayMine = Boolean(arena.onReplayMine) && ((arena.save && arena.save.stamina) || 0) >= mineCost;
+      if (canReplayMine) {
+        const btnW = (mw - 48) / 2;
+        const pyLeft = draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
+          radius: 12,
+          topColor: '#38bdf8',
+          bottomColor: '#0284c7',
+          borderColor: '#0f172a',
+          borderWidth: 2.2,
+          lipColor: '#075985',
+          lipDepth: 3,
+          gloss: true,
+        });
+        drawOutlinedText(ctx, `再次采掘 (-${mineCost}体)`, mx + 20 + btnW / 2, pyLeft + 20.5, {
+          font: `800 12.5px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: '#0c4a6e',
+          lineWidth: 2.8,
+        });
+        hits.add(mx + 20, btnY, btnW, 43, () => {
+          soundFX.playClick();
+          arena.onReplayMine(arena.mineTier.id);
+        });
+
+        const pyRight = draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
+          radius: 12,
+          topColor: '#fbbf24',
+          bottomColor: '#f59e0b',
+          borderColor: '#4a2b13',
+          borderWidth: 2.2,
+          lipColor: '#78350f',
+          lipDepth: 3,
+          gloss: true,
+        });
+        drawOutlinedText(ctx, '返回家园', mx + 20 + btnW + 8 + btnW / 2, pyRight + 20.5, {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: '#78350f',
+          lineWidth: 2.8,
+        });
+        hits.add(mx + 20 + btnW + 8, btnY, btnW, 43, () => {
+          soundFX.playClick();
+          arena.onExitToLobby();
+        });
+      } else {
+        const fullW = mw - 40;
+        const py = draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
+          radius: 12,
+          topColor: '#fbbf24',
+          bottomColor: '#f59e0b',
+          borderColor: '#4a2b13',
+          borderWidth: 2.2,
+          lipColor: '#4a2b13',
+          lipDepth: 3,
+          gloss: true,
+        });
+        drawOutlinedText(ctx, '返回家园强化装备', mx + 20 + fullW / 2, py + 20.5, {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: '#78350f',
+          lineWidth: 2.8,
+        });
+        hits.add(mx + 20, btnY, fullW, 43, () => {
+          soundFX.playClick();
+          arena.onExitToLobby();
+        });
+      }
+    } else if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Win || hasEscort) {
       const fullW = mw - 40;
       const singleLabel = isTutPost1
         ? '回到家园（继续剧情）'
@@ -3167,26 +3364,39 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     } else {
       const btnW = (mw - 48) / 2;
       const isNext = res.victory && arena.mode === 'normal' && stage.globalStage < 30;
+      const canAffordNormal =
+        arena.mode !== 'normal' ||
+        (arena.save && arena.save.tutorialStep !== 'DONE') ||
+        ((arena.save && arena.save.stamina) || 0) >= BATTLE_STAMINA_COST;
       const pyLeft = draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
         radius: 12,
-        topColor: '#fbbf24',
-        bottomColor: '#f59e0b',
-        borderColor: '#4a2b13',
+        topColor: canAffordNormal ? '#fbbf24' : '#94a3b8',
+        bottomColor: canAffordNormal ? '#f59e0b' : '#64748b',
+        borderColor: canAffordNormal ? '#4a2b13' : '#334155',
         borderWidth: 2.2,
-        lipColor: '#4a2b13',
+        lipColor: canAffordNormal ? '#4a2b13' : '#334155',
         lipDepth: 3,
-        gloss: true,
+        gloss: canAffordNormal,
       });
-      drawOutlinedText(ctx, isNext ? '下一关' : '再来一局', mx + 20 + btnW / 2, pyLeft + 20.5, {
-        font: `800 13.5px ${FONT_STACK}`,
-        fill: '#ffffff',
-        stroke: '#78350f',
-        lineWidth: 2.8,
-      });
+      drawOutlinedText(
+        ctx,
+        !canAffordNormal ? '体力不足' : isNext ? '下一关' : '再来一局',
+        mx + 20 + btnW / 2,
+        pyLeft + 20.5,
+        {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: canAffordNormal ? '#78350f' : '#334155',
+          lineWidth: 2.8,
+        }
+      );
       hits.add(mx + 20, btnY, btnW, 43, () => {
         soundFX.playClick();
-        if (isNext) arena.onNextStage(stage.globalStage + 1);
-        else arena.initSimulation();
+        if (arena.mode === 'normal') {
+          arena.onNextStage(isNext ? stage.globalStage + 1 : stage.globalStage);
+        } else {
+          arena.initSimulation();
+        }
       });
 
       const pyRight = draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {

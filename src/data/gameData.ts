@@ -51,6 +51,15 @@ const heroArcherAvatar = 'assets/hero_class/hero_archer_avatar.jpg';
 const heroCannonAvatar = 'assets/hero_class/hero_cannon_avatar.jpg';
 const armoryStageBackdrop = 'assets/hero_class/armory_stage_bg.jpg';
 const uiWoodFramePanel = 'assets/hero_class/ui_wood_frame_panel.jpg';
+const mineCavernBackdrop = 'assets/mine/mine_cavern_backdrop.jpg';
+const mineModalBanner = 'assets/mine/mine_modal_banner.jpg';
+const mineRelicAltar = 'assets/mine/mine_relic_altar.jpg';
+const mineToolBomb = 'assets/mine/mine_tool_bomb.jpg';
+const mineCrystalCluster = 'assets/mine/mine_crystal_cluster.jpg';
+const mineMobMole = 'assets/sprites/mine_mob_mole.jpg';
+const mineMobSpore = 'assets/sprites/mine_mob_spore.jpg';
+const mineMobCrystal = 'assets/sprites/mine_mob_crystal.jpg';
+const mineMobGolem = 'assets/sprites/mine_mob_golem.jpg';
 import {
   CampLandmarkConfig,
   CampStationConfig,
@@ -66,6 +75,13 @@ import {
   MapMechanic,
   MaterialConfig,
   MaterialTier,
+  MineBossCoreConfig,
+  MineMonsterConfig,
+  MinePickaxeTierConfig,
+  MineRelicConfig,
+  MineTierConfig,
+  MineToolConfig,
+  MineToolId,
   NpcAvatarSpec,
   NpcConfig,
   NpcId,
@@ -132,6 +148,15 @@ export const GAME_IMAGES = {
   heroCannonAvatar,
   armoryStageBackdrop,
   uiWoodFramePanel,
+  mineCavernBackdrop,
+  mineModalBanner,
+  mineRelicAltar,
+  mineToolBomb,
+  mineCrystalCluster,
+  mineMobMole,
+  mineMobSpore,
+  mineMobCrystal,
+  mineMobGolem,
 };
 
 export interface ComicBubbleConfig {
@@ -443,8 +468,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassConfig> = {
     squadName: '秘法共鸣团',
     rarityLabel: 'SSR',
     subtitle: '急速施法与冰火双系附魔',
-    unlockStage: 4,
-    unlockGems: 180,
+    unlockStage: 10,
+    unlockGems: 0,
     accentColor: '#c084fc',
     badgeGradient: 'from-purple-500 to-fuchsia-600',
     description: '精通星穹魔导秘术的少女法师。无论搭配何种武器，都能大幅缩短攻速冷却并为攻击附加灼烧与冰霜减速。',
@@ -498,8 +523,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassConfig> = {
     squadName: '苍穹斥候队',
     rarityLabel: 'SSR',
     subtitle: '贯穿疾射与战地续航收割',
-    unlockStage: 6,
-    unlockGems: 260,
+    unlockStage: 15,
+    unlockGems: 0,
     accentColor: '#4ade80',
     badgeGradient: 'from-emerald-500 to-teal-600',
     description: '身姿矫健的林间游侠。可指挥任何武器打出高速穿刺与收割回血效果，逆风局中更能激发狂暴伤害。',
@@ -555,8 +580,8 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassConfig> = {
     squadName: '重铁壁垒部',
     rarityLabel: 'SSR',
     subtitle: '铁壁护盾、震荡击退与双倍战利',
-    unlockStage: 8,
-    unlockGems: 340,
+    unlockStage: 20,
+    unlockGems: 0,
     accentColor: '#fb923c',
     badgeGradient: 'from-orange-500 to-red-600',
     description: '精通战车改装与重火力防御的工程师。大幅加厚防线耐久、强化击退与木箱破坏力，并提升战后金币材料掉落。',
@@ -1742,7 +1767,7 @@ const MAPS_BASE: MapConfig[] = [
     miniBossName: '铁甲刺豚队长',
     majorBossName: '深海刺豚皇',
     bossType: 'puffer',
-    description: '第 6~10 关：深海怪群加快推进节奏，击破宝箱获取多重强化，第 10 关击败深海刺豚皇即可解锁三阶核心科技！',
+    description: '第 6~10 关：深海怪群加快推进节奏，击破宝箱获取多重强化，第 10 关击败深海刺豚皇即可解锁「菲娜」与三阶矿具核心！',
   },
   {
     id: 3,
@@ -1755,7 +1780,7 @@ const MAPS_BASE: MapConfig[] = [
     miniBossName: '沙暴圣甲卫',
     majorBossName: '翡翠法老木乃伊',
     bossType: 'pharaoh',
-    description: '第 11~15 关：烈日古道迎战亡灵守卫，合理击破强化宝箱并搭配强化科技冲破第 15 关大 Boss！',
+    description: '第 11~15 关：烈日古道迎战亡灵守卫，合理击破强化宝箱冲破第 15 关大 Boss 即可剧情解锁「羽汐」！',
   },
   {
     id: 4,
@@ -1768,7 +1793,7 @@ const MAPS_BASE: MapConfig[] = [
     miniBossName: '毒刺蜂卫',
     majorBossName: '暗影蜂王皇',
     bossType: 'bee',
-    description: '第 16~20 关：幽暗古林怪物护甲更高，请先在强化系统中提升英雄潜能后再迎战第 20 关大 Boss。',
+    description: '第 16~20 关：幽暗古林怪物护甲更高，提升英雄潜能击败第 20 关大 Boss 即可剧情解锁「洛琳」。',
   },
   {
     id: 5,
@@ -1804,51 +1829,69 @@ export const MAPS: MapConfig[] = MAPS_BASE.map((map) => ({
   mechanic: MAP_MECHANICS[map.id] || MAP_MECHANICS[1],
 }));
 
-// Build balanced 30 stages (6 maps * 5 stages)
-// Early Stages 1-3 are carefully tuned for the new-player story tutorial progression:
-// Stage 1: easy win with Lv.1 bullet alone; Stage 2: bullet + needle; Stage 3: rematch with upgraded 3-bullet squad.
+// Build balanced 30 stages (6 maps * 5 stages) anchored at Stage 5 (+15% => 153,321 Boss HP / 2.74 mobHpMult):
+// - Stage 5: Day-1 capstone (drops 蜂王核心 for T2 pickaxe)
+// - Stage 10: Day-2 capstone (~299k HP + 14% tidal shield, unlocks 菲娜 & 深海晶核 for T3 pickaxe)
+// - Stage 15: Breakthrough II milestone (667k HP + revive, unlocks 羽汐)
+// - Stage 20: Breakthrough II cap (1,173k HP + phantom, unlocks 洛琳)
+// - Stage 25 / 30: Breakthrough III / Lv25 endgame (2,185k / 3,220k HP)
+const STAGE_BALANCE_PRESETS: Record<
+  number,
+  { bossHp: number; mobHpMult: number; crateHpMult: number; mobSpeedMult?: number; durationSec: number }
+> = {
+  1: { bossHp: 4800, mobHpMult: 0.42, crateHpMult: 0.42, mobSpeedMult: 0.85, durationSec: 28 },
+  2: { bossHp: 11200, mobHpMult: 0.62, crateHpMult: 0.58, mobSpeedMult: 0.9, durationSec: 34 },
+  3: { bossHp: 13500, mobHpMult: 0.82, crateHpMult: 0.78, mobSpeedMult: 0.95, durationSec: 40 },
+  4: { bossHp: 28000, mobHpMult: 1.15, crateHpMult: 1.05, durationSec: 58 },
+  5: { bossHp: 153321, mobHpMult: 2.74, crateHpMult: 1.55, durationSec: 68 },
+  6: { bossHp: 170000, mobHpMult: 2.93, crateHpMult: 1.85, durationSec: 52 },
+  7: { bossHp: 193000, mobHpMult: 3.22, crateHpMult: 2.1, durationSec: 56 },
+  8: { bossHp: 223000, mobHpMult: 3.57, crateHpMult: 2.4, durationSec: 60 },
+  9: { bossHp: 259000, mobHpMult: 3.97, crateHpMult: 2.75, durationSec: 64 },
+  10: { bossHp: 299000, mobHpMult: 4.43, crateHpMult: 3.15, durationSec: 72 },
+  11: { bossHp: 345000, mobHpMult: 4.77, crateHpMult: 3.4, durationSec: 54 },
+  12: { bossHp: 408000, mobHpMult: 5.12, crateHpMult: 3.65, durationSec: 58 },
+  13: { bossHp: 483000, mobHpMult: 5.46, crateHpMult: 3.9, durationSec: 62 },
+  14: { bossHp: 569000, mobHpMult: 5.81, crateHpMult: 4.2, durationSec: 66 },
+  15: { bossHp: 667000, mobHpMult: 6.33, crateHpMult: 4.55, durationSec: 72 },
+  16: { bossHp: 736000, mobHpMult: 6.84, crateHpMult: 4.9, durationSec: 54 },
+  17: { bossHp: 828000, mobHpMult: 7.22, crateHpMult: 5.2, durationSec: 58 },
+  18: { bossHp: 932000, mobHpMult: 7.59, crateHpMult: 5.5, durationSec: 62 },
+  19: { bossHp: 1047000, mobHpMult: 7.99, crateHpMult: 5.8, durationSec: 66 },
+  20: { bossHp: 1173000, mobHpMult: 8.51, crateHpMult: 6.2, durationSec: 72 },
+  21: { bossHp: 1311000, mobHpMult: 9.09, crateHpMult: 6.6, durationSec: 54 },
+  22: { bossHp: 1484000, mobHpMult: 9.55, crateHpMult: 6.95, durationSec: 58 },
+  23: { bossHp: 1691000, mobHpMult: 10.01, crateHpMult: 7.3, durationSec: 62 },
+  24: { bossHp: 1921000, mobHpMult: 10.47, crateHpMult: 7.65, durationSec: 66 },
+  25: { bossHp: 2185000, mobHpMult: 11.04, crateHpMult: 8.1, durationSec: 72 },
+  26: { bossHp: 2358000, mobHpMult: 11.62, crateHpMult: 8.5, durationSec: 54 },
+  27: { bossHp: 2553000, mobHpMult: 12.08, crateHpMult: 8.85, durationSec: 58 },
+  28: { bossHp: 2760000, mobHpMult: 12.59, crateHpMult: 9.25, durationSec: 62 },
+  29: { bossHp: 2979000, mobHpMult: 13.11, crateHpMult: 9.65, durationSec: 66 },
+  30: { bossHp: 3220000, mobHpMult: 13.8, crateHpMult: 10.2, durationSec: 72 },
+};
+
 export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
   [1, 2, 3, 4, 5].map((stageInMap) => {
     const globalStage = (map.id - 1) * 5 + stageInMap;
     const isMajorBoss = stageInMap === 5;
-    const mapBase = Math.pow(1.45, map.id - 1);
-    const inMapStep = 1 + (stageInMap - 1) * 0.16;
+    const preset = STAGE_BALANCE_PRESETS[globalStage];
+    const post10Idx = Math.max(1, globalStage - 10);
 
-    const earlyEase = globalStage <= 3 ? 0.82 + (globalStage - 1) * 0.08 : 1;
-    const bossSpike = isMajorBoss ? 2.35 : 1.0;
-    const bossTierScale = isMajorBoss ? 4 : 10;
-
-    let mobHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.45 : 1.2)).toFixed(2));
-    let mobSpeedMult = Number((Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03)).toFixed(2));
-    let crateHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.35 : 1.15)).toFixed(2));
-    let bossHp = Math.round(
-      11500 * mapBase * (0.95 + stageInMap * 0.18) * earlyEase * bossSpike * bossTierScale * (2 / 3)
-    );
-    let durationSec = isMajorBoss ? 68 : 48 + stageInMap * 4;
-
-    if (globalStage === 1) {
-      mobHpMult = 0.42;
-      mobSpeedMult = 0.85;
-      crateHpMult = 0.42;
-      bossHp = 4800;
-      durationSec = 28;
-    } else if (globalStage === 2) {
-      mobHpMult = 0.62;
-      mobSpeedMult = 0.9;
-      crateHpMult = 0.58;
-      bossHp = 11200;
-      durationSec = 34;
-    } else if (globalStage === 3) {
-      mobHpMult = 0.82;
-      mobSpeedMult = 0.95;
-      crateHpMult = 0.78;
-      bossHp = 9800;
-      durationSec = 40;
-    } else if (globalStage === 4) {
-      mobHpMult = 1.08;
-      crateHpMult = 1.02;
-      bossHp = 28000;
-    }
+    const mobHpMult = preset
+      ? preset.mobHpMult
+      : Number((4.77 * Math.pow(1.055, post10Idx - 1) * (isMajorBoss ? 1.05 : 1)).toFixed(2));
+    const mobSpeedMult =
+      preset && preset.mobSpeedMult !== undefined
+        ? preset.mobSpeedMult
+        : Number(Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03).toFixed(2));
+    const crateHpMult = preset
+      ? preset.crateHpMult
+      : Number((3.4 * Math.pow(1.056, post10Idx - 1) * (isMajorBoss ? 1.05 : 1)).toFixed(2));
+    const bossHp = preset
+      ? preset.bossHp
+      : Math.round(345000 * Math.pow(1.115, post10Idx - 1) * (isMajorBoss ? 1.15 : 1));
+    const durationSec = preset ? preset.durationSec : isMajorBoss ? 72 : 50 + stageInMap * 4;
 
     const bossName =
       globalStage === 1
@@ -2002,6 +2045,7 @@ export const COIN_PACKS: CoinPack[] = [
 // 每次战斗消耗 3 点体力；结合单局 ~150~400 金币+碎片收益与每日 32 点免费体力基线，
 // 设定 8 分钟回复 1 点体力（24 分钟 1 局，4 小时满 30 点上限），既保障推进节奏又保留商店/家园补给价值
 export const BATTLE_STAMINA_COST = 3;
+export const BATTLE_FAIL_STAMINA_COST = 1;
 export const STAMINA_REGEN_MINUTES = 8;
 export const STAMINA_REGEN_MS = STAMINA_REGEN_MINUTES * 60 * 1000;
 
@@ -2066,7 +2110,407 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   stage5LostPending: false,
   stage3VictoryGuidePending: false,
   stage2LaunchGuidePending: false,
+  mineActivityUnlocked: false,
+  mineActivityGuidePending: false,
+  mineActivityClears: 0,
+  mineActivitySelectedTier: 1,
+  minePoints: 0,
+  mineDeepestFloor: 0,
+  mineToolLevels: { drill: 1, lamp: 1, radar: 1 },
+  minePickaxeTier: 1,
+  mineDailyRunsUsed: 0,
+  mineBossCores: {},
 };
+
+export const MINE_STAMINA_COST = BATTLE_STAMINA_COST;
+
+export const MINE_BOSS_CORES: Record<string, MineBossCoreConfig> = {
+  stage5_bee: {
+    id: 'stage5_bee',
+    name: '蜂王核心',
+    dropStage: 5,
+    dropBossName: '蜂王柴犬领主',
+    accentColor: '#38bdf8',
+    desc: '击败第 5 关守关 Boss 蜂王柴犬领主掉落的共振晶核，可将矿具升阶为「精钢动力钻」。',
+  },
+  stage10_puffer: {
+    id: 'stage10_puffer',
+    name: '深海晶核',
+    dropStage: 10,
+    dropBossName: '深海刺豚皇',
+    accentColor: '#c084fc',
+    desc: '击败第 10 关大 Boss 深海刺豚皇掉落的高压能量晶核，可将矿具升阶为「秘银破壁钻」。',
+  },
+};
+
+export const MINE_PICKAXE_TIERS: MinePickaxeTierConfig[] = [
+  {
+    tier: 1,
+    name: '粗铁矿镐',
+    subtitle: '每日 4 次配额 · 主产绿材精铁（蓝材≤1）',
+    dailyLimit: 4,
+    dropCaps: { green: 3, blue: 1, purple: 0, gold: 0 },
+    guaranteedExtract: { green: 2 },
+    rewardCoins: 160,
+    accentColor: '#4ade80',
+  },
+  {
+    tier: 2,
+    name: '精钢动力钻',
+    subtitle: '每日 6 次配额 · 稳定高产绿材与蓝材',
+    dailyLimit: 6,
+    unlockBossCoreId: 'stage5_bee',
+    unlockBossCoreName: '蜂王核心',
+    unlockBossStage: 5,
+    upgradeMatTier: 'green',
+    upgradeMatAmount: 10,
+    upgradePoints: 30,
+    dropCaps: { green: 4, blue: 2, purple: 0, gold: 0 },
+    guaranteedExtract: { green: 3, blue: 2 },
+    rewardCoins: 300,
+    accentColor: '#38bdf8',
+  },
+  {
+    tier: 3,
+    name: '秘银破壁钻',
+    subtitle: '每日 8 次配额 · 解锁高阶紫晶与深层圣晶',
+    dailyLimit: 8,
+    unlockBossCoreId: 'stage10_puffer',
+    unlockBossCoreName: '深海晶核',
+    unlockBossStage: 10,
+    upgradeMatTier: 'blue',
+    upgradeMatAmount: 15,
+    upgradePoints: 80,
+    dropCaps: { green: 6, blue: 4, purple: 2, gold: 1 },
+    guaranteedExtract: { blue: 3, purple: 1 },
+    rewardCoins: 520,
+    accentColor: '#c084fc',
+  },
+];
+
+export function getPickaxeTierConfig(tier?: number): MinePickaxeTierConfig {
+  const clamped = Math.max(1, Math.min(3, Math.floor(Number(tier) || 1)));
+  return MINE_PICKAXE_TIERS.find((p) => p.tier === clamped) || MINE_PICKAXE_TIERS[0];
+}
+
+export function getNextPickaxeTierConfig(tier?: number): MinePickaxeTierConfig | null {
+  const clamped = Math.max(1, Math.min(3, Math.floor(Number(tier) || 1)));
+  return MINE_PICKAXE_TIERS.find((p) => p.tier === clamped + 1) || null;
+}
+
+export function getDailyMineQuotaStatus(
+  save: Pick<PlayerSaveData, 'dailyDate' | 'mineDailyRunsUsed' | 'minePickaxeTier'>,
+  todayKey: string
+) {
+  const pickaxe = getPickaxeTierConfig(save.minePickaxeTier);
+  const used = save.dailyDate === todayKey ? Math.max(0, Math.floor(save.mineDailyRunsUsed || 0)) : 0;
+  const limit = pickaxe.dailyLimit;
+  const remaining = Math.max(0, limit - used);
+  return {
+    pickaxe,
+    used,
+    limit,
+    remaining,
+    canEnter: remaining > 0,
+  };
+}
+
+export const MINE_TOOL_ORDER: MineToolId[] = ['drill', 'lamp', 'radar'];
+
+export const MINE_TOOLS: Record<MineToolId, MineToolConfig> = {
+  drill: {
+    id: 'drill',
+    name: '精钢矿镐',
+    shortName: '矿镐破岩',
+    desc: '提升矿镐单次敲击破岩威力，高效击碎花岗岩与晶壳岩层',
+    maxLevel: 10,
+    baseCostPoints: 18,
+    costStepPoints: 14,
+    accentColor: '#fb923c',
+  },
+  lamp: {
+    id: 'lamp',
+    name: '扩容矿灯',
+    shortName: '初始能量',
+    desc: '提升每次下矿的初始掘进能量上限（+3 能量/级）',
+    maxLevel: 10,
+    baseCostPoints: 20,
+    costStepPoints: 15,
+    accentColor: '#facc15',
+  },
+  radar: {
+    id: 'radar',
+    name: '地脉勘探仪',
+    shortName: '地脉勘探',
+    desc: '提高每层开局自动显露矿脉的位置数量，并提升高阶晶矿出现率',
+    maxLevel: 10,
+    baseCostPoints: 22,
+    costStepPoints: 16,
+    accentColor: '#38bdf8',
+  },
+};
+
+export function getMineToolUpgradeCost(toolId: MineToolId, level: number): number {
+  const cfg = MINE_TOOLS[toolId];
+  return cfg.baseCostPoints + Math.max(0, level - 1) * cfg.costStepPoints;
+}
+
+export const MINE_RELICS: MineRelicConfig[] = [
+  {
+    id: 'greed_pick',
+    name: '贪婪矿镐',
+    desc: '本趟挖到的所有强化材料额外 +1 个',
+    accentColor: '#fbbf24',
+  },
+  {
+    id: 'free_swing',
+    name: '节能钻头',
+    desc: '每次敲击岩土或矿脉有 30% 概率不消耗能量',
+    accentColor: '#38bdf8',
+  },
+  {
+    id: 'chain_boom',
+    name: '连锁爆破',
+    desc: '矿井脉冲爆破桶爆炸范围扩大且震开周围岩层',
+    accentColor: '#fb7185',
+  },
+  {
+    id: 'warm_stove',
+    name: '热能烤炉',
+    desc: '每次沿矿梯下潜新楼层，额外恢复 +4 点能量',
+    accentColor: '#4ade80',
+  },
+  {
+    id: 'crystal_magnet',
+    name: '晶石磁铁',
+    desc: '击碎矿脉时，自动震开周围 1 格松软岩土',
+    accentColor: '#c084fc',
+  },
+  {
+    id: 'armor_breaker',
+    name: '穿甲重锤',
+    desc: '矿镐对坚硬花岗岩与晶核岩壁的破岩伤害翻倍',
+    accentColor: '#f97316',
+  },
+  {
+    id: 'lucky_sonar',
+    name: '幸运探眼',
+    desc: '进入新楼层额外自动显露 2 处矿脉或宝箱位置',
+    accentColor: '#22d3ee',
+  },
+];
+
+export const MINE_MONSTERS: MineMonsterConfig[] = [
+  {
+    id: 'mole',
+    name: '灰岩矿鼹',
+    rarity: 'common',
+    rarityLabel: '普通',
+    spriteKey: 'mine_mob_mole',
+    accentColor: '#4ade80',
+    powerMult: 1.12,
+    energyPenalty: 6,
+    minFloor: 1,
+    rewardCoins: 14,
+    rewardPoints: 3,
+    dropTier: 'green',
+    dropAmount: 1,
+    desc: '潜伏在岩土深处的矿洞猛兽，看似圆滚却极具攻击性，击败仅掉落普通矿渣。',
+  },
+  {
+    id: 'spore',
+    name: '荧光菌菇仔',
+    rarity: 'uncommon',
+    rarityLabel: '精锐',
+    spriteKey: 'mine_mob_spore',
+    accentColor: '#38bdf8',
+    powerMult: 1.4,
+    energyPenalty: 8,
+    minFloor: 1,
+    rewardCoins: 18,
+    rewardPoints: 4,
+    dropTier: 'green',
+    dropAmount: 1,
+    desc: '伪装在岩石中的剧毒孢子怪，误触会消耗大量体力与钻探能量，仅掉落普通材料。',
+  },
+  {
+    id: 'crystal',
+    name: '紫晶穿山甲',
+    rarity: 'rare',
+    rarityLabel: '稀有',
+    spriteKey: 'mine_mob_crystal',
+    accentColor: '#c084fc',
+    powerMult: 1.75,
+    energyPenalty: 10,
+    minFloor: 2,
+    rewardCoins: 22,
+    rewardPoints: 6,
+    dropTier: 'green',
+    dropAmount: 1,
+    desc: '藏身坚硬岩壁后的凶猛穿山甲，撞击极痛，战力不足贸然遇袭损失惨重。',
+  },
+  {
+    id: 'golem',
+    name: '熔核晶岩霸主',
+    rarity: 'boss',
+    rarityLabel: '霸主',
+    spriteKey: 'mine_mob_golem',
+    accentColor: '#fbbf24',
+    powerMult: 2.18,
+    energyPenalty: 12,
+    minFloor: 3,
+    rewardCoins: 28,
+    rewardPoints: 8,
+    dropTier: 'green',
+    dropAmount: 1,
+    desc: '伏击深层矿脉与下潜通道的强敌霸主，高危遇敌事件，战败将损失大量能量！',
+  },
+];
+
+export function createMineMonsterEncounter(
+  floorNum: number,
+  isGatekeeper = false
+): MineMonsterConfig & {
+  power: number;
+  isGatekeeper: boolean;
+  weakened?: boolean;
+  displayName: string;
+} {
+  let pool: Array<{ cfg: MineMonsterConfig; weight: number }>;
+  const floorBase = 1150 + Math.max(0, floorNum - 1) * 340;
+  if (isGatekeeper) {
+    const useGolem = floorNum >= 3;
+    const cfg = useGolem ? MINE_MONSTERS[3] : MINE_MONSTERS[2];
+    const power = Math.round(floorBase * cfg.powerMult * 1.22);
+    return {
+      ...cfg,
+      power,
+      isGatekeeper: true,
+      displayName: `${cfg.name} · 伏击守卫`,
+      energyPenalty: cfg.energyPenalty + 2,
+      rewardCoins: Math.round(cfg.rewardCoins * 1.15),
+      rewardPoints: cfg.rewardPoints + 2,
+      dropTier: 'green',
+      dropAmount: 1,
+    };
+  }
+
+  if (floorNum <= 2) {
+    pool = [
+      { cfg: MINE_MONSTERS[0], weight: 58 },
+      { cfg: MINE_MONSTERS[1], weight: 32 },
+      { cfg: MINE_MONSTERS[2], weight: 10 },
+    ];
+  } else if (floorNum <= 6) {
+    pool = [
+      { cfg: MINE_MONSTERS[0], weight: 20 },
+      { cfg: MINE_MONSTERS[1], weight: 38 },
+      { cfg: MINE_MONSTERS[2], weight: 30 },
+      { cfg: MINE_MONSTERS[3], weight: floorNum >= 4 ? 12 : 0 },
+    ];
+  } else {
+    pool = [
+      { cfg: MINE_MONSTERS[0], weight: 8 },
+      { cfg: MINE_MONSTERS[1], weight: 22 },
+      { cfg: MINE_MONSTERS[2], weight: 42 },
+      { cfg: MINE_MONSTERS[3], weight: 28 },
+    ];
+  }
+
+  const totalW = pool.reduce((acc, item) => acc + item.weight, 0);
+  let r = Math.random() * totalW;
+  let picked = pool[0].cfg;
+  for (let i = 0; i < pool.length; i++) {
+    r -= pool[i].weight;
+    if (r <= 0 || i === pool.length - 1) {
+      picked = pool[i].cfg;
+      break;
+    }
+  }
+  const jitter = 0.96 + Math.random() * 0.1;
+  const power = Math.round(floorBase * picked.powerMult * jitter);
+  return {
+    ...picked,
+    power,
+    isGatekeeper: false,
+    displayName: picked.name,
+    dropTier: 'green',
+    dropAmount: 1,
+  };
+}
+
+export const MINE_ACTIVITY_TIERS: MineTierConfig[] = [
+  {
+    id: 1,
+    name: '浅层晶矿脉',
+    subtitle: 'B1F 起步 · 精铁与秘银入门掘进',
+    staminaCost: MINE_STAMINA_COST,
+    unlockClears: 0,
+    unlockDeepestFloor: 0,
+    startFloor: 1,
+    recommendedPower: 1750,
+    durationSec: 34,
+    mobHpMult: 1.05,
+    mobSpeedMult: 0.96,
+    crateHpMult: 0.9,
+    bossName: '晶甲钻地兽',
+    bossHp: 34000,
+    rewardCoins: 160,
+    guaranteedMaterials: { green: 2 },
+    dropPool: [
+      { tier: 'green', min: 1, max: 2, weight: 80 },
+      { tier: 'blue', min: 1, max: 1, weight: 20 },
+    ],
+    accentColor: '#4ade80',
+  },
+  {
+    id: 2,
+    name: '中层秘银窟',
+    subtitle: 'B5F 起步 · 高产秘银与星辉晶核',
+    staminaCost: MINE_STAMINA_COST,
+    unlockClears: 1,
+    unlockDeepestFloor: 3,
+    startFloor: 5,
+    recommendedPower: 3200,
+    durationSec: 40,
+    mobHpMult: 1.55,
+    mobSpeedMult: 1.05,
+    crateHpMult: 1.32,
+    bossName: '秘银巨钳领主',
+    bossHp: 64000,
+    rewardCoins: 300,
+    guaranteedMaterials: { green: 3, blue: 2 },
+    dropPool: [
+      { tier: 'green', min: 1, max: 2, weight: 40 },
+      { tier: 'blue', min: 1, max: 2, weight: 60 },
+    ],
+    accentColor: '#38bdf8',
+  },
+  {
+    id: 3,
+    name: '深层星辉脉',
+    subtitle: 'B10F 起步 · 星辉与神铸圣晶圣地',
+    staminaCost: MINE_STAMINA_COST,
+    unlockClears: 3,
+    unlockDeepestFloor: 7,
+    startFloor: 10,
+    recommendedPower: 5400,
+    durationSec: 46,
+    mobHpMult: 2.3,
+    mobSpeedMult: 1.15,
+    crateHpMult: 1.88,
+    bossName: '星辉晶核古兽',
+    bossHp: 112000,
+    rewardCoins: 520,
+    guaranteedMaterials: { blue: 3, purple: 1 },
+    dropPool: [
+      { tier: 'blue', min: 1, max: 2, weight: 45 },
+      { tier: 'purple', min: 1, max: 2, weight: 45 },
+      { tier: 'gold', min: 1, max: 1, weight: 10 },
+    ],
+    accentColor: '#fbbf24',
+  },
+];
 
 export interface FeatureUnlockConfig {
   id: UnlockableFeatureId;
@@ -2252,11 +2696,11 @@ export const EXPLORATION_LANDMARKS: CampLandmarkConfig[] = [
   {
     id: 'mine',
     name: '废弃矿洞',
-    subtitle: '地下晶石矿脉',
-    futureGameplay: '矿车挖掘 · 宝石与强化矿石远征',
-    previewRewards: '大量金币、武器强化碎片',
+    subtitle: '地脉掘进 · 策略挖矿与宝库深潜',
+    futureGameplay: '消耗体力掘进 · 隐藏危机与安全撤离',
+    previewRewards: '精铁零件、秘银核心、星辉晶核、神铸圣晶',
     description:
-      '村庄西北角山崖下的古老矿道，铁轨上还停着装满晶石的矿车。未来可派遣工匠伙伴深入矿脉限时采掘！',
+      '村庄西北角山崖下的地下晶石迷宫！消耗体力手持矿镐挖掘地层，小心岩石后暗藏的伏击强敌与深层陷阱，借助祝福遗物逐层深潜，随时见好就收安全撤离带回全额突破材料！',
     xPct: 24,
     yPct: 20,
     accentColor: '#f59e0b',

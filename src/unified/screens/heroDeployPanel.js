@@ -469,7 +469,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     ctx.fillText(ROMAN[heroBt] || 'I', badgeX + 14, badgeY + 15);
 
     // 出阵/解锁按钮（H5: px-2 py-1 rounded-xl border-2 text-[10px] shrink-0）
-    const depText = isActive ? '✓ 出阵中' : isUnlocked ? '设为出阵' : `💎${cfg.unlockGems}`;
+    const depText = isActive ? '✓ 出阵中' : isUnlocked ? '设为出阵' : `第${cfg.unlockStage}关`;
     ctx.font = `900 10px ${FONT_STACK}`;
     const depW = Math.max(58, Math.min(78, Math.round(ctx.measureText(depText).width + 20)));
     const depH = 24;
@@ -496,8 +496,8 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
 
     const depPy = draw3DButton(ctx, depX, depY, depW, depH, {
       radius: 10,
-      topColor: isActive ? '#4ade80' : isUnlocked ? '#38bdf8' : (save.gems >= (cfg.unlockGems || 0) ? '#c084fc' : '#8b6239'),
-      bottomColor: isActive ? '#16a34a' : isUnlocked ? '#0284c7' : (save.gems >= (cfg.unlockGems || 0) ? '#7e22ce' : '#5c3618'),
+      topColor: isActive ? '#4ade80' : isUnlocked ? '#38bdf8' : '#8b6239',
+      bottomColor: isActive ? '#16a34a' : isUnlocked ? '#0284c7' : '#5c3618',
       borderColor: '#4a2b13',
       borderWidth: 2,
       lipColor: '#4a2b13',
@@ -514,25 +514,8 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     hitsNoInset.add(depX, depY, depW, depH, () => {
       if (isActive) return;
       if (!isUnlocked) {
-        // 钻石解锁（对齐 H5 handleDeployOrUnlockHero）
-        if (cfg.unlockGems > 0 && save.gems >= cfg.unlockGems) {
-          soundFX.playChestUnlock();
-          lobby.onUpdateSave((prev) => {
-            const next = {
-              ...prev,
-              gems: prev.gems - cfg.unlockGems,
-              unlockedHeroClasses: [...new Set([...(prev.unlockedHeroClasses || ['gun']), classId])],
-              activeHeroClass: classId,
-              avatarHeroClass: classId,
-              heroCharacterLevels: { ...(prev.heroCharacterLevels || {}), [classId]: prev.heroCharacterLevels?.[classId] || 1 },
-              heroCharacterBreakthroughs: { ...(prev.heroCharacterBreakthroughs || {}), [classId]: prev.heroCharacterBreakthroughs?.[classId] ?? 0 },
-            };
-            return next;
-          });
-          lobby.showToast(`已招募「${cfg.name}」！`);
-        } else {
-          lobby.showToast(`通关第 ${cfg.unlockStage} 关或消耗 ${cfg.unlockGems} 钻石解锁`);
-        }
+        soundFX.playDamage();
+        lobby.showToast(`通关第 ${cfg.unlockStage} 关剧情解锁「${cfg.name}」！`);
         return;
       }
       lobby.handleSwitchHeroClass(classId);
@@ -806,26 +789,30 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
   const btnX = x + pad, btnH = 30;
   const heroBtnPy = draw3DButton(ctx, btnX, cy, innerW, btnH, {
     radius: 10,
-    topColor: maxed ? '#9ca3af' : atWall ? (canBt ? '#38bdf8' : '#818cf8') : canUp ? '#fbbf24' : '#8b6239',
-    bottomColor: maxed ? '#6b7280' : atWall ? (canBt ? '#7c3aed' : '#4338ca') : canUp ? '#f59e0b' : '#5c3618',
+    topColor: !isUnlocked ? '#8b6239' : maxed ? '#9ca3af' : atWall ? (canBt ? '#38bdf8' : '#818cf8') : canUp ? '#fbbf24' : '#8b6239',
+    bottomColor: !isUnlocked ? '#5c3618' : maxed ? '#6b7280' : atWall ? (canBt ? '#7c3aed' : '#4338ca') : canUp ? '#f59e0b' : '#5c3618',
     borderColor: '#4a2b13',
     borderWidth: 2,
     lipColor: '#4a2b13',
     lipDepth: 2.5,
     gloss: true,
   });
-  const btnStroke = maxed ? '#374151' : atWall ? '#1e1b4b' : canUp ? '#78350f' : '#3b1e0a';
-  const btnLabel = maxed ? `已满级 LV.${MAX_HERO_LEVEL}`
-    : atWall ? `极限突破 · ${ROMAN[Math.min(3, heroBt + 1)]}阶` : 'LV. 升级';
-  drawArrowUpCircle(ctx, btnX + 17, heroBtnPy + btnH / 2, 14, '#ffffff');
-  drawOutlinedText(ctx, btnLabel, btnX + 28, heroBtnPy + btnH / 2 + 0.5, {
+  const btnStroke = !isUnlocked ? '#3b1e0a' : maxed ? '#374151' : atWall ? '#1e1b4b' : canUp ? '#78350f' : '#3b1e0a';
+  const btnLabel = !isUnlocked
+    ? `通关第 ${cfg.unlockStage} 关剧情解锁`
+    : maxed ? `已满级 LV.${MAX_HERO_LEVEL}`
+      : atWall ? `极限突破 · ${ROMAN[Math.min(3, heroBt + 1)]}阶` : 'LV. 升级';
+  if (isUnlocked) {
+    drawArrowUpCircle(ctx, btnX + 17, heroBtnPy + btnH / 2, 14, '#ffffff');
+  }
+  drawOutlinedText(ctx, btnLabel, isUnlocked ? btnX + 28 : btnX + innerW / 2, heroBtnPy + btnH / 2 + 0.5, {
     font: `900 11px ${FONT_STACK}`,
     fill: '#ffffff',
     stroke: btnStroke,
     lineWidth: 2.5,
-    align: 'left',
+    align: isUnlocked ? 'left' : 'center',
   });
-  if (!maxed) {
+  if (isUnlocked && !maxed) {
     // H5: 材料icon + 数量 + 金币icon + 金币数（去掉中间的点，统一金币图标，放大号）
     const matStr = `${save.materials?.[cost.tier] || 0}/${cost.amount}`;
     const coinStr = `${cost.coins}`;

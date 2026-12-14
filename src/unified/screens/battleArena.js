@@ -1,4 +1,4 @@
-import { HEROES, MAPS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, getHeroDefaultWeapon, getHeroMaxSlotCount } from "../data/gameData";
+import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, getHeroDefaultWeapon, getHeroMaxSlotCount } from "../data/gameData";
 import { pickStageRescueNpc } from "../utils/idleSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, preloadAsset, preloadBiomeSprites } from "../utils/spriteLoader";
@@ -39,6 +39,24 @@ function getBossVillagerSolidObstacle(bv) {
   if (!bv || bv.phase === 'running' || bv.phase === 'rescued') return null;
   // 用木笼最终落点作为固定碰撞盒（半宽 24、半高 26 贴合 74px 木笼主体）
   return { x: bv.targetX, y: bv.targetY, halfW: 24, halfH: 26 };
+}
+
+function pickWeightedMineDrop(tierCfg) {
+  const pool = (tierCfg && tierCfg.dropPool) || [];
+  if (pool.length === 0) return { tier: 'green', amount: 1 };
+  const totalWeight = pool.reduce((sum, entry) => sum + Math.max(1, entry.weight || 1), 0);
+  let r = Math.random() * totalWeight;
+  for (let i = 0; i < pool.length; i++) {
+    const entry = pool[i];
+    r -= Math.max(1, entry.weight || 1);
+    if (r <= 0 || i === pool.length - 1) {
+      const min = Math.max(1, entry.min || 1);
+      const max = Math.max(min, entry.max || min);
+      const amount = min + Math.floor(Math.random() * (max - min + 1));
+      return { tier: entry.tier, amount };
+    }
+  }
+  return { tier: 'green', amount: 1 };
 }
 
 function pickBossVillagerRoute(topOverflow = 0) {
@@ -172,19 +190,44 @@ function pushEnemyOutOfSolidObstacle(e, box, laneMin, laneMax, slowFactor, dt) {
 }
 
 class BattleArena {
-  constructor(save, mode, onFinish, onNextStage, onExitToLobby) {
+  constructor(save, mode, onFinish, onNextStage, onExitToLobby, options = {}) {
     this.save = save;
     this.mode = mode || 'normal';
+    this.options = options || {};
     this.onFinish = onFinish;
     this.onNextStage = onNextStage;
     this.onExitToLobby = onExitToLobby;
+    this.onReplayMine = this.options.onReplayMine || null;
 
     this.lockedStageNum = save.selectedStage || 1;
-    this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
-    this.mapCfg = MAPS.find((m) => m.id === this.stage.mapId) || MAPS[0];
+    if (this.mode === 'mine') {
+      const reqTierId = this.options.mineTierId || save.mineActivitySelectedTier || 1;
+      this.mineTier = MINE_ACTIVITY_TIERS.find((t) => t.id === reqTierId) || MINE_ACTIVITY_TIERS[0];
+      this.mapCfg = MAPS[0];
+      this.stage = {
+        globalStage: 5,
+        mapId: 1,
+        stageInMap: this.mineTier.id,
+        isMajorBoss: false,
+        durationSec: this.mineTier.durationSec,
+        mobHpMult: this.mineTier.mobHpMult,
+        mobSpeedMult: this.mineTier.mobSpeedMult,
+        crateHpMult: this.mineTier.crateHpMult,
+        bossName: this.mineTier.bossName,
+        bossHp: this.mineTier.bossHp,
+        rewardCoins: this.mineTier.rewardCoins,
+        rewardGems: 0,
+        mechanic: MAPS[0].mechanic,
+      };
+    } else {
+      this.mineTier = null;
+      this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
+      this.mapCfg = MAPS.find((m) => m.id === this.stage.mapId) || MAPS[0];
+    }
 
     // 第 5 关首次挑战：未通关且未失败过，则 Boss 血量锁在 20%，无法击杀（需经历一次失败）。
     this.stage5HpLock =
+      this.mode === 'normal' &&
       this.stage.globalStage === 5 &&
       !(save.clearedStages || []).includes(5) &&
       !save.stage5LostPending;
@@ -215,11 +258,13 @@ class BattleArena {
     this.endResult = null;
     this.bossWarningActive = false;
     this.bannerNotice =
-      this.mode === 'dungeon'
-        ? `首领悬赏试炼 · ${this.stage.bossName}`
-        : `第 ${this.stage.globalStage} 关 (${this.stage.mapId}-${this.stage.stageInMap}) · ${
-            this.stage.isMajorBoss ? '大Boss决战' : '前哨突围'
-          }`;
+      this.mode === 'mine' && this.mineTier
+        ? `废弃矿洞 · ${this.mineTier.name}（击碎晶矿箱收集材料）`
+        : this.mode === 'dungeon'
+          ? `首领悬赏试炼 · ${this.stage.bossName}`
+          : `第 ${this.stage.globalStage} 关 (${this.stage.mapId}-${this.stage.stageInMap}) · ${
+              this.stage.isMajorBoss ? '大Boss决战' : '前哨突围'
+            }`;
     this.bannerTimer = 2.4;
 
     this.simNowMs = 0;
@@ -342,6 +387,7 @@ class BattleArena {
       spawnedRescueNpcs: [],
       rescuedNpcs: [],
       npcShardDrops: {},
+      materialDrops: { green: 0, blue: 0, purple: 0, gold: 0 },
       bossVillager: null,
       scriptedLossPhase: 0,
       scriptedLossTimer: 0,
@@ -407,21 +453,44 @@ class BattleArena {
       ? loadout.find((id) => id !== defaultWeapon && HEROES[id]) || null
       : null;
 
-    s.crates.push({
-      id: s.nextId++,
-      lane: 1,
-      x: RIGHT_LANE_CENTER,
-      y: 255,
-      w: 68,
-      h: 46,
-      hp: Math.round(160 * this.stage.crateHpMult),
-      maxHp: Math.round(160 * this.stage.crateHpMult),
-      speed: 24,
-      hitFlash: 0,
-      isGolden: false,
-      rewardType: 'stream',
-      badgeLabel: '弹道+1',
-    });
+    if (this.mode === 'mine' && this.mineTier) {
+      const oreDrop = pickWeightedMineDrop(this.mineTier);
+      const oreTierCfg = MATERIAL_TIERS[oreDrop.tier];
+      s.crates.push({
+        id: s.nextId++,
+        lane: 1,
+        x: RIGHT_LANE_CENTER,
+        y: 255,
+        w: 70,
+        h: 48,
+        hp: Math.round(145 * this.stage.crateHpMult),
+        maxHp: Math.round(145 * this.stage.crateHpMult),
+        speed: 24,
+        hitFlash: 0,
+        isGolden: false,
+        isMineOre: true,
+        dropTier: oreDrop.tier,
+        dropAmount: oreDrop.amount,
+        rewardType: 'material',
+        badgeLabel: `${(oreTierCfg && oreTierCfg.shortName) || oreDrop.tier}+${oreDrop.amount}`,
+      });
+    } else {
+      s.crates.push({
+        id: s.nextId++,
+        lane: 1,
+        x: RIGHT_LANE_CENTER,
+        y: 255,
+        w: 68,
+        h: 46,
+        hp: Math.round(160 * this.stage.crateHpMult),
+        maxHp: Math.round(160 * this.stage.crateHpMult),
+        speed: 24,
+        hitFlash: 0,
+        isGolden: false,
+        rewardType: 'stream',
+        badgeLabel: '弹道+1',
+      });
+    }
 
     if (recruitCandidate) {
       s.crates.push({
@@ -439,6 +508,27 @@ class BattleArena {
         rewardHero: recruitCandidate,
         rewardType: 'hero',
         badgeLabel: (HEROES[recruitCandidate] && HEROES[recruitCandidate].name) || recruitCandidate,
+      });
+    } else if (this.mode === 'mine' && this.mineTier) {
+      const oreDrop2 = pickWeightedMineDrop(this.mineTier);
+      const oreTierCfg2 = MATERIAL_TIERS[oreDrop2.tier];
+      s.crates.push({
+        id: s.nextId++,
+        lane: 1,
+        x: RIGHT_LANE_CENTER,
+        y: 145,
+        w: 70,
+        h: 48,
+        hp: Math.round(160 * this.stage.crateHpMult),
+        maxHp: Math.round(160 * this.stage.crateHpMult),
+        speed: 24,
+        hitFlash: 0,
+        isGolden: false,
+        isMineOre: true,
+        dropTier: oreDrop2.tier,
+        dropAmount: oreDrop2.amount,
+        rewardType: 'material',
+        badgeLabel: `${(oreTierCfg2 && oreTierCfg2.shortName) || oreDrop2.tier}+${oreDrop2.amount}`,
       });
     } else {
       s.crates.push({
@@ -508,6 +598,14 @@ class BattleArena {
       }
     }
 
+    if (victory && this.mode === 'mine' && this.mineTier) {
+      const totalOre = Object.values(s.materialDrops || {}).reduce((a, b) => a + Number(b || 0), 0);
+      if (totalOre === 0) {
+        const bonus = pickWeightedMineDrop(this.mineTier);
+        s.materialDrops[bonus.tier] = (s.materialDrops[bonus.tier] || 0) + bonus.amount;
+      }
+    }
+
     this._finishBattle(s, !!victory);
   }
 
@@ -533,18 +631,13 @@ class BattleArena {
     }
   }
 
-  // 第 5 关首次挑战：把 Boss 血量钳制在 20% 下限，打不死，只能被防线攻破自然失败。
-  _applyStage5HpLock(s, e) {
+  // 第 5 关首次挑战：把 Boss 血量静默钳制在 20% 下限，不显示锁血文字。
+  _applyStage5HpLock(_s, e) {
     if (!this.stage5HpLock) return false;
     if (e.kind !== 'boss' && e.kind !== 'miniboss') return false;
     const floor = e.maxHp * 0.2;
     if (e.hp >= floor) return false;
     e.hp = floor;
-    const now = this.simNowMs || 0;
-    if (now - (s.stage5LockHintAt || 0) > 900) {
-      s.stage5LockHintAt = now;
-      this._addFloatingText(s, e.x, e.y - 36, '首领垂死挣扎 · 血量锁定！', '#fde047', 1.0);
-    }
     return true;
   }
 
@@ -556,19 +649,65 @@ class BattleArena {
     const luckyCatBonus = s.squad.includes('luckycat') ? 1.2 : 1;
     const lootMult = luckyCatBonus * ((s.affixFx && s.affixFx.lootMult) || 1);
     const baseWinCoins = Math.round(this.stage.rewardCoins * (this.mode === 'dungeon' ? 1.6 : 1));
-    const totalCoins = Math.round(
-      (victory ? s.coins + baseWinCoins : Math.round(s.coins * 0.65)) * lootMult
-    );
+    const prevDefeatCoins = Math.round(Math.round(s.coins * 0.65) * lootMult);
+    const totalCoins = victory
+      ? Math.round((s.coins + baseWinCoins) * lootMult)
+      : this.mode === 'normal'
+        ? Math.round(prevDefeatCoins / 5)
+        : prevDefeatCoins;
     const gems = victory
       ? Math.round(this.stage.rewardGems * (this.mode === 'dungeon' ? 1.4 : 1))
       : 0;
 
-    // 关卡不再掉落武器碎片与强化材料：shardDrops / materialDrops 一律不再产出。
-    // 金币、钻石、营救 NPC 及其碎片照旧结算。
+    // 常规关卡不再掉落武器碎片与强化材料；废弃矿洞玩法稳定结算晶矿箱掉落与通关保底材料。
+    let materialDrops;
+    if (this.mode === 'mine' && this.mineTier) {
+      const drops = {
+        green: (s.materialDrops && s.materialDrops.green) || 0,
+        blue: (s.materialDrops && s.materialDrops.blue) || 0,
+        purple: (s.materialDrops && s.materialDrops.purple) || 0,
+        gold: (s.materialDrops && s.materialDrops.gold) || 0,
+      };
+      if (victory && this.mineTier.guaranteedMaterials) {
+        Object.entries(this.mineTier.guaranteedMaterials).forEach(([tier, amt]) => {
+          if (amt > 0) {
+            drops[tier] = (drops[tier] || 0) + amt;
+          }
+        });
+      } else if (!victory) {
+        const total = Object.values(drops).reduce((a, b) => a + b, 0);
+        if (total === 0) {
+          drops.green = 1;
+        }
+      }
+      materialDrops = drops;
+    }
 
     soundFX.setBgmDucked(true);
     if (victory) soundFX.playVictory();
     else soundFX.playDefeat();
+
+    let bossCoreDrop;
+    if (this.mode === 'normal' && victory) {
+      const cores = (this.save && this.save.mineBossCores) || {};
+      const pickTier = (this.save && this.save.minePickaxeTier) || 1;
+      if (this.stage.globalStage === 5 && pickTier < 2 && !(cores.stage5_bee > 0)) {
+        bossCoreDrop = 'stage5_bee';
+      } else if (this.stage.globalStage === 10 && pickTier < 3 && !(cores.stage10_puffer > 0)) {
+        bossCoreDrop = 'stage10_puffer';
+      }
+    }
+
+    let unlockedHeroClasses;
+    if (this.mode === 'normal' && victory) {
+      const prevClasses = (this.save && this.save.unlockedHeroClasses) || ['gun'];
+      const newlyUnlocked = HERO_CLASS_ORDER.filter(
+        (cid) =>
+          HERO_CLASSES[cid].unlockStage === this.stage.globalStage &&
+          !prevClasses.includes(cid)
+      );
+      if (newlyUnlocked.length > 0) unlockedHeroClasses = newlyUnlocked;
+    }
 
     const summary = {
       victory,
@@ -582,6 +721,11 @@ class BattleArena {
         s.npcShardDrops && Object.keys(s.npcShardDrops).length > 0
           ? { ...s.npcShardDrops }
           : undefined,
+      materialDrops,
+      bossCoreDrop,
+      unlockedHeroClasses,
+      mineTierId: this.mineTier ? this.mineTier.id : undefined,
+      mineTierName: this.mineTier ? this.mineTier.name : undefined,
     };
     this.endResult = summary;
     this.onFinish(summary);
@@ -1312,12 +1456,22 @@ class BattleArena {
 
       if (c.hp <= 0) {
         s.crates.splice(crateIdx, 1);
-        s.coins += c.isRescueCage ? 24 : c.isGolden ? 32 : 16;
+        s.coins += c.isRescueCage ? 24 : c.isGolden ? 32 : c.isMineOre ? 18 : 16;
+        const oreParticleColor =
+          c.isMineOre && c.dropTier && MATERIAL_TIERS[c.dropTier]
+            ? MATERIAL_TIERS[c.dropTier].color
+            : '#38bdf8';
         this._spawnParticles(
           s,
           c.x,
           c.y,
-          c.isRescueCage ? '#4ade80' : c.isGolden ? '#facc15' : '#d97706',
+          c.isRescueCage
+            ? '#4ade80'
+            : c.isMineOre
+              ? oreParticleColor
+              : c.isGolden
+                ? '#facc15'
+                : '#d97706',
           16
         );
 
@@ -1371,6 +1525,21 @@ class BattleArena {
             s.modifiers.damageMult = Number((s.modifiers.damageMult + 0.14).toFixed(2));
             this._addFloatingText(s, c.x, c.y, '全队火力 +14%！', '#fde047', 1.25);
           }
+        } else if (c.rewardType === 'material' && c.dropTier) {
+          soundFX.playChestUnlock();
+          const tier = c.dropTier;
+          const amt = Math.max(1, c.dropAmount || 1);
+          if (!s.materialDrops) s.materialDrops = { green: 0, blue: 0, purple: 0, gold: 0 };
+          s.materialDrops[tier] = (s.materialDrops[tier] || 0) + amt;
+          const matCfg = MATERIAL_TIERS[tier];
+          this._addFloatingText(
+            s,
+            c.x,
+            c.y,
+            `${(matCfg && matCfg.name) || tier} +${amt}！`,
+            (matCfg && matCfg.color) || '#67e8f9',
+            1.3
+          );
         } else {
           soundFX.playCrateBreak();
           switch (c.rewardType) {
@@ -1914,56 +2083,86 @@ class BattleArena {
         }
       }
       if (s.crateTimer <= 0) {
-        s.crateTimer = s.bossSpawned
-          ? 8.5
-          : this.mode === 'dungeon'
-            ? 4.4
-            : 5.4;
+        s.crateTimer =
+          this.mode === 'mine'
+            ? s.bossSpawned
+              ? 6.4
+              : 3.7
+            : s.bossSpawned
+              ? 8.5
+              : this.mode === 'dungeon'
+                ? 4.4
+                : 5.4;
         const center = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
         const isStage1Tutorial =
           this.stage.globalStage === 1 &&
           (this.save.tutorialStep === 'STAGE_1' || this.save.tutorialStep === 'INTRO_COMIC');
         const unequipped = this.save.equippedSlots.filter((id) => !s.squad.includes(id));
-        const shouldDropHero =
-          !isStage1Tutorial &&
-          s.squad.length < 4 &&
-          unequipped.length > 0 &&
-          Math.random() < 0.48;
-        const hp = Math.round(
-          (shouldDropHero ? 360 + progress * 340 : 210 + progress * 240) *
-            this.stage.crateHpMult
-        );
-        const rewardHero =
-          unequipped[0] ||
-          ['wukong', 'needle', 'flashlight', 'bullet'][Math.floor(Math.random() * 4)];
 
-        const crateBuffPool = [
-          { type: 'stream', label: '弹道+1' },
-          { type: 'firerate', label: '攻速+12%' },
-          { type: 'damage', label: '火力+12%' },
-          { type: 'pierce', label: '穿透+1' },
-          { type: 'crit', label: '暴击+10%' },
-          { type: 'spread', label: '散射阵型' },
-        ];
-        // 已移除回血宝箱：宝箱只提供增益，不再随机产出「防线修复」。
-        const chosen = crateBuffPool[Math.floor(Math.random() * crateBuffPool.length)];
+        if (this.mode === 'mine' && this.mineTier && Math.random() < 0.62) {
+          const oreDrop = pickWeightedMineDrop(this.mineTier);
+          const oreTierCfg = MATERIAL_TIERS[oreDrop.tier];
+          const oreHp = Math.round((165 + progress * 170) * this.stage.crateHpMult);
+          s.crates.push({
+            id: s.nextId++,
+            lane,
+            x: center,
+            y: -(s.topOverflow || 0) - 45,
+            w: 70,
+            h: 48,
+            hp: oreHp,
+            maxHp: oreHp,
+            speed: 25,
+            hitFlash: 0,
+            isGolden: false,
+            isMineOre: true,
+            dropTier: oreDrop.tier,
+            dropAmount: oreDrop.amount,
+            rewardType: 'material',
+            badgeLabel: `${(oreTierCfg && oreTierCfg.shortName) || oreDrop.tier}+${oreDrop.amount}`,
+          });
+        } else {
+          const shouldDropHero =
+            !isStage1Tutorial &&
+            s.squad.length < 4 &&
+            unequipped.length > 0 &&
+            Math.random() < 0.48;
+          const hp = Math.round(
+            (shouldDropHero ? 360 + progress * 340 : 210 + progress * 240) *
+              this.stage.crateHpMult
+          );
+          const rewardHero =
+            unequipped[0] ||
+            ['wukong', 'needle', 'flashlight', 'bullet'][Math.floor(Math.random() * 4)];
 
-        s.crates.push({
-          id: s.nextId++,
-          lane,
-          x: center,
-          y: -(s.topOverflow || 0) - 45,
-          w: shouldDropHero ? 72 : 68,
-          h: shouldDropHero ? 48 : 46,
-          hp,
-          maxHp: hp,
-          speed: 25,
-          hitFlash: 0,
-          isGolden: shouldDropHero,
-          rewardHero: shouldDropHero ? rewardHero : undefined,
-          rewardType: shouldDropHero ? 'hero' : chosen.type,
-          badgeLabel: shouldDropHero ? ((HEROES[rewardHero] && HEROES[rewardHero].name) || rewardHero) : chosen.label,
-        });
+          const crateBuffPool = [
+            { type: 'stream', label: '弹道+1' },
+            { type: 'firerate', label: '攻速+12%' },
+            { type: 'damage', label: '火力+12%' },
+            { type: 'pierce', label: '穿透+1' },
+            { type: 'crit', label: '暴击+10%' },
+            { type: 'spread', label: '散射阵型' },
+          ];
+          // 已移除回血宝箱：宝箱只提供增益，不再随机产出「防线修复」。
+          const chosen = crateBuffPool[Math.floor(Math.random() * crateBuffPool.length)];
+
+          s.crates.push({
+            id: s.nextId++,
+            lane,
+            x: center,
+            y: -(s.topOverflow || 0) - 45,
+            w: shouldDropHero ? 72 : 68,
+            h: shouldDropHero ? 48 : 46,
+            hp,
+            maxHp: hp,
+            speed: 25,
+            hitFlash: 0,
+            isGolden: shouldDropHero,
+            rewardHero: shouldDropHero ? rewardHero : undefined,
+            rewardType: shouldDropHero ? 'hero' : chosen.type,
+            badgeLabel: shouldDropHero ? ((HEROES[rewardHero] && HEROES[rewardHero].name) || rewardHero) : chosen.label,
+          });
+        }
       }
     }
 

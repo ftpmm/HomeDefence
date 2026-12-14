@@ -1,4 +1,5 @@
 import {
+  BATTLE_FAIL_STAMINA_COST,
   BATTLE_STAMINA_COST,
   DEFAULT_SAVE,
   EQUIPPABLE_WEAPON_ORDER,
@@ -12,9 +13,11 @@ import {
   MAX_DAILY_QUICK_IDLE,
   MAX_WEAPON_LEVEL,
   MATERIAL_TIER_ORDER,
+  MINE_ACTIVITY_TIERS,
   NPCS,
   NPC_MAX_LEVEL,
   STAGES,
+  getDailyMineQuotaStatus,
   getHeroActiveLoadout,
   getHeroDefaultWeapon,
   getWeaponBreakthroughCost,
@@ -28,6 +31,7 @@ import {
   computeViewport,
   ensureRoundRectPolyfill,
   getStorage,
+  getTodayKey,
   removeStorage,
   setStorage,
 } from './utils/adapter';
@@ -39,6 +43,7 @@ import { LoadingScreen } from './screens/loadingScreen';
 import { ComicScreen } from './screens/comicScreen';
 import { LobbyScreen } from './screens/lobbyScreen';
 import { BattleArena } from './screens/battleArena';
+import { MineExpeditionScreen } from './screens/mineExpeditionScreen';
 
 const SAVE_KEY = 'home_defense_save_v2';
 const SAVE_RESET_TOKEN = 'home_defense_reset_20261207_fresh_v5';
@@ -65,6 +70,17 @@ function sanitizeTutorialStep(raw: unknown, clearedStages: number[], unlockedHer
 
 function cloneObj<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
+}
+
+function syncDailyCounters(save: any, today: string): any {
+  if (!save || save.dailyDate === today) return save;
+  return {
+    ...save,
+    dailyDate: today,
+    dailyShopBought: {},
+    idleQuickUsedToday: 0,
+    mineDailyRunsUsed: 0,
+  };
 }
 
 function sanitizeHeroId(id: string): string | null {
@@ -606,6 +622,61 @@ function sanitizeSaveObject(parsed: any): any {
         stage5LostPending: Boolean(parsed.stage5LostPending),
         stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
         stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
+        mineActivityUnlocked: Boolean(
+          parsed.mineActivityUnlocked ||
+            parsed.stage5LostPending ||
+            clearedList.includes(5) ||
+            Number(parsed.mineActivityClears || 0) > 0
+        ),
+        mineActivityGuidePending: Boolean(parsed.mineActivityGuidePending),
+        mineActivityClears:
+          typeof parsed.mineActivityClears === 'number' && parsed.mineActivityClears >= 0
+            ? Math.floor(parsed.mineActivityClears)
+            : 0,
+        mineActivitySelectedTier:
+          typeof parsed.mineActivitySelectedTier === 'number' && parsed.mineActivitySelectedTier >= 1
+            ? Math.min(3, Math.floor(parsed.mineActivitySelectedTier))
+            : 1,
+        minePoints:
+          typeof parsed.minePoints === 'number' && parsed.minePoints >= 0
+            ? Math.floor(parsed.minePoints)
+            : 0,
+        mineDeepestFloor:
+          typeof parsed.mineDeepestFloor === 'number' && parsed.mineDeepestFloor >= 0
+            ? Math.floor(parsed.mineDeepestFloor)
+            : 0,
+        mineToolLevels: {
+          drill: Math.max(1, Math.min(10, Math.floor((parsed.mineToolLevels && parsed.mineToolLevels.drill) || 1))),
+          lamp: Math.max(1, Math.min(10, Math.floor((parsed.mineToolLevels && parsed.mineToolLevels.lamp) || 1))),
+          radar: Math.max(1, Math.min(10, Math.floor((parsed.mineToolLevels && parsed.mineToolLevels.radar) || 1))),
+        },
+        minePickaxeTier:
+          typeof parsed.minePickaxeTier === 'number'
+            ? Math.max(1, Math.min(3, Math.floor(parsed.minePickaxeTier)))
+            : 1,
+        mineDailyRunsUsed:
+          typeof parsed.mineDailyRunsUsed === 'number' && parsed.mineDailyRunsUsed >= 0
+            ? Math.floor(parsed.mineDailyRunsUsed)
+            : 0,
+        mineBossCores: (() => {
+          const cores: Record<string, number> = {};
+          if (parsed.mineBossCores && typeof parsed.mineBossCores === 'object') {
+            Object.entries(parsed.mineBossCores).forEach(([k, v]) => {
+              if (typeof v === 'number' && v >= 0) cores[k] = Math.floor(v);
+            });
+          }
+          const pTier =
+            typeof parsed.minePickaxeTier === 'number'
+              ? Math.max(1, Math.min(3, Math.floor(parsed.minePickaxeTier)))
+              : 1;
+          if (clearedList.includes(5) && pTier < 2 && !(cores.stage5_bee > 0)) {
+            cores.stage5_bee = 1;
+          }
+          if (clearedList.includes(10) && pTier < 3 && !(cores.stage10_puffer > 0)) {
+            cores.stage10_puffer = 1;
+          }
+          return cores;
+        })(),
         staminaLastRegenAt:
           typeof parsed.staminaLastRegenAt === 'number' && parsed.staminaLastRegenAt > 0
             ? parsed.staminaLastRegenAt
@@ -626,16 +697,34 @@ function sanitizeSaveObject(parsed: any): any {
   const hasClearedStage5 = prelimSave.clearedStages.includes(5);
   const reconciledStage5Pending = Boolean(prelimSave.stage5LostPending) && !hasClearedStage5;
 
-  return {
-    ...prelimSave,
-    stage5LostPending: reconciledStage5Pending,
-    stage3VictoryGuidePending:
-      Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
-    stage2LaunchGuidePending:
-      Boolean(prelimSave.stage2LaunchGuidePending) &&
-      prelimSave.tutorialStep === 'STAGE_2' &&
-      !prelimSave.clearedStages.includes(2),
-  };
+  return syncDailyCounters(
+    {
+      ...prelimSave,
+      stage5LostPending: reconciledStage5Pending,
+      stage3VictoryGuidePending:
+        Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
+      stage2LaunchGuidePending:
+        Boolean(prelimSave.stage2LaunchGuidePending) &&
+        prelimSave.tutorialStep === 'STAGE_2' &&
+        !prelimSave.clearedStages.includes(2),
+      mineActivityUnlocked: Boolean(
+        prelimSave.mineActivityUnlocked ||
+          reconciledStage5Pending ||
+          hasClearedStage5 ||
+          (prelimSave.mineActivityClears || 0) > 0
+      ),
+      mineActivityGuidePending: Boolean(prelimSave.mineActivityGuidePending),
+      mineActivityClears: prelimSave.mineActivityClears || 0,
+      mineActivitySelectedTier: prelimSave.mineActivitySelectedTier || 1,
+      minePoints: prelimSave.minePoints || 0,
+      mineDeepestFloor: prelimSave.mineDeepestFloor || 0,
+      mineToolLevels: prelimSave.mineToolLevels || { drill: 1, lamp: 1, radar: 1 },
+      minePickaxeTier: prelimSave.minePickaxeTier || 1,
+      mineDailyRunsUsed: prelimSave.mineDailyRunsUsed || 0,
+      mineBossCores: prelimSave.mineBossCores || {},
+    },
+    getTodayKey()
+  );
 }
 
 function loadSaveData(): any {
@@ -687,7 +776,9 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
   let screenState = 'SPLASH';
   let loadingTarget = 'LOBBY';
   let lobbyForcedTab: string | null = null;
-  let battleMode: 'normal' | 'dungeon' = 'normal';
+  let pendingLobbyToast: string | null = null;
+  let battleMode: 'normal' | 'dungeon' | 'mine' = 'normal';
+  let battleOptions: { mineTierId?: number; staminaCharged?: number } = {};
   let activeScreen: any = null;
   const hits = makeHitRegistry();
 
@@ -712,7 +803,10 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
   soundFX.setMusicVolume(typeof save.musicVolume === 'number' ? save.musicVolume : 0.78);
 
   function persistSave(nextSave: any) {
-    save = applyTimedStaminaRegen(applyShardUnlocks(nextSave));
+    save = syncDailyCounters(
+      applyTimedStaminaRegen(applyShardUnlocks(nextSave)),
+      getTodayKey()
+    );
     soundFX.setSoundEnabled(save.soundEnabled !== false);
     soundFX.setSoundVolume(typeof save.soundVolume === 'number' ? save.soundVolume : 0.85);
     soundFX.setMusicEnabled(save.musicEnabled !== false);
@@ -724,7 +818,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     }
     if (screenState === 'LOBBY' && activeScreen && activeScreen.setSave) {
       activeScreen.setSave(save);
-    } else if (screenState === 'BATTLE' && activeScreen) {
+    } else if ((screenState === 'BATTLE' || screenState === 'MINE') && activeScreen) {
       activeScreen.save = save;
     }
   }
@@ -753,14 +847,14 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
 
   function launchTutorialStage(stageNum: number) {
     const clampedStage = Math.min(30, Math.max(1, stageNum));
+    const charged = save.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0;
     updateSave((prev) => ({
-      ...prev,
+      ...spendBattleStamina(prev, prev.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0),
       selectedStage: clampedStage,
       maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage),
-      stamina:
-        prev.stamina >= BATTLE_STAMINA_COST ? prev.stamina - BATTLE_STAMINA_COST : prev.stamina,
     }));
     battleMode = 'normal';
+    battleOptions = { staminaCharged: charged };
     loadingTarget = 'BATTLE';
     enterScreen('LOADING');
   }
@@ -792,14 +886,36 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
       soundFX.playBgm(loadingTarget === 'BATTLE' ? 'battle' : 'lobby');
       const targetStage = STAGES.find((s) => s.globalStage === save.selectedStage) || STAGES[0];
       const targetMap = MAPS.find((m) => m.id === targetStage.mapId) || MAPS[0];
+      const mineTier =
+        MINE_ACTIVITY_TIERS.find(
+          (t) => t.id === (battleOptions.mineTierId || save.mineActivitySelectedTier || 1)
+        ) || MINE_ACTIVITY_TIERS[0];
+      const isMineLoading = loadingTarget === 'MINE';
+      const battleLabel = isMineLoading
+        ? `正在启动圣晶钻探车 · ${mineTier.name}`
+        : battleMode === 'dungeon'
+          ? `正在部署首领悬赏试炼 · ${targetStage.bossName}`
+          : `正在部署第 ${save.selectedStage} 关英雄与怪潮`;
+      const battleBg = targetMap.battleBg;
+      const biomeType = loadingTarget === 'BATTLE' ? targetMap.bossType : undefined;
+      const preloadUrls = isMineLoading
+        ? [
+            GAME_IMAGES.mineCavernBackdrop,
+            GAME_IMAGES.mineModalBanner,
+            GAME_IMAGES.mineRelicAltar,
+            GAME_IMAGES.mineToolBomb,
+            GAME_IMAGES.mineCrystalCluster,
+            GAME_IMAGES.mineMobMole,
+            GAME_IMAGES.mineMobSpore,
+            GAME_IMAGES.mineMobCrystal,
+            GAME_IMAGES.mineMobGolem,
+          ]
+        : [loadingTarget === 'BATTLE' ? battleBg : GAME_IMAGES.campWorldMap];
       activeScreen = new LoadingScreen({
-        label:
-          loadingTarget === 'BATTLE'
-            ? `正在部署第 ${save.selectedStage} 关英雄与怪潮`
-            : '正在进入游戏主界面',
-        durationMs: loadingTarget === 'BATTLE' ? 950 : 1100,
-        preloadUrls: [loadingTarget === 'BATTLE' ? targetMap.battleBg : GAME_IMAGES.campWorldMap],
-        biomeType: loadingTarget === 'BATTLE' ? targetMap.bossType : undefined,
+        label: loadingTarget === 'BATTLE' || isMineLoading ? battleLabel : '正在进入游戏主界面',
+        durationMs: isMineLoading ? 750 : loadingTarget === 'BATTLE' ? 950 : 1100,
+        preloadUrls,
+        biomeType,
         onComplete: () => {
           enterScreen(loadingTarget);
         },
@@ -825,6 +941,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
             enterScreen('LOBBY');
             return;
           }
+          const charged = Math.min(BATTLE_STAMINA_COST, Math.max(0, save.stamina || 0));
           updateSave((prev) =>
             syncHeroClassLoadouts({
               ...prev,
@@ -839,6 +956,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
             })
           );
           battleMode = 'normal';
+          battleOptions = { staminaCharged: charged };
           loadingTarget = 'BATTLE';
           enterScreen('LOADING');
         },
@@ -859,19 +977,26 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
       soundFX.setBgmDucked(false);
       soundFX.playBgm('lobby');
       const initialTab = lobbyForcedTab || 'IDLE';
+      const initialToast = pendingLobbyToast;
       lobbyForcedTab = null;
+      pendingLobbyToast = null;
       activeScreen = new LobbyScreen(
         save,
         updateSave,
-        (mode?: 'normal' | 'dungeon') => {
+        (
+          mode?: 'normal' | 'dungeon' | 'mine',
+          opts?: { mineTierId?: number; staminaCharged?: number }
+        ) => {
           battleMode = mode || 'normal';
-          loadingTarget = 'BATTLE';
+          battleOptions = opts || {};
+          loadingTarget = battleMode === 'mine' ? 'MINE' : 'BATTLE';
           enterScreen('LOADING');
         },
         resetSave,
         replaceSaveFromCloud,
         {
           forcedTab: initialTab,
+          initialToast,
           onLaunchTutorialStage: launchTutorialStage,
         }
       );
@@ -881,24 +1006,51 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     if (nextState === 'BATTLE') {
       soundFX.setBgmDucked(false);
       soundFX.playBgm('battle');
+      let activeNormalStaminaCharged =
+        battleMode === 'normal'
+          ? typeof battleOptions.staminaCharged === 'number'
+            ? battleOptions.staminaCharged
+            : BATTLE_STAMINA_COST
+          : 0;
       activeScreen = new BattleArena(
         save,
         battleMode,
         (result: any) => {
+          let staminaRefund = 0;
+          if (
+            battleMode === 'normal' &&
+            !result.victory &&
+            activeNormalStaminaCharged > BATTLE_FAIL_STAMINA_COST
+          ) {
+            staminaRefund = activeNormalStaminaCharged - BATTLE_FAIL_STAMINA_COST;
+            activeNormalStaminaCharged = 0;
+            result.staminaRefunded = staminaRefund;
+          }
           updateSave((prev) => {
+            const isMineMode = battleMode === 'mine';
             const cleared =
-              result.victory && !prev.clearedStages.includes(result.globalStage)
+              !isMineMode && result.victory && !prev.clearedStages.includes(result.globalStage)
                 ? [...prev.clearedStages, result.globalStage]
                 : prev.clearedStages;
-            const nextUnlock = result.victory
-              ? Math.min(30, Math.max(prev.maxUnlockedStage, result.globalStage + 1))
-              : prev.maxUnlockedStage;
+            const nextUnlock =
+              !isMineMode && result.victory
+                ? Math.min(30, Math.max(prev.maxUnlockedStage, result.globalStage + 1))
+                : prev.maxUnlockedStage;
             const nextSelected =
-              result.victory && battleMode === 'normal'
+              !isMineMode && result.victory && battleMode === 'normal'
                 ? Math.min(30, result.globalStage + 1)
                 : prev.selectedStage;
 
-            // 关卡不再掉落武器碎片与强化材料，存档中的 weaponShards/materials 由 ...prev 原样保留。
+            // 常规关卡不再掉落强化材料；废弃矿洞玩法稳定产出四档突破强化材料
+            const nextMaterials = { ...(prev.materials || { green: 0, blue: 0, purple: 0, gold: 0 }) };
+            if (result.materialDrops) {
+              MATERIAL_TIER_ORDER.forEach((tier) => {
+                const gain = Number(result.materialDrops[tier] || 0);
+                if (gain > 0) {
+                  nextMaterials[tier] = (nextMaterials[tier] || 0) + gain;
+                }
+              });
+            }
 
             const prevUnlockedSet = new Set(prev.unlockedNpcs || []);
             const nextUnlockedNpcs = [...(prev.unlockedNpcs || [])];
@@ -994,6 +1146,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
                 ...prev,
                 coins: prev.coins + result.coinsEarned,
                 gems: prev.gems + result.gemsEarned,
+                materials: nextMaterials,
                 totalKills: prev.totalKills + result.kills,
                 clearedStages: cleared,
                 maxUnlockedStage: nextUnlock,
@@ -1013,36 +1166,106 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
               })
             );
 
-            // 第 5 关首次挑战失败后仅记录标记，用于解锁再次挑战时的血量锁定；不再触发强化引导。
+            // 第 5 关首次挑战失败后：记录 stage5LostPending，同时首次开启家园「废弃矿洞」新玩法并触发 NPC 引导剧情！
             let nextStage5LostPending = Boolean(prev.stage5LostPending);
-            if (result.globalStage === 5 && result.victory) {
+            if (!isMineMode && result.globalStage === 5 && result.victory) {
               nextStage5LostPending = false;
-            } else if (result.globalStage === 5 && !result.victory && !cleared.includes(5)) {
+            } else if (!isMineMode && result.globalStage === 5 && !result.victory && !cleared.includes(5)) {
               nextStage5LostPending = true;
             }
 
+            const isFirstStage5Defeat =
+              !isMineMode &&
+              battleMode === 'normal' &&
+              result.globalStage === 5 &&
+              !result.victory &&
+              !cleared.includes(5) &&
+              !prev.mineActivityUnlocked;
+            const nextMineUnlocked = Boolean(prev.mineActivityUnlocked) || isFirstStage5Defeat;
+            const nextMineGuidePending = isFirstStage5Defeat
+              ? true
+              : Boolean(prev.mineActivityGuidePending);
+            const nextMineClears =
+              isMineMode && result.victory
+                ? (prev.mineActivityClears || 0) + 1
+                : prev.mineActivityClears || 0;
+
             let nextStage3VictoryGuidePending = Boolean(prev.stage3VictoryGuidePending);
-            if (result.globalStage === 3 && result.victory && !cleared.includes(4)) {
+            if (!isMineMode && result.globalStage === 3 && result.victory && !cleared.includes(4)) {
               nextStage3VictoryGuidePending = true;
-            } else if (result.globalStage >= 4 && result.victory) {
+            } else if (!isMineMode && result.globalStage >= 4 && result.victory) {
               nextStage3VictoryGuidePending = false;
             }
 
+            // 第 5 关 & 第 10 关大 Boss 击破掉落矿具升阶核心（蜂王核心 / 深海晶核）
+            const nextMineBossCores = { ...(prev.mineBossCores || {}) };
+            if (!isMineMode && result.victory) {
+              if (
+                result.globalStage === 5 &&
+                (prev.minePickaxeTier || 1) < 2 &&
+                !(nextMineBossCores.stage5_bee > 0)
+              ) {
+                nextMineBossCores.stage5_bee = 1;
+              }
+              if (
+                result.globalStage === 10 &&
+                (prev.minePickaxeTier || 1) < 3 &&
+                !(nextMineBossCores.stage10_puffer > 0)
+              ) {
+                nextMineBossCores.stage10_puffer = 1;
+              }
+            }
+
+            if (!isMineMode && result.victory) {
+              const prevUnlocked = new Set(prev.unlockedHeroClasses || ['gun']);
+              const newlyUnlockedHeroes = (nextBaseSave.unlockedHeroClasses || []).filter(
+                (cid: string) => !prevUnlocked.has(cid) && Boolean((HERO_CLASSES as any)[cid])
+              );
+              if (newlyUnlockedHeroes.length > 0) {
+                const names = newlyUnlockedHeroes
+                  .map((cid: string) => `「${(HERO_CLASSES as any)[cid].name}」`)
+                  .join('、');
+                pendingLobbyToast = `剧情解锁新英雄${names}！可在强化面板切换出阵`;
+              }
+            }
+
+            const refundedBaseSave =
+              staminaRefund > 0
+                ? applyTimedStaminaRegen({
+                    ...nextBaseSave,
+                    stamina: (nextBaseSave.stamina || 0) + staminaRefund,
+                  })
+                : nextBaseSave;
+
             return {
-              ...nextBaseSave,
+              ...refundedBaseSave,
               stage5LostPending: nextStage5LostPending,
               stage3VictoryGuidePending: nextStage3VictoryGuidePending,
+              mineActivityUnlocked: nextMineUnlocked,
+              mineActivityGuidePending: nextMineGuidePending,
+              mineActivityClears: nextMineClears,
+              mineBossCores: nextMineBossCores,
             };
           });
         },
         (nextStageNum: number) => {
           const clampedStage = Math.min(30, Math.max(1, nextStageNum));
+          const current = applyTimedStaminaRegen(save);
+          if ((current.stamina || 0) < BATTLE_STAMINA_COST && current.tutorialStep === 'DONE') {
+            pendingLobbyToast = `体力不足（每次挑战需 ${BATTLE_STAMINA_COST} 点体力）`;
+            lobbyForcedTab = 'IDLE';
+            enterScreen('LOBBY');
+            return;
+          }
+          const charged =
+            (current.stamina || 0) >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0;
           updateSave((prev) => ({
-            ...spendBattleStamina(prev, BATTLE_STAMINA_COST),
+            ...spendBattleStamina(prev, prev.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0),
             selectedStage: clampedStage,
             maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage),
           }));
           battleMode = 'normal';
+          battleOptions = { staminaCharged: charged };
           loadingTarget = 'BATTLE';
           enterScreen('LOADING');
         },
@@ -1053,11 +1276,109 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
           }
           lobbyForcedTab = 'IDLE';
           enterScreen('LOBBY');
+        },
+        {
+          ...battleOptions,
+          onReplayMine: (tierId: number) => {
+            const today = getTodayKey();
+            const cost = MINE_ACTIVITY_TIERS.find((t) => t.id === tierId)?.staminaCost || BATTLE_STAMINA_COST;
+            const current = syncDailyCounters(applyTimedStaminaRegen(save), today);
+            const quota = getDailyMineQuotaStatus(current, today);
+            if ((current.stamina || 0) < cost || !quota.canEnter) {
+              lobbyForcedTab = 'IDLE';
+              enterScreen('LOBBY');
+              return;
+            }
+            updateSave((prev) => {
+              const synced = syncDailyCounters(prev, today);
+              return {
+                ...spendBattleStamina(synced, cost),
+                mineActivitySelectedTier: tierId,
+                mineDailyRunsUsed: (synced.mineDailyRunsUsed || 0) + 1,
+              };
+            });
+            battleMode = 'mine';
+            battleOptions = { mineTierId: tierId };
+            loadingTarget = 'BATTLE';
+            enterScreen('LOADING');
+          },
         }
       );
       if (activeScreen && activeScreen.setViewport) {
         activeScreen.setViewport(viewport.logicalW, viewport.logicalH);
       }
+      return;
+    }
+
+    if (nextState === 'MINE') {
+      soundFX.setBgmDucked(false);
+      soundFX.playBgm('lobby');
+      activeScreen = new MineExpeditionScreen(
+        save,
+        battleOptions,
+        (result: any) => {
+          updateSave((prev) => {
+            const nextMaterials = {
+              ...(prev.materials || { green: 0, blue: 0, purple: 0, gold: 0 }),
+            };
+            if (result && result.materialDrops) {
+              MATERIAL_TIER_ORDER.forEach((tier) => {
+                const gain = Number(result.materialDrops[tier] || 0);
+                if (gain > 0) {
+                  nextMaterials[tier] = (nextMaterials[tier] || 0) + gain;
+                }
+              });
+            }
+            const nextDeepest = Math.max(
+              prev.mineDeepestFloor || 0,
+              Number((result && result.maxFloorReached) || 0)
+            );
+            const nextPoints =
+              (prev.minePoints || 0) + Number((result && result.pointsEarned) || 0);
+            const nextClears =
+              result && (result.safeExtract || result.victory)
+                ? (prev.mineActivityClears || 0) + 1
+                : prev.mineActivityClears || 0;
+            return applyTimedStaminaRegen({
+              ...prev,
+              coins: prev.coins + Number((result && result.coinsEarned) || 0),
+              materials: nextMaterials,
+              minePoints: nextPoints,
+              mineDeepestFloor: nextDeepest,
+              mineActivityClears: nextClears,
+            });
+          });
+        },
+        (tierId: number) => {
+          const today = getTodayKey();
+          const cost =
+            MINE_ACTIVITY_TIERS.find((t) => t.id === tierId)?.staminaCost || BATTLE_STAMINA_COST;
+          const current = syncDailyCounters(applyTimedStaminaRegen(save), today);
+          const quota = getDailyMineQuotaStatus(current, today);
+          if ((current.stamina || 0) < cost || !quota.canEnter) {
+            lobbyForcedTab = 'IDLE';
+            enterScreen('LOBBY');
+            return;
+          }
+          updateSave((prev) => {
+            const synced = syncDailyCounters(prev, today);
+            return {
+              ...spendBattleStamina(synced, cost),
+              mineActivitySelectedTier: tierId,
+              mineDailyRunsUsed: (synced.mineDailyRunsUsed || 0) + 1,
+            };
+          });
+          battleMode = 'mine';
+          battleOptions = { mineTierId: tierId };
+          loadingTarget = 'MINE';
+          enterScreen('LOADING');
+        },
+        () => {
+          lobbyForcedTab = 'IDLE';
+          enterScreen('LOBBY');
+        }
+      );
+      return;
     }
   }
 
@@ -1407,6 +1728,13 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
       soundFX.handleAppHide();
       if (screenState === 'BATTLE' && activeScreen && !activeScreen.endResult) {
         activeScreen.setPaused(true);
+      } else if (
+        screenState === 'MINE' &&
+        activeScreen &&
+        !activeScreen.endResult &&
+        !activeScreen.relicDraftChoices
+      ) {
+        activeScreen.paused = true;
       }
     });
     mg.onShow?.(() => {
@@ -1494,6 +1822,13 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
         soundFX.handleAppHide();
         if (screenState === 'BATTLE' && activeScreen && !activeScreen.endResult) {
           activeScreen.setPaused(true);
+        } else if (
+          screenState === 'MINE' &&
+          activeScreen &&
+          !activeScreen.endResult &&
+          !activeScreen.relicDraftChoices
+        ) {
+          activeScreen.paused = true;
         }
       } else {
         soundFX.handleAppShow();
@@ -1520,6 +1855,15 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     const unsubBack = registerAndroidBackHandler(() => {
       if (screenState === 'BATTLE' && activeScreen && !activeScreen.endResult) {
         activeScreen.setPaused(!activeScreen.paused);
+        return true;
+      }
+      if (
+        screenState === 'MINE' &&
+        activeScreen &&
+        !activeScreen.endResult &&
+        !activeScreen.relicDraftChoices
+      ) {
+        activeScreen.paused = !activeScreen.paused;
         return true;
       }
       if (screenState === 'LOBBY' && activeScreen) {

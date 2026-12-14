@@ -1,8 +1,9 @@
-import { CAMP_STATIONS, EXPLORATION_LANDMARKS, FEATURE_UNLOCK_CONFIGS, GAME_IMAGES, HERO_CLASSES, HEROES, MAX_IDLE_HOURS, NPCS, NPC_MAX_LEVEL, NPC_ORDER, NPC_WELCOME_DIALOGUES, getNpcShardsRequired, getHeroDefaultWeapon, hasAnyHeroUpgradeAvailable, hasAnyWeaponUpgradeAvailable, isDefaultHeroWeapon } from "../data/gameData";
+import { CAMP_STATIONS, EXPLORATION_LANDMARKS, FEATURE_UNLOCK_CONFIGS, GAME_IMAGES, HERO_CLASSES, HEROES, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_IDLE_HOURS, MINE_ACTIVITY_TIERS, MINE_RELICS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, NPC_ORDER, NPC_WELCOME_DIALOGUES, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroCombatStats, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getHeroDefaultWeapon, hasAnyHeroUpgradeAvailable, hasAnyWeaponUpgradeAvailable, isDefaultHeroWeapon } from "../data/gameData";
+import { getTodayKey } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import { calculateAccumulatedIdleRewards, getNpcRarityLabel } from "../utils/idleSystem";
-import { getImage, getSprite, getHeroClassAvatarImage } from "../utils/spriteLoader";
-import { FONT_NUM, FONT_STACK, computeModalBox, draw3DButton, drawHeroIcon, drawNpcIcon, drawNpcHeadIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawTutorialGuideArrow, drawVectorIcon, getLobbyModalBounds, makeLinearGradient, wrapLines } from "../utils/canvasUi";
+import { getImage, getSprite, getHeroClassAvatarImage, preloadAsset } from "../utils/spriteLoader";
+import { FONT_NUM, FONT_STACK, computeModalBox, draw3DButton, drawCoverImage, drawHeroIcon, drawMaterialIcon, drawNpcIcon, drawNpcHeadIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawTutorialGuideArrow, drawVectorIcon, getLobbyModalBounds, getRarityColors, makeLinearGradient, wrapLines } from "../utils/canvasUi";
 import { advanceTypewriter, completeTypewriter, createTypewriterState, sliceQuotedWrappedLines } from "../utils/typewriter";
 
 // Connected cobblestone & sandy village lanes — 适配新家园地图（homeland_village_map_v5_outpaint）
@@ -356,6 +357,19 @@ function findRoadPath(start, goal) {
   return [];
 }
 
+function findNearestRoadNode(x, y) {
+  let bestId = 'street_forge_door';
+  let bestDist = Infinity;
+  Object.entries(CAMP_ROAD_GRAPH).forEach(([id, node]) => {
+    const d = Math.hypot((node.x || 0) - x, ((node.y || 0) - y) * 1.33);
+    if (d < bestDist) {
+      bestDist = d;
+      bestId = id;
+    }
+  });
+  return bestId;
+}
+
 function createSurpriseBonus(npcId, save) {
   const lv = (save.npcLevels && save.npcLevels[npcId]) || 1;
   const stageScale = Math.max(1, save.maxUnlockedStage || 1);
@@ -460,7 +474,11 @@ function createInitialSimEntry(npcId, idx, stIdx, simClockMs) {
 
 function ensureSimPositions(hs, unlockedNpcs) {
   if (!hs.simPositions) hs.simPositions = {};
-  const activeTownNpcs = (unlockedNpcs || []).filter((id) => id in NPCS);
+  const list = [...(unlockedNpcs || [])];
+  if (hs.mineIntroCutscene && !list.includes('npc_tinker')) {
+    list.push('npc_tinker');
+  }
+  const activeTownNpcs = list.filter((id) => id in NPCS);
   const stationCountMap = {};
   const activeSet = new Set(activeTownNpcs);
 
@@ -610,6 +628,30 @@ function updateHomelandState(lobby, dt) {
     };
   }
 
+  // Trigger Mine Activity Intro Cutscene after first Stage 5 defeat:
+  // 1) Camera smoothly focuses on the "废弃矿洞" landmark (24%, 20%)
+  // 2) Blacksmith NPC "铁锤" (npc_tinker) sprints along the cobblestone road to the mine entrance
+  // 3) Multi-turn story dialogue explains materials & stamina cost, then opens the Mine UI walkthrough
+  const hasPendingMineGuide =
+    save.tutorialStep === 'DONE' &&
+    !pendingHead &&
+    !pendingWelcome &&
+    !hasOtherOverlay &&
+    !hs.featureCutscene &&
+    !hs.unlockAnim &&
+    !hs.npcWelcomeCutscene &&
+    !hs.mineIntroCutscene &&
+    Boolean(save.mineActivityUnlocked && save.mineActivityGuidePending);
+  if (hasPendingMineGuide) {
+    soundFX.playPop();
+    hs.mineIntroCutscene = {
+      phase: 'PAN_TO_MINE',
+      elapsed: 0,
+      dialogueIdx: 0,
+      arrived: false,
+    };
+  }
+
   // Hands-free unlock animation: POPUP (1.05s) -> FLYING (0.54s) -> EMERGING (0.82s) -> POST_BUBBLE
   if (hs.unlockAnim) {
     hs.unlockAnim.elapsed += dt;
@@ -652,6 +694,122 @@ function updateHomelandState(lobby, dt) {
   }
 
   const activeTownNpcs = ensureSimPositions(hs, save.unlockedNpcs);
+
+  // Advance Mine Intro Cutscene: camera pan/zoom to mine + npc_tinker sprinting to entrance
+  if (hs.mineIntroCutscene) {
+    const mc = hs.mineIntroCutscene;
+    mc.elapsed = (mc.elapsed || 0) + dt;
+    const tinker = hs.simPositions && hs.simPositions.npc_tinker;
+    if (mc.phase === 'PAN_TO_MINE') {
+      const viewW = hs.pan.viewW || 390;
+      const viewH = hs.pan.viewH || 844;
+      const baseW =
+        hs.pan.baseMapW || Math.max(Math.round(viewW * 1.85), Math.round(viewH * 1.55 * 0.75));
+      const baseH = hs.pan.baseMapH || Math.round((baseW * 4) / 3);
+      const floorZ = hs.pan.zoomFloor || Math.min(1, Math.max(viewW / baseW, viewH / baseH));
+      const targetZoom = Math.min(1, Math.max(floorZ, 0.92));
+      if (!hs.pan.initialized) {
+        const curZoom = hs.pan.zoom || floorZ;
+        const curMapW = Math.round(baseW * curZoom);
+        const curMapH = Math.round(baseH * curZoom);
+        hs.pan.x = Math.round((viewW - curMapW) / 2);
+        hs.pan.y = Math.round((viewH - curMapH) / 2);
+        hs.pan.zoomDefaulted = true;
+        hs.pan.initialized = true;
+      }
+      const lerpK = Math.min(1, dt * 4.5);
+      const curZoom = typeof hs.pan.zoom === 'number' ? hs.pan.zoom : targetZoom;
+      hs.pan.zoom = curZoom + (targetZoom - curZoom) * lerpK;
+      const mapW = Math.round(baseW * hs.pan.zoom);
+      const mapH = Math.round(baseH * hs.pan.zoom);
+      // Center mine entrance (24%, 20%) at upper-middle viewport so entrance & NPC are cleanly visible above dialogue
+      const targetX = Math.max(viewW - mapW, Math.min(0, Math.round(viewW * 0.46 - 0.24 * mapW)));
+      const targetY = Math.max(viewH - mapH, Math.min(0, Math.round(viewH * 0.30 - 0.20 * mapH)));
+      hs.pan.x += (targetX - hs.pan.x) * lerpK;
+      hs.pan.y += (targetY - hs.pan.y) * lerpK;
+
+      if (tinker) {
+        if (tinker.mode !== 'MINE_GUIDE_RUN' && tinker.mode !== 'MINE_GUIDE_WAIT') {
+          const startNode = findNearestRoadNode(tinker.x, tinker.y);
+          const roadPath = findRoadPath(startNode, 'lane_nw_mine');
+          tinker.mode = 'MINE_GUIDE_RUN';
+          tinker.nodeId = startNode;
+          tinker.pathQueue = [...roadPath, { x: 26.8, y: 22.8 }];
+          tinker.moving = false;
+          tinker.nextActionMs = hs.simClockMs;
+          tinker.surprise = null;
+          tinker.restEmoji = null;
+          tinker.chatter = '指挥官，矿洞打通了！';
+        }
+        if (tinker.mode === 'MINE_GUIDE_RUN') {
+          if (tinker.moving && tinker.moveDurationMs > 0) {
+            tinker.moveElapsedMs = Math.min(tinker.moveDurationMs, (tinker.moveElapsedMs || 0) + dtMs);
+            const prog = Math.min(1, tinker.moveElapsedMs / tinker.moveDurationMs);
+            tinker.x = tinker.fromX + (tinker.toX - tinker.fromX) * prog;
+            tinker.y = tinker.fromY + (tinker.toY - tinker.fromY) * prog;
+          }
+          if (hs.simClockMs >= tinker.nextActionMs) {
+            if (tinker.moving) {
+              tinker.x = tinker.toX;
+              tinker.y = tinker.toY;
+              tinker.fromX = tinker.toX;
+              tinker.fromY = tinker.toY;
+            }
+            if (tinker.pathQueue && tinker.pathQueue.length > 0) {
+              const nextStep = tinker.pathQueue.shift();
+              const targetPt =
+                typeof nextStep === 'string' ? CAMP_ROAD_GRAPH[nextStep] : nextStep;
+              if (typeof nextStep === 'string') tinker.nodeId = nextStep;
+              const tx = targetPt.x;
+              const ty = targetPt.y;
+              const dist = Math.hypot(tx - tinker.x, (ty - tinker.y) * 1.33);
+              const dur = Math.max(180, Math.min(480, Math.round(dist * 30)));
+              tinker.fromX = tinker.x;
+              tinker.fromY = tinker.y;
+              tinker.toX = tx;
+              tinker.toY = ty;
+              tinker.facingLeft = Math.abs(tx - tinker.x) > 0.3 ? tx < tinker.x : true;
+              tinker.moving = true;
+              tinker.moveElapsedMs = 0;
+              tinker.moveDurationMs = dur;
+              tinker.nextActionMs = hs.simClockMs + dur;
+            } else {
+              tinker.moving = false;
+              tinker.facingLeft = true;
+              tinker.mode = 'MINE_GUIDE_WAIT';
+              tinker.chatter = '就是这里！';
+              mc.arrived = true;
+            }
+          }
+        }
+      } else {
+        mc.arrived = true;
+      }
+
+      const camSettled = Math.hypot(hs.pan.x - targetX, hs.pan.y - targetY) < 6;
+      if ((camSettled && mc.arrived) || mc.elapsed >= 2.8) {
+        if (tinker) {
+          tinker.x = 26.8;
+          tinker.y = 22.8;
+          tinker.fromX = 26.8;
+          tinker.fromY = 22.8;
+          tinker.toX = 26.8;
+          tinker.toY = 22.8;
+          tinker.moving = false;
+          tinker.facingLeft = true;
+          tinker.mode = 'MINE_GUIDE_WAIT';
+          tinker.chatter = null;
+        }
+        hs.pan.x = targetX;
+        hs.pan.y = targetY;
+        mc.arrived = true;
+        mc.phase = 'DIALOGUE';
+        mc.dialogueIdx = 0;
+        soundFX.playPop();
+      }
+    }
+  }
+
   if (activeTownNpcs.length === 0) return;
 
   const inTutorialOverlay =
@@ -686,6 +844,7 @@ function updateHomelandState(lobby, dt) {
   activeTownNpcs.forEach((id, idx) => {
     const cur = hs.simPositions[id];
     if (!cur) return;
+    if (hs.mineIntroCutscene && id === 'npc_tinker') return;
 
     if (cur.moving && cur.moveDurationMs > 0) {
       cur.moveElapsedMs = Math.min(cur.moveDurationMs, (cur.moveElapsedMs || 0) + dtMs);
@@ -928,6 +1087,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
   hs.pan.zoomFloor = zoomFloor;
   hs.pan.baseMapW = baseMapW;
   hs.pan.baseMapH = baseMapH;
+  hs.pan.viewW = W;
+  hs.pan.viewH = H;
   const zoom = hs.pan.zoom;
   const mapW = Math.round(baseMapW * zoom);
   const mapH = Math.round(baseMapH * zoom);
@@ -1003,13 +1164,15 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
     inTutorialOverlay ||
     isEarlyStageHeroEncourage ||
     Boolean(hs.featureCutscene) ||
-    Boolean(hs.npcWelcomeCutscene);
+    Boolean(hs.npcWelcomeCutscene) ||
+    Boolean(hs.mineIntroCutscene);
 
   const isHomelandUpgradeRevealed =
     (save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3) ||
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
   const showTopHudBar =
     (!inTutorialOverlay || isHomelandUpgradeUnlocking || isHomelandUpgradeRevealed) &&
+    !hs.mineIntroCutscene &&
     (!hs.featureCutscene ||
       hs.featureCutscene.stage === 'POST_BUBBLE' ||
       (hs.featureCutscene.stage === 'UNLOCK_ANIM' &&
@@ -1029,7 +1192,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
     !hasOtherOverlay &&
     !isAnyCutsceneActive &&
     !hs.unlockAnim &&
-    !hs.npcWelcomeCutscene
+    !hs.npcWelcomeCutscene &&
+    !hs.mineIntroCutscene
       ? battleGuideLabel
         ? 'battle'
         : save.guidedFeature
@@ -1047,42 +1211,90 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
     hits.add(hx, hy, hw, hh, fn);
   };
 
-  if (showMapLabelsAndWell) {
-    // Exploration Landmarks in Outer Corners (hidden during dialogue cutscenes)
+  if (showMapLabelsAndWell || hs.mineIntroCutscene) {
+    // Exploration Landmarks in Outer Corners (only mine beacon stays highlighted during mine intro cutscene)
     EXPLORATION_LANDMARKS.forEach((lm) => {
+      if (hs.mineIntroCutscene && lm.id !== 'mine') return;
       const lx = ox + (lm.xPct / 100) * mapW;
       const ly = oy + (lm.yPct / 100) * mapH;
       if (lx < -90 || lx > W + 90 || ly < -60 || ly > H + 60) return;
 
+      const isMineUnlocked = lm.id === 'mine' && Boolean(save.mineActivityUnlocked);
+      if (isMineUnlocked) {
+        const pulse = 0.5 + 0.5 * Math.sin(lobby.animTime * 4.5);
+        ctx.save();
+        const ringR = (26 + pulse * 10) * zoom;
+        const glow = ctx.createRadialGradient(lx, ly + 8, 4, lx, ly + 8, ringR * 1.5);
+        glow.addColorStop(0, `rgba(251, 191, 36, ${0.42 + pulse * 0.25})`);
+        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(lx, ly + 8, ringR * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${0.65 + pulse * 0.35})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(lx, ly + 8, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const labelText = isMineUnlocked ? `${lm.name} · 采掘` : lm.name;
       ctx.font = `800 11px ${FONT_STACK}`;
-      const pillW = Math.max(76, Math.round(ctx.measureText(lm.name).width + 32));
-      const pillH = 22;
+      const pillW = Math.max(isMineUnlocked ? 104 : 76, Math.round(ctx.measureText(labelText).width + 34));
+      const pillH = 24;
       const px = lx - pillW / 2;
-      const py = ly - 17;
+      const py = ly - 18;
 
       ctx.save();
-      ctx.fillStyle = 'rgba(42, 23, 11, 0.92)';
-      ctx.strokeStyle = 'rgba(252, 211, 77, 0.8)';
-      ctx.lineWidth = 1.8;
+      ctx.fillStyle = isMineUnlocked ? 'rgba(69, 26, 3, 0.96)' : 'rgba(42, 23, 11, 0.92)';
+      ctx.strokeStyle = isMineUnlocked ? '#fde047' : 'rgba(252, 211, 77, 0.8)';
+      ctx.lineWidth = isMineUnlocked ? 2.2 : 1.8;
       ctx.beginPath();
       ctx.roundRect(px, py, pillW, pillH, 10);
       ctx.fill();
       ctx.stroke();
 
-      drawVectorIcon(ctx, 'compass', px + 13, py + pillH / 2, 13, '#fcd34d', 2);
+      drawVectorIcon(
+        ctx,
+        isMineUnlocked ? 'hammer' : 'compass',
+        px + 13,
+        py + pillH / 2,
+        13,
+        isMineUnlocked ? '#fde047' : '#fcd34d',
+        2.1
+      );
       ctx.font = `800 11px ${FONT_STACK}`;
-      ctx.fillStyle = '#fef3c7';
+      ctx.fillStyle = isMineUnlocked ? '#fde68a' : '#fef3c7';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(lm.name, px + 23, py + pillH / 2 + 0.5);
+      ctx.fillText(labelText, px + 24, py + pillH / 2 + 0.5);
+
+      if (isMineUnlocked) {
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(px + pillW - 4, py + 4, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
 
       ctx.restore();
 
-      addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
-        soundFX.playClick();
-        hs.inspectLandmark = lm;
-      });
+      if (!hs.mineIntroCutscene) {
+        addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
+          soundFX.playClick();
+          hs.inspectLandmark = lm;
+          if (lm.id === 'mine') {
+            hs.mineSelectedTierId = save.mineActivitySelectedTier || 1;
+            hs.mineModalTab = 'explore';
+          }
+        });
+      }
     });
+  }
+  if (showMapLabelsAndWell) {
 
     // NPC 劳作场地名称标签已按要求隐藏（铁匠工坊/瞭望哨塔等），连点击热区一并去除，避免 invisible 点击区
     // Workstation Building Name Tags (hidden during dialogue cutscenes)
@@ -2047,6 +2259,32 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
   if (hs.npcWelcomeCutscene && !hs.featureCutscene && !hs.unlockAnim) {
     renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby);
   }
+  if (hs.mineIntroCutscene && !hs.featureCutscene && !hs.unlockAnim && !hs.npcWelcomeCutscene) {
+    if (hs.mineIntroCutscene.phase === 'PAN_TO_MINE') {
+      hits.pans.length = 0;
+      hits.add(0, 0, W, H, () => {});
+      const bannerTxt = '镜头聚焦中 · 铁锤正赶往废弃矿洞入口...';
+      ctx.save();
+      ctx.font = `800 12px ${FONT_STACK}`;
+      const bw = Math.min(W - 28, Math.round(ctx.measureText(bannerTxt).width + 32));
+      const bx = Math.round((W - bw) / 2);
+      const by = Math.round(H * 0.12);
+      ctx.fillStyle = 'rgba(59, 30, 10, 0.92)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, 32, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bannerTxt, W / 2, by + 16.5, bw - 16);
+      ctx.restore();
+    } else if (hs.mineIntroCutscene.phase === 'DIALOGUE') {
+      renderMineIntroDialogueBubble(ctx, W, H, hits, lobby);
+    }
+  }
 }
 
 // H5 IdleCampView.tsx 2367-2549：家园伙伴名录弹窗
@@ -2616,6 +2854,11 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
   const lm = hs.inspectLandmark;
   if (!lm) return;
 
+  if (lm.id === 'mine' && lobby.save && lobby.save.mineActivityUnlocked) {
+    renderMineActivityModal(ctx, W, H, hits, lobby);
+    return;
+  }
+
   ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
   ctx.fillRect(0, 0, W, H);
   hits.add(0, 0, W, H, () => {
@@ -2730,6 +2973,674 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
   hits.add(mx + 16, btnY, mw - 32, 39, () => {
     hs.inspectLandmark = null;
   });
+}
+
+function renderMineActivityModal(ctx, W, H, hits, lobby) {
+  const hs = lobby.homelandState;
+  const { save } = lobby;
+  const guideStep =
+    typeof hs.mineGuideStep === 'number' && hs.mineGuideStep >= 0 ? hs.mineGuideStep : null;
+  const clears = save.mineActivityClears || 0;
+  const deepest = save.mineDeepestFloor || 0;
+  const minePoints = save.minePoints || 0;
+  const toolLevels = save.mineToolLevels || { drill: 1, lamp: 1, radar: 1 };
+  const classId = save.activeHeroClass || 'gun';
+  const heroLv = (save.heroCharacterLevels && save.heroCharacterLevels[classId]) || 1;
+  const heroBt = (save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[classId]) || 0;
+  const teamLoadout = getHeroActiveLoadout(save);
+  const teamPower = getHeroCombatStats(
+    classId,
+    heroLv,
+    heroBt,
+    teamLoadout,
+    save.heroLevels || {},
+    save.weaponBreakthroughs || {}
+  ).combatPower;
+  const activeTab = guideStep !== null ? 'explore' : hs.mineModalTab || 'explore';
+  const selectedId = hs.mineSelectedTierId || save.mineActivitySelectedTier || 1;
+  const selectedTier =
+    MINE_ACTIVITY_TIERS.find((t) => t.id === selectedId) || MINE_ACTIVITY_TIERS[0];
+
+  const bannerImg = getImage(GAME_IMAGES.mineModalBanner);
+  if (!bannerImg) preloadAsset(GAME_IMAGES.mineModalBanner);
+  const altarImg = getImage(GAME_IMAGES.mineRelicAltar);
+  if (!altarImg) preloadAsset(GAME_IMAGES.mineRelicAltar);
+
+  hits.pans.length = 0;
+  ctx.fillStyle = 'rgba(20, 12, 8, 0.8)';
+  ctx.fillRect(0, 0, W, H);
+  hits.add(0, 0, W, H, () => {
+    if (guideStep === null) hs.inspectLandmark = null;
+  });
+
+  const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
+  const { mx, my, mw, mh } = computeModalBox(W, H, 366, 544, {
+    minMarginX: 12,
+    minTop,
+    maxBot,
+  });
+  const quota = getDailyMineQuotaStatus(save, lobby.todayKey || getTodayKey());
+  hits.add(mx, my, mw, mh, () => {});
+
+  // Warm parchment frame
+  ctx.fillStyle = 'rgba(43, 24, 12, 0.58)';
+  ctx.beginPath();
+  ctx.roundRect(mx, my + 6, mw, mh, 20);
+  ctx.fill();
+  ctx.fillStyle = '#fff8ea';
+  ctx.strokeStyle = '#5c3618';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(mx, my, mw, mh, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  const bx = mx + 14;
+  const bw = mw - 28;
+  let by = my + 12;
+
+  // Illustrated Mine Entrance Banner Header
+  const headH = 82;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, headH, 13);
+  ctx.clip();
+  if (bannerImg) {
+    drawCoverImage(ctx, bannerImg, bx, by, bw, headH, 1.04);
+    const scrim = ctx.createLinearGradient(bx, by, bx + bw, by);
+    scrim.addColorStop(0, 'rgba(20, 12, 8, 0.88)');
+    scrim.addColorStop(0.62, 'rgba(20, 12, 8, 0.45)');
+    scrim.addColorStop(1, 'rgba(20, 12, 8, 0.62)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(bx, by, bw, headH);
+  } else {
+    ctx.fillStyle = makeLinearGradient(ctx, bx, by, bx, by + headH, [
+      [0, '#4a2b13'],
+      [1, '#2b180c'],
+    ]);
+    ctx.fillRect(bx, by, bw, headH);
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = '#8b5a2b';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, headH, 13);
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `800 10px ${FONT_STACK}`;
+  ctx.fillStyle = '#fde68a';
+  ctx.fillText('地脉掘进 · 自动迎战地下怪物 · 圣物奇遇', bx + 12, by + 22, bw - 56);
+
+  drawOutlinedText(ctx, '废弃矿洞 · 深脉探险', bx + 12, by + 44, {
+    font: `900 16.5px ${FONT_STACK}`,
+    fill: '#ffffff',
+    stroke: '#1c1008',
+    lineWidth: 3.2,
+    align: 'left',
+    maxWidth: bw - 56,
+  });
+
+  // Unboxed clean typographic metadata
+  ctx.font = `700 10px ${FONT_NUM}`;
+  ctx.fillStyle = '#fed7aa';
+  ctx.fillText(
+    `最深 B${deepest}F  ·  战力 ${teamPower}  ·  ${quota.pickaxe.name} 今日 ${quota.remaining}/${quota.limit} 次`,
+    bx + 12,
+    by + 68,
+    bw - 24
+  );
+
+  const closeX = bx + bw - 34;
+  const closeY = by + 8;
+  const closePy = draw3DButton(ctx, closeX, closeY, 26, 26, {
+    radius: 8,
+    topColor: '#fb7185',
+    bottomColor: '#e11d48',
+    borderColor: '#3b1e0a',
+    borderWidth: 1.8,
+    lipColor: '#3b1e0a',
+    lipDepth: 2,
+    gloss: true,
+  });
+  drawVectorIcon(ctx, 'close', closeX + 13, closePy + 13, 12, '#ffffff', 2.4);
+  if (guideStep === null) {
+    hits.add(closeX - 4, closeY - 4, 34, 34, () => {
+      soundFX.playClick();
+      hs.inspectLandmark = null;
+    });
+  }
+  by += headH + 8;
+
+  // Segmented Control Tabs: 晶脉探险 | 工具工坊
+  const tabH = 32;
+  ctx.fillStyle = '#ebd6b8';
+  ctx.strokeStyle = '#d1b38a';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, tabH, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  const segPad = 3;
+  const segW = (bw - segPad * 3) / 2;
+  const tabs = [
+    { id: 'explore', label: '晶脉探险', icon: 'compass' },
+    { id: 'workshop', label: `工具工坊 · ${minePoints}点`, icon: 'hammer' },
+  ];
+  tabs.forEach((t, ti) => {
+    const tx = bx + segPad + ti * (segW + segPad);
+    const ty = by + segPad;
+    const th = tabH - segPad * 2;
+    const isAct = activeTab === t.id;
+    if (isAct) {
+      ctx.fillStyle = '#4a2b13';
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, segW, th, 8);
+      ctx.fill();
+    }
+    drawVectorIcon(ctx, t.icon, tx + 18, ty + th / 2, 13, isAct ? '#fde047' : '#7c4d25', 2);
+    ctx.font = `800 11.5px ${FONT_STACK}`;
+    ctx.fillStyle = isAct ? '#fef3c7' : '#5c3618';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t.label, tx + 30, ty + th / 2 + 0.5, segW - 34);
+
+    if (guideStep === null) {
+      hits.add(tx, by, segW, tabH, () => {
+        soundFX.playClick();
+        hs.mineModalTab = t.id;
+      });
+    }
+  });
+  by += tabH + 8;
+
+  // Material Inventory Strip
+  const invBox = { x: bx, y: by, w: bw, h: 36 };
+  ctx.fillStyle = '#faeed6';
+  ctx.strokeStyle = '#dfc39b';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.roundRect(invBox.x, invBox.y, invBox.w, invBox.h, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  const matSlotW = (bw - 12) / 4;
+  MATERIAL_TIER_ORDER.forEach((tier, i) => {
+    const sx = bx + 6 + i * matSlotW;
+    const count = (save.materials && save.materials[tier]) || 0;
+    const cfg = MATERIAL_TIERS[tier];
+    drawMaterialIcon(ctx, tier, sx + 14, by + 18, 20);
+    ctx.font = `800 9.8px ${FONT_STACK}`;
+    ctx.fillStyle = '#5c3618';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cfg.shortName, sx + 26, by + 12, matSlotW - 28);
+    ctx.font = `900 11px ${FONT_NUM}`;
+    ctx.fillStyle = '#c2410c';
+    ctx.fillText(`×${count}`, sx + 26, by + 25.5);
+  });
+  by += invBox.h + 8;
+
+  const ctaY = my + mh - 54;
+  const ctaH = 42;
+  const canAffordStamina = (save.stamina || 0) >= selectedTier.staminaCost;
+  const canLaunchMine = canAffordStamina && quota.canEnter;
+  const drawLaunchBtn = () => {
+    const py = draw3DButton(ctx, bx, ctaY, bw, ctaH, {
+      radius: 13,
+      topColor: canLaunchMine ? '#4ade80' : '#fbbf24',
+      bottomColor: canLaunchMine ? '#16a34a' : '#d97706',
+      borderColor: '#3b1e0a',
+      borderWidth: 2.4,
+      lipColor: '#3b1e0a',
+      lipDepth: 3.5,
+      gloss: true,
+    });
+    const ctaText = !quota.canEnter
+      ? `今日矿具配额已用尽 (${quota.used}/${quota.limit}) · 升阶或明日再来`
+      : `消耗 ${selectedTier.staminaCost} 体力 + 1 矿具耐久 · 深入「${selectedTier.name}」`;
+    drawResourceIcon(ctx, 'meat', bx + 24, py + ctaH / 2, 19);
+    drawOutlinedText(ctx, ctaText, bx + bw / 2 + 8, py + ctaH / 2 + 0.5, {
+      font: `800 12px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: canLaunchMine ? '#14532d' : '#78350f',
+      lineWidth: 2.8,
+      maxWidth: bw - 44,
+    });
+    hits.add(bx, ctaY, bw, ctaH + 4, () => {
+      lobby.handleStartMineActivity(selectedTier.id);
+    });
+  };
+
+  let listRect = { x: bx, y: by, w: bw, h: 0 };
+  let cardH = 68;
+
+  if (activeTab === 'explore') {
+    const ctaAreaH = 60;
+    const availCardH = my + mh - 12 - ctaAreaH - by;
+    const cardGap = 6;
+    cardH = Math.max(62, Math.min(76, Math.floor((availCardH - cardGap * 2) / 3)));
+
+    MINE_ACTIVITY_TIERS.forEach((tier, tIdx) => {
+      const cy = by + tIdx * (cardH + cardGap);
+      const reqDeep = tier.unlockDeepestFloor || 0;
+      const unlocked = clears >= tier.unlockClears || (reqDeep > 0 && deepest >= reqDeep);
+      const isSelected = selectedTier.id === tier.id;
+
+      ctx.fillStyle = !unlocked ? '#e7d7bd' : isSelected ? '#fffdf7' : '#f7ead3';
+      ctx.strokeStyle = !unlocked ? '#bfa582' : isSelected ? '#d97706' : '#d4b488';
+      ctx.lineWidth = isSelected ? 2.2 : 1.3;
+      ctx.beginPath();
+      ctx.roundRect(bx, cy, bw, cardH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Title row (clean hierarchy, no left accent stripe)
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `900 13px ${FONT_STACK}`;
+      ctx.fillStyle = unlocked ? '#2b180c' : '#785a3a';
+      ctx.fillText(tier.name, bx + 12, cy + 19);
+
+      if (!unlocked) {
+        ctx.font = `800 9.5px ${FONT_STACK}`;
+        ctx.fillStyle = '#9a3412';
+        ctx.textAlign = 'right';
+        const lockLabel =
+          reqDeep > 0
+            ? `潜至 B${reqDeep}F 或撤离 ${tier.unlockClears} 次解锁`
+            : `探索 ${tier.unlockClears} 次解锁`;
+        ctx.fillText(lockLabel, bx + bw - 10, cy + 18.5);
+      } else {
+        // Right stamina cost indicator (clean inline meter)
+        drawResourceIcon(ctx, 'meat', bx + bw - 54, cy + 15, 13);
+        ctx.font = `900 10.5px ${FONT_NUM}`;
+        ctx.fillStyle = isSelected ? '#b45309' : '#7c4d25';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`-${tier.staminaCost} 体力`, bx + bw - 10, cy + 15.5);
+      }
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `600 9.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#7c4d25';
+      ctx.fillText(`${tier.subtitle} · 推荐战力 ${tier.recommendedPower}`, bx + 12, cy + 33, bw - 22);
+
+      // Material drop strip (clean inline icon + count pairs)
+      let chipX = bx + 12;
+      const chipY = cy + cardH - 14;
+      MATERIAL_TIER_ORDER.forEach((mTier) => {
+        const baseAmt = tier.guaranteedMaterials[mTier] || 0;
+        const hasRandom = tier.dropPool.some((d) => d.tier === mTier);
+        if (!baseAmt && !hasRandom) return;
+        const amtLabel = baseAmt > 0 ? `${baseAmt}+` : '概率';
+        drawMaterialIcon(ctx, mTier, chipX + 7, chipY, 15);
+        ctx.font = `800 9.5px ${FONT_NUM}`;
+        ctx.fillStyle = '#3b1e0a';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(amtLabel, chipX + 16, chipY + 0.5);
+        chipX += Math.round(18 + ctx.measureText(amtLabel).width + 10);
+      });
+
+      const coinLabel = `+${tier.rewardCoins}`;
+      if (chipX + 46 <= bx + bw - 8) {
+        drawResourceIcon(ctx, 'coin', chipX + 7, chipY, 14);
+        ctx.font = `800 9.5px ${FONT_NUM}`;
+        ctx.fillStyle = '#b45309';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(coinLabel, chipX + 16, chipY + 0.5);
+      }
+
+      if (guideStep === null) {
+        hits.add(bx, cy, bw, cardH, () => lobby.handleSelectMineTier(tier.id));
+      }
+    });
+    listRect.h = MINE_ACTIVITY_TIERS.length * (cardH + cardGap) - cardGap;
+    drawLaunchBtn();
+  } else {
+    // 工具工坊 Tab：顶部主力矿具 Boss 核心升阶卡 + 3 件勘探点工具 + 圣物池
+    const nextPick = getNextPickaxeTierConfig(quota.pickaxe.tier);
+    const pickCardH = 78;
+    const pickGap = 7;
+    const cores = save.mineBossCores || {};
+    const hasCore = nextPick && nextPick.unlockBossCoreId ? (cores[nextPick.unlockBossCoreId] || 0) >= 1 : true;
+    const matTier = (nextPick && nextPick.upgradeMatTier) || 'green';
+    const matAmt = (nextPick && nextPick.upgradeMatAmount) || 0;
+    const haveMat = (save.materials && save.materials[matTier]) || 0;
+    const ptsNeed = (nextPick && nextPick.upgradePoints) || 0;
+    const canUpgradePick = Boolean(
+      nextPick && hasCore && haveMat >= matAmt && minePoints >= ptsNeed
+    );
+
+    ctx.fillStyle = '#fff9ec';
+    ctx.strokeStyle = quota.pickaxe.accentColor;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, pickCardH, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#3b1e0a';
+    ctx.strokeStyle = quota.pickaxe.accentColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(bx + 10, by + 10, 40, 40, 10);
+    ctx.fill();
+    ctx.stroke();
+    drawVectorIcon(ctx, 'hammer', bx + 30, by + 30, 19, quota.pickaxe.accentColor, 2.2);
+
+    const pBtnW = 86;
+    const pTextX = bx + 58;
+    const pTextW = bw - 58 - pBtnW - 14;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `900 12px ${FONT_STACK}`;
+    ctx.fillStyle = '#2b180c';
+    ctx.fillText(
+      `主力矿具：${quota.pickaxe.name} (${quota.pickaxe.tier}/3阶)`,
+      pTextX,
+      by + 21,
+      pTextW
+    );
+    ctx.font = `700 9.4px ${FONT_STACK}`;
+    ctx.fillStyle = '#7c4d25';
+    ctx.fillText(quota.pickaxe.subtitle, pTextX, by + 36, pTextW);
+
+    if (nextPick) {
+      const mShort = (MATERIAL_TIERS[matTier] && MATERIAL_TIERS[matTier].shortName) || matTier;
+      ctx.font = `700 9px ${FONT_STACK}`;
+      ctx.fillStyle = hasCore ? '#0f766e' : '#9a3412';
+      const reqStr = `升阶「${nextPick.name}」需 ${nextPick.unlockBossCoreName}${hasCore ? '✓' : `(第${nextPick.unlockBossStage}关)`} · ${mShort}${haveMat}/${matAmt} · ${ptsNeed}点`;
+      ctx.fillText(reqStr, bx + 10, by + 68, bw - pBtnW - 22);
+    } else {
+      ctx.font = `800 9.2px ${FONT_STACK}`;
+      ctx.fillStyle = '#7e22ce';
+      ctx.fillText('已锻造至终极神阶 · 享每日 8 次配额与全阶晶矿产出', bx + 10, by + 68, bw - pBtnW - 22);
+    }
+
+    const pBtnX = bx + bw - pBtnW - 10;
+    const pBtnY = by + 18;
+    const pBtnPy = draw3DButton(ctx, pBtnX, pBtnY, pBtnW, 38, {
+      radius: 10,
+      topColor: !nextPick ? '#cbd5e1' : canUpgradePick ? '#4ade80' : '#e5c9a6',
+      bottomColor: !nextPick ? '#94a3b8' : canUpgradePick ? '#16a34a' : '#caa67a',
+      borderColor: '#3b1e0a',
+      borderWidth: 1.8,
+      lipColor: '#3b1e0a',
+      lipDepth: 2.5,
+      gloss: canUpgradePick,
+    });
+    drawOutlinedText(
+      ctx,
+      nextPick ? `升阶(${nextPick.dailyLimit}次)` : '已满阶',
+      pBtnX + pBtnW / 2,
+      pBtnPy + 19,
+      {
+        font: `800 10.5px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: !nextPick ? '#475569' : canUpgradePick ? '#14532d' : '#6b4226',
+        lineWidth: 2.3,
+        maxWidth: pBtnW - 8,
+      }
+    );
+    if (nextPick) {
+      hits.add(pBtnX, pBtnY, pBtnW, 41, () => {
+        lobby.handleUpgradePickaxeTier();
+      });
+    }
+
+    const toolsStartY = by + pickCardH + pickGap;
+    const toolIconMap = { drill: 'hammer', lamp: 'flame', radar: 'compass' };
+    const availH = my + mh - 12 - toolsStartY;
+    const relicPreviewH = 48;
+    const toolsAreaH = availH - relicPreviewH - 7;
+    const toolGap = 6;
+    const toolCardH = Math.max(52, Math.floor((toolsAreaH - toolGap * 2) / 3));
+
+    MINE_TOOL_ORDER.forEach((toolId, idx) => {
+      const cfg = MINE_TOOLS[toolId];
+      const cy = toolsStartY + idx * (toolCardH + toolGap);
+      const lv = Math.max(1, toolLevels[toolId] || 1);
+      const isMax = lv >= cfg.maxLevel;
+      const cost = getMineToolUpgradeCost(toolId, lv);
+      const canAfford = !isMax && minePoints >= cost;
+
+      ctx.fillStyle = '#fffdf7';
+      ctx.strokeStyle = '#d4b488';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(bx, cy, bw, toolCardH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#3b1e0a';
+      ctx.strokeStyle = cfg.accentColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx + 10, cy + Math.round((toolCardH - 36) / 2), 36, 36, 9);
+      ctx.fill();
+      ctx.stroke();
+      drawVectorIcon(
+        ctx,
+        toolIconMap[toolId] || 'hammer',
+        bx + 28,
+        cy + toolCardH / 2,
+        17,
+        cfg.accentColor,
+        2.1
+      );
+
+      const textX = bx + 54;
+      const btnW = 86;
+      const maxTextW = bw - 54 - btnW - 14;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `900 11.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#2b180c';
+      ctx.fillText(`${cfg.name}  Lv.${lv}/${cfg.maxLevel}`, textX, cy + 17, maxTextW);
+
+      // Level Progress Bar
+      const progW = maxTextW - 4;
+      const progY = cy + 21;
+      ctx.fillStyle = '#ebd6b8';
+      ctx.beginPath();
+      ctx.roundRect(textX, progY, progW, 4.5, 2.2);
+      ctx.fill();
+      ctx.fillStyle = cfg.accentColor;
+      ctx.beginPath();
+      ctx.roundRect(textX, progY, Math.max(6, progW * (lv / cfg.maxLevel)), 4.5, 2.2);
+      ctx.fill();
+
+      ctx.font = `600 9px ${FONT_STACK}`;
+      ctx.fillStyle = '#7c4d25';
+      const descLines = wrapLines(ctx, cfg.desc, maxTextW).slice(0, 2);
+      descLines.forEach((ln, li) => {
+        ctx.fillText(ln, textX, cy + 36 + li * 10.5);
+      });
+
+      const uBtnX = bx + bw - btnW - 10;
+      const uBtnY = cy + Math.round((toolCardH - 32) / 2);
+      const uPy = draw3DButton(ctx, uBtnX, uBtnY, btnW, 32, {
+        radius: 10,
+        topColor: isMax ? '#cbd5e1' : canAfford ? '#38bdf8' : '#e5c9a6',
+        bottomColor: isMax ? '#94a3b8' : canAfford ? '#0284c7' : '#caa67a',
+        borderColor: '#3b1e0a',
+        borderWidth: 1.8,
+        lipColor: '#3b1e0a',
+        lipDepth: 2.5,
+        gloss: canAfford,
+      });
+      drawOutlinedText(ctx, isMax ? '已满级' : `升级 · ${cost}点`, uBtnX + btnW / 2, uPy + 16, {
+        font: `800 10.5px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: isMax ? '#475569' : canAfford ? '#075985' : '#6b4226',
+        lineWidth: 2.3,
+        maxWidth: btnW - 8,
+      });
+      if (!isMax) {
+        hits.add(uBtnX, uBtnY, btnW, 35, () => {
+          lobby.handleUpgradeMineTool(toolId);
+        });
+      }
+    });
+
+    // Bottom Relic Encyclopedia Strip with Altar Icon
+    const relY = toolsStartY + 3 * (toolCardH + toolGap);
+    ctx.fillStyle = '#f5e4c8';
+    ctx.strokeStyle = '#d4b488';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(bx, relY, bw, relicPreviewH, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    if (altarImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(bx + 7, relY + 6, 36, 36, 8);
+      ctx.clip();
+      drawCoverImage(ctx, altarImg, bx + 7, relY + 6, 36, 36, 1.12);
+      ctx.restore();
+    }
+    const rTextX = altarImg ? bx + 50 : bx + 10;
+    const rTextW = altarImg ? bw - 60 : bw - 20;
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `900 10px ${FONT_STACK}`;
+    ctx.fillStyle = '#5c3618';
+    ctx.fillText(`局内奇遇圣物池 · 共 ${MINE_RELICS.length} 种`, rTextX, relY + 16);
+    ctx.font = `700 9px ${FONT_STACK}`;
+    ctx.fillStyle = '#7c4d25';
+    const relicLine = MINE_RELICS.map((r) => r.name).join(' · ');
+    const rLines = wrapLines(ctx, relicLine, rTextW).slice(0, 2);
+    rLines.forEach((ln, li) => {
+      ctx.fillText(ln, rTextX, relY + 28 + li * 11.5);
+    });
+  }
+
+  // Interactive UI Walkthrough Overlay (3 steps explaining non-combat excavation, stamina/extract, and launch CTA)
+  if (guideStep !== null) {
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.58)';
+    ctx.fillRect(0, 0, W, H);
+
+    const pulse = 0.5 + 0.5 * Math.sin(lobby.animTime * 6);
+    const drawHighlightBox = (rect) => {
+      ctx.save();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3 + pulse * 1.2;
+      ctx.shadowColor = 'rgba(253, 224, 71, 0.85)';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.roundRect(rect.x - 4, rect.y - 4, rect.w + 8, rect.h + 8, 14);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    if (guideStep === 0 || guideStep === 1) {
+      const targetRect =
+        guideStep === 0
+          ? { x: bx, y: invBox.y, w: bw, h: invBox.h + 8 + Math.min(listRect.h, cardH + 6) }
+          : {
+              x: bx + bw - 74,
+              y: listRect.y + 3,
+              w: 68,
+              h: 24,
+            };
+      drawHighlightBox(targetRect);
+
+      const tipW = Math.min(320, W - 28);
+      const tipTitle =
+        guideStep === 0
+          ? '玩法引导 1/3 · 地脉挖宝产出'
+          : '玩法引导 2/3 · 配额与矿具升阶';
+      const tipBody =
+        guideStep === 0
+          ? '你将在地下岩层用矿镐逐格掘进；岩壁间暗藏高危地底怪物，踏中便会自动交锋，英雄战力越高胜率越高！'
+          : `下矿消耗 ${MINE_STAMINA_COST} 体力与 1 次矿具配额（当前 ${quota.remaining}/${quota.limit} 次）。击败大 Boss 掉落晶核即可升阶矿具，解锁每日更多次数与高阶矿产！`;
+
+      ctx.font = `700 11.5px ${FONT_STACK}`;
+      const tipLines = wrapLines(ctx, tipBody, tipW - 28);
+      const tipH = 74 + tipLines.length * 17;
+      const tipX = Math.round((W - tipW) / 2);
+      const tipY = Math.min(
+        H - tipH - 24,
+        Math.max(targetRect.y + targetRect.h + 16, my + mh - tipH - 58)
+      );
+
+      const advanceTip = () => {
+        soundFX.playClick();
+        hs.mineGuideStep = guideStep + 1;
+      };
+      hits.add(0, 0, W, H, advanceTip);
+
+      ctx.save();
+      ctx.fillStyle = '#fffbeb';
+      ctx.strokeStyle = '#3b1e0a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(tipX, tipY, tipW, tipH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = `900 12.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#9a3412';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(tipTitle, tipX + 14, tipY + 23);
+
+      ctx.font = `700 11.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#3b1e0a';
+      tipLines.forEach((ln, li) => ctx.fillText(ln, tipX + 14, tipY + 43 + li * 17));
+
+      const nbW = 88;
+      const nbH = 26;
+      const nbX = tipX + tipW - nbW - 12;
+      const nbY = tipY + tipH - 34;
+      const nbPy = draw3DButton(ctx, nbX, nbY, nbW, nbH, {
+        radius: 9,
+        topColor: '#fcd34d',
+        bottomColor: '#f59e0b',
+        borderColor: '#4a2b13',
+        borderWidth: 2,
+        lipColor: '#4a2b13',
+        lipDepth: 2,
+        gloss: true,
+      });
+      drawOutlinedText(ctx, '下一步', nbX + nbW / 2, nbPy + nbH / 2 + 0.5, {
+        font: `800 11.5px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: '#78350f',
+        lineWidth: 2.4,
+      });
+      ctx.restore();
+    } else {
+      hits.add(0, 0, W, H, () => {
+        soundFX.playClick();
+        lobby.showToast('请点击下方高亮按钮开启首次地脉掘进！');
+      });
+      drawHighlightBox({ x: bx, y: ctaY, w: bw, h: ctaH });
+      drawLaunchBtn();
+      drawTutorialGuideArrow(
+        ctx,
+        bx + bw / 2,
+        ctaY - 6,
+        '玩法引导 3/3 · 点击消耗体力进入地脉矿洞！',
+        lobby.animTime,
+        {
+          maxW: W,
+          bgColor: '#6ee7b7',
+          textColor: '#052e16',
+        }
+      );
+    }
+  }
 }
 
 function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
@@ -3529,6 +4440,71 @@ function renderEarlyStageHeroEncourageBubble(ctx, W, H, hits, lobby) {
   });
 }
 
+
+function renderMineIntroDialogueBubble(ctx, W, H, hits, lobby) {
+  const { save } = lobby;
+  const hs = lobby.homelandState;
+  const mc = hs.mineIntroCutscene;
+  if (!mc) return;
+
+  const npcId = 'npc_tinker';
+  const npcCfg = NPCS[npcId] || NPCS.npc_scout;
+  const activeHeroClassId = save.activeHeroClass || 'gun';
+  const heroCfg = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
+  const playerStarterId =
+    (save.equippedSlots && save.equippedSlots[0]) || getHeroDefaultWeapon(activeHeroClassId);
+  const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
+
+  const storyBeats = [
+    {
+      speaker: 'npc',
+      text: '指挥官！第 5 关蜂王领主的重甲太厚了，光靠现有的基础武器还差一口气……怪不得正面强攻吃了亏！',
+    },
+    {
+      speaker: 'player',
+      text: '我也感觉到了，现在英雄与武器都卡在突破进阶上，急需大批强化材料提升战力。',
+    },
+    {
+      speaker: 'npc',
+      text: '快看我身后这座「废弃矿洞」！刚才炮火震开了古老的晶脉地道，里面层层埋藏着精铁零件、秘银核心与上古矿工圣物！',
+    },
+    {
+      speaker: 'npc',
+      text: '进洞后全靠矿镐破岩向地心掘进，暗藏在岩壁中的怪物格外凶险！每次下矿消耗 3 点体力，我刚多烤了 3 份肉补给您，咱们去入口看看！',
+    },
+  ];
+
+  const idx = Math.min(mc.dialogueIdx || 0, storyBeats.length - 1);
+  const beat = storyBeats[idx];
+  const isLast = idx >= storyBeats.length - 1;
+  const isPlayerBeat = beat.speaker === 'player';
+
+  const handleAdvance = () => {
+    if (!isLast) {
+      soundFX.playClick();
+      mc.dialogueIdx = idx + 1;
+      return;
+    }
+    lobby.handleCompleteMineIntroDialogue();
+  };
+
+  renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    hs,
+    topPillText: '新玩法开启 · 废弃矿洞探索',
+    isPlayerBeat,
+    speakerName: isPlayerBeat ? heroCfg.name : `${npcCfg.name}（${npcCfg.title}）`,
+    playerStarterId,
+    heroClassId: activeHeroClassId,
+    npcId,
+    text: beat.text,
+    progressLabel: `矿洞探索剧情 · ${idx + 1}/${storyBeats.length}`,
+    btnLabel: isLast ? '进入矿洞界面' : '点击继续',
+    isActionBtnGreen: isLast,
+    safeBottom,
+    scrimAlpha: 0.32,
+    onAdvance: handleAdvance,
+  });
+}
 
 export {
   CAMP_ROAD_GRAPH,

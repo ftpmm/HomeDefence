@@ -1,4 +1,4 @@
-import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_TIERS, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getNpcShardsRequired, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
+import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, MINE_ACTIVITY_TIERS, MINE_BOSS_CORES, MINE_PICKAXE_TIERS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getPickaxeTierConfig, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
 import { getTodayKey, createCanvasElement } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import * as cloudSave from "../utils/cloudSave";
@@ -28,8 +28,8 @@ class LobbyScreen {
     this.rewardShowcase = null;
     this.showStaminaCountdown = false;
     this.showShopGuideHint = false;
-    this.toastMsg = null;
-    this.toastTimer = 0;
+    this.toastMsg = options.initialToast || null;
+    this.toastTimer = options.initialToast ? 3.2 : 0;
     this.animTime = 0;
 
     this.cloudBusy = null;
@@ -57,6 +57,10 @@ class LobbyScreen {
       unlockAnim: null,
       featureCutscene: null,
       npcWelcomeCutscene: null,
+      mineIntroCutscene: null,
+      mineGuideStep: null,
+      mineSelectedTierId: null,
+      mineModalTab: 'explore',
       tutorialBubbleStep: 0,
       lastTutorialStep: null,
       awaitingTutorialReward: false,
@@ -86,6 +90,7 @@ class LobbyScreen {
             hs.inspectLandmark ||
             hs.featureCutscene ||
             hs.npcWelcomeCutscene ||
+            hs.mineIntroCutscene ||
             (hs.unlockAnim &&
               (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING'))))
     );
@@ -666,7 +671,7 @@ class LobbyScreen {
     const unlocked = this.save.unlockedHeroClasses || ['gun'];
     if (!unlocked.includes(classId)) {
       const cfg = HERO_CLASSES[classId];
-      this.showToast(`通关第 ${cfg.unlockStage} 关后解锁英雄「${cfg.name}」`);
+      this.showToast(`通关第 ${cfg.unlockStage} 关剧情解锁英雄「${cfg.name}」`);
       return;
     }
     soundFX.playClick();
@@ -693,7 +698,11 @@ class LobbyScreen {
   handleUpgradeHeroClass(classId) {
     if (!HERO_CLASSES[classId]) return;
     const unlocked = this.save.unlockedHeroClasses || ['gun'];
-    if (!unlocked.includes(classId)) return;
+    if (!unlocked.includes(classId)) {
+      const cfg = HERO_CLASSES[classId];
+      this.showToast(`通关第 ${cfg.unlockStage} 关剧情解锁「${cfg.name}」后方可强化`);
+      return;
+    }
     // FORCE_UPGRADE 的材料是定向发放给武器强化引导的：此时禁止挪去升英雄，
     // 否则 tutorialUpgradedInForce 永远不会置位，引导会卡死。
     if (this.save.tutorialStep === 'FORCE_UPGRADE' && !this.save.tutorialUpgradedInForce) {
@@ -1301,6 +1310,8 @@ class LobbyScreen {
         return;
       }
       soundFX.playClick();
+      const staminaCharged =
+        this.save.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0;
       this.onUpdateSave((prev) => ({
         ...spendBattleStamina(
           prev,
@@ -1316,7 +1327,7 @@ class LobbyScreen {
           prev.selectedStage >= 4 ? false : prev.stage3VictoryGuidePending,
         stage2LaunchGuidePending: false,
       }));
-      this.onStartBattle('normal');
+      this.onStartBattle('normal', { staminaCharged });
     } else {
       if (!this.uiFlags.allowDungeonTab) return;
       if (this.save.tickets < 1) {
@@ -1328,6 +1339,229 @@ class LobbyScreen {
       this.onUpdateSave((prev) => ({ ...prev, tickets: Math.max(0, prev.tickets - 1) }));
       this.onStartBattle('dungeon');
     }
+  }
+
+  handleCompleteMineIntroDialogue() {
+    const mineLm = EXPLORATION_LANDMARKS.find((l) => l.id === 'mine') || EXPLORATION_LANDMARKS[0];
+    const hs = this.homelandState;
+    const tinkerPos = hs && hs.simPositions && hs.simPositions.npc_tinker;
+    if (tinkerPos) {
+      tinkerPos.mode = 'STROLLING';
+      tinkerPos.moving = false;
+      tinkerPos.chatter = null;
+      tinkerPos.nextActionMs = (hs.simClockMs || 0) + 1200;
+    }
+    soundFX.playChestUnlock();
+    this.onUpdateSave((prev) => {
+      const grantStamina = prev.mineActivityGuidePending ? MINE_STAMINA_COST : 0;
+      return {
+        ...prev,
+        mineActivityUnlocked: true,
+        mineActivityGuidePending: false,
+        stamina:
+          grantStamina > 0
+            ? Math.min((prev.maxStamina || 30) + 30, (prev.stamina || 0) + grantStamina)
+            : prev.stamina,
+      };
+    });
+    if (hs) {
+      hs.mineIntroCutscene = null;
+      hs.inspectLandmark = mineLm;
+      hs.mineSelectedTierId = this.save.mineActivitySelectedTier || 1;
+      hs.mineModalTab = 'explore';
+      hs.mineGuideStep = 0;
+    }
+    this.showToast(`收到铁锤的烤肉补给 +${MINE_STAMINA_COST} 体力！`);
+  }
+
+  handleSelectMineTier(tierId) {
+    const tier = MINE_ACTIVITY_TIERS.find((t) => t.id === tierId);
+    if (!tier) return;
+    const clears = this.save.mineActivityClears || 0;
+    const deepest = this.save.mineDeepestFloor || 0;
+    const reqDeep = tier.unlockDeepestFloor || 0;
+    const unlocked = clears >= tier.unlockClears || (reqDeep > 0 && deepest >= reqDeep);
+    if (!unlocked) {
+      soundFX.playDamage();
+      this.showToast(
+        reqDeep > 0
+          ? `需下潜至 B${reqDeep}F 或安全撤离 ${tier.unlockClears} 次解锁「${tier.name}」`
+          : `需累计完成 ${tier.unlockClears} 次探索解锁「${tier.name}」`
+      );
+      return;
+    }
+    soundFX.playClick();
+    if (this.homelandState) {
+      this.homelandState.mineSelectedTierId = tier.id;
+    }
+    this.onUpdateSave((prev) => ({
+      ...prev,
+      mineActivitySelectedTier: tier.id,
+    }));
+  }
+
+  handleStartMineActivity(tierId) {
+    const tier =
+      MINE_ACTIVITY_TIERS.find((t) => t.id === tierId) || MINE_ACTIVITY_TIERS[0];
+    if (!this.save.mineActivityUnlocked) {
+      soundFX.playDamage();
+      this.showToast('推进至第 5 关后即可开启废弃矿洞探险');
+      return;
+    }
+    const clears = this.save.mineActivityClears || 0;
+    const deepest = this.save.mineDeepestFloor || 0;
+    const reqDeep = tier.unlockDeepestFloor || 0;
+    const unlocked = clears >= tier.unlockClears || (reqDeep > 0 && deepest >= reqDeep);
+    if (!unlocked) {
+      soundFX.playDamage();
+      this.showToast(
+        reqDeep > 0
+          ? `需下潜至 B${reqDeep}F 或安全撤离 ${tier.unlockClears} 次解锁「${tier.name}」`
+          : `需先完成 ${tier.unlockClears} 次探险解锁该矿层`
+      );
+      return;
+    }
+    const today = this.todayKey;
+    const quota = getDailyMineQuotaStatus(this.save, today);
+    if (!quota.canEnter) {
+      soundFX.playDamage();
+      if (this.homelandState) this.homelandState.mineGuideStep = null;
+      const nextPick = getNextPickaxeTierConfig(quota.pickaxe.tier);
+      this.showToast(
+        nextPick
+          ? `今日「${quota.pickaxe.name}」配额已满 (${quota.used}/${quota.limit})，升阶至「${nextPick.name}」可增加每日次数！`
+          : `今日采掘配额已满 (${quota.used}/${quota.limit})，请明日重置后再来！`
+      );
+      return;
+    }
+    const cost = tier.staminaCost || MINE_STAMINA_COST;
+    if (this.save.stamina < cost) {
+      soundFX.playDamage();
+      if (this.homelandState) this.homelandState.mineGuideStep = null;
+      const regen = getStaminaRegenStatus(this.save, Date.now());
+      this.showToast(
+        regen.isFullOrOver
+          ? `体力不足（下矿探险需 ${cost} 点体力）`
+          : `体力不足（需 ${cost} 点）· ${regen.nextLabel} 后回复 +1`
+      );
+      return;
+    }
+    soundFX.playChestUnlock();
+    if (this.homelandState) {
+      this.homelandState.mineGuideStep = null;
+      this.homelandState.mineIntroCutscene = null;
+      this.homelandState.inspectLandmark = null;
+    }
+    this.onUpdateSave((prev) => {
+      const sameDay = prev.dailyDate === today;
+      const usedToday = sameDay ? Math.max(0, prev.mineDailyRunsUsed || 0) : 0;
+      return {
+        ...spendBattleStamina(prev, cost),
+        dailyDate: today,
+        dailyShopBought: sameDay ? prev.dailyShopBought || {} : {},
+        idleQuickUsedToday: sameDay ? prev.idleQuickUsedToday || 0 : 0,
+        mineDailyRunsUsed: usedToday + 1,
+        mineActivityGuidePending: false,
+        mineActivitySelectedTier: tier.id,
+      };
+    });
+    this.onStartBattle('mine', { mineTierId: tier.id });
+  }
+
+  handleUpgradePickaxeTier() {
+    const curTier = (this.save && this.save.minePickaxeTier) || 1;
+    const nextCfg = getNextPickaxeTierConfig(curTier);
+    if (!nextCfg) {
+      soundFX.playClick();
+      this.showToast('当前主力矿具已锻造至最高神阶！');
+      return;
+    }
+    const cores = (this.save && this.save.mineBossCores) || {};
+    const coreId = nextCfg.unlockBossCoreId;
+    const coreName = nextCfg.unlockBossCoreName || '首领核心';
+    if (coreId && (cores[coreId] || 0) < 1) {
+      soundFX.playDamage();
+      this.showToast(`缺少「${coreName}」· 通关第 ${nextCfg.unlockBossStage} 关 Boss 后自动掉落！`);
+      return;
+    }
+    const matTier = nextCfg.upgradeMatTier || 'green';
+    const matAmt = nextCfg.upgradeMatAmount || 0;
+    const matCfg = MATERIAL_TIERS[matTier];
+    const haveMat = (this.save.materials && this.save.materials[matTier]) || 0;
+    if (haveMat < matAmt) {
+      soundFX.playDamage();
+      this.showToast(`${(matCfg && matCfg.shortName) || matTier}不足（需要 ${matAmt}，当前 ${haveMat}）`);
+      return;
+    }
+    const ptsCost = nextCfg.upgradePoints || 0;
+    const havePts = this.save.minePoints || 0;
+    if (havePts < ptsCost) {
+      soundFX.playDamage();
+      this.showToast(`勘探点不足（需要 ${ptsCost} 点，当前 ${havePts} 点）`);
+      return;
+    }
+    soundFX.playChestUnlock();
+    this.onUpdateSave((prev) => {
+      const pTier = prev.minePickaxeTier || 1;
+      const target = getNextPickaxeTierConfig(pTier);
+      if (!target) return prev;
+      const prevCores = { ...(prev.mineBossCores || {}) };
+      if (target.unlockBossCoreId) {
+        if ((prevCores[target.unlockBossCoreId] || 0) < 1) return prev;
+        prevCores[target.unlockBossCoreId] -= 1;
+      }
+      const mTier = target.upgradeMatTier || 'green';
+      const mAmt = target.upgradeMatAmount || 0;
+      const prevMats = { ...(prev.materials || { green: 0, blue: 0, purple: 0, gold: 0 }) };
+      if ((prevMats[mTier] || 0) < mAmt) return prev;
+      const pCost = target.upgradePoints || 0;
+      if ((prev.minePoints || 0) < pCost) return prev;
+      prevMats[mTier] -= mAmt;
+      return {
+        ...prev,
+        minePickaxeTier: target.tier,
+        mineBossCores: prevCores,
+        materials: prevMats,
+        minePoints: (prev.minePoints || 0) - pCost,
+      };
+    });
+    this.showToast(`「${nextCfg.name}」锻造成功！每日下矿配额升至 ${nextCfg.dailyLimit} 次！`);
+  }
+
+  handleUpgradeMineTool(toolId) {
+    if (!MINE_TOOL_ORDER.includes(toolId)) return;
+    const cfg = MINE_TOOLS[toolId];
+    if (!cfg) return;
+    const levels = this.save.mineToolLevels || { drill: 1, lamp: 1, radar: 1 };
+    const curLv = levels[toolId] || 1;
+    if (curLv >= cfg.maxLevel) {
+      soundFX.playClick();
+      this.showToast(`「${cfg.name}」已升至满级 Lv.${cfg.maxLevel}`);
+      return;
+    }
+    const cost = getMineToolUpgradeCost(toolId, curLv);
+    const curPts = this.save.minePoints || 0;
+    if (curPts < cost) {
+      soundFX.playDamage();
+      this.showToast(`勘探点不足（需要 ${cost} 点，进入矿洞掘进即可获取）`);
+      return;
+    }
+    soundFX.playChestUnlock();
+    this.onUpdateSave((prev) => {
+      const prevLevels = prev.mineToolLevels || { drill: 1, lamp: 1, radar: 1 };
+      const lv = prevLevels[toolId] || 1;
+      const realCost = getMineToolUpgradeCost(toolId, lv);
+      if (lv >= cfg.maxLevel || (prev.minePoints || 0) < realCost) return prev;
+      return {
+        ...prev,
+        minePoints: (prev.minePoints || 0) - realCost,
+        mineToolLevels: {
+          ...prevLevels,
+          [toolId]: lv + 1,
+        },
+      };
+    });
+    this.showToast(`「${cfg.name}」升至 Lv.${curLv + 1}！`);
   }
 
   render(ctx, W, H, hits, safeTop = 0, safeBottom = 0, renderScale = 1) {
