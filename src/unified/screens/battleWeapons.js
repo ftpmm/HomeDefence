@@ -195,6 +195,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           y: baseY,
           vx: ox * 2.5,
           vy: -projSpeed,
+          homeSpeed: projSpeed,
           pierceLeft: 2 + Math.floor((lv - 1) / 2) + s.modifiers.pierceCount,
           behavior: 'sword',
           radius: 7,
@@ -742,6 +743,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           y: baseY,
           vx: ox * 2.5,
           vy: -projSpeed,
+          homeSpeed: projSpeed,
           pierceLeft: 0,
           behavior: 'monstereye',
           radius: 10,
@@ -816,18 +818,50 @@ function updateBulletsAndEffects(ctxObj, dt) {
     const b = s.bullets[bi];
     b.spin += dt * 14;
 
-    if ((b.behavior === 'sword' || b.behavior === 'monstereye') && s.enemies.length > 0) {
-      const target = s.enemies.find((e) => !b.hitIds.has(e.id) && e.y >= 20);
+    if (b.behavior === 'sword' || b.behavior === 'monstereye') {
+      const spd = b.homeSpeed || Math.hypot(b.vx, b.vy) || 680;
+      b.age = (b.age || 0) + dt;
+
+      // 选最近的未命中敌人；原实现取「第一个未命中」，目标忽前忽后导致追踪速度被反复抵消
+      let target = null;
+      let bestD2 = Infinity;
+      for (const e of s.enemies) {
+        if (b.hitIds.has(e.id) || e.y < 20) continue;
+        const d2 = (e.x - b.x) ** 2 + (e.y - b.y) ** 2;
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          target = e;
+        }
+      }
+
       if (target) {
         const dx = target.x - b.x;
         const dy = target.y - b.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const spd = Math.hypot(b.vx, b.vy) || 680;
         const desiredVx = (dx / dist) * spd;
         const desiredVy = (dy / dist) * spd;
-        b.vx += (desiredVx - b.vx) * Math.min(1, dt * 8.5);
-        b.vy += (desiredVy - b.vy) * Math.min(1, dt * 8.5);
+        const steer = Math.min(1, dt * 8.5);
+        b.vx += (desiredVx - b.vx) * steer;
+        b.vy += (desiredVy - b.vy) * steer;
+      } else {
+        // 无可追目标（全部命中或清场）：平滑转向正上方，自然飞出边界
+        b.vx += (0 - b.vx) * Math.min(1, dt * 4);
+        if (b.vy > -spd * 0.4) b.vy = -spd * 0.4;
       }
+
+      // 关键：插值会缩短速度向量（反向追踪时每帧约 ×0.72），必须归一化回恒定速率，
+      // 否则飞剑十几帧内速度衰减到个位数，看起来像停在原地且永不飞出边界。
+      const curSpd = Math.hypot(b.vx, b.vy);
+      if (curSpd > 0.001) {
+        b.vx = (b.vx / curSpd) * spd;
+        b.vy = (b.vy / curSpd) * spd;
+      } else {
+        b.vx = 0;
+        b.vy = -spd;
+      }
+
+      // 寿命兜底：追踪弹最多存活 3.2 秒，杜绝任何情况下的永久滞留
+      if (b.age > 3.2) continue;
     }
 
     if (b.behavior === 'paperplane') {
