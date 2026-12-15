@@ -1,4 +1,4 @@
-import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, getHeroDefaultWeapon, getHeroMaxSlotCount } from "../data/gameData";
+import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, getHeroDefaultWeapon, getHeroMaxSlotCount } from "../data/gameData";
 import { pickStageRescueNpc } from "../utils/idleSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, preloadAsset, preloadBiomeSprites } from "../utils/spriteLoader";
@@ -677,7 +677,7 @@ class BattleArena {
       } else if (!victory) {
         const total = Object.values(drops).reduce((a, b) => a + b, 0);
         if (total === 0) {
-          drops.green = 1;
+          drops.green = MATERIAL_ECONOMY_MULTIPLIER;
         }
       }
       materialDrops = drops;

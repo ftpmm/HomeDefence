@@ -1,7 +1,7 @@
 try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e) {}
 (() => {
   // <define:__BUNDLED_ASSET_MANIFEST__>
-  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-13T07:14:51.888Z", totalFiles: 126, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_beetle_cobalt.png": "a217340f0e72", "assets/sprites/boss_beetle_emerald.jpg": "b4ed9110dd03", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "967ed630020b", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
+  var define_BUNDLED_ASSET_MANIFEST_default = { assetVersion: "1.0.3", generatedAt: "2026-12-15T13:02:14.085Z", totalFiles: 135, files: { "assets/audio/bgm_battle.mp3": "e9add884419e", "assets/audio/bgm_lobby.mp3": "91e2abf0325b", "assets/audio/boss_shatter.mp3": "a33c4deee1de", "assets/audio/boss_warning.mp3": "78550e29f57b", "assets/audio/buff.mp3": "f49c2ede4ad9", "assets/audio/chest_unlock.mp3": "ed3b6640110b", "assets/audio/click.mp3": "eef2d2998d92", "assets/audio/crate_break.mp3": "00301d9712a9", "assets/audio/damage.mp3": "dd50c397c1a3", "assets/audio/defeat.mp3": "054cdf8966e7", "assets/audio/explosion_heavy.mp3": "c50784bfce9b", "assets/audio/explosion.mp3": "77b9120a2396", "assets/audio/hit.mp3": "c325aceea848", "assets/audio/pop.mp3": "e36358fd6c04", "assets/audio/shoot.mp3": "972732d9dfd5", "assets/audio/talk_boss.mp3": "867c04f84de6", "assets/audio/talk_hero.mp3": "f72b93420284", "assets/audio/talk_npc.mp3": "d540dee3ba3e", "assets/audio/victory.mp3": "1cac0eabf556", "assets/comics/comic_cta_button.jpg": "a4956cdfea96", "assets/comics/comic_intro_full_1.jpg": "eb980cd2f6ac", "assets/comics/comic_intro_full_2.jpg": "cdb6de51f70c", "assets/comics/comic_rescue_full_1.jpg": "00bc4ba706da", "assets/hero_class/armory_stage_bg.jpg": "66f55f318586", "assets/hero_class/hero_archer_avatar.jpg": "b8656a0b933a", "assets/hero_class/hero_archer_ui_pose.jpg": "c1cffb7b7a68", "assets/hero_class/hero_cannon_avatar.jpg": "4aa2824b7c88", "assets/hero_class/hero_cannon_ui_pose.jpg": "e7d7766f1e0c", "assets/hero_class/hero_gunner_avatar.jpg": "ea8e319f26e6", "assets/hero_class/hero_gunner_ui_pose.jpg": "82c46122a0d6", "assets/hero_class/hero_mage_avatar.jpg": "645db5475a25", "assets/hero_class/hero_mage_ui_pose.jpg": "7c314855c987", "assets/hero_class/ui_wood_frame_panel.jpg": "f12ce8cf84ce", "assets/heroes/banana.png": "0fe09ce68508", "assets/heroes/basketball.png": "fa9ba7a75da6", "assets/heroes/battery.png": "33b652e622c3", "assets/heroes/boomerang.png": "0893bc7da87e", "assets/heroes/bullet.png": "c28aa0772e64", "assets/heroes/caishen.png": "4c50f13cc164", "assets/heroes/capsule.png": "407a12c40df7", "assets/heroes/cleaver.png": "8735c3e14394", "assets/heroes/dragon.png": "64191e9e7db8", "assets/heroes/droplet.png": "4c8d5dc61e04", "assets/heroes/fan.png": "5afbcb468b10", "assets/heroes/fireman.png": "47835298da8c", "assets/heroes/fist.png": "7de4df0616df", "assets/heroes/flashlight.png": "3c82df5a81c4", "assets/heroes/icepalm.png": "27bccfaaa3ba", "assets/heroes/icetea.png": "8a8ba6beba05", "assets/heroes/icicle.png": "937881bc12e3", "assets/heroes/laserbeam.png": "33c652934023", "assets/heroes/luckycat.png": "2ed066c9148a", "assets/heroes/monstereye.png": "905d799b52db", "assets/heroes/needle.png": "ec63432febf7", "assets/heroes/paperplane.png": "7b654cce352e", "assets/heroes/pea.png": "37b3f6698d86", "assets/heroes/plug.png": "36797db90a72", "assets/heroes/poop.png": "087e796bf03d", "assets/heroes/relic.png": "eb1060795757", "assets/heroes/sausage.png": "dfb70c4cbec2", "assets/heroes/sword.png": "252601ebb1b8", "assets/heroes/tianlong.png": "97e0fcf2af15", "assets/heroes/tornado.png": "a4ffa4711102", "assets/heroes/trieye.png": "3a93f9ab9686", "assets/heroes/vine.png": "7852429d97c5", "assets/heroes/wanbing.png": "5a77f8a7b514", "assets/heroes/wheel.png": "65256685f24f", "assets/heroes/wukong.png": "dd7c297431c1", "assets/icons/chest_diamond.png": "dfc649cdb03e", "assets/icons/chest_gold.png": "b7525285bee8", "assets/icons/chest_wood.png": "009362cba4d5", "assets/icons/lock.png": "af705d3b731b", "assets/icons/mat_blue.png": "95129c10641b", "assets/icons/mat_gold.png": "3912ab7efbb7", "assets/icons/mat_green.png": "cc6e943b09c0", "assets/icons/mat_purple.png": "380b55775c2f", "assets/icons/res_coin.png": "3ee6c2b3a56e", "assets/icons/res_gem.png": "62f3a7b4fe6c", "assets/icons/res_meat.png": "5ee716a3b9d4", "assets/icons/res_ticket.png": "44fdbe95b31b", "assets/icons/shard.png": "d2f2eca5e54b", "assets/mine/mine_cavern_backdrop.jpg": "869140111315", "assets/mine/mine_crystal_cluster.jpg": "a40eb3424957", "assets/mine/mine_modal_banner.jpg": "1cdaa0309771", "assets/mine/mine_relic_altar.jpg": "3712a42afb01", "assets/mine/mine_tool_bomb.jpg": "eccd9b0a17ac", "assets/shop/chest_epic.png": "ab130cb4ee35", "assets/shop/chest_normal.png": "bd55879f3e9c", "assets/shop/pack_coin.png": "141b25605a88", "assets/shop/pack_gem.png": "63fbf5206578", "assets/shop/sunset_banner.jpg": "ce6ab4a573b0", "assets/shop/workshop_banner.jpg": "18419c9a6eb8", "assets/sprites/boss_beetle_cobalt.png": "a217340f0e72", "assets/sprites/boss_beetle_emerald.jpg": "b4ed9110dd03", "assets/sprites/boss_desert.png": "9ef22c121eda", "assets/sprites/boss_forest.png": "df9f897de08f", "assets/sprites/boss_ocean.png": "07537173b2f0", "assets/sprites/boss_warning_art.jpg": "f98969dbbb09", "assets/sprites/chest_gold.png": "8932398784b3", "assets/sprites/chest_wood.png": "5960b2e6dc95", "assets/sprites/hero_battle.png": "d4455440ea7c", "assets/sprites/homeland_yield_btn.jpg": "a6a9671955ed", "assets/sprites/mine_mob_crystal.jpg": "b2ada06c8a69", "assets/sprites/mine_mob_golem.jpg": "cdfefaba3821", "assets/sprites/mine_mob_mole.jpg": "42217bd69695", "assets/sprites/mine_mob_spore.jpg": "c992ec488f7b", "assets/sprites/monster_desert_scarab.png": "9b1e6ec9097c", "assets/sprites/monster_desert_scorpion.png": "dd17f4213533", "assets/sprites/monster_desert.png": "1b930a3e3c82", "assets/sprites/monster_forest_beetle.png": "5c06bfd5230e", "assets/sprites/monster_forest_wasp.png": "767de9ffc6a3", "assets/sprites/monster_forest.png": "a324ccf379ed", "assets/sprites/monster_ocean_crab.png": "00b2756ed505", "assets/sprites/monster_ocean_jelly.png": "069b6f20f2f5", "assets/sprites/monster_ocean.png": "9a2165d0bc90", "assets/sprites/npc_head_sheet_1.jpg": "c08578f7e192", "assets/sprites/npc_head_sheet_2.jpg": "ecc5d5339f6d", "assets/sprites/npc_head_sheet_3.jpg": "9c1b8153fbf7", "assets/sprites/npc_head_sheet_4.jpg": "6ebe51c8ff9d", "assets/sprites/npc_sheet_witch_1.jpg": "b35c72e6dd66", "assets/sprites/npc_sheet_witch_2.jpg": "f6ff380cbd42", "assets/sprites/npc_sheet_witch_3.jpg": "877434619108", "assets/sprites/npc_sheet_witch_4.jpg": "39fad68e33c9", "assets/sprites/rescue_cage_q.jpg": "ed517c39944a", "assets/sprites/reward_ribbon_header.jpg": "0c075fbf096b", "assets/sprites/wooden_trap_cage_q.jpg": "bd3ad40e1394", "assets/textures/homeland_village_map.jpg": "967ed630020b", "assets/textures/loading_forest_bee.jpg": "801b49a2ad1b", "assets/textures/map_desert_tomb.jpg": "3e69fbd6ad9e", "assets/textures/map_desert.jpg": "4a38cff0fb50", "assets/textures/map_forest_dark.jpg": "7329effcd8c7", "assets/textures/map_forest.jpg": "22da299cea98", "assets/textures/map_ocean_abyss.jpg": "ce330593e60a", "assets/textures/map_ocean.jpg": "3567ed1343e9", "assets/textures/splash_key_art.jpg": "85d3a2ef5491" } };
 
   // <define:import.meta.env>
   var define_import_meta_env_default = {};
@@ -60,6 +60,15 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   var heroCannonAvatar = "assets/hero_class/hero_cannon_avatar.jpg";
   var armoryStageBackdrop = "assets/hero_class/armory_stage_bg.jpg";
   var uiWoodFramePanel = "assets/hero_class/ui_wood_frame_panel.jpg";
+  var mineCavernBackdrop = "assets/mine/mine_cavern_backdrop.jpg";
+  var mineModalBanner = "assets/mine/mine_modal_banner.jpg";
+  var mineRelicAltar = "assets/mine/mine_relic_altar.jpg";
+  var mineToolBomb = "assets/mine/mine_tool_bomb.jpg";
+  var mineCrystalCluster = "assets/mine/mine_crystal_cluster.jpg";
+  var mineMobMole = "assets/sprites/mine_mob_mole.jpg";
+  var mineMobSpore = "assets/sprites/mine_mob_spore.jpg";
+  var mineMobCrystal = "assets/sprites/mine_mob_crystal.jpg";
+  var mineMobGolem = "assets/sprites/mine_mob_golem.jpg";
   var chestSupplyGold = "";
   var chestSupplyWood = "";
   var ADS_ENABLED = false;
@@ -110,7 +119,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     heroArcherAvatar,
     heroCannonAvatar,
     armoryStageBackdrop,
-    uiWoodFramePanel
+    uiWoodFramePanel,
+    mineCavernBackdrop,
+    mineModalBanner,
+    mineRelicAltar,
+    mineToolBomb,
+    mineCrystalCluster,
+    mineMobMole,
+    mineMobSpore,
+    mineMobCrystal,
+    mineMobGolem
   };
   var COMIC_STORIES = {
     intro: {
@@ -379,8 +397,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       squadName: "\u79D8\u6CD5\u5171\u9E23\u56E2",
       rarityLabel: "SSR",
       subtitle: "\u6025\u901F\u65BD\u6CD5\u4E0E\u51B0\u706B\u53CC\u7CFB\u9644\u9B54",
-      unlockStage: 4,
-      unlockGems: 180,
+      unlockStage: 10,
+      unlockGems: 0,
       accentColor: "#c084fc",
       badgeGradient: "from-purple-500 to-fuchsia-600",
       description: "\u7CBE\u901A\u661F\u7A79\u9B54\u5BFC\u79D8\u672F\u7684\u5C11\u5973\u6CD5\u5E08\u3002\u65E0\u8BBA\u642D\u914D\u4F55\u79CD\u6B66\u5668\uFF0C\u90FD\u80FD\u5927\u5E45\u7F29\u77ED\u653B\u901F\u51B7\u5374\u5E76\u4E3A\u653B\u51FB\u9644\u52A0\u707C\u70E7\u4E0E\u51B0\u971C\u51CF\u901F\u3002",
@@ -434,8 +452,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       squadName: "\u82CD\u7A79\u65A5\u5019\u961F",
       rarityLabel: "SSR",
       subtitle: "\u8D2F\u7A7F\u75BE\u5C04\u4E0E\u6218\u5730\u7EED\u822A\u6536\u5272",
-      unlockStage: 6,
-      unlockGems: 260,
+      unlockStage: 15,
+      unlockGems: 0,
       accentColor: "#4ade80",
       badgeGradient: "from-emerald-500 to-teal-600",
       description: "\u8EAB\u59FF\u77EB\u5065\u7684\u6797\u95F4\u6E38\u4FA0\u3002\u53EF\u6307\u6325\u4EFB\u4F55\u6B66\u5668\u6253\u51FA\u9AD8\u901F\u7A7F\u523A\u4E0E\u6536\u5272\u56DE\u8840\u6548\u679C\uFF0C\u9006\u98CE\u5C40\u4E2D\u66F4\u80FD\u6FC0\u53D1\u72C2\u66B4\u4F24\u5BB3\u3002",
@@ -491,8 +509,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       squadName: "\u91CD\u94C1\u58C1\u5792\u90E8",
       rarityLabel: "SSR",
       subtitle: "\u94C1\u58C1\u62A4\u76FE\u3001\u9707\u8361\u51FB\u9000\u4E0E\u53CC\u500D\u6218\u5229",
-      unlockStage: 8,
-      unlockGems: 340,
+      unlockStage: 20,
+      unlockGems: 0,
       accentColor: "#fb923c",
       badgeGradient: "from-orange-500 to-red-600",
       description: "\u7CBE\u901A\u6218\u8F66\u6539\u88C5\u4E0E\u91CD\u706B\u529B\u9632\u5FA1\u7684\u5DE5\u7A0B\u5E08\u3002\u5927\u5E45\u52A0\u539A\u9632\u7EBF\u8010\u4E45\u3001\u5F3A\u5316\u51FB\u9000\u4E0E\u6728\u7BB1\u7834\u574F\u529B\uFF0C\u5E76\u63D0\u5347\u6218\u540E\u91D1\u5E01\u6750\u6599\u6389\u843D\u3002",
@@ -604,6 +622,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
   };
   var MATERIAL_TIER_ORDER = ["green", "blue", "purple", "gold"];
+  var MATERIAL_ECONOMY_MULTIPLIER = 3;
+  var scaledMat = (amount) => Math.max(0, Math.round(amount * MATERIAL_ECONOMY_MULTIPLIER));
   var MAX_WEAPON_LEVEL = 25;
   var HEROES = {
     bullet: {
@@ -1316,7 +1336,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const rarityMult = getWeaponRarityCostMultiplier(hero.rarity);
     const tierLocalLvl = level < 5 ? level : level < 10 ? level - 4 : level < 15 ? level - 9 : level - 14;
     const baseMat = 2 + Math.floor((tierLocalLvl - 1) * 1.4);
-    const amount = Math.max(2, Math.round(baseMat * rarityMult));
+    const amount = scaledMat(Math.max(2, Math.round(baseMat * rarityMult)));
     const coins = Math.round(getWeaponUpgradeCoins(heroId, level) * (0.85 + rarityMult * 0.15));
     return { tier, amount, coins };
   }
@@ -1327,7 +1347,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const tier = tierList[Math.min(2, Math.max(0, currentRank))];
     const baseAmount = [4, 6, 8][Math.min(2, Math.max(0, currentRank))];
     const baseCoins = [180, 420, 880][Math.min(2, Math.max(0, currentRank))];
-    const amount = Math.max(3, Math.round(baseAmount * rarityMult));
+    const amount = scaledMat(Math.max(3, Math.round(baseAmount * rarityMult)));
     const coins = Math.round(baseCoins * (0.8 + rarityMult * 0.25));
     const nextCap = getWeaponMaxLevelForBreakthrough(currentRank + 1);
     return { tier, amount, coins, nextCap };
@@ -1358,14 +1378,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   function getHeroUpgradeCost(_heroId, level) {
     const tier = getWeaponUpgradeMaterialTier(level);
     const tierLocalLvl = level < 5 ? level : level < 10 ? level - 4 : level < 15 ? level - 9 : level - 14;
-    const amount = Math.max(2, Math.round(2 + (tierLocalLvl - 1) * 1.5));
+    const amount = scaledMat(Math.max(2, Math.round(2 + (tierLocalLvl - 1) * 1.5)));
     const coins = Math.round(70 * (1 + Math.max(0, level - 1) * 0.42));
     return { tier, amount, coins };
   }
   function getHeroBreakthroughCost(_heroId, currentRank) {
     const tierList = ["blue", "purple", "gold"];
     const tier = tierList[Math.min(2, Math.max(0, currentRank))];
-    const amount = [5, 8, 12][Math.min(2, Math.max(0, currentRank))];
+    const amount = scaledMat([5, 8, 12][Math.min(2, Math.max(0, currentRank))]);
     const coins = [220, 520, 1050][Math.min(2, Math.max(0, currentRank))];
     const nextCap = getHeroMaxLevelForBreakthrough(currentRank + 1);
     return { tier, amount, coins, nextCap };
@@ -1571,7 +1591,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       miniBossName: "\u94C1\u7532\u523A\u8C5A\u961F\u957F",
       majorBossName: "\u6DF1\u6D77\u523A\u8C5A\u7687",
       bossType: "puffer",
-      description: "\u7B2C 6~10 \u5173\uFF1A\u6DF1\u6D77\u602A\u7FA4\u52A0\u5FEB\u63A8\u8FDB\u8282\u594F\uFF0C\u51FB\u7834\u5B9D\u7BB1\u83B7\u53D6\u591A\u91CD\u5F3A\u5316\uFF0C\u7B2C 10 \u5173\u51FB\u8D25\u6DF1\u6D77\u523A\u8C5A\u7687\u5373\u53EF\u89E3\u9501\u4E09\u9636\u6838\u5FC3\u79D1\u6280\uFF01"
+      description: "\u7B2C 6~10 \u5173\uFF1A\u6DF1\u6D77\u602A\u7FA4\u52A0\u5FEB\u63A8\u8FDB\u8282\u594F\uFF0C\u51FB\u7834\u5B9D\u7BB1\u83B7\u53D6\u591A\u91CD\u5F3A\u5316\uFF0C\u7B2C 10 \u5173\u51FB\u8D25\u6DF1\u6D77\u523A\u8C5A\u7687\u5373\u53EF\u89E3\u9501\u300C\u83F2\u5A1C\u300D\u4E0E\u4E09\u9636\u77FF\u5177\u6838\u5FC3\uFF01"
     },
     {
       id: 3,
@@ -1584,7 +1604,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       miniBossName: "\u6C99\u66B4\u5723\u7532\u536B",
       majorBossName: "\u7FE1\u7FE0\u6CD5\u8001\u6728\u4E43\u4F0A",
       bossType: "pharaoh",
-      description: "\u7B2C 11~15 \u5173\uFF1A\u70C8\u65E5\u53E4\u9053\u8FCE\u6218\u4EA1\u7075\u5B88\u536B\uFF0C\u5408\u7406\u51FB\u7834\u5F3A\u5316\u5B9D\u7BB1\u5E76\u642D\u914D\u5F3A\u5316\u79D1\u6280\u51B2\u7834\u7B2C 15 \u5173\u5927 Boss\uFF01"
+      description: "\u7B2C 11~15 \u5173\uFF1A\u70C8\u65E5\u53E4\u9053\u8FCE\u6218\u4EA1\u7075\u5B88\u536B\uFF0C\u5408\u7406\u51FB\u7834\u5F3A\u5316\u5B9D\u7BB1\u51B2\u7834\u7B2C 15 \u5173\u5927 Boss \u5373\u53EF\u5267\u60C5\u89E3\u9501\u300C\u7FBD\u6C50\u300D\uFF01"
     },
     {
       id: 4,
@@ -1597,7 +1617,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       miniBossName: "\u6BD2\u523A\u8702\u536B",
       majorBossName: "\u6697\u5F71\u8702\u738B\u7687",
       bossType: "bee",
-      description: "\u7B2C 16~20 \u5173\uFF1A\u5E7D\u6697\u53E4\u6797\u602A\u7269\u62A4\u7532\u66F4\u9AD8\uFF0C\u8BF7\u5148\u5728\u5F3A\u5316\u7CFB\u7EDF\u4E2D\u63D0\u5347\u82F1\u96C4\u6F5C\u80FD\u540E\u518D\u8FCE\u6218\u7B2C 20 \u5173\u5927 Boss\u3002"
+      description: "\u7B2C 16~20 \u5173\uFF1A\u5E7D\u6697\u53E4\u6797\u602A\u7269\u62A4\u7532\u66F4\u9AD8\uFF0C\u63D0\u5347\u82F1\u96C4\u6F5C\u80FD\u51FB\u8D25\u7B2C 20 \u5173\u5927 Boss \u5373\u53EF\u5267\u60C5\u89E3\u9501\u300C\u6D1B\u7433\u300D\u3002"
     },
     {
       id: 5,
@@ -1630,45 +1650,49 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     ...map,
     mechanic: MAP_MECHANICS[map.id] || MAP_MECHANICS[1]
   }));
+  var STAGE_BALANCE_PRESETS = {
+    1: { bossHp: 4800, mobHpMult: 0.42, crateHpMult: 0.42, mobSpeedMult: 0.85, durationSec: 28 },
+    2: { bossHp: 11200, mobHpMult: 0.62, crateHpMult: 0.58, mobSpeedMult: 0.9, durationSec: 34 },
+    3: { bossHp: 13500, mobHpMult: 0.82, crateHpMult: 0.78, mobSpeedMult: 0.95, durationSec: 40 },
+    4: { bossHp: 28e3, mobHpMult: 1.15, crateHpMult: 1.05, durationSec: 58 },
+    5: { bossHp: 153321, mobHpMult: 2.74, crateHpMult: 1.55, durationSec: 68 },
+    6: { bossHp: 17e4, mobHpMult: 2.93, crateHpMult: 1.85, durationSec: 52 },
+    7: { bossHp: 193e3, mobHpMult: 3.22, crateHpMult: 2.1, durationSec: 56 },
+    8: { bossHp: 223e3, mobHpMult: 3.57, crateHpMult: 2.4, durationSec: 60 },
+    9: { bossHp: 259e3, mobHpMult: 3.97, crateHpMult: 2.75, durationSec: 64 },
+    10: { bossHp: 299e3, mobHpMult: 4.43, crateHpMult: 3.15, durationSec: 72 },
+    11: { bossHp: 345e3, mobHpMult: 4.77, crateHpMult: 3.4, durationSec: 54 },
+    12: { bossHp: 408e3, mobHpMult: 5.12, crateHpMult: 3.65, durationSec: 58 },
+    13: { bossHp: 483e3, mobHpMult: 5.46, crateHpMult: 3.9, durationSec: 62 },
+    14: { bossHp: 569e3, mobHpMult: 5.81, crateHpMult: 4.2, durationSec: 66 },
+    15: { bossHp: 667e3, mobHpMult: 6.33, crateHpMult: 4.55, durationSec: 72 },
+    16: { bossHp: 736e3, mobHpMult: 6.84, crateHpMult: 4.9, durationSec: 54 },
+    17: { bossHp: 828e3, mobHpMult: 7.22, crateHpMult: 5.2, durationSec: 58 },
+    18: { bossHp: 932e3, mobHpMult: 7.59, crateHpMult: 5.5, durationSec: 62 },
+    19: { bossHp: 1047e3, mobHpMult: 7.99, crateHpMult: 5.8, durationSec: 66 },
+    20: { bossHp: 1173e3, mobHpMult: 8.51, crateHpMult: 6.2, durationSec: 72 },
+    21: { bossHp: 1311e3, mobHpMult: 9.09, crateHpMult: 6.6, durationSec: 54 },
+    22: { bossHp: 1484e3, mobHpMult: 9.55, crateHpMult: 6.95, durationSec: 58 },
+    23: { bossHp: 1691e3, mobHpMult: 10.01, crateHpMult: 7.3, durationSec: 62 },
+    24: { bossHp: 1921e3, mobHpMult: 10.47, crateHpMult: 7.65, durationSec: 66 },
+    25: { bossHp: 2185e3, mobHpMult: 11.04, crateHpMult: 8.1, durationSec: 72 },
+    26: { bossHp: 2358e3, mobHpMult: 11.62, crateHpMult: 8.5, durationSec: 54 },
+    27: { bossHp: 2553e3, mobHpMult: 12.08, crateHpMult: 8.85, durationSec: 58 },
+    28: { bossHp: 276e4, mobHpMult: 12.59, crateHpMult: 9.25, durationSec: 62 },
+    29: { bossHp: 2979e3, mobHpMult: 13.11, crateHpMult: 9.65, durationSec: 66 },
+    30: { bossHp: 322e4, mobHpMult: 13.8, crateHpMult: 10.2, durationSec: 72 }
+  };
   var STAGES = MAPS.flatMap(
     (map) => [1, 2, 3, 4, 5].map((stageInMap) => {
       const globalStage = (map.id - 1) * 5 + stageInMap;
       const isMajorBoss = stageInMap === 5;
-      const mapBase = Math.pow(1.45, map.id - 1);
-      const inMapStep = 1 + (stageInMap - 1) * 0.16;
-      const earlyEase = globalStage <= 3 ? 0.82 + (globalStage - 1) * 0.08 : 1;
-      const bossSpike = isMajorBoss ? 2.35 : 1;
-      const bossTierScale = isMajorBoss ? 4 : 10;
-      let mobHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.45 : 1.2)).toFixed(2));
-      let mobSpeedMult = Number(Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03).toFixed(2));
-      let crateHpMult = Number((mapBase * inMapStep * earlyEase * (isMajorBoss ? 1.35 : 1.15)).toFixed(2));
-      let bossHp = Math.round(
-        11500 * mapBase * (0.95 + stageInMap * 0.18) * earlyEase * bossSpike * bossTierScale * (2 / 3)
-      );
-      let durationSec = isMajorBoss ? 68 : 48 + stageInMap * 4;
-      if (globalStage === 1) {
-        mobHpMult = 0.42;
-        mobSpeedMult = 0.85;
-        crateHpMult = 0.42;
-        bossHp = 4800;
-        durationSec = 28;
-      } else if (globalStage === 2) {
-        mobHpMult = 0.62;
-        mobSpeedMult = 0.9;
-        crateHpMult = 0.58;
-        bossHp = 11200;
-        durationSec = 34;
-      } else if (globalStage === 3) {
-        mobHpMult = 0.82;
-        mobSpeedMult = 0.95;
-        crateHpMult = 0.78;
-        bossHp = 9800;
-        durationSec = 40;
-      } else if (globalStage === 4) {
-        mobHpMult = 1.08;
-        crateHpMult = 1.02;
-        bossHp = 28e3;
-      }
+      const preset = STAGE_BALANCE_PRESETS[globalStage];
+      const post10Idx = Math.max(1, globalStage - 10);
+      const mobHpMult = preset ? preset.mobHpMult : Number((4.77 * Math.pow(1.055, post10Idx - 1) * (isMajorBoss ? 1.05 : 1)).toFixed(2));
+      const mobSpeedMult = preset && preset.mobSpeedMult !== void 0 ? preset.mobSpeedMult : Number(Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03).toFixed(2));
+      const crateHpMult = preset ? preset.crateHpMult : Number((3.4 * Math.pow(1.056, post10Idx - 1) * (isMajorBoss ? 1.05 : 1)).toFixed(2));
+      const bossHp = preset ? preset.bossHp : Math.round(345e3 * Math.pow(1.115, post10Idx - 1) * (isMajorBoss ? 1.15 : 1));
+      const durationSec = preset ? preset.durationSec : isMajorBoss ? 72 : 50 + stageInMap * 4;
       const bossName = globalStage === 1 ? "\u7FE0\u7532\u72EC\u89D2\u866B (1-1)" : globalStage === 2 ? "\u82CD\u84DD\u53CC\u89D2\u7532\u738B (1-2)" : isMajorBoss ? map.majorBossName : `${map.miniBossName} (${map.id}-${stageInMap})`;
       return {
         globalStage,
@@ -1807,6 +1831,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     { id: "coin_pack_8000", amount: 8e3, amountLabel: "8000", currency: "gems", price: 180 }
   ];
   var BATTLE_STAMINA_COST = 3;
+  var BATTLE_FAIL_STAMINA_COST = 1;
   var STAMINA_REGEN_MINUTES = 8;
   var STAMINA_REGEN_MS = STAMINA_REGEN_MINUTES * 60 * 1e3;
   var DEFAULT_SAVE = {
@@ -1869,8 +1894,397 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     pendingNpcWelcomes: [],
     stage5LostPending: false,
     stage3VictoryGuidePending: false,
-    stage2LaunchGuidePending: false
+    stage2LaunchGuidePending: false,
+    mineActivityUnlocked: false,
+    mineActivityGuidePending: false,
+    mineActivityClears: 0,
+    mineActivitySelectedTier: 1,
+    minePoints: 0,
+    mineDeepestFloor: 0,
+    mineToolLevels: { drill: 1, lamp: 1, radar: 1 },
+    minePickaxeTier: 1,
+    mineDailyRunsUsed: 0,
+    mineBossCores: {}
   };
+  var MINE_STAMINA_COST = BATTLE_STAMINA_COST;
+  var MINE_BOSS_CORES = {
+    stage5_bee: {
+      id: "stage5_bee",
+      name: "\u8702\u738B\u6838\u5FC3",
+      dropStage: 5,
+      dropBossName: "\u8702\u738B\u67F4\u72AC\u9886\u4E3B",
+      accentColor: "#38bdf8",
+      desc: "\u51FB\u8D25\u7B2C 5 \u5173\u5B88\u5173 Boss \u8702\u738B\u67F4\u72AC\u9886\u4E3B\u6389\u843D\u7684\u5171\u632F\u6676\u6838\uFF0C\u53EF\u5C06\u77FF\u5177\u5347\u9636\u4E3A\u300C\u7CBE\u94A2\u52A8\u529B\u94BB\u300D\u3002"
+    },
+    stage10_puffer: {
+      id: "stage10_puffer",
+      name: "\u6DF1\u6D77\u6676\u6838",
+      dropStage: 10,
+      dropBossName: "\u6DF1\u6D77\u523A\u8C5A\u7687",
+      accentColor: "#c084fc",
+      desc: "\u51FB\u8D25\u7B2C 10 \u5173\u5927 Boss \u6DF1\u6D77\u523A\u8C5A\u7687\u6389\u843D\u7684\u9AD8\u538B\u80FD\u91CF\u6676\u6838\uFF0C\u53EF\u5C06\u77FF\u5177\u5347\u9636\u4E3A\u300C\u79D8\u94F6\u7834\u58C1\u94BB\u300D\u3002"
+    }
+  };
+  var MINE_PICKAXE_TIERS = [
+    {
+      tier: 1,
+      name: "\u7C97\u94C1\u77FF\u9550",
+      subtitle: `\u6BCF\u65E5 4 \u6B21\u914D\u989D \xB7 \u4E3B\u4EA7\u7EFF\u6750\u7CBE\u94C1\uFF08\u84DD\u6750\u2264${MATERIAL_ECONOMY_MULTIPLIER}\uFF09`,
+      dailyLimit: 4,
+      dropCaps: {
+        green: scaledMat(3),
+        blue: scaledMat(1),
+        purple: 0,
+        gold: 0
+      },
+      guaranteedExtract: { green: scaledMat(2) },
+      rewardCoins: 160,
+      accentColor: "#4ade80"
+    },
+    {
+      tier: 2,
+      name: "\u7CBE\u94A2\u52A8\u529B\u94BB",
+      subtitle: "\u6BCF\u65E5 6 \u6B21\u914D\u989D \xB7 \u7A33\u5B9A\u9AD8\u4EA7\u7EFF\u6750\u4E0E\u84DD\u6750",
+      dailyLimit: 6,
+      unlockBossCoreId: "stage5_bee",
+      unlockBossCoreName: "\u8702\u738B\u6838\u5FC3",
+      unlockBossStage: 5,
+      upgradeMatTier: "green",
+      upgradeMatAmount: scaledMat(10),
+      upgradePoints: 30,
+      dropCaps: {
+        green: scaledMat(4),
+        blue: scaledMat(2),
+        purple: 0,
+        gold: 0
+      },
+      guaranteedExtract: { green: scaledMat(3), blue: scaledMat(2) },
+      rewardCoins: 300,
+      accentColor: "#38bdf8"
+    },
+    {
+      tier: 3,
+      name: "\u79D8\u94F6\u7834\u58C1\u94BB",
+      subtitle: "\u6BCF\u65E5 8 \u6B21\u914D\u989D \xB7 \u89E3\u9501\u9AD8\u9636\u7D2B\u6676\u4E0E\u6DF1\u5C42\u5723\u6676",
+      dailyLimit: 8,
+      unlockBossCoreId: "stage10_puffer",
+      unlockBossCoreName: "\u6DF1\u6D77\u6676\u6838",
+      unlockBossStage: 10,
+      upgradeMatTier: "blue",
+      upgradeMatAmount: scaledMat(15),
+      upgradePoints: 80,
+      dropCaps: {
+        green: scaledMat(6),
+        blue: scaledMat(4),
+        purple: scaledMat(2),
+        gold: scaledMat(1)
+      },
+      guaranteedExtract: { blue: scaledMat(3), purple: scaledMat(1) },
+      rewardCoins: 520,
+      accentColor: "#c084fc"
+    }
+  ];
+  function getPickaxeTierConfig(tier) {
+    const clamped = Math.max(1, Math.min(3, Math.floor(Number(tier) || 1)));
+    return MINE_PICKAXE_TIERS.find((p) => p.tier === clamped) || MINE_PICKAXE_TIERS[0];
+  }
+  function getNextPickaxeTierConfig(tier) {
+    const clamped = Math.max(1, Math.min(3, Math.floor(Number(tier) || 1)));
+    return MINE_PICKAXE_TIERS.find((p) => p.tier === clamped + 1) || null;
+  }
+  function getDailyMineQuotaStatus(save, todayKey) {
+    const pickaxe = getPickaxeTierConfig(save.minePickaxeTier);
+    const used = save.dailyDate === todayKey ? Math.max(0, Math.floor(save.mineDailyRunsUsed || 0)) : 0;
+    const limit = pickaxe.dailyLimit;
+    const remaining = Math.max(0, limit - used);
+    return {
+      pickaxe,
+      used,
+      limit,
+      remaining,
+      canEnter: remaining > 0
+    };
+  }
+  var MINE_TOOL_ORDER = ["drill", "lamp", "radar"];
+  var MINE_TOOLS = {
+    drill: {
+      id: "drill",
+      name: "\u7CBE\u94A2\u77FF\u9550",
+      shortName: "\u77FF\u9550\u7834\u5CA9",
+      desc: "\u63D0\u5347\u77FF\u9550\u5355\u6B21\u6572\u51FB\u7834\u5CA9\u5A01\u529B\uFF0C\u9AD8\u6548\u51FB\u788E\u82B1\u5C97\u5CA9\u4E0E\u6676\u58F3\u5CA9\u5C42",
+      maxLevel: 10,
+      baseCostPoints: 18,
+      costStepPoints: 14,
+      accentColor: "#fb923c"
+    },
+    lamp: {
+      id: "lamp",
+      name: "\u6269\u5BB9\u77FF\u706F",
+      shortName: "\u521D\u59CB\u80FD\u91CF",
+      desc: "\u63D0\u5347\u6BCF\u6B21\u4E0B\u77FF\u7684\u521D\u59CB\u6398\u8FDB\u80FD\u91CF\u4E0A\u9650\uFF08+3 \u80FD\u91CF/\u7EA7\uFF09",
+      maxLevel: 10,
+      baseCostPoints: 20,
+      costStepPoints: 15,
+      accentColor: "#facc15"
+    },
+    radar: {
+      id: "radar",
+      name: "\u5730\u8109\u52D8\u63A2\u4EEA",
+      shortName: "\u5730\u8109\u52D8\u63A2",
+      desc: "\u63D0\u9AD8\u6BCF\u5C42\u5F00\u5C40\u81EA\u52A8\u663E\u9732\u77FF\u8109\u7684\u4F4D\u7F6E\u6570\u91CF\uFF0C\u5E76\u63D0\u5347\u9AD8\u9636\u6676\u77FF\u51FA\u73B0\u7387",
+      maxLevel: 10,
+      baseCostPoints: 22,
+      costStepPoints: 16,
+      accentColor: "#38bdf8"
+    }
+  };
+  function getMineToolUpgradeCost(toolId, level) {
+    const cfg = MINE_TOOLS[toolId];
+    return cfg.baseCostPoints + Math.max(0, level - 1) * cfg.costStepPoints;
+  }
+  var MINE_RELICS = [
+    {
+      id: "greed_pick",
+      name: "\u8D2A\u5A6A\u77FF\u9550",
+      desc: "\u672C\u8D9F\u6316\u5230\u7684\u6240\u6709\u5F3A\u5316\u6750\u6599\u989D\u5916 +1 \u4E2A",
+      accentColor: "#fbbf24"
+    },
+    {
+      id: "free_swing",
+      name: "\u8282\u80FD\u94BB\u5934",
+      desc: "\u6BCF\u6B21\u6572\u51FB\u5CA9\u571F\u6216\u77FF\u8109\u6709 30% \u6982\u7387\u4E0D\u6D88\u8017\u80FD\u91CF",
+      accentColor: "#38bdf8"
+    },
+    {
+      id: "chain_boom",
+      name: "\u8FDE\u9501\u7206\u7834",
+      desc: "\u77FF\u4E95\u8109\u51B2\u7206\u7834\u6876\u7206\u70B8\u8303\u56F4\u6269\u5927\u4E14\u9707\u5F00\u5468\u56F4\u5CA9\u5C42",
+      accentColor: "#fb7185"
+    },
+    {
+      id: "warm_stove",
+      name: "\u70ED\u80FD\u70E4\u7089",
+      desc: "\u6BCF\u6B21\u6CBF\u77FF\u68AF\u4E0B\u6F5C\u65B0\u697C\u5C42\uFF0C\u989D\u5916\u6062\u590D +4 \u70B9\u80FD\u91CF",
+      accentColor: "#4ade80"
+    },
+    {
+      id: "crystal_magnet",
+      name: "\u6676\u77F3\u78C1\u94C1",
+      desc: "\u51FB\u788E\u77FF\u8109\u65F6\uFF0C\u81EA\u52A8\u9707\u5F00\u5468\u56F4 1 \u683C\u677E\u8F6F\u5CA9\u571F",
+      accentColor: "#c084fc"
+    },
+    {
+      id: "armor_breaker",
+      name: "\u7A7F\u7532\u91CD\u9524",
+      desc: "\u77FF\u9550\u5BF9\u575A\u786C\u82B1\u5C97\u5CA9\u4E0E\u6676\u6838\u5CA9\u58C1\u7684\u7834\u5CA9\u4F24\u5BB3\u7FFB\u500D",
+      accentColor: "#f97316"
+    },
+    {
+      id: "lucky_sonar",
+      name: "\u5E78\u8FD0\u63A2\u773C",
+      desc: "\u8FDB\u5165\u65B0\u697C\u5C42\u989D\u5916\u81EA\u52A8\u663E\u9732 2 \u5904\u77FF\u8109\u6216\u5B9D\u7BB1\u4F4D\u7F6E",
+      accentColor: "#22d3ee"
+    }
+  ];
+  var MINE_MONSTERS = [
+    {
+      id: "mole",
+      name: "\u7070\u5CA9\u77FF\u9F39",
+      rarity: "common",
+      rarityLabel: "\u666E\u901A",
+      spriteKey: "mine_mob_mole",
+      accentColor: "#4ade80",
+      powerMult: 1.12,
+      energyPenalty: 6,
+      minFloor: 1,
+      rewardCoins: 14,
+      rewardPoints: 3,
+      dropTier: "green",
+      dropAmount: 1,
+      desc: "\u6F5C\u4F0F\u5728\u5CA9\u571F\u6DF1\u5904\u7684\u77FF\u6D1E\u731B\u517D\uFF0C\u770B\u4F3C\u5706\u6EDA\u5374\u6781\u5177\u653B\u51FB\u6027\uFF0C\u51FB\u8D25\u4EC5\u6389\u843D\u666E\u901A\u77FF\u6E23\u3002"
+    },
+    {
+      id: "spore",
+      name: "\u8367\u5149\u83CC\u83C7\u4ED4",
+      rarity: "uncommon",
+      rarityLabel: "\u7CBE\u9510",
+      spriteKey: "mine_mob_spore",
+      accentColor: "#38bdf8",
+      powerMult: 1.4,
+      energyPenalty: 8,
+      minFloor: 1,
+      rewardCoins: 18,
+      rewardPoints: 4,
+      dropTier: "green",
+      dropAmount: 1,
+      desc: "\u4F2A\u88C5\u5728\u5CA9\u77F3\u4E2D\u7684\u5267\u6BD2\u5B62\u5B50\u602A\uFF0C\u8BEF\u89E6\u4F1A\u6D88\u8017\u5927\u91CF\u4F53\u529B\u4E0E\u94BB\u63A2\u80FD\u91CF\uFF0C\u4EC5\u6389\u843D\u666E\u901A\u6750\u6599\u3002"
+    },
+    {
+      id: "crystal",
+      name: "\u7D2B\u6676\u7A7F\u5C71\u7532",
+      rarity: "rare",
+      rarityLabel: "\u7A00\u6709",
+      spriteKey: "mine_mob_crystal",
+      accentColor: "#c084fc",
+      powerMult: 1.75,
+      energyPenalty: 10,
+      minFloor: 2,
+      rewardCoins: 22,
+      rewardPoints: 6,
+      dropTier: "green",
+      dropAmount: 1,
+      desc: "\u85CF\u8EAB\u575A\u786C\u5CA9\u58C1\u540E\u7684\u51F6\u731B\u7A7F\u5C71\u7532\uFF0C\u649E\u51FB\u6781\u75DB\uFF0C\u6218\u529B\u4E0D\u8DB3\u8D38\u7136\u9047\u88AD\u635F\u5931\u60E8\u91CD\u3002"
+    },
+    {
+      id: "golem",
+      name: "\u7194\u6838\u6676\u5CA9\u9738\u4E3B",
+      rarity: "boss",
+      rarityLabel: "\u9738\u4E3B",
+      spriteKey: "mine_mob_golem",
+      accentColor: "#fbbf24",
+      powerMult: 2.18,
+      energyPenalty: 12,
+      minFloor: 3,
+      rewardCoins: 28,
+      rewardPoints: 8,
+      dropTier: "green",
+      dropAmount: 1,
+      desc: "\u4F0F\u51FB\u6DF1\u5C42\u77FF\u8109\u4E0E\u4E0B\u6F5C\u901A\u9053\u7684\u5F3A\u654C\u9738\u4E3B\uFF0C\u9AD8\u5371\u9047\u654C\u4E8B\u4EF6\uFF0C\u6218\u8D25\u5C06\u635F\u5931\u5927\u91CF\u80FD\u91CF\uFF01"
+    }
+  ];
+  function createMineMonsterEncounter(floorNum, isGatekeeper = false) {
+    let pool;
+    const floorBase = 1150 + Math.max(0, floorNum - 1) * 340;
+    if (isGatekeeper) {
+      const useGolem = floorNum >= 3;
+      const cfg = useGolem ? MINE_MONSTERS[3] : MINE_MONSTERS[2];
+      const power2 = Math.round(floorBase * cfg.powerMult * 1.22);
+      return {
+        ...cfg,
+        power: power2,
+        isGatekeeper: true,
+        displayName: `${cfg.name} \xB7 \u4F0F\u51FB\u5B88\u536B`,
+        energyPenalty: cfg.energyPenalty + 2,
+        rewardCoins: Math.round(cfg.rewardCoins * 1.15),
+        rewardPoints: cfg.rewardPoints + 2,
+        dropTier: "green",
+        dropAmount: 1
+      };
+    }
+    if (floorNum <= 2) {
+      pool = [
+        { cfg: MINE_MONSTERS[0], weight: 58 },
+        { cfg: MINE_MONSTERS[1], weight: 32 },
+        { cfg: MINE_MONSTERS[2], weight: 10 }
+      ];
+    } else if (floorNum <= 6) {
+      pool = [
+        { cfg: MINE_MONSTERS[0], weight: 20 },
+        { cfg: MINE_MONSTERS[1], weight: 38 },
+        { cfg: MINE_MONSTERS[2], weight: 30 },
+        { cfg: MINE_MONSTERS[3], weight: floorNum >= 4 ? 12 : 0 }
+      ];
+    } else {
+      pool = [
+        { cfg: MINE_MONSTERS[0], weight: 8 },
+        { cfg: MINE_MONSTERS[1], weight: 22 },
+        { cfg: MINE_MONSTERS[2], weight: 42 },
+        { cfg: MINE_MONSTERS[3], weight: 28 }
+      ];
+    }
+    const totalW = pool.reduce((acc, item) => acc + item.weight, 0);
+    let r = Math.random() * totalW;
+    let picked = pool[0].cfg;
+    for (let i = 0; i < pool.length; i++) {
+      r -= pool[i].weight;
+      if (r <= 0 || i === pool.length - 1) {
+        picked = pool[i].cfg;
+        break;
+      }
+    }
+    const jitter = 0.96 + Math.random() * 0.1;
+    const power = Math.round(floorBase * picked.powerMult * jitter);
+    return {
+      ...picked,
+      power,
+      isGatekeeper: false,
+      displayName: picked.name,
+      dropTier: "green",
+      dropAmount: 1
+    };
+  }
+  var MINE_ACTIVITY_TIERS = [
+    {
+      id: 1,
+      name: "\u6D45\u5C42\u6676\u77FF\u8109",
+      subtitle: "B1F \u8D77\u6B65 \xB7 \u7CBE\u94C1\u4E0E\u79D8\u94F6\u5165\u95E8\u6398\u8FDB",
+      staminaCost: MINE_STAMINA_COST,
+      unlockClears: 0,
+      unlockDeepestFloor: 0,
+      startFloor: 1,
+      recommendedPower: 1750,
+      durationSec: 34,
+      mobHpMult: 1.05,
+      mobSpeedMult: 0.96,
+      crateHpMult: 0.9,
+      bossName: "\u6676\u7532\u94BB\u5730\u517D",
+      bossHp: 34e3,
+      rewardCoins: 160,
+      guaranteedMaterials: { green: scaledMat(2) },
+      dropPool: [
+        { tier: "green", min: 1, max: 2, weight: 80 },
+        { tier: "blue", min: 1, max: 1, weight: 20 }
+      ],
+      accentColor: "#4ade80"
+    },
+    {
+      id: 2,
+      name: "\u4E2D\u5C42\u79D8\u94F6\u7A9F",
+      subtitle: "B5F \u8D77\u6B65 \xB7 \u9AD8\u4EA7\u79D8\u94F6\u4E0E\u661F\u8F89\u6676\u6838",
+      staminaCost: MINE_STAMINA_COST,
+      unlockClears: 1,
+      unlockDeepestFloor: 3,
+      startFloor: 5,
+      recommendedPower: 3200,
+      durationSec: 40,
+      mobHpMult: 1.55,
+      mobSpeedMult: 1.05,
+      crateHpMult: 1.32,
+      bossName: "\u79D8\u94F6\u5DE8\u94B3\u9886\u4E3B",
+      bossHp: 64e3,
+      rewardCoins: 300,
+      guaranteedMaterials: { green: scaledMat(3), blue: scaledMat(2) },
+      dropPool: [
+        { tier: "green", min: 1, max: 2, weight: 40 },
+        { tier: "blue", min: 1, max: 2, weight: 60 }
+      ],
+      accentColor: "#38bdf8"
+    },
+    {
+      id: 3,
+      name: "\u6DF1\u5C42\u661F\u8F89\u8109",
+      subtitle: "B10F \u8D77\u6B65 \xB7 \u661F\u8F89\u4E0E\u795E\u94F8\u5723\u6676\u5723\u5730",
+      staminaCost: MINE_STAMINA_COST,
+      unlockClears: 3,
+      unlockDeepestFloor: 7,
+      startFloor: 10,
+      recommendedPower: 5400,
+      durationSec: 46,
+      mobHpMult: 2.3,
+      mobSpeedMult: 1.15,
+      crateHpMult: 1.88,
+      bossName: "\u661F\u8F89\u6676\u6838\u53E4\u517D",
+      bossHp: 112e3,
+      rewardCoins: 520,
+      guaranteedMaterials: { blue: scaledMat(3), purple: scaledMat(1) },
+      dropPool: [
+        { tier: "blue", min: 1, max: 2, weight: 45 },
+        { tier: "purple", min: 1, max: 2, weight: 45 },
+        { tier: "gold", min: 1, max: 1, weight: 10 }
+      ],
+      accentColor: "#fbbf24"
+    }
+  ];
   var FEATURE_UNLOCK_ORDER = [
     "checkin",
     "shop"
@@ -2011,10 +2425,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     {
       id: "mine",
       name: "\u5E9F\u5F03\u77FF\u6D1E",
-      subtitle: "\u5730\u4E0B\u6676\u77F3\u77FF\u8109",
-      futureGameplay: "\u77FF\u8F66\u6316\u6398 \xB7 \u5B9D\u77F3\u4E0E\u5F3A\u5316\u77FF\u77F3\u8FDC\u5F81",
-      previewRewards: "\u5927\u91CF\u91D1\u5E01\u3001\u6B66\u5668\u5F3A\u5316\u788E\u7247",
-      description: "\u6751\u5E84\u897F\u5317\u89D2\u5C71\u5D16\u4E0B\u7684\u53E4\u8001\u77FF\u9053\uFF0C\u94C1\u8F68\u4E0A\u8FD8\u505C\u7740\u88C5\u6EE1\u6676\u77F3\u7684\u77FF\u8F66\u3002\u672A\u6765\u53EF\u6D3E\u9063\u5DE5\u5320\u4F19\u4F34\u6DF1\u5165\u77FF\u8109\u9650\u65F6\u91C7\u6398\uFF01",
+      subtitle: "\u5730\u8109\u6398\u8FDB \xB7 \u7B56\u7565\u6316\u77FF\u4E0E\u5B9D\u5E93\u6DF1\u6F5C",
+      futureGameplay: "\u6D88\u8017\u4F53\u529B\u6398\u8FDB \xB7 \u9690\u85CF\u5371\u673A\u4E0E\u5B89\u5168\u64A4\u79BB",
+      previewRewards: "\u7CBE\u94C1\u96F6\u4EF6\u3001\u79D8\u94F6\u6838\u5FC3\u3001\u661F\u8F89\u6676\u6838\u3001\u795E\u94F8\u5723\u6676",
+      description: "\u6751\u5E84\u897F\u5317\u89D2\u5C71\u5D16\u4E0B\u7684\u5730\u4E0B\u6676\u77F3\u8FF7\u5BAB\uFF01\u6D88\u8017\u4F53\u529B\u624B\u6301\u77FF\u9550\u6316\u6398\u5730\u5C42\uFF0C\u5C0F\u5FC3\u5CA9\u77F3\u540E\u6697\u85CF\u7684\u4F0F\u51FB\u5F3A\u654C\u4E0E\u6DF1\u5C42\u9677\u9631\uFF0C\u501F\u52A9\u795D\u798F\u9057\u7269\u9010\u5C42\u6DF1\u6F5C\uFF0C\u968F\u65F6\u89C1\u597D\u5C31\u6536\u5B89\u5168\u64A4\u79BB\u5E26\u56DE\u5168\u989D\u7A81\u7834\u6750\u6599\uFF01",
       xPct: 24,
       yPct: 20,
       accentColor: "#f59e0b"
@@ -4433,7 +4847,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     monster_ocean_crab: "assets/sprites/monster_ocean_crab.png",
     monster_desert: "assets/sprites/monster_desert.png",
     monster_desert_scorpion: "assets/sprites/monster_desert_scorpion.png",
-    monster_desert_scarab: "assets/sprites/monster_desert_scarab.png"
+    monster_desert_scarab: "assets/sprites/monster_desert_scarab.png",
+    mine_mob_mole: "assets/sprites/mine_mob_mole.jpg",
+    mine_mob_spore: "assets/sprites/mine_mob_spore.jpg",
+    mine_mob_crystal: "assets/sprites/mine_mob_crystal.jpg",
+    mine_mob_golem: "assets/sprites/mine_mob_golem.jpg"
   };
   var ICON_FILES = {
     res_meat: "assets/icons/res_meat.png",
@@ -4468,7 +4886,12 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     "assets/textures/map_desert.jpg",
     "assets/textures/map_forest_dark.jpg",
     "assets/textures/map_ocean_abyss.jpg",
-    "assets/textures/map_desert_tomb.jpg"
+    "assets/textures/map_desert_tomb.jpg",
+    "assets/mine/mine_cavern_backdrop.jpg",
+    "assets/mine/mine_modal_banner.jpg",
+    "assets/mine/mine_relic_altar.jpg",
+    "assets/mine/mine_tool_bomb.jpg",
+    "assets/mine/mine_crystal_cluster.jpg"
   ];
   var COMIC_FILES = [
     "assets/comics/comic_intro_full_1.jpg",
@@ -4488,7 +4911,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     "wooden_trap_cage",
     "boss_warning_art",
     "reward_ribbon_header",
-    "homeland_yield_btn"
+    "homeland_yield_btn",
+    "mine_mob_mole",
+    "mine_mob_spore",
+    "mine_mob_crystal",
+    "mine_mob_golem"
   ]);
   var imageCache = /* @__PURE__ */ new Map();
   var imageReady = /* @__PURE__ */ new Set();
@@ -4854,8 +5281,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       baseImg = processed;
     }
     flashCache.set(key, buildTintCanvas(baseImg, "rgba(255, 255, 255, 0.72)"));
-    if (key === "hero_battle") {
-      darkCache.set(key, buildTintCanvas(baseImg, "rgba(15, 23, 42, 0.58)"));
+    if (key === "hero_battle" || key.startsWith("mine_mob_")) {
+      darkCache.set(
+        key,
+        buildTintCanvas(
+          baseImg,
+          key.startsWith("mine_mob_") ? "rgba(6, 9, 20, 0.94)" : "rgba(15, 23, 42, 0.58)"
+        )
+      );
     }
   }
   function getImage(src) {
@@ -4919,6 +5352,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     if (key === "assets/comics/comic_cta_button.jpg") {
       return loadImage(key, processComicCtaButton);
     }
+    const matchedSprite = Object.entries(SPRITE_FILES).find(
+      ([, spPath]) => normalizeRelPath(spPath) === key
+    );
+    if (matchedSprite) {
+      const [spKey] = matchedSprite;
+      return loadImage(key, (img) => processSpriteKey(spKey, img));
+    }
     return loadImage(key);
   }
   function getBiomeSpriteKeys(bossType) {
@@ -4957,6 +5397,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     HERO_CLASS_EXTRA_FILES.forEach((src) => addTask(src));
     addTask("assets/textures/loading_forest_bee.jpg");
     addTask("assets/textures/homeland_village_map.jpg");
+    addTask("assets/mine/mine_modal_banner.jpg");
+    addTask("assets/mine/mine_cavern_backdrop.jpg");
+    addTask("assets/mine/mine_relic_altar.jpg");
+    addTask("assets/mine/mine_tool_bomb.jpg");
+    addTask("assets/mine/mine_crystal_cluster.jpg");
+    ["mine_mob_mole", "mine_mob_spore", "mine_mob_crystal", "mine_mob_golem"].forEach((key) => {
+      if (SPRITE_FILES[key]) {
+        addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
+      }
+    });
     ["reward_ribbon_header", "homeland_yield_btn"].forEach((key) => {
       if (SPRITE_FILES[key]) {
         addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
@@ -5907,6 +6357,60 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         ctx.lineTo(12, 5);
         ctx.stroke();
         break;
+      case "arrowDown":
+        ctx.beginPath();
+        ctx.moveTo(12, 5);
+        ctx.lineTo(12, 19);
+        ctx.moveTo(5, 12);
+        ctx.lineTo(12, 19);
+        ctx.lineTo(19, 12);
+        ctx.stroke();
+        break;
+      case "star": {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + i * Math.PI / 5;
+          const r = i % 2 === 0 ? 9.5 : 4.4;
+          const px = 12 + Math.cos(a) * r;
+          const py = 12 + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.fill();
+        ctx.restore();
+        ctx.stroke();
+        break;
+      }
+      case "gem":
+        ctx.beginPath();
+        ctx.moveTo(6, 4.5);
+        ctx.lineTo(18, 4.5);
+        ctx.lineTo(21.5, 9.5);
+        ctx.lineTo(12, 20.5);
+        ctx.lineTo(2.5, 9.5);
+        ctx.closePath();
+        ctx.save();
+        ctx.globalAlpha = 0.26;
+        ctx.fill();
+        ctx.restore();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(2.5, 9.5);
+        ctx.lineTo(21.5, 9.5);
+        ctx.moveTo(6, 4.5);
+        ctx.lineTo(9, 9.5);
+        ctx.lineTo(12, 20.5);
+        ctx.moveTo(18, 4.5);
+        ctx.lineTo(15, 9.5);
+        ctx.lineTo(12, 20.5);
+        ctx.moveTo(9, 9.5);
+        ctx.lineTo(12, 4.5);
+        ctx.lineTo(15, 9.5);
+        ctx.stroke();
+        break;
       default:
         break;
     }
@@ -6421,6 +6925,154 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     ctx.fillStyle = "rgba(255,255,255,0.85)";
     ctx.beginPath();
     ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  function drawBossCoreIcon(ctx, coreId, cx, cy, size = 34) {
+    const isOcean = coreId === "stage10_puffer";
+    const s = size / 36;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, 17);
+    if (isOcean) {
+      aura.addColorStop(0, "rgba(103, 232, 249, 0.72)");
+      aura.addColorStop(0.65, "rgba(168, 85, 247, 0.25)");
+      aura.addColorStop(1, "rgba(168, 85, 247, 0)");
+    } else {
+      aura.addColorStop(0, "rgba(125, 211, 252, 0.75)");
+      aura.addColorStop(0.65, "rgba(249, 115, 22, 0.26)");
+      aura.addColorStop(1, "rgba(249, 115, 22, 0)");
+    }
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.fill();
+    if (isOcean) {
+      ctx.fillStyle = "#312e81";
+      ctx.strokeStyle = "#0b0d14";
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      const spikes = 8;
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / spikes;
+        const r = i % 2 === 0 ? 15.2 : 10.6;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      const gemGrad = ctx.createLinearGradient(-8, -10, 8, 11);
+      gemGrad.addColorStop(0, "#a5f3fc");
+      gemGrad.addColorStop(0.45, "#38bdf8");
+      gemGrad.addColorStop(1, "#7e22ce");
+      ctx.fillStyle = gemGrad;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(0, -10.5);
+      ctx.lineTo(8.5, -3);
+      ctx.lineTo(6.8, 7.5);
+      ctx.lineTo(0, 11.2);
+      ctx.lineTo(-6.8, 7.5);
+      ctx.lineTo(-8.5, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.48)";
+      ctx.beginPath();
+      ctx.moveTo(0, -10.2);
+      ctx.lineTo(8.2, -3);
+      ctx.lineTo(0, -0.2);
+      ctx.lineTo(-8.2, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.72)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(0, 10.8);
+      ctx.moveTo(-8, -2.8);
+      ctx.lineTo(0, -0.2);
+      ctx.lineTo(8, -2.8);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#fffbeb";
+      ctx.strokeStyle = "#2b1406";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(-10.2, -3.2, 5.2, 3.2, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(10.2, -3.2, 5.2, 3.2, 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      const hexGrad = ctx.createLinearGradient(-11, -13, 11, 13);
+      hexGrad.addColorStop(0, "#fbbf24");
+      hexGrad.addColorStop(0.55, "#ea580c");
+      hexGrad.addColorStop(1, "#7c2d12");
+      ctx.fillStyle = hexGrad;
+      ctx.strokeStyle = "#1f0f04";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 3;
+        const px = Math.cos(a) * 13.5;
+        const py = Math.sin(a) * 13.5;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fef08a";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-5.2, -10.5);
+      ctx.lineTo(-4.4, -15.2);
+      ctx.lineTo(-1.8, -12.6);
+      ctx.lineTo(0, -16.2);
+      ctx.lineTo(1.8, -12.6);
+      ctx.lineTo(4.4, -15.2);
+      ctx.lineTo(5.2, -10.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      const coreGrad = ctx.createLinearGradient(-6, -8, 6, 9);
+      coreGrad.addColorStop(0, "#e0f2fe");
+      coreGrad.addColorStop(0.42, "#38bdf8");
+      coreGrad.addColorStop(1, "#0369a1");
+      ctx.fillStyle = coreGrad;
+      ctx.strokeStyle = "#0b192c";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -8.5);
+      ctx.lineTo(7.4, 0);
+      ctx.lineTo(0, 8.5);
+      ctx.lineTo(-7.4, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.beginPath();
+      ctx.moveTo(0, -8.2);
+      ctx.lineTo(6.8, -0.2);
+      ctx.lineTo(0, -1.6);
+      ctx.lineTo(-6.8, -0.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-2.4, -3.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(2.3, 2.2, 1, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -7697,6 +8349,37 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       stage5LostPending: Boolean(parsed.stage5LostPending),
       stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
       stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
+      mineActivityUnlocked: Boolean(
+        parsed.mineActivityUnlocked || parsed.stage5LostPending || clearedList.includes(5) || Number(parsed.mineActivityClears || 0) > 0
+      ),
+      mineActivityGuidePending: Boolean(parsed.mineActivityGuidePending),
+      mineActivityClears: typeof parsed.mineActivityClears === "number" && parsed.mineActivityClears >= 0 ? Math.floor(parsed.mineActivityClears) : 0,
+      mineActivitySelectedTier: typeof parsed.mineActivitySelectedTier === "number" && parsed.mineActivitySelectedTier >= 1 ? Math.min(3, Math.floor(parsed.mineActivitySelectedTier)) : 1,
+      minePoints: typeof parsed.minePoints === "number" && parsed.minePoints >= 0 ? Math.floor(parsed.minePoints) : 0,
+      mineDeepestFloor: typeof parsed.mineDeepestFloor === "number" && parsed.mineDeepestFloor >= 0 ? Math.floor(parsed.mineDeepestFloor) : 0,
+      mineToolLevels: {
+        drill: Math.max(1, Math.min(10, Math.floor(parsed.mineToolLevels && parsed.mineToolLevels.drill || 1))),
+        lamp: Math.max(1, Math.min(10, Math.floor(parsed.mineToolLevels && parsed.mineToolLevels.lamp || 1))),
+        radar: Math.max(1, Math.min(10, Math.floor(parsed.mineToolLevels && parsed.mineToolLevels.radar || 1)))
+      },
+      minePickaxeTier: typeof parsed.minePickaxeTier === "number" ? Math.max(1, Math.min(3, Math.floor(parsed.minePickaxeTier))) : 1,
+      mineDailyRunsUsed: typeof parsed.mineDailyRunsUsed === "number" && parsed.mineDailyRunsUsed >= 0 ? Math.floor(parsed.mineDailyRunsUsed) : 0,
+      mineBossCores: (() => {
+        const cores = {};
+        if (parsed.mineBossCores && typeof parsed.mineBossCores === "object") {
+          Object.entries(parsed.mineBossCores).forEach(([k, v]) => {
+            if (typeof v === "number" && v >= 0) cores[k] = Math.floor(v);
+          });
+        }
+        const pTier = typeof parsed.minePickaxeTier === "number" ? Math.max(1, Math.min(3, Math.floor(parsed.minePickaxeTier))) : 1;
+        if (clearedList.includes(5) && pTier < 2 && !(cores.stage5_bee > 0)) {
+          cores.stage5_bee = 1;
+        }
+        if (clearedList.includes(10) && pTier < 3 && !(cores.stage10_puffer > 0)) {
+          cores.stage10_puffer = 1;
+        }
+        return cores;
+      })(),
       staminaLastRegenAt: typeof parsed.staminaLastRegenAt === "number" && parsed.staminaLastRegenAt > 0 ? parsed.staminaLastRegenAt : 0,
       idleLastClaimAt: typeof parsed.idleLastClaimAt === "number" && parsed.idleLastClaimAt > 0 ? parsed.idleLastClaimAt : Date.now(),
       idleQuickUsedToday: typeof parsed.idleQuickUsedToday === "number" && parsed.idleQuickUsedToday >= 0 ? Math.min(MAX_DAILY_QUICK_IDLE, Math.floor(parsed.idleQuickUsedToday)) : 0,
@@ -8505,6 +9188,18 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     return [];
   }
+  function findNearestRoadNode(x, y) {
+    let bestId = "street_forge_door";
+    let bestDist = Infinity;
+    Object.entries(CAMP_ROAD_GRAPH).forEach(([id, node]) => {
+      const d = Math.hypot((node.x || 0) - x, ((node.y || 0) - y) * 1.33);
+      if (d < bestDist) {
+        bestDist = d;
+        bestId = id;
+      }
+    });
+    return bestId;
+  }
   function createSurpriseBonus(npcId, save) {
     const lv = save.npcLevels && save.npcLevels[npcId] || 1;
     const stageScale = Math.max(1, save.maxUnlockedStage || 1);
@@ -8601,7 +9296,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   }
   function ensureSimPositions(hs, unlockedNpcs) {
     if (!hs.simPositions) hs.simPositions = {};
-    const activeTownNpcs = (unlockedNpcs || []).filter((id) => id in NPCS);
+    const list = [...unlockedNpcs || []];
+    if (hs.mineIntroCutscene && !list.includes("npc_tinker")) {
+      list.push("npc_tinker");
+    }
+    const activeTownNpcs = list.filter((id) => id in NPCS);
     const stationCountMap = {};
     const activeSet = new Set(activeTownNpcs);
     Object.keys(hs.simPositions).forEach((id) => {
@@ -8692,6 +9391,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         bubbleIdx: 0
       };
     }
+    const hasPendingMineGuide = save.tutorialStep === "DONE" && !pendingHead && !pendingWelcome && !hasOtherOverlay && !hs.featureCutscene && !hs.unlockAnim && !hs.npcWelcomeCutscene && !hs.mineIntroCutscene && Boolean(save.mineActivityUnlocked && save.mineActivityGuidePending);
+    if (hasPendingMineGuide) {
+      soundFX.playPop();
+      hs.mineIntroCutscene = {
+        phase: "PAN_TO_MINE",
+        elapsed: 0,
+        dialogueIdx: 0,
+        arrived: false
+      };
+    }
     if (hs.unlockAnim) {
       hs.unlockAnim.elapsed += dt;
       if (hs.unlockAnim.phase === "POPUP" && hs.unlockAnim.elapsed >= 1.05) {
@@ -8732,6 +9441,114 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       }
     }
     const activeTownNpcs = ensureSimPositions(hs, save.unlockedNpcs);
+    if (hs.mineIntroCutscene) {
+      const mc = hs.mineIntroCutscene;
+      mc.elapsed = (mc.elapsed || 0) + dt;
+      const tinker = hs.simPositions && hs.simPositions.npc_tinker;
+      if (mc.phase === "PAN_TO_MINE") {
+        const viewW = hs.pan.viewW || 390;
+        const viewH = hs.pan.viewH || 844;
+        const baseW = hs.pan.baseMapW || Math.max(Math.round(viewW * 1.85), Math.round(viewH * 1.55 * 0.75));
+        const baseH = hs.pan.baseMapH || Math.round(baseW * 4 / 3);
+        const floorZ = hs.pan.zoomFloor || Math.min(1, Math.max(viewW / baseW, viewH / baseH));
+        const targetZoom = Math.min(1, Math.max(floorZ, 0.92));
+        if (!hs.pan.initialized) {
+          const curZoom2 = hs.pan.zoom || floorZ;
+          const curMapW = Math.round(baseW * curZoom2);
+          const curMapH = Math.round(baseH * curZoom2);
+          hs.pan.x = Math.round((viewW - curMapW) / 2);
+          hs.pan.y = Math.round((viewH - curMapH) / 2);
+          hs.pan.zoomDefaulted = true;
+          hs.pan.initialized = true;
+        }
+        const lerpK = Math.min(1, dt * 4.5);
+        const curZoom = typeof hs.pan.zoom === "number" ? hs.pan.zoom : targetZoom;
+        hs.pan.zoom = curZoom + (targetZoom - curZoom) * lerpK;
+        const mapW = Math.round(baseW * hs.pan.zoom);
+        const mapH = Math.round(baseH * hs.pan.zoom);
+        const targetX = Math.max(viewW - mapW, Math.min(0, Math.round(viewW * 0.46 - 0.24 * mapW)));
+        const targetY = Math.max(viewH - mapH, Math.min(0, Math.round(viewH * 0.3 - 0.2 * mapH)));
+        hs.pan.x += (targetX - hs.pan.x) * lerpK;
+        hs.pan.y += (targetY - hs.pan.y) * lerpK;
+        if (tinker) {
+          if (tinker.mode !== "MINE_GUIDE_RUN" && tinker.mode !== "MINE_GUIDE_WAIT") {
+            const startNode = findNearestRoadNode(tinker.x, tinker.y);
+            const roadPath = findRoadPath(startNode, "lane_nw_mine");
+            tinker.mode = "MINE_GUIDE_RUN";
+            tinker.nodeId = startNode;
+            tinker.pathQueue = [...roadPath, { x: 26.8, y: 22.8 }];
+            tinker.moving = false;
+            tinker.nextActionMs = hs.simClockMs;
+            tinker.surprise = null;
+            tinker.restEmoji = null;
+            tinker.chatter = "\u6307\u6325\u5B98\uFF0C\u77FF\u6D1E\u6253\u901A\u4E86\uFF01";
+          }
+          if (tinker.mode === "MINE_GUIDE_RUN") {
+            if (tinker.moving && tinker.moveDurationMs > 0) {
+              tinker.moveElapsedMs = Math.min(tinker.moveDurationMs, (tinker.moveElapsedMs || 0) + dtMs);
+              const prog = Math.min(1, tinker.moveElapsedMs / tinker.moveDurationMs);
+              tinker.x = tinker.fromX + (tinker.toX - tinker.fromX) * prog;
+              tinker.y = tinker.fromY + (tinker.toY - tinker.fromY) * prog;
+            }
+            if (hs.simClockMs >= tinker.nextActionMs) {
+              if (tinker.moving) {
+                tinker.x = tinker.toX;
+                tinker.y = tinker.toY;
+                tinker.fromX = tinker.toX;
+                tinker.fromY = tinker.toY;
+              }
+              if (tinker.pathQueue && tinker.pathQueue.length > 0) {
+                const nextStep = tinker.pathQueue.shift();
+                const targetPt = typeof nextStep === "string" ? CAMP_ROAD_GRAPH[nextStep] : nextStep;
+                if (typeof nextStep === "string") tinker.nodeId = nextStep;
+                const tx = targetPt.x;
+                const ty = targetPt.y;
+                const dist = Math.hypot(tx - tinker.x, (ty - tinker.y) * 1.33);
+                const dur = Math.max(180, Math.min(480, Math.round(dist * 30)));
+                tinker.fromX = tinker.x;
+                tinker.fromY = tinker.y;
+                tinker.toX = tx;
+                tinker.toY = ty;
+                tinker.facingLeft = Math.abs(tx - tinker.x) > 0.3 ? tx < tinker.x : true;
+                tinker.moving = true;
+                tinker.moveElapsedMs = 0;
+                tinker.moveDurationMs = dur;
+                tinker.nextActionMs = hs.simClockMs + dur;
+              } else {
+                tinker.moving = false;
+                tinker.facingLeft = true;
+                tinker.mode = "MINE_GUIDE_WAIT";
+                tinker.chatter = "\u5C31\u662F\u8FD9\u91CC\uFF01";
+                mc.arrived = true;
+              }
+            }
+          }
+        } else {
+          mc.arrived = true;
+        }
+        const camSettled = Math.hypot(hs.pan.x - targetX, hs.pan.y - targetY) < 6;
+        if (camSettled && mc.arrived || mc.elapsed >= 2.8) {
+          if (tinker) {
+            tinker.x = 26.8;
+            tinker.y = 22.8;
+            tinker.fromX = 26.8;
+            tinker.fromY = 22.8;
+            tinker.toX = 26.8;
+            tinker.toY = 22.8;
+            tinker.moving = false;
+            tinker.facingLeft = true;
+            tinker.mode = "MINE_GUIDE_WAIT";
+            tinker.chatter = null;
+          }
+          hs.pan.x = targetX;
+          hs.pan.y = targetY;
+          mc.arrived = true;
+          mc.phase = "DIALOGUE";
+          mc.dialogueIdx = 0;
+          soundFX.playPop();
+        }
+      }
+    }
     if (activeTownNpcs.length === 0) return;
     const inTutorialOverlay = save.tutorialStep === "HOMELAND_1" || save.tutorialStep === "HOMELAND_2" || save.tutorialStep === "HOMELAND_3_ENCOURAGE";
     if (!inTutorialOverlay && hs.simClockMs >= (hs.nextSurpriseRollMs || 0)) {
@@ -8756,6 +9573,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     activeTownNpcs.forEach((id, idx) => {
       const cur = hs.simPositions[id];
       if (!cur) return;
+      if (hs.mineIntroCutscene && id === "npc_tinker") return;
       if (cur.moving && cur.moveDurationMs > 0) {
         cur.moveElapsedMs = Math.min(cur.moveDurationMs, (cur.moveElapsedMs || 0) + dtMs);
         const t = Math.min(1, cur.moveElapsedMs / cur.moveDurationMs);
@@ -8956,6 +9774,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     hs.pan.zoomFloor = zoomFloor;
     hs.pan.baseMapW = baseMapW;
     hs.pan.baseMapH = baseMapH;
+    hs.pan.viewW = W;
+    hs.pan.viewH = H;
     const zoom = hs.pan.zoom;
     const mapW = Math.round(baseMapW * zoom);
     const mapH = Math.round(baseMapH * zoom);
@@ -8992,50 +9812,96 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     );
     const hasPendingFeature = save.tutorialStep === "DONE" && !hasOtherOverlay && !hs.npcWelcomeCutscene && Boolean(save.pendingFeatureUnlocks && save.pendingFeatureUnlocks[0]);
     const hasPendingWelcome = save.tutorialStep === "DONE" && !hasOtherOverlay && !hasPendingFeature && !hs.featureCutscene && !hs.unlockAnim && Boolean(save.pendingNpcWelcomes && save.pendingNpcWelcomes.find((id) => id in NPCS));
-    const isAnyCutsceneActive = inTutorialOverlay || isEarlyStageHeroEncourage || Boolean(hs.featureCutscene) || Boolean(hs.npcWelcomeCutscene);
+    const isAnyCutsceneActive = inTutorialOverlay || isEarlyStageHeroEncourage || Boolean(hs.featureCutscene) || Boolean(hs.npcWelcomeCutscene) || Boolean(hs.mineIntroCutscene);
     const isHomelandUpgradeRevealed = save.tutorialStep === "HOMELAND_2" && hs.tutorialBubbleStep >= 3 || save.tutorialStep === "HOMELAND_3_ENCOURAGE";
-    const showTopHudBar = (!inTutorialOverlay || isHomelandUpgradeUnlocking || isHomelandUpgradeRevealed) && (!hs.featureCutscene || hs.featureCutscene.stage === "POST_BUBBLE" || hs.featureCutscene.stage === "UNLOCK_ANIM" && Boolean(hs.unlockAnim && hs.unlockAnim.phase !== "POPUP"));
+    const showTopHudBar = (!inTutorialOverlay || isHomelandUpgradeUnlocking || isHomelandUpgradeRevealed) && !hs.mineIntroCutscene && (!hs.featureCutscene || hs.featureCutscene.stage === "POST_BUBBLE" || hs.featureCutscene.stage === "UNLOCK_ANIM" && Boolean(hs.unlockAnim && hs.unlockAnim.phase !== "POPUP"));
     const showBottomActionAndYield = !isAnyCutsceneActive;
     const showMapLabelsAndWell = !isAnyCutsceneActive;
     const isSausageEquippedInH2 = save.tutorialStep === "HOMELAND_2_EQUIP" && (save.equippedSlots || []).includes("sausage");
     const battleGuideLabel = resolveBattleGuideLabel(save, isSausageEquippedInH2);
-    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene ? battleGuideLabel ? "battle" : save.guidedFeature ? save.guidedFeature : save.tutorialStep === "HOMELAND_2_EQUIP" || save.tutorialStep === "FORCE_UPGRADE" ? "upgrade" : null : null;
+    const activeSpotlightTarget = !hasOtherOverlay && !isAnyCutsceneActive && !hs.unlockAnim && !hs.npcWelcomeCutscene && !hs.mineIntroCutscene ? battleGuideLabel ? "battle" : save.guidedFeature ? save.guidedFeature : save.tutorialStep === "HOMELAND_2_EQUIP" || save.tutorialStep === "FORCE_UPGRADE" ? "upgrade" : null : null;
     const addMapHit = (hx, hy, hw, hh, fn) => {
       if (isBlocking || activeSpotlightTarget) return;
       const cy = hy + hh / 2;
       if (cy < 10 + safeTop + 52) return;
       hits.add(hx, hy, hw, hh, fn);
     };
-    if (showMapLabelsAndWell) {
+    if (showMapLabelsAndWell || hs.mineIntroCutscene) {
       EXPLORATION_LANDMARKS.forEach((lm) => {
+        if (hs.mineIntroCutscene && lm.id !== "mine") return;
         const lx = ox + lm.xPct / 100 * mapW;
         const ly = oy + lm.yPct / 100 * mapH;
         if (lx < -90 || lx > W + 90 || ly < -60 || ly > H + 60) return;
+        const isMineUnlocked = lm.id === "mine" && Boolean(save.mineActivityUnlocked);
+        if (isMineUnlocked) {
+          const pulse = 0.5 + 0.5 * Math.sin(lobby.animTime * 4.5);
+          ctx.save();
+          const ringR = (26 + pulse * 10) * zoom;
+          const glow = ctx.createRadialGradient(lx, ly + 8, 4, lx, ly + 8, ringR * 1.5);
+          glow.addColorStop(0, `rgba(251, 191, 36, ${0.42 + pulse * 0.25})`);
+          glow.addColorStop(1, "rgba(251, 191, 36, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(lx, ly + 8, ringR * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `rgba(253, 224, 71, ${0.65 + pulse * 0.35})`;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(lx, ly + 8, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        const labelText = isMineUnlocked ? `${lm.name} \xB7 \u91C7\u6398` : lm.name;
         ctx.font = `800 11px ${FONT_STACK}`;
-        const pillW = Math.max(76, Math.round(ctx.measureText(lm.name).width + 32));
-        const pillH = 22;
+        const pillW = Math.max(isMineUnlocked ? 104 : 76, Math.round(ctx.measureText(labelText).width + 34));
+        const pillH = 24;
         const px = lx - pillW / 2;
-        const py = ly - 17;
+        const py = ly - 18;
         ctx.save();
-        ctx.fillStyle = "rgba(42, 23, 11, 0.92)";
-        ctx.strokeStyle = "rgba(252, 211, 77, 0.8)";
-        ctx.lineWidth = 1.8;
+        ctx.fillStyle = isMineUnlocked ? "rgba(69, 26, 3, 0.96)" : "rgba(42, 23, 11, 0.92)";
+        ctx.strokeStyle = isMineUnlocked ? "#fde047" : "rgba(252, 211, 77, 0.8)";
+        ctx.lineWidth = isMineUnlocked ? 2.2 : 1.8;
         ctx.beginPath();
         ctx.roundRect(px, py, pillW, pillH, 10);
         ctx.fill();
         ctx.stroke();
-        drawVectorIcon(ctx, "compass", px + 13, py + pillH / 2, 13, "#fcd34d", 2);
+        drawVectorIcon(
+          ctx,
+          isMineUnlocked ? "hammer" : "compass",
+          px + 13,
+          py + pillH / 2,
+          13,
+          isMineUnlocked ? "#fde047" : "#fcd34d",
+          2.1
+        );
         ctx.font = `800 11px ${FONT_STACK}`;
-        ctx.fillStyle = "#fef3c7";
+        ctx.fillStyle = isMineUnlocked ? "#fde68a" : "#fef3c7";
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(lm.name, px + 23, py + pillH / 2 + 0.5);
+        ctx.fillText(labelText, px + 24, py + pillH / 2 + 0.5);
+        if (isMineUnlocked) {
+          ctx.fillStyle = "#22c55e";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(px + pillW - 4, py + 4, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
         ctx.restore();
-        addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
-          soundFX.playClick();
-          hs.inspectLandmark = lm;
-        });
+        if (!hs.mineIntroCutscene) {
+          addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
+            soundFX.playClick();
+            hs.inspectLandmark = lm;
+            if (lm.id === "mine") {
+              hs.mineSelectedTierId = save.mineActivitySelectedTier || 1;
+              hs.mineModalTab = "explore";
+            }
+          });
+        }
       });
+    }
+    if (showMapLabelsAndWell) {
       const wellX = ox + 0.515 * mapW;
       const wellY = oy + 0.51 * mapH;
       if (wellX > -70 && wellX < W + 70 && wellY > -40 && wellY < H + 40) {
@@ -9772,6 +10638,33 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     if (hs.npcWelcomeCutscene && !hs.featureCutscene && !hs.unlockAnim) {
       renderNpcWelcomeCutsceneBubble(ctx, W, H, hits, lobby);
     }
+    if (hs.mineIntroCutscene && !hs.featureCutscene && !hs.unlockAnim && !hs.npcWelcomeCutscene) {
+      if (hs.mineIntroCutscene.phase === "PAN_TO_MINE") {
+        hits.pans.length = 0;
+        hits.add(0, 0, W, H, () => {
+        });
+        const bannerTxt = "\u955C\u5934\u805A\u7126\u4E2D \xB7 \u94C1\u9524\u6B63\u8D76\u5F80\u5E9F\u5F03\u77FF\u6D1E\u5165\u53E3...";
+        ctx.save();
+        ctx.font = `800 12px ${FONT_STACK}`;
+        const bw = Math.min(W - 28, Math.round(ctx.measureText(bannerTxt).width + 32));
+        const bx = Math.round((W - bw) / 2);
+        const by = Math.round(H * 0.12);
+        ctx.fillStyle = "rgba(59, 30, 10, 0.92)";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, 32, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fde68a";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(bannerTxt, W / 2, by + 16.5, bw - 16);
+        ctx.restore();
+      } else if (hs.mineIntroCutscene.phase === "DIALOGUE") {
+        renderMineIntroDialogueBubble(ctx, W, H, hits, lobby);
+      }
+    }
   }
   function renderRosterModal(ctx, W, H, hits, lobby) {
     const hs = lobby.homelandState;
@@ -10274,6 +11167,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const hs = lobby.homelandState;
     const lm = hs.inspectLandmark;
     if (!lm) return;
+    if (lm.id === "mine" && lobby.save && lobby.save.mineActivityUnlocked) {
+      renderMineActivityModal(ctx, W, H, hits, lobby);
+      return;
+    }
     ctx.fillStyle = "rgba(2, 6, 23, 0.8)";
     ctx.fillRect(0, 0, W, H);
     hits.add(0, 0, W, H, () => {
@@ -10380,6 +11277,593 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     hits.add(mx + 16, btnY, mw - 32, 39, () => {
       hs.inspectLandmark = null;
     });
+  }
+  function renderMineActivityModal(ctx, W, H, hits, lobby) {
+    const hs = lobby.homelandState;
+    const { save } = lobby;
+    const guideStep = typeof hs.mineGuideStep === "number" && hs.mineGuideStep >= 0 ? hs.mineGuideStep : null;
+    const clears = save.mineActivityClears || 0;
+    const deepest = save.mineDeepestFloor || 0;
+    const minePoints = save.minePoints || 0;
+    const toolLevels = save.mineToolLevels || { drill: 1, lamp: 1, radar: 1 };
+    const classId = save.activeHeroClass || "gun";
+    const heroLv = save.heroCharacterLevels && save.heroCharacterLevels[classId] || 1;
+    const heroBt = save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[classId] || 0;
+    const teamLoadout = getHeroActiveLoadout(save);
+    const teamPower = getHeroCombatStats(
+      classId,
+      heroLv,
+      heroBt,
+      teamLoadout,
+      save.heroLevels || {},
+      save.weaponBreakthroughs || {}
+    ).combatPower;
+    const activeTab = guideStep !== null ? "explore" : hs.mineModalTab || "explore";
+    const selectedId = hs.mineSelectedTierId || save.mineActivitySelectedTier || 1;
+    const selectedTier = MINE_ACTIVITY_TIERS.find((t) => t.id === selectedId) || MINE_ACTIVITY_TIERS[0];
+    const bannerImg = getImage(GAME_IMAGES2.mineModalBanner);
+    if (!bannerImg) preloadAsset(GAME_IMAGES2.mineModalBanner);
+    const altarImg = getImage(GAME_IMAGES2.mineRelicAltar);
+    if (!altarImg) preloadAsset(GAME_IMAGES2.mineRelicAltar);
+    hits.pans.length = 0;
+    ctx.fillStyle = "rgba(20, 12, 8, 0.8)";
+    ctx.fillRect(0, 0, W, H);
+    hits.add(0, 0, W, H, () => {
+      if (guideStep === null) hs.inspectLandmark = null;
+    });
+    const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
+    const { mx, my, mw, mh } = computeModalBox(W, H, 366, 544, {
+      minMarginX: 12,
+      minTop,
+      maxBot
+    });
+    const quota = getDailyMineQuotaStatus(save, lobby.todayKey || getTodayKey());
+    hits.add(mx, my, mw, mh, () => {
+    });
+    ctx.fillStyle = "rgba(43, 24, 12, 0.58)";
+    ctx.beginPath();
+    ctx.roundRect(mx, my + 6, mw, mh, 20);
+    ctx.fill();
+    ctx.fillStyle = "#fff8ea";
+    ctx.strokeStyle = "#5c3618";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mw, mh, 18);
+    ctx.fill();
+    ctx.stroke();
+    const bx = mx + 14;
+    const bw = mw - 28;
+    let by = my + 12;
+    const headH = 82;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, headH, 13);
+    ctx.clip();
+    if (bannerImg) {
+      drawCoverImage(ctx, bannerImg, bx, by, bw, headH, 1.04);
+      const scrim = ctx.createLinearGradient(bx, by, bx + bw, by);
+      scrim.addColorStop(0, "rgba(20, 12, 8, 0.88)");
+      scrim.addColorStop(0.62, "rgba(20, 12, 8, 0.45)");
+      scrim.addColorStop(1, "rgba(20, 12, 8, 0.62)");
+      ctx.fillStyle = scrim;
+      ctx.fillRect(bx, by, bw, headH);
+    } else {
+      ctx.fillStyle = makeLinearGradient(ctx, bx, by, bx, by + headH, [
+        [0, "#4a2b13"],
+        [1, "#2b180c"]
+      ]);
+      ctx.fillRect(bx, by, bw, headH);
+    }
+    ctx.restore();
+    ctx.strokeStyle = "#8b5a2b";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, headH, 13);
+    ctx.stroke();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = `800 10px ${FONT_STACK}`;
+    ctx.fillStyle = "#fde68a";
+    ctx.fillText("\u5730\u8109\u6398\u8FDB \xB7 \u81EA\u52A8\u8FCE\u6218\u5730\u4E0B\u602A\u7269 \xB7 \u5723\u7269\u5947\u9047", bx + 12, by + 22, bw - 56);
+    drawOutlinedText(ctx, "\u5E9F\u5F03\u77FF\u6D1E \xB7 \u6DF1\u8109\u63A2\u9669", bx + 12, by + 44, {
+      font: `900 16.5px ${FONT_STACK}`,
+      fill: "#ffffff",
+      stroke: "#1c1008",
+      lineWidth: 3.2,
+      align: "left",
+      maxWidth: bw - 56
+    });
+    ctx.font = `700 10px ${FONT_NUM}`;
+    ctx.fillStyle = "#fed7aa";
+    ctx.fillText(
+      `\u6700\u6DF1 B${deepest}F  \xB7  \u6218\u529B ${teamPower}  \xB7  ${quota.pickaxe.name} \u4ECA\u65E5 ${quota.remaining}/${quota.limit} \u6B21`,
+      bx + 12,
+      by + 68,
+      bw - 24
+    );
+    const closeX = bx + bw - 34;
+    const closeY = by + 8;
+    const closePy = draw3DButton(ctx, closeX, closeY, 26, 26, {
+      radius: 8,
+      topColor: "#fb7185",
+      bottomColor: "#e11d48",
+      borderColor: "#3b1e0a",
+      borderWidth: 1.8,
+      lipColor: "#3b1e0a",
+      lipDepth: 2,
+      gloss: true
+    });
+    drawVectorIcon(ctx, "close", closeX + 13, closePy + 13, 12, "#ffffff", 2.4);
+    if (guideStep === null) {
+      hits.add(closeX - 4, closeY - 4, 34, 34, () => {
+        soundFX.playClick();
+        hs.inspectLandmark = null;
+      });
+    }
+    by += headH + 8;
+    const tabH = 32;
+    ctx.fillStyle = "#ebd6b8";
+    ctx.strokeStyle = "#d1b38a";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, tabH, 10);
+    ctx.fill();
+    ctx.stroke();
+    const segPad = 3;
+    const segW = (bw - segPad * 3) / 2;
+    const tabs = [
+      { id: "explore", label: "\u6676\u8109\u63A2\u9669", icon: "compass" },
+      { id: "workshop", label: `\u5DE5\u5177\u5DE5\u574A \xB7 ${minePoints}\u70B9`, icon: "hammer" }
+    ];
+    tabs.forEach((t, ti) => {
+      const tx = bx + segPad + ti * (segW + segPad);
+      const ty = by + segPad;
+      const th = tabH - segPad * 2;
+      const isAct = activeTab === t.id;
+      if (isAct) {
+        ctx.fillStyle = "#4a2b13";
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, segW, th, 8);
+        ctx.fill();
+      }
+      drawVectorIcon(ctx, t.icon, tx + 18, ty + th / 2, 13, isAct ? "#fde047" : "#7c4d25", 2);
+      ctx.font = `800 11.5px ${FONT_STACK}`;
+      ctx.fillStyle = isAct ? "#fef3c7" : "#5c3618";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(t.label, tx + 30, ty + th / 2 + 0.5, segW - 34);
+      if (guideStep === null) {
+        hits.add(tx, by, segW, tabH, () => {
+          soundFX.playClick();
+          hs.mineModalTab = t.id;
+        });
+      }
+    });
+    by += tabH + 8;
+    const invBox = { x: bx, y: by, w: bw, h: 36 };
+    ctx.fillStyle = "#faeed6";
+    ctx.strokeStyle = "#dfc39b";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(invBox.x, invBox.y, invBox.w, invBox.h, 10);
+    ctx.fill();
+    ctx.stroke();
+    const matSlotW = (bw - 12) / 4;
+    MATERIAL_TIER_ORDER.forEach((tier, i) => {
+      const sx = bx + 6 + i * matSlotW;
+      const count = save.materials && save.materials[tier] || 0;
+      const cfg = MATERIAL_TIERS[tier];
+      drawMaterialIcon(ctx, tier, sx + 14, by + 18, 20);
+      ctx.font = `800 9.8px ${FONT_STACK}`;
+      ctx.fillStyle = "#5c3618";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(cfg.shortName, sx + 26, by + 12, matSlotW - 28);
+      ctx.font = `900 11px ${FONT_NUM}`;
+      ctx.fillStyle = "#c2410c";
+      ctx.fillText(`\xD7${count}`, sx + 26, by + 25.5);
+    });
+    by += invBox.h + 8;
+    const ctaY = my + mh - 54;
+    const ctaH = 42;
+    const canAffordStamina = (save.stamina || 0) >= selectedTier.staminaCost;
+    const canLaunchMine = canAffordStamina && quota.canEnter;
+    const drawLaunchBtn = () => {
+      const py = draw3DButton(ctx, bx, ctaY, bw, ctaH, {
+        radius: 13,
+        topColor: canLaunchMine ? "#4ade80" : "#fbbf24",
+        bottomColor: canLaunchMine ? "#16a34a" : "#d97706",
+        borderColor: "#3b1e0a",
+        borderWidth: 2.4,
+        lipColor: "#3b1e0a",
+        lipDepth: 3.5,
+        gloss: true
+      });
+      const ctaText = !quota.canEnter ? `\u4ECA\u65E5\u77FF\u5177\u914D\u989D\u5DF2\u7528\u5C3D (${quota.used}/${quota.limit}) \xB7 \u5347\u9636\u6216\u660E\u65E5\u518D\u6765` : `\u6D88\u8017 ${selectedTier.staminaCost} \u4F53\u529B + 1 \u77FF\u5177\u8010\u4E45 \xB7 \u6DF1\u5165\u300C${selectedTier.name}\u300D`;
+      drawResourceIcon(ctx, "meat", bx + 24, py + ctaH / 2, 19);
+      drawOutlinedText(ctx, ctaText, bx + bw / 2 + 8, py + ctaH / 2 + 0.5, {
+        font: `800 12px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: canLaunchMine ? "#14532d" : "#78350f",
+        lineWidth: 2.8,
+        maxWidth: bw - 44
+      });
+      hits.add(bx, ctaY, bw, ctaH + 4, () => {
+        lobby.handleStartMineActivity(selectedTier.id);
+      });
+    };
+    let listRect = { x: bx, y: by, w: bw, h: 0 };
+    let cardH = 68;
+    if (activeTab === "explore") {
+      const ctaAreaH = 60;
+      const availCardH = my + mh - 12 - ctaAreaH - by;
+      const cardGap = 6;
+      cardH = Math.max(62, Math.min(76, Math.floor((availCardH - cardGap * 2) / 3)));
+      MINE_ACTIVITY_TIERS.forEach((tier, tIdx) => {
+        const cy = by + tIdx * (cardH + cardGap);
+        const reqDeep = tier.unlockDeepestFloor || 0;
+        const unlocked = clears >= tier.unlockClears || reqDeep > 0 && deepest >= reqDeep;
+        const isSelected = selectedTier.id === tier.id;
+        ctx.fillStyle = !unlocked ? "#e7d7bd" : isSelected ? "#fffdf7" : "#f7ead3";
+        ctx.strokeStyle = !unlocked ? "#bfa582" : isSelected ? "#d97706" : "#d4b488";
+        ctx.lineWidth = isSelected ? 2.2 : 1.3;
+        ctx.beginPath();
+        ctx.roundRect(bx, cy, bw, cardH, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.font = `900 13px ${FONT_STACK}`;
+        ctx.fillStyle = unlocked ? "#2b180c" : "#785a3a";
+        ctx.fillText(tier.name, bx + 12, cy + 19);
+        if (!unlocked) {
+          ctx.font = `800 9.5px ${FONT_STACK}`;
+          ctx.fillStyle = "#9a3412";
+          ctx.textAlign = "right";
+          const lockLabel = reqDeep > 0 ? `\u6F5C\u81F3 B${reqDeep}F \u6216\u64A4\u79BB ${tier.unlockClears} \u6B21\u89E3\u9501` : `\u63A2\u7D22 ${tier.unlockClears} \u6B21\u89E3\u9501`;
+          ctx.fillText(lockLabel, bx + bw - 10, cy + 18.5);
+        } else {
+          drawResourceIcon(ctx, "meat", bx + bw - 54, cy + 15, 13);
+          ctx.font = `900 10.5px ${FONT_NUM}`;
+          ctx.fillStyle = isSelected ? "#b45309" : "#7c4d25";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`-${tier.staminaCost} \u4F53\u529B`, bx + bw - 10, cy + 15.5);
+        }
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.font = `600 9.5px ${FONT_STACK}`;
+        ctx.fillStyle = "#7c4d25";
+        ctx.fillText(`${tier.subtitle} \xB7 \u63A8\u8350\u6218\u529B ${tier.recommendedPower}`, bx + 12, cy + 33, bw - 22);
+        let chipX = bx + 12;
+        const chipY = cy + cardH - 14;
+        MATERIAL_TIER_ORDER.forEach((mTier) => {
+          const baseAmt = tier.guaranteedMaterials[mTier] || 0;
+          const hasRandom = tier.dropPool.some((d) => d.tier === mTier);
+          if (!baseAmt && !hasRandom) return;
+          const amtLabel = baseAmt > 0 ? `${baseAmt}+` : "\u6982\u7387";
+          drawMaterialIcon(ctx, mTier, chipX + 7, chipY, 15);
+          ctx.font = `800 9.5px ${FONT_NUM}`;
+          ctx.fillStyle = "#3b1e0a";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(amtLabel, chipX + 16, chipY + 0.5);
+          chipX += Math.round(18 + ctx.measureText(amtLabel).width + 10);
+        });
+        const coinLabel = `+${tier.rewardCoins}`;
+        if (chipX + 46 <= bx + bw - 8) {
+          drawResourceIcon(ctx, "coin", chipX + 7, chipY, 14);
+          ctx.font = `800 9.5px ${FONT_NUM}`;
+          ctx.fillStyle = "#b45309";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(coinLabel, chipX + 16, chipY + 0.5);
+        }
+        if (guideStep === null) {
+          hits.add(bx, cy, bw, cardH, () => lobby.handleSelectMineTier(tier.id));
+        }
+      });
+      listRect.h = MINE_ACTIVITY_TIERS.length * (cardH + cardGap) - cardGap;
+      drawLaunchBtn();
+    } else {
+      const nextPick = getNextPickaxeTierConfig(quota.pickaxe.tier);
+      const pickCardH = 78;
+      const pickGap = 7;
+      const cores = save.mineBossCores || {};
+      const hasCore = nextPick && nextPick.unlockBossCoreId ? (cores[nextPick.unlockBossCoreId] || 0) >= 1 : true;
+      const matTier = nextPick && nextPick.upgradeMatTier || "green";
+      const matAmt = nextPick && nextPick.upgradeMatAmount || 0;
+      const haveMat = save.materials && save.materials[matTier] || 0;
+      const ptsNeed = nextPick && nextPick.upgradePoints || 0;
+      const canUpgradePick = Boolean(
+        nextPick && hasCore && haveMat >= matAmt && minePoints >= ptsNeed
+      );
+      ctx.fillStyle = "#fff9ec";
+      ctx.strokeStyle = quota.pickaxe.accentColor;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, pickCardH, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#3b1e0a";
+      ctx.strokeStyle = quota.pickaxe.accentColor;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(bx + 10, by + 10, 40, 40, 10);
+      ctx.fill();
+      ctx.stroke();
+      drawVectorIcon(ctx, "hammer", bx + 30, by + 30, 19, quota.pickaxe.accentColor, 2.2);
+      const pBtnW = 86;
+      const pTextX = bx + 58;
+      const pTextW = bw - 58 - pBtnW - 14;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = `900 12px ${FONT_STACK}`;
+      ctx.fillStyle = "#2b180c";
+      ctx.fillText(
+        `\u4E3B\u529B\u77FF\u5177\uFF1A${quota.pickaxe.name} (${quota.pickaxe.tier}/3\u9636)`,
+        pTextX,
+        by + 21,
+        pTextW
+      );
+      ctx.font = `700 9.4px ${FONT_STACK}`;
+      ctx.fillStyle = "#7c4d25";
+      ctx.fillText(quota.pickaxe.subtitle, pTextX, by + 36, pTextW);
+      if (nextPick) {
+        const mShort = MATERIAL_TIERS[matTier] && MATERIAL_TIERS[matTier].shortName || matTier;
+        ctx.font = `700 9px ${FONT_STACK}`;
+        ctx.fillStyle = hasCore ? "#0f766e" : "#9a3412";
+        const reqStr = `\u5347\u9636\u300C${nextPick.name}\u300D\u9700 ${nextPick.unlockBossCoreName}${hasCore ? "\u2713" : `(\u7B2C${nextPick.unlockBossStage}\u5173)`} \xB7 ${mShort}${haveMat}/${matAmt} \xB7 ${ptsNeed}\u70B9`;
+        ctx.fillText(reqStr, bx + 10, by + 68, bw - pBtnW - 22);
+      } else {
+        ctx.font = `800 9.2px ${FONT_STACK}`;
+        ctx.fillStyle = "#7e22ce";
+        ctx.fillText("\u5DF2\u953B\u9020\u81F3\u7EC8\u6781\u795E\u9636 \xB7 \u4EAB\u6BCF\u65E5 8 \u6B21\u914D\u989D\u4E0E\u5168\u9636\u6676\u77FF\u4EA7\u51FA", bx + 10, by + 68, bw - pBtnW - 22);
+      }
+      const pBtnX = bx + bw - pBtnW - 10;
+      const pBtnY = by + 18;
+      const pBtnPy = draw3DButton(ctx, pBtnX, pBtnY, pBtnW, 38, {
+        radius: 10,
+        topColor: !nextPick ? "#cbd5e1" : canUpgradePick ? "#4ade80" : "#e5c9a6",
+        bottomColor: !nextPick ? "#94a3b8" : canUpgradePick ? "#16a34a" : "#caa67a",
+        borderColor: "#3b1e0a",
+        borderWidth: 1.8,
+        lipColor: "#3b1e0a",
+        lipDepth: 2.5,
+        gloss: canUpgradePick
+      });
+      drawOutlinedText(
+        ctx,
+        nextPick ? `\u5347\u9636(${nextPick.dailyLimit}\u6B21)` : "\u5DF2\u6EE1\u9636",
+        pBtnX + pBtnW / 2,
+        pBtnPy + 19,
+        {
+          font: `800 10.5px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: !nextPick ? "#475569" : canUpgradePick ? "#14532d" : "#6b4226",
+          lineWidth: 2.3,
+          maxWidth: pBtnW - 8
+        }
+      );
+      if (nextPick) {
+        hits.add(pBtnX, pBtnY, pBtnW, 41, () => {
+          lobby.handleUpgradePickaxeTier();
+        });
+      }
+      const toolsStartY = by + pickCardH + pickGap;
+      const toolIconMap = { drill: "hammer", lamp: "flame", radar: "compass" };
+      const availH = my + mh - 12 - toolsStartY;
+      const relicPreviewH = 48;
+      const toolsAreaH = availH - relicPreviewH - 7;
+      const toolGap = 6;
+      const toolCardH = Math.max(52, Math.floor((toolsAreaH - toolGap * 2) / 3));
+      MINE_TOOL_ORDER.forEach((toolId, idx) => {
+        const cfg = MINE_TOOLS[toolId];
+        const cy = toolsStartY + idx * (toolCardH + toolGap);
+        const lv = Math.max(1, toolLevels[toolId] || 1);
+        const isMax = lv >= cfg.maxLevel;
+        const cost = getMineToolUpgradeCost(toolId, lv);
+        const canAfford = !isMax && minePoints >= cost;
+        ctx.fillStyle = "#fffdf7";
+        ctx.strokeStyle = "#d4b488";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(bx, cy, bw, toolCardH, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#3b1e0a";
+        ctx.strokeStyle = cfg.accentColor;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(bx + 10, cy + Math.round((toolCardH - 36) / 2), 36, 36, 9);
+        ctx.fill();
+        ctx.stroke();
+        drawVectorIcon(
+          ctx,
+          toolIconMap[toolId] || "hammer",
+          bx + 28,
+          cy + toolCardH / 2,
+          17,
+          cfg.accentColor,
+          2.1
+        );
+        const textX = bx + 54;
+        const btnW = 86;
+        const maxTextW = bw - 54 - btnW - 14;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.font = `900 11.5px ${FONT_STACK}`;
+        ctx.fillStyle = "#2b180c";
+        ctx.fillText(`${cfg.name}  Lv.${lv}/${cfg.maxLevel}`, textX, cy + 17, maxTextW);
+        const progW = maxTextW - 4;
+        const progY = cy + 21;
+        ctx.fillStyle = "#ebd6b8";
+        ctx.beginPath();
+        ctx.roundRect(textX, progY, progW, 4.5, 2.2);
+        ctx.fill();
+        ctx.fillStyle = cfg.accentColor;
+        ctx.beginPath();
+        ctx.roundRect(textX, progY, Math.max(6, progW * (lv / cfg.maxLevel)), 4.5, 2.2);
+        ctx.fill();
+        ctx.font = `600 9px ${FONT_STACK}`;
+        ctx.fillStyle = "#7c4d25";
+        const descLines = wrapLines(ctx, cfg.desc, maxTextW).slice(0, 2);
+        descLines.forEach((ln, li) => {
+          ctx.fillText(ln, textX, cy + 36 + li * 10.5);
+        });
+        const uBtnX = bx + bw - btnW - 10;
+        const uBtnY = cy + Math.round((toolCardH - 32) / 2);
+        const uPy = draw3DButton(ctx, uBtnX, uBtnY, btnW, 32, {
+          radius: 10,
+          topColor: isMax ? "#cbd5e1" : canAfford ? "#38bdf8" : "#e5c9a6",
+          bottomColor: isMax ? "#94a3b8" : canAfford ? "#0284c7" : "#caa67a",
+          borderColor: "#3b1e0a",
+          borderWidth: 1.8,
+          lipColor: "#3b1e0a",
+          lipDepth: 2.5,
+          gloss: canAfford
+        });
+        drawOutlinedText(ctx, isMax ? "\u5DF2\u6EE1\u7EA7" : `\u5347\u7EA7 \xB7 ${cost}\u70B9`, uBtnX + btnW / 2, uPy + 16, {
+          font: `800 10.5px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: isMax ? "#475569" : canAfford ? "#075985" : "#6b4226",
+          lineWidth: 2.3,
+          maxWidth: btnW - 8
+        });
+        if (!isMax) {
+          hits.add(uBtnX, uBtnY, btnW, 35, () => {
+            lobby.handleUpgradeMineTool(toolId);
+          });
+        }
+      });
+      const relY = toolsStartY + 3 * (toolCardH + toolGap);
+      ctx.fillStyle = "#f5e4c8";
+      ctx.strokeStyle = "#d4b488";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(bx, relY, bw, relicPreviewH, 11);
+      ctx.fill();
+      ctx.stroke();
+      if (altarImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(bx + 7, relY + 6, 36, 36, 8);
+        ctx.clip();
+        drawCoverImage(ctx, altarImg, bx + 7, relY + 6, 36, 36, 1.12);
+        ctx.restore();
+      }
+      const rTextX = altarImg ? bx + 50 : bx + 10;
+      const rTextW = altarImg ? bw - 60 : bw - 20;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = `900 10px ${FONT_STACK}`;
+      ctx.fillStyle = "#5c3618";
+      ctx.fillText(`\u5C40\u5185\u5947\u9047\u5723\u7269\u6C60 \xB7 \u5171 ${MINE_RELICS.length} \u79CD`, rTextX, relY + 16);
+      ctx.font = `700 9px ${FONT_STACK}`;
+      ctx.fillStyle = "#7c4d25";
+      const relicLine = MINE_RELICS.map((r) => r.name).join(" \xB7 ");
+      const rLines = wrapLines(ctx, relicLine, rTextW).slice(0, 2);
+      rLines.forEach((ln, li) => {
+        ctx.fillText(ln, rTextX, relY + 28 + li * 11.5);
+      });
+    }
+    if (guideStep !== null) {
+      ctx.fillStyle = "rgba(2, 6, 23, 0.58)";
+      ctx.fillRect(0, 0, W, H);
+      const pulse = 0.5 + 0.5 * Math.sin(lobby.animTime * 6);
+      const drawHighlightBox = (rect) => {
+        ctx.save();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3 + pulse * 1.2;
+        ctx.shadowColor = "rgba(253, 224, 71, 0.85)";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.roundRect(rect.x - 4, rect.y - 4, rect.w + 8, rect.h + 8, 14);
+        ctx.stroke();
+        ctx.restore();
+      };
+      if (guideStep === 0 || guideStep === 1) {
+        const targetRect = guideStep === 0 ? { x: bx, y: invBox.y, w: bw, h: invBox.h + 8 + Math.min(listRect.h, cardH + 6) } : {
+          x: bx + bw - 74,
+          y: listRect.y + 3,
+          w: 68,
+          h: 24
+        };
+        drawHighlightBox(targetRect);
+        const tipW = Math.min(320, W - 28);
+        const tipTitle = guideStep === 0 ? "\u73A9\u6CD5\u5F15\u5BFC 1/3 \xB7 \u5730\u8109\u6316\u5B9D\u4EA7\u51FA" : "\u73A9\u6CD5\u5F15\u5BFC 2/3 \xB7 \u914D\u989D\u4E0E\u77FF\u5177\u5347\u9636";
+        const tipBody = guideStep === 0 ? "\u4F60\u5C06\u5728\u5730\u4E0B\u5CA9\u5C42\u7528\u77FF\u9550\u9010\u683C\u6398\u8FDB\uFF1B\u5CA9\u58C1\u95F4\u6697\u85CF\u9AD8\u5371\u5730\u5E95\u602A\u7269\uFF0C\u8E0F\u4E2D\u4FBF\u4F1A\u81EA\u52A8\u4EA4\u950B\uFF0C\u82F1\u96C4\u6218\u529B\u8D8A\u9AD8\u80DC\u7387\u8D8A\u9AD8\uFF01" : `\u4E0B\u77FF\u6D88\u8017 ${MINE_STAMINA_COST} \u4F53\u529B\u4E0E 1 \u6B21\u77FF\u5177\u914D\u989D\uFF08\u5F53\u524D ${quota.remaining}/${quota.limit} \u6B21\uFF09\u3002\u51FB\u8D25\u5927 Boss \u6389\u843D\u6676\u6838\u5373\u53EF\u5347\u9636\u77FF\u5177\uFF0C\u89E3\u9501\u6BCF\u65E5\u66F4\u591A\u6B21\u6570\u4E0E\u9AD8\u9636\u77FF\u4EA7\uFF01`;
+        ctx.font = `700 11.5px ${FONT_STACK}`;
+        const tipLines = wrapLines(ctx, tipBody, tipW - 28);
+        const tipH = 74 + tipLines.length * 17;
+        const tipX = Math.round((W - tipW) / 2);
+        const tipY = Math.min(
+          H - tipH - 24,
+          Math.max(targetRect.y + targetRect.h + 16, my + mh - tipH - 58)
+        );
+        const advanceTip = () => {
+          soundFX.playClick();
+          hs.mineGuideStep = guideStep + 1;
+        };
+        hits.add(0, 0, W, H, advanceTip);
+        ctx.save();
+        ctx.fillStyle = "#fffbeb";
+        ctx.strokeStyle = "#3b1e0a";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.roundRect(tipX, tipY, tipW, tipH, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = `900 12.5px ${FONT_STACK}`;
+        ctx.fillStyle = "#9a3412";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(tipTitle, tipX + 14, tipY + 23);
+        ctx.font = `700 11.5px ${FONT_STACK}`;
+        ctx.fillStyle = "#3b1e0a";
+        tipLines.forEach((ln, li) => ctx.fillText(ln, tipX + 14, tipY + 43 + li * 17));
+        const nbW = 88;
+        const nbH = 26;
+        const nbX = tipX + tipW - nbW - 12;
+        const nbY = tipY + tipH - 34;
+        const nbPy = draw3DButton(ctx, nbX, nbY, nbW, nbH, {
+          radius: 9,
+          topColor: "#fcd34d",
+          bottomColor: "#f59e0b",
+          borderColor: "#4a2b13",
+          borderWidth: 2,
+          lipColor: "#4a2b13",
+          lipDepth: 2,
+          gloss: true
+        });
+        drawOutlinedText(ctx, "\u4E0B\u4E00\u6B65", nbX + nbW / 2, nbPy + nbH / 2 + 0.5, {
+          font: `800 11.5px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: "#78350f",
+          lineWidth: 2.4
+        });
+        ctx.restore();
+      } else {
+        hits.add(0, 0, W, H, () => {
+          soundFX.playClick();
+          lobby.showToast("\u8BF7\u70B9\u51FB\u4E0B\u65B9\u9AD8\u4EAE\u6309\u94AE\u5F00\u542F\u9996\u6B21\u5730\u8109\u6398\u8FDB\uFF01");
+        });
+        drawHighlightBox({ x: bx, y: ctaY, w: bw, h: ctaH });
+        drawLaunchBtn();
+        drawTutorialGuideArrow(
+          ctx,
+          bx + bw / 2,
+          ctaY - 6,
+          "\u73A9\u6CD5\u5F15\u5BFC 3/3 \xB7 \u70B9\u51FB\u6D88\u8017\u4F53\u529B\u8FDB\u5165\u5730\u8109\u77FF\u6D1E\uFF01",
+          lobby.animTime,
+          {
+            maxW: W,
+            bgColor: "#6ee7b7",
+            textColor: "#052e16"
+          }
+        );
+      }
+    }
   }
   function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
     const hs = lobby.homelandState;
@@ -11038,7 +12522,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
       },
       {
-        text: "\u522B\u5FD8\u4E86\u6211\u4EEC\u73B0\u5728\u5DF2\u6709\u300C\u5F3A\u5149\u624B\u7535\u7B52\u300D\u534F\u540C\u5F00\u706B\uFF0C\u8BB0\u5F97\u591A\u7528\u6218\u8F66\u6B63\u9762\u8FCE\u654C\uFF0C\u8BA9\u6247\u5F62\u5149\u675F\u6A2A\u626B\u6210\u7FA4\u602A\u7269\uFF01",
+        text: "\u522B\u5FD8\u4E86\u6211\u4EEC\u73B0\u5728\u5DF2\u6709\u300C\u9752\u51A5\u98DE\u5251\u300D\u534F\u540C\u5F00\u706B\uFF0C\u5B83\u4F1A\u81EA\u52A8\u8FFD\u8E2A\u654C\u519B\u5E76\u8D2F\u7A7F\u524D\u65B9\uFF0C\u8BB0\u5F97\u591A\u7528\u6218\u8F66\u6B63\u9762\u8FCE\u654C\uFF01",
         btnLabel: "\u70B9\u51FB\u7EE7\u7EED"
       },
       {
@@ -11073,6 +12557,64 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       safeBottom,
       scrimAlpha: 0.42,
       onAdvance: handleAdvanceEncourage
+    });
+  }
+  function renderMineIntroDialogueBubble(ctx, W, H, hits, lobby) {
+    const { save } = lobby;
+    const hs = lobby.homelandState;
+    const mc = hs.mineIntroCutscene;
+    if (!mc) return;
+    const npcId = "npc_tinker";
+    const npcCfg = NPCS[npcId] || NPCS.npc_scout;
+    const activeHeroClassId = save.activeHeroClass || "gun";
+    const heroCfg = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
+    const playerStarterId = save.equippedSlots && save.equippedSlots[0] || getHeroDefaultWeapon(activeHeroClassId);
+    const safeBottom = lobby._layoutBounds && lobby._layoutBounds.safeBottom || 0;
+    const storyBeats = [
+      {
+        speaker: "npc",
+        text: "\u6307\u6325\u5B98\uFF01\u7B2C 5 \u5173\u8702\u738B\u9886\u4E3B\u7684\u91CD\u7532\u592A\u539A\u4E86\uFF0C\u5149\u9760\u73B0\u6709\u7684\u57FA\u7840\u6B66\u5668\u8FD8\u5DEE\u4E00\u53E3\u6C14\u2026\u2026\u602A\u4E0D\u5F97\u6B63\u9762\u5F3A\u653B\u5403\u4E86\u4E8F\uFF01"
+      },
+      {
+        speaker: "player",
+        text: "\u6211\u4E5F\u611F\u89C9\u5230\u4E86\uFF0C\u73B0\u5728\u82F1\u96C4\u4E0E\u6B66\u5668\u90FD\u5361\u5728\u7A81\u7834\u8FDB\u9636\u4E0A\uFF0C\u6025\u9700\u5927\u6279\u5F3A\u5316\u6750\u6599\u63D0\u5347\u6218\u529B\u3002"
+      },
+      {
+        speaker: "npc",
+        text: "\u5FEB\u770B\u6211\u8EAB\u540E\u8FD9\u5EA7\u300C\u5E9F\u5F03\u77FF\u6D1E\u300D\uFF01\u521A\u624D\u70AE\u706B\u9707\u5F00\u4E86\u53E4\u8001\u7684\u6676\u8109\u5730\u9053\uFF0C\u91CC\u9762\u5C42\u5C42\u57CB\u85CF\u7740\u7CBE\u94C1\u96F6\u4EF6\u3001\u79D8\u94F6\u6838\u5FC3\u4E0E\u4E0A\u53E4\u77FF\u5DE5\u5723\u7269\uFF01"
+      },
+      {
+        speaker: "npc",
+        text: "\u8FDB\u6D1E\u540E\u5168\u9760\u77FF\u9550\u7834\u5CA9\u5411\u5730\u5FC3\u6398\u8FDB\uFF0C\u6697\u85CF\u5728\u5CA9\u58C1\u4E2D\u7684\u602A\u7269\u683C\u5916\u51F6\u9669\uFF01\u6BCF\u6B21\u4E0B\u77FF\u6D88\u8017 3 \u70B9\u4F53\u529B\uFF0C\u6211\u521A\u591A\u70E4\u4E86 3 \u4EFD\u8089\u8865\u7ED9\u60A8\uFF0C\u54B1\u4EEC\u53BB\u5165\u53E3\u770B\u770B\uFF01"
+      }
+    ];
+    const idx = Math.min(mc.dialogueIdx || 0, storyBeats.length - 1);
+    const beat = storyBeats[idx];
+    const isLast = idx >= storyBeats.length - 1;
+    const isPlayerBeat = beat.speaker === "player";
+    const handleAdvance = () => {
+      if (!isLast) {
+        soundFX.playClick();
+        mc.dialogueIdx = idx + 1;
+        return;
+      }
+      lobby.handleCompleteMineIntroDialogue();
+    };
+    renderComicDialogueBubbleCard(ctx, W, H, hits, {
+      hs,
+      topPillText: "\u65B0\u73A9\u6CD5\u5F00\u542F \xB7 \u5E9F\u5F03\u77FF\u6D1E\u63A2\u7D22",
+      isPlayerBeat,
+      speakerName: isPlayerBeat ? heroCfg.name : `${npcCfg.name}\uFF08${npcCfg.title}\uFF09`,
+      playerStarterId,
+      heroClassId: activeHeroClassId,
+      npcId,
+      text: beat.text,
+      progressLabel: `\u77FF\u6D1E\u63A2\u7D22\u5267\u60C5 \xB7 ${idx + 1}/${storyBeats.length}`,
+      btnLabel: isLast ? "\u8FDB\u5165\u77FF\u6D1E\u754C\u9762" : "\u70B9\u51FB\u7EE7\u7EED",
+      isActionBtnGreen: isLast,
+      safeBottom,
+      scrimAlpha: 0.32,
+      onAdvance: handleAdvance
     });
   }
 
@@ -13707,7 +15249,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(ROMAN[heroBt] || "I", badgeX + 14, badgeY + 15);
-      const depText = isActive ? "\u2713 \u51FA\u9635\u4E2D" : isUnlocked ? "\u8BBE\u4E3A\u51FA\u9635" : `\u{1F48E}${cfg.unlockGems}`;
+      const depText = isActive ? "\u2713 \u51FA\u9635\u4E2D" : isUnlocked ? "\u8BBE\u4E3A\u51FA\u9635" : `\u7B2C${cfg.unlockStage}\u5173`;
       ctx.font = `900 10px ${FONT_STACK}`;
       const depW = Math.max(58, Math.min(78, Math.round(ctx.measureText(depText).width + 20)));
       const depH = 24;
@@ -13731,8 +15273,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.fillText(fmtStat(combat.combatPower), statX, cardDrawY + 28, statMaxW);
       const depPy = draw3DButton(ctx, depX, depY, depW, depH, {
         radius: 10,
-        topColor: isActive ? "#4ade80" : isUnlocked ? "#38bdf8" : save.gems >= (cfg.unlockGems || 0) ? "#c084fc" : "#8b6239",
-        bottomColor: isActive ? "#16a34a" : isUnlocked ? "#0284c7" : save.gems >= (cfg.unlockGems || 0) ? "#7e22ce" : "#5c3618",
+        topColor: isActive ? "#4ade80" : isUnlocked ? "#38bdf8" : "#8b6239",
+        bottomColor: isActive ? "#16a34a" : isUnlocked ? "#0284c7" : "#5c3618",
         borderColor: "#4a2b13",
         borderWidth: 2,
         lipColor: "#4a2b13",
@@ -13749,25 +15291,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       hitsNoInset.add(depX, depY, depW, depH, () => {
         if (isActive) return;
         if (!isUnlocked) {
-          if (cfg.unlockGems > 0 && save.gems >= cfg.unlockGems) {
-            soundFX.playChestUnlock();
-            lobby.onUpdateSave((prev) => {
-              var _a, _b, _c;
-              const next = {
-                ...prev,
-                gems: prev.gems - cfg.unlockGems,
-                unlockedHeroClasses: [.../* @__PURE__ */ new Set([...prev.unlockedHeroClasses || ["gun"], classId])],
-                activeHeroClass: classId,
-                avatarHeroClass: classId,
-                heroCharacterLevels: { ...prev.heroCharacterLevels || {}, [classId]: ((_a = prev.heroCharacterLevels) == null ? void 0 : _a[classId]) || 1 },
-                heroCharacterBreakthroughs: { ...prev.heroCharacterBreakthroughs || {}, [classId]: (_c = (_b = prev.heroCharacterBreakthroughs) == null ? void 0 : _b[classId]) != null ? _c : 0 }
-              };
-              return next;
-            });
-            lobby.showToast(`\u5DF2\u62DB\u52DF\u300C${cfg.name}\u300D\uFF01`);
-          } else {
-            lobby.showToast(`\u901A\u5173\u7B2C ${cfg.unlockStage} \u5173\u6216\u6D88\u8017 ${cfg.unlockGems} \u94BB\u77F3\u89E3\u9501`);
-          }
+          soundFX.playDamage();
+          lobby.showToast(`\u901A\u5173\u7B2C ${cfg.unlockStage} \u5173\u5267\u60C5\u89E3\u9501\u300C${cfg.name}\u300D\uFF01`);
           return;
         }
         lobby.handleSwitchHeroClass(classId);
@@ -14038,25 +15563,27 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     const btnX = x + pad, btnH = 30;
     const heroBtnPy = draw3DButton(ctx, btnX, cy, innerW, btnH, {
       radius: 10,
-      topColor: maxed ? "#9ca3af" : atWall ? canBt ? "#38bdf8" : "#818cf8" : canUp ? "#fbbf24" : "#8b6239",
-      bottomColor: maxed ? "#6b7280" : atWall ? canBt ? "#7c3aed" : "#4338ca" : canUp ? "#f59e0b" : "#5c3618",
+      topColor: !isUnlocked ? "#8b6239" : maxed ? "#9ca3af" : atWall ? canBt ? "#38bdf8" : "#818cf8" : canUp ? "#fbbf24" : "#8b6239",
+      bottomColor: !isUnlocked ? "#5c3618" : maxed ? "#6b7280" : atWall ? canBt ? "#7c3aed" : "#4338ca" : canUp ? "#f59e0b" : "#5c3618",
       borderColor: "#4a2b13",
       borderWidth: 2,
       lipColor: "#4a2b13",
       lipDepth: 2.5,
       gloss: true
     });
-    const btnStroke = maxed ? "#374151" : atWall ? "#1e1b4b" : canUp ? "#78350f" : "#3b1e0a";
-    const btnLabel = maxed ? `\u5DF2\u6EE1\u7EA7 LV.${MAX_HERO_LEVEL}` : atWall ? `\u6781\u9650\u7A81\u7834 \xB7 ${ROMAN[Math.min(3, heroBt + 1)]}\u9636` : "LV. \u5347\u7EA7";
-    drawArrowUpCircle(ctx, btnX + 17, heroBtnPy + btnH / 2, 14, "#ffffff");
-    drawOutlinedText(ctx, btnLabel, btnX + 28, heroBtnPy + btnH / 2 + 0.5, {
+    const btnStroke = !isUnlocked ? "#3b1e0a" : maxed ? "#374151" : atWall ? "#1e1b4b" : canUp ? "#78350f" : "#3b1e0a";
+    const btnLabel = !isUnlocked ? `\u901A\u5173\u7B2C ${cfg.unlockStage} \u5173\u5267\u60C5\u89E3\u9501` : maxed ? `\u5DF2\u6EE1\u7EA7 LV.${MAX_HERO_LEVEL}` : atWall ? `\u6781\u9650\u7A81\u7834 \xB7 ${ROMAN[Math.min(3, heroBt + 1)]}\u9636` : "LV. \u5347\u7EA7";
+    if (isUnlocked) {
+      drawArrowUpCircle(ctx, btnX + 17, heroBtnPy + btnH / 2, 14, "#ffffff");
+    }
+    drawOutlinedText(ctx, btnLabel, isUnlocked ? btnX + 28 : btnX + innerW / 2, heroBtnPy + btnH / 2 + 0.5, {
       font: `900 11px ${FONT_STACK}`,
       fill: "#ffffff",
       stroke: btnStroke,
       lineWidth: 2.5,
-      align: "left"
+      align: isUnlocked ? "left" : "center"
     });
-    if (!maxed) {
+    if (isUnlocked && !maxed) {
       const matStr = `${((_b = save.materials) == null ? void 0 : _b[cost.tier]) || 0}/${cost.amount}`;
       const coinStr = `${cost.coins}`;
       ctx.font = `800 11px ${FONT_NUM}`;
@@ -14878,8 +16405,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.rewardShowcase = null;
       this.showStaminaCountdown = false;
       this.showShopGuideHint = false;
-      this.toastMsg = null;
-      this.toastTimer = 0;
+      this.toastMsg = options.initialToast || null;
+      this.toastTimer = options.initialToast ? 3.2 : 0;
       this.animTime = 0;
       this.cloudBusy = null;
       this.cloudMeta = null;
@@ -14903,6 +16430,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         unlockAnim: null,
         featureCutscene: null,
         npcWelcomeCutscene: null,
+        mineIntroCutscene: null,
+        mineGuideStep: null,
+        mineSelectedTierId: null,
+        mineModalTab: "explore",
         tutorialBubbleStep: 0,
         lastTutorialStep: null,
         awaitingTutorialReward: false,
@@ -14919,7 +16450,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     hasBlockingModal() {
       const hs = this.homelandState;
       return Boolean(
-        this.selectedHeroInspect || this.modal && this.modal !== "NONE" || this.pendingDiamondPack || this.pendingAdAction || this.rewardShowcase || this.activeTab === "IDLE" && hs && (hs.showRosterModal || hs.inspectNpc || hs.inspectLandmark || hs.featureCutscene || hs.npcWelcomeCutscene || hs.unlockAnim && (hs.unlockAnim.phase === "POPUP" || hs.unlockAnim.phase === "FLYING"))
+        this.selectedHeroInspect || this.modal && this.modal !== "NONE" || this.pendingDiamondPack || this.pendingAdAction || this.rewardShowcase || this.activeTab === "IDLE" && hs && (hs.showRosterModal || hs.inspectNpc || hs.inspectLandmark || hs.featureCutscene || hs.npcWelcomeCutscene || hs.mineIntroCutscene || hs.unlockAnim && (hs.unlockAnim.phase === "POPUP" || hs.unlockAnim.phase === "FLYING"))
       );
     }
     setSave(nextSave) {
@@ -15214,8 +16745,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         this.onUpdateSave((prev) => {
           const claimed = prev.tutorialRewardClaimedSteps || [];
           const alreadyClaimed = claimed.includes("HOMELAND_1");
-          const unlocked = prev.unlockedHeroes.includes("flashlight") ? prev.unlockedHeroes : [...prev.unlockedHeroes, "flashlight"];
-          const equipped = prev.equippedSlots.includes("flashlight") ? prev.equippedSlots : [...prev.equippedSlots, "flashlight"].slice(0, 4);
+          const unlocked = prev.unlockedHeroes.includes("sword") ? prev.unlockedHeroes : [...prev.unlockedHeroes, "sword"];
+          const equipped = prev.equippedSlots.includes("sword") ? prev.equippedSlots : [...prev.equippedSlots, "sword"].slice(0, 4);
           return {
             ...prev,
             coins: alreadyClaimed ? prev.coins : prev.coins + 120,
@@ -15233,8 +16764,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           items: [
             {
               type: "hero",
-              heroId: "flashlight",
-              label: HEROES.needle.name,
+              heroId: "sword",
+              label: HEROES.sword.name,
               amountText: "\u65B0\u6B66\u5668\u4E0A\u9635"
             },
             { type: "coin", label: "\u91D1\u5E01", amountText: "+120" }
@@ -15278,7 +16809,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         (id) => id && !isDefaultHeroWeapon(id)
       );
       const upgradeTargets = equippedWeapons.length ? equippedWeapons : ["sausage"];
-      let materialNeed = { tier: "green", amount: 2 };
+      let materialNeed = { tier: "green", amount: 2 * MATERIAL_ECONOMY_MULTIPLIER };
       upgradeTargets.forEach((wid) => {
         const lv = this.save.heroLevels && this.save.heroLevels[wid] || 1;
         const bt = this.save.weaponBreakthroughs && this.save.weaponBreakthroughs[wid] || 0;
@@ -15294,7 +16825,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.onUpdateSave((prev) => {
         const claimed = prev.tutorialRewardClaimedSteps || [];
         const alreadyClaimed = claimed.includes("HOMELAND_3_ENCOURAGE");
-        const trio = ["bullet", "flashlight", "sausage"];
+        const trio = ["bullet", "sword", "sausage"];
         const unlocked = [...prev.unlockedHeroes];
         const levels = { ...prev.heroLevels };
         const equipped = [...prev.equippedSlots];
@@ -15337,8 +16868,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     handleTutorialHomelandAction(phase) {
       if (phase === "HOMELAND_1") {
         this.onUpdateSave((prev) => {
-          const unlocked = prev.unlockedHeroes.includes("flashlight") ? prev.unlockedHeroes : [...prev.unlockedHeroes, "flashlight"];
-          const equipped = prev.equippedSlots.includes("flashlight") ? prev.equippedSlots : [...prev.equippedSlots, "flashlight"].slice(0, 4);
+          const unlocked = prev.unlockedHeroes.includes("sword") ? prev.unlockedHeroes : [...prev.unlockedHeroes, "sword"];
+          const equipped = prev.equippedSlots.includes("sword") ? prev.equippedSlots : [...prev.equippedSlots, "sword"].slice(0, 4);
           return {
             ...prev,
             tutorialStep: "STAGE_2",
@@ -15371,7 +16902,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         return;
       }
       this.onUpdateSave((prev) => {
-        const trio = ["bullet", "flashlight", "sausage"];
+        const trio = ["bullet", "sword", "sausage"];
         const unlocked = [...prev.unlockedHeroes];
         const levels = { ...prev.heroLevels };
         const equipped = [...prev.equippedSlots];
@@ -15401,7 +16932,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const unlocked = this.save.unlockedHeroClasses || ["gun"];
       if (!unlocked.includes(classId)) {
         const cfg = HERO_CLASSES[classId];
-        this.showToast(`\u901A\u5173\u7B2C ${cfg.unlockStage} \u5173\u540E\u89E3\u9501\u82F1\u96C4\u300C${cfg.name}\u300D`);
+        this.showToast(`\u901A\u5173\u7B2C ${cfg.unlockStage} \u5173\u5267\u60C5\u89E3\u9501\u82F1\u96C4\u300C${cfg.name}\u300D`);
         return;
       }
       soundFX.playClick();
@@ -15428,7 +16959,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       var _a;
       if (!HERO_CLASSES[classId]) return;
       const unlocked = this.save.unlockedHeroClasses || ["gun"];
-      if (!unlocked.includes(classId)) return;
+      if (!unlocked.includes(classId)) {
+        const cfg = HERO_CLASSES[classId];
+        this.showToast(`\u901A\u5173\u7B2C ${cfg.unlockStage} \u5173\u5267\u60C5\u89E3\u9501\u300C${cfg.name}\u300D\u540E\u65B9\u53EF\u5F3A\u5316`);
+        return;
+      }
       if (this.save.tutorialStep === "FORCE_UPGRADE" && !this.save.tutorialUpgradedInForce) {
         soundFX.playDamage();
         this.showToast("\u8BF7\u5148\u6309\u5F15\u5BFC\u5B8C\u6210\u6B66\u5668\u5F3A\u5316\uFF0C\u518D\u5F3A\u5316\u82F1\u96C4");
@@ -15950,6 +17485,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           return;
         }
         soundFX.playClick();
+        const staminaCharged = this.save.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0;
         this.onUpdateSave((prev) => ({
           ...spendBattleStamina(
             prev,
@@ -15959,7 +17495,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           stage3VictoryGuidePending: prev.selectedStage >= 4 ? false : prev.stage3VictoryGuidePending,
           stage2LaunchGuidePending: false
         }));
-        this.onStartBattle("normal");
+        this.onStartBattle("normal", { staminaCharged });
       } else {
         if (!this.uiFlags.allowDungeonTab) return;
         if (this.save.tickets < 1) {
@@ -15971,6 +17507,212 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         this.onUpdateSave((prev) => ({ ...prev, tickets: Math.max(0, prev.tickets - 1) }));
         this.onStartBattle("dungeon");
       }
+    }
+    handleCompleteMineIntroDialogue() {
+      const mineLm = EXPLORATION_LANDMARKS.find((l) => l.id === "mine") || EXPLORATION_LANDMARKS[0];
+      const hs = this.homelandState;
+      const tinkerPos = hs && hs.simPositions && hs.simPositions.npc_tinker;
+      if (tinkerPos) {
+        tinkerPos.mode = "STROLLING";
+        tinkerPos.moving = false;
+        tinkerPos.chatter = null;
+        tinkerPos.nextActionMs = (hs.simClockMs || 0) + 1200;
+      }
+      soundFX.playChestUnlock();
+      this.onUpdateSave((prev) => {
+        const grantStamina = prev.mineActivityGuidePending ? MINE_STAMINA_COST : 0;
+        return {
+          ...prev,
+          mineActivityUnlocked: true,
+          mineActivityGuidePending: false,
+          stamina: grantStamina > 0 ? Math.min((prev.maxStamina || 30) + 30, (prev.stamina || 0) + grantStamina) : prev.stamina
+        };
+      });
+      if (hs) {
+        hs.mineIntroCutscene = null;
+        hs.inspectLandmark = mineLm;
+        hs.mineSelectedTierId = this.save.mineActivitySelectedTier || 1;
+        hs.mineModalTab = "explore";
+        hs.mineGuideStep = 0;
+      }
+      this.showToast(`\u6536\u5230\u94C1\u9524\u7684\u70E4\u8089\u8865\u7ED9 +${MINE_STAMINA_COST} \u4F53\u529B\uFF01`);
+    }
+    handleSelectMineTier(tierId) {
+      const tier = MINE_ACTIVITY_TIERS.find((t) => t.id === tierId);
+      if (!tier) return;
+      const clears = this.save.mineActivityClears || 0;
+      const deepest = this.save.mineDeepestFloor || 0;
+      const reqDeep = tier.unlockDeepestFloor || 0;
+      const unlocked = clears >= tier.unlockClears || reqDeep > 0 && deepest >= reqDeep;
+      if (!unlocked) {
+        soundFX.playDamage();
+        this.showToast(
+          reqDeep > 0 ? `\u9700\u4E0B\u6F5C\u81F3 B${reqDeep}F \u6216\u5B89\u5168\u64A4\u79BB ${tier.unlockClears} \u6B21\u89E3\u9501\u300C${tier.name}\u300D` : `\u9700\u7D2F\u8BA1\u5B8C\u6210 ${tier.unlockClears} \u6B21\u63A2\u7D22\u89E3\u9501\u300C${tier.name}\u300D`
+        );
+        return;
+      }
+      soundFX.playClick();
+      if (this.homelandState) {
+        this.homelandState.mineSelectedTierId = tier.id;
+      }
+      this.onUpdateSave((prev) => ({
+        ...prev,
+        mineActivitySelectedTier: tier.id
+      }));
+    }
+    handleStartMineActivity(tierId) {
+      const tier = MINE_ACTIVITY_TIERS.find((t) => t.id === tierId) || MINE_ACTIVITY_TIERS[0];
+      if (!this.save.mineActivityUnlocked) {
+        soundFX.playDamage();
+        this.showToast("\u63A8\u8FDB\u81F3\u7B2C 5 \u5173\u540E\u5373\u53EF\u5F00\u542F\u5E9F\u5F03\u77FF\u6D1E\u63A2\u9669");
+        return;
+      }
+      const clears = this.save.mineActivityClears || 0;
+      const deepest = this.save.mineDeepestFloor || 0;
+      const reqDeep = tier.unlockDeepestFloor || 0;
+      const unlocked = clears >= tier.unlockClears || reqDeep > 0 && deepest >= reqDeep;
+      if (!unlocked) {
+        soundFX.playDamage();
+        this.showToast(
+          reqDeep > 0 ? `\u9700\u4E0B\u6F5C\u81F3 B${reqDeep}F \u6216\u5B89\u5168\u64A4\u79BB ${tier.unlockClears} \u6B21\u89E3\u9501\u300C${tier.name}\u300D` : `\u9700\u5148\u5B8C\u6210 ${tier.unlockClears} \u6B21\u63A2\u9669\u89E3\u9501\u8BE5\u77FF\u5C42`
+        );
+        return;
+      }
+      const today = this.todayKey;
+      const quota = getDailyMineQuotaStatus(this.save, today);
+      if (!quota.canEnter) {
+        soundFX.playDamage();
+        if (this.homelandState) this.homelandState.mineGuideStep = null;
+        const nextPick = getNextPickaxeTierConfig(quota.pickaxe.tier);
+        this.showToast(
+          nextPick ? `\u4ECA\u65E5\u300C${quota.pickaxe.name}\u300D\u914D\u989D\u5DF2\u6EE1 (${quota.used}/${quota.limit})\uFF0C\u5347\u9636\u81F3\u300C${nextPick.name}\u300D\u53EF\u589E\u52A0\u6BCF\u65E5\u6B21\u6570\uFF01` : `\u4ECA\u65E5\u91C7\u6398\u914D\u989D\u5DF2\u6EE1 (${quota.used}/${quota.limit})\uFF0C\u8BF7\u660E\u65E5\u91CD\u7F6E\u540E\u518D\u6765\uFF01`
+        );
+        return;
+      }
+      const cost = tier.staminaCost || MINE_STAMINA_COST;
+      if (this.save.stamina < cost) {
+        soundFX.playDamage();
+        if (this.homelandState) this.homelandState.mineGuideStep = null;
+        const regen = getStaminaRegenStatus(this.save, Date.now());
+        this.showToast(
+          regen.isFullOrOver ? `\u4F53\u529B\u4E0D\u8DB3\uFF08\u4E0B\u77FF\u63A2\u9669\u9700 ${cost} \u70B9\u4F53\u529B\uFF09` : `\u4F53\u529B\u4E0D\u8DB3\uFF08\u9700 ${cost} \u70B9\uFF09\xB7 ${regen.nextLabel} \u540E\u56DE\u590D +1`
+        );
+        return;
+      }
+      soundFX.playChestUnlock();
+      if (this.homelandState) {
+        this.homelandState.mineGuideStep = null;
+        this.homelandState.mineIntroCutscene = null;
+        this.homelandState.inspectLandmark = null;
+      }
+      this.onUpdateSave((prev) => {
+        const sameDay = prev.dailyDate === today;
+        const usedToday = sameDay ? Math.max(0, prev.mineDailyRunsUsed || 0) : 0;
+        return {
+          ...spendBattleStamina(prev, cost),
+          dailyDate: today,
+          dailyShopBought: sameDay ? prev.dailyShopBought || {} : {},
+          idleQuickUsedToday: sameDay ? prev.idleQuickUsedToday || 0 : 0,
+          mineDailyRunsUsed: usedToday + 1,
+          mineActivityGuidePending: false,
+          mineActivitySelectedTier: tier.id
+        };
+      });
+      this.onStartBattle("mine", { mineTierId: tier.id });
+    }
+    handleUpgradePickaxeTier() {
+      const curTier = this.save && this.save.minePickaxeTier || 1;
+      const nextCfg = getNextPickaxeTierConfig(curTier);
+      if (!nextCfg) {
+        soundFX.playClick();
+        this.showToast("\u5F53\u524D\u4E3B\u529B\u77FF\u5177\u5DF2\u953B\u9020\u81F3\u6700\u9AD8\u795E\u9636\uFF01");
+        return;
+      }
+      const cores = this.save && this.save.mineBossCores || {};
+      const coreId = nextCfg.unlockBossCoreId;
+      const coreName = nextCfg.unlockBossCoreName || "\u9996\u9886\u6838\u5FC3";
+      if (coreId && (cores[coreId] || 0) < 1) {
+        soundFX.playDamage();
+        this.showToast(`\u7F3A\u5C11\u300C${coreName}\u300D\xB7 \u901A\u5173\u7B2C ${nextCfg.unlockBossStage} \u5173 Boss \u540E\u81EA\u52A8\u6389\u843D\uFF01`);
+        return;
+      }
+      const matTier = nextCfg.upgradeMatTier || "green";
+      const matAmt = nextCfg.upgradeMatAmount || 0;
+      const matCfg = MATERIAL_TIERS[matTier];
+      const haveMat = this.save.materials && this.save.materials[matTier] || 0;
+      if (haveMat < matAmt) {
+        soundFX.playDamage();
+        this.showToast(`${matCfg && matCfg.shortName || matTier}\u4E0D\u8DB3\uFF08\u9700\u8981 ${matAmt}\uFF0C\u5F53\u524D ${haveMat}\uFF09`);
+        return;
+      }
+      const ptsCost = nextCfg.upgradePoints || 0;
+      const havePts = this.save.minePoints || 0;
+      if (havePts < ptsCost) {
+        soundFX.playDamage();
+        this.showToast(`\u52D8\u63A2\u70B9\u4E0D\u8DB3\uFF08\u9700\u8981 ${ptsCost} \u70B9\uFF0C\u5F53\u524D ${havePts} \u70B9\uFF09`);
+        return;
+      }
+      soundFX.playChestUnlock();
+      this.onUpdateSave((prev) => {
+        const pTier = prev.minePickaxeTier || 1;
+        const target = getNextPickaxeTierConfig(pTier);
+        if (!target) return prev;
+        const prevCores = { ...prev.mineBossCores || {} };
+        if (target.unlockBossCoreId) {
+          if ((prevCores[target.unlockBossCoreId] || 0) < 1) return prev;
+          prevCores[target.unlockBossCoreId] -= 1;
+        }
+        const mTier = target.upgradeMatTier || "green";
+        const mAmt = target.upgradeMatAmount || 0;
+        const prevMats = { ...prev.materials || { green: 0, blue: 0, purple: 0, gold: 0 } };
+        if ((prevMats[mTier] || 0) < mAmt) return prev;
+        const pCost = target.upgradePoints || 0;
+        if ((prev.minePoints || 0) < pCost) return prev;
+        prevMats[mTier] -= mAmt;
+        return {
+          ...prev,
+          minePickaxeTier: target.tier,
+          mineBossCores: prevCores,
+          materials: prevMats,
+          minePoints: (prev.minePoints || 0) - pCost
+        };
+      });
+      this.showToast(`\u300C${nextCfg.name}\u300D\u953B\u9020\u6210\u529F\uFF01\u6BCF\u65E5\u4E0B\u77FF\u914D\u989D\u5347\u81F3 ${nextCfg.dailyLimit} \u6B21\uFF01`);
+    }
+    handleUpgradeMineTool(toolId) {
+      if (!MINE_TOOL_ORDER.includes(toolId)) return;
+      const cfg = MINE_TOOLS[toolId];
+      if (!cfg) return;
+      const levels = this.save.mineToolLevels || { drill: 1, lamp: 1, radar: 1 };
+      const curLv = levels[toolId] || 1;
+      if (curLv >= cfg.maxLevel) {
+        soundFX.playClick();
+        this.showToast(`\u300C${cfg.name}\u300D\u5DF2\u5347\u81F3\u6EE1\u7EA7 Lv.${cfg.maxLevel}`);
+        return;
+      }
+      const cost = getMineToolUpgradeCost(toolId, curLv);
+      const curPts = this.save.minePoints || 0;
+      if (curPts < cost) {
+        soundFX.playDamage();
+        this.showToast(`\u52D8\u63A2\u70B9\u4E0D\u8DB3\uFF08\u9700\u8981 ${cost} \u70B9\uFF0C\u8FDB\u5165\u77FF\u6D1E\u6398\u8FDB\u5373\u53EF\u83B7\u53D6\uFF09`);
+        return;
+      }
+      soundFX.playChestUnlock();
+      this.onUpdateSave((prev) => {
+        const prevLevels = prev.mineToolLevels || { drill: 1, lamp: 1, radar: 1 };
+        const lv = prevLevels[toolId] || 1;
+        const realCost = getMineToolUpgradeCost(toolId, lv);
+        if (lv >= cfg.maxLevel || (prev.minePoints || 0) < realCost) return prev;
+        return {
+          ...prev,
+          minePoints: (prev.minePoints || 0) - realCost,
+          mineToolLevels: {
+            ...prevLevels,
+            [toolId]: lv + 1
+          }
+        };
+      });
+      this.showToast(`\u300C${cfg.name}\u300D\u5347\u81F3 Lv.${curLv + 1}\uFF01`);
     }
     render(ctx, W, H, hits, safeTop = 0, safeBottom = 0, renderScale = 1) {
       hits.clear();
@@ -18636,16 +20378,28 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ctx.restore();
           continue;
         }
-        const spriteKey = c.isGolden ? "chest_gold" : "chest_wood";
+        const isOreCrate = Boolean(c.isMineOre && c.dropTier);
+        const oreTierCfg = isOreCrate ? MATERIAL_TIERS[c.dropTier] : null;
+        const oreColor = oreTierCfg && oreTierCfg.color || "#38bdf8";
+        const spriteKey = c.isGolden || isOreCrate && (c.dropTier === "purple" || c.dropTier === "gold") ? "chest_gold" : "chest_wood";
         const drawW = c.isGolden ? 78 : 74;
         const drawH = c.isGolden ? 76 : 72;
         ctx.save();
         ctx.translate(c.x, chestY);
+        if (isOreCrate) {
+          ctx.save();
+          ctx.globalAlpha = 0.34;
+          ctx.fillStyle = oreColor;
+          ctx.beginPath();
+          ctx.ellipse(0, 2, 34, 24, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         if (c.hitFlash > 0) {
           ctx.scale(1 + c.hitFlash * 0.06, 1 - c.hitFlash * 0.05);
         }
         if (!drawSpriteWithFlash(ctx, spriteKey, -drawW / 2, -drawH / 2, drawW, drawH, c.hitFlash > 0 ? 0.65 : 0)) {
-          ctx.fillStyle = c.hitFlash > 0 ? "#fef08a" : c.isGolden ? "#eab308" : "#b45309";
+          ctx.fillStyle = c.hitFlash > 0 ? "#fef08a" : isOreCrate ? oreColor : c.isGolden ? "#eab308" : "#b45309";
           ctx.strokeStyle = "#291509";
           ctx.lineWidth = 3;
           ctx.beginPath();
@@ -18654,17 +20408,24 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ctx.stroke();
         }
         ctx.restore();
-        const tagW = c.isGolden && c.rewardHero ? 82 : 68;
+        const tagW = c.isGolden && c.rewardHero || isOreCrate ? 84 : 68;
         const tagY = chestY - drawH * 0.48;
-        ctx.fillStyle = c.isGolden ? "#0f172a" : "#1e293b";
-        ctx.strokeStyle = c.isGolden ? "#fde047" : "#fbbf24";
+        ctx.fillStyle = c.isGolden || isOreCrate ? "#0f172a" : "#1e293b";
+        ctx.strokeStyle = isOreCrate ? oreColor : c.isGolden ? "#fde047" : "#fbbf24";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.roundRect(c.x - tagW / 2, tagY - 10, tagW, 20, 7);
         ctx.fill();
         ctx.stroke();
         const rewardIcon = c.isGolden && c.rewardHero ? getHeroIcon(c.rewardHero) : null;
-        if (rewardIcon) {
+        if (isOreCrate) {
+          drawMaterialIcon(ctx, c.dropTier, c.x - tagW / 2 + 12, tagY, 15);
+          ctx.fillStyle = oreColor;
+          ctx.font = `800 10px ${FONT_STACK}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(c.badgeLabel, c.x + 8, tagY + 0.5);
+        } else if (rewardIcon) {
           ctx.drawImage(rewardIcon, c.x - tagW / 2 + 4, tagY - 8, 16, 16);
           ctx.fillStyle = "#fde047";
           ctx.font = `800 10px ${FONT_STACK}`;
@@ -20281,7 +22042,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       arena.togglePause();
     });
     {
-      const stageStr = `\u7B2C${stage.globalStage}\u5173${stage.isMajorBoss ? " \xB7 \u5927Boss" : ""}`;
+      const stageStr = arena.mode === "mine" && arena.mineTier ? `\u77FF\u6D1E\xB7${arena.mineTier.name}` : arena.mode === "dungeon" ? `\u60AC\u8D4F\xB7${stage.bossName}` : `\u7B2C${stage.globalStage}\u5173${stage.isMajorBoss ? " \xB7 \u5927Boss" : ""}`;
       const coinStr = String(arena.coinsEarned);
       ctx.font = `800 12px ${FONT_STACK}`;
       const stageTextW = ctx.measureText(stageStr).width;
@@ -20622,10 +22383,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.fillText("\u6218\u6597\u5DF2\u6682\u505C", W / 2, my + 32);
       ctx.font = `700 12px ${FONT_NUM}`;
       ctx.fillStyle = "#7c4d25";
-      const infoStr = `\u7B2C ${stage.globalStage} \u5173 \xB7 \u8FDB\u5EA6 ${arena.progressPct}% \xB7 \u9632\u7EBF\u8010\u4E45 ${arena.barricadeHp}/${arena.maxBarricadeHp}`;
+      const infoStr = arena.mode === "mine" && arena.mineTier ? `\u5E9F\u5F03\u77FF\u6D1E \xB7 ${arena.mineTier.name} \xB7 \u8FDB\u5EA6 ${arena.progressPct}% \xB7 \u8010\u4E45 ${arena.barricadeHp}/${arena.maxBarricadeHp}` : `\u7B2C ${stage.globalStage} \u5173 \xB7 \u8FDB\u5EA6 ${arena.progressPct}% \xB7 \u9632\u7EBF\u8010\u4E45 ${arena.barricadeHp}/${arena.maxBarricadeHp}`;
       const infoLines = wrapLines(ctx, infoStr, mw - 44);
       infoLines.forEach((ln, i) => ctx.fillText(ln, W / 2, my + 58 + i * 15));
-      const btns = [
+      const btns = arena.mode === "mine" ? [
+        { label: "\u7EE7\u7EED\u6218\u6597", icon: "play", top: "#fbbf24", bot: "#f59e0b", stroke: "#78350f", act: () => arena.togglePause() },
+        { label: "\u64A4\u9000\u8FD4\u56DE\u5BB6\u56ED", icon: "home", top: "#fb7185", bot: "#e11d48", stroke: "#4c0519", act: () => arena.onExitToLobby() }
+      ] : [
         { label: "\u7EE7\u7EED\u6218\u6597", icon: "play", top: "#fbbf24", bot: "#f59e0b", stroke: "#78350f", act: () => arena.togglePause() },
         { label: "\u91CD\u65B0\u5F00\u59CB", icon: "rotateCcw", top: "#784824", bot: "#4a2b13", stroke: "#2b180c", act: () => arena.initSimulation() },
         { label: "\u64A4\u9000\u8FD4\u56DE\u4E3B\u754C\u9762", icon: "home", top: "#fb7185", bot: "#e11d48", stroke: "#4c0519", act: () => arena.onExitToLobby() }
@@ -20671,7 +22435,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const stats = arena.damageStats || [];
       const rescuedNpcEntries = res.rescuedNpcs || [];
       const npcShardEntries = res.npcShardDrops ? Object.entries(res.npcShardDrops).filter(([, amt]) => amt > 0) : [];
-      const itemCount = rescuedNpcEntries.length + npcShardEntries.length;
+      const tierOrder = { gold: 0, purple: 1, blue: 2, green: 3 };
+      const materialDropEntries = res.materialDrops ? Object.entries(res.materialDrops).filter(([, amt]) => Number(amt) > 0).sort((a, b) => {
+        var _a, _b;
+        return ((_a = tierOrder[a[0]]) != null ? _a : 9) - ((_b = tierOrder[b[0]]) != null ? _b : 9);
+      }) : [];
+      const bossCoreCfg = res.bossCoreDrop && MINE_BOSS_CORES[res.bossCoreDrop] ? MINE_BOSS_CORES[res.bossCoreDrop] : null;
+      const unlockedHeroEntries = Array.isArray(res.unlockedHeroClasses) ? res.unlockedHeroClasses.filter((cid) => Boolean(HERO_CLASSES[cid])) : [];
+      const itemCount = unlockedHeroEntries.length + rescuedNpcEntries.length + npcShardEntries.length + materialDropEntries.length + (bossCoreCfg ? 1 : 0);
       const itemRows = itemCount > 0 ? Math.ceil(itemCount / 4) : 0;
       const itemBoxH = itemCount > 0 ? 36 + itemRows * 60 : 0;
       const desiredH = 268 + stats.length * 22 + (itemBoxH > 0 ? itemBoxH + 10 : 0);
@@ -20700,7 +22471,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.roundRect(mx + 12, my + 12, mw - 24, headH, 12);
       ctx.fill();
       ctx.stroke();
-      const badgeText = res.victory ? "\u80DC\u5229\u7ED3\u7B97" : "\u5931\u8D25\u7ED3\u7B97";
+      const isMineSettlement = arena.mode === "mine" && Boolean(arena.mineTier);
+      const badgeText = isMineSettlement ? res.victory ? "\u91C7\u6398\u80DC\u5229" : "\u91C7\u6398\u64A4\u79BB" : res.victory ? "\u80DC\u5229\u7ED3\u7B97" : "\u5931\u8D25\u7ED3\u7B97";
       ctx.font = `800 10px ${FONT_STACK}`;
       const badgeW = ctx.measureText(badgeText).width + 16;
       ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
@@ -20713,10 +22485,11 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       ctx.fillText(badgeText, cx, my + 24.5);
       ctx.font = `900 22px ${FONT_STACK}`;
       ctx.fillStyle = res.victory ? "#fcd34d" : "#fda4af";
-      ctx.fillText(res.victory ? "\u9632\u7EBF\u5B88\u62A4\u6210\u529F\uFF01" : "\u9632\u7EBF\u88AB\u653B\u7834\u4E86", cx, my + 48);
+      const settleTitle = isMineSettlement ? res.victory ? "\u77FF\u6D1E\u6676\u77F3\u91C7\u6398\u6210\u529F\uFF01" : "\u643A\u5E26\u90E8\u5206\u6676\u77FF\u64A4\u79BB" : res.victory ? "\u9632\u7EBF\u5B88\u62A4\u6210\u529F\uFF01" : "\u9632\u7EBF\u88AB\u653B\u7834\u4E86";
+      ctx.fillText(settleTitle, cx, my + 48);
       ctx.font = `600 10px ${FONT_NUM}`;
       ctx.fillStyle = "rgba(254, 243, 199, 0.85)";
-      const sub = `\u7B2C ${stage.globalStage} \u5173\uFF08${mapCfg.name}\uFF09\xB7 \u8FDB\u5EA6 ${res.progressPct}% \xB7 \u51FB\u9000 ${res.kills} \u602A`;
+      const sub = isMineSettlement ? `\u5E9F\u5F03\u77FF\u6D1E \xB7 ${arena.mineTier.name} \xB7 \u8FDB\u5EA6 ${res.progressPct}% \xB7 \u51FB\u9000 ${res.kills} \u602A` : `\u7B2C ${stage.globalStage} \u5173\uFF08${mapCfg.name}\uFF09\xB7 \u8FDB\u5EA6 ${res.progressPct}% \xB7 \u51FB\u9000 ${res.kills} \u602A`;
       const subLines = wrapLines(ctx, sub, mw - 40);
       ctx.fillText(subLines[0] || "", cx, my + 68);
       const rwY = my + 90;
@@ -20873,6 +22646,34 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           ctx.fillText(`\xD7${amt}`, bx + cardSize - 4, by + cardSize - 5);
           ctx.restore();
         };
+        unlockedHeroEntries.forEach((cid) => {
+          const heroCfg = HERO_CLASSES[cid];
+          drawItemCard(
+            "epic",
+            (bx, by) => {
+              const avatar = getHeroClassAvatarImage(cid);
+              if (avatar) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.roundRect(bx + 7, by + 5, cardSize - 14, cardSize - 18, 8);
+                ctx.clip();
+                drawCoverImage(ctx, avatar, bx + 7, by + 5, cardSize - 14, cardSize - 18);
+                ctx.restore();
+              }
+              drawOutlinedText(ctx, heroCfg.name, bx + cardSize / 2, by + cardSize - 5, {
+                font: `900 9px ${FONT_STACK}`,
+                fill: "#ffffff",
+                stroke: "#0b0d14",
+                lineWidth: 2.6,
+                align: "center",
+                baseline: "alphabetic",
+                maxWidth: cardSize - 4
+              });
+            },
+            "\u65B0\u82F1\u96C4",
+            heroCfg.accentColor
+          );
+        });
         rescuedNpcEntries.forEach((npcId) => {
           const npc = NPCS[npcId];
           drawItemCard(
@@ -20894,6 +22695,35 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             null
           );
         });
+        if (bossCoreCfg) {
+          drawItemCard(
+            bossCoreCfg.dropStage >= 10 ? "epic" : "rare",
+            (bx, by) => {
+              drawBossCoreIcon(ctx, bossCoreCfg.id, bx + cardSize / 2, by + cardSize / 2 - 4, 29);
+              drawOutlinedText(ctx, bossCoreCfg.name, bx + cardSize / 2, by + cardSize - 5, {
+                font: `900 8.5px ${FONT_STACK}`,
+                fill: "#ffffff",
+                stroke: "#0b0d14",
+                lineWidth: 2.6,
+                align: "center",
+                baseline: "alphabetic",
+                maxWidth: cardSize - 4
+              });
+            },
+            "\u6838\u5FC3",
+            bossCoreCfg.accentColor
+          );
+        }
+        materialDropEntries.forEach(([tier, amt]) => {
+          drawItemCard(
+            rarityMap[tier] || "common",
+            (bx, by) => {
+              drawMaterialIcon(ctx, tier, bx + cardSize / 2, by + cardSize / 2 - 2, 34);
+              drawCountBadge(bx, by, amt);
+            },
+            null
+          );
+        });
         curY += itemBoxH + 10;
       }
       ctx.restore();
@@ -20906,7 +22736,75 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const isTutEarlyDefeat = (tutStep === "STAGE_1" || tutStep === "STAGE_2" || tutStep === "STAGE_3_LOSS") && !res.victory;
       const isTutPost3Win = tutStep === "HOMELAND_3_ENCOURAGE" || tutStep === "STAGE_3_LOSS" && res.victory;
       const hasEscort = res.rescuedNpcs && res.rescuedNpcs.length > 0 || arena.save && arena.save.pendingNpcWelcomes && arena.save.pendingNpcWelcomes.length > 0 || arena.save && arena.save.pendingFeatureUnlocks && arena.save.pendingFeatureUnlocks.length > 0;
-      if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Win || hasEscort) {
+      if (isMineSettlement) {
+        const mineCost = arena.mineTier && arena.mineTier.staminaCost || MINE_STAMINA_COST;
+        const canReplayMine = Boolean(arena.onReplayMine) && (arena.save && arena.save.stamina || 0) >= mineCost;
+        if (canReplayMine) {
+          const btnW = (mw - 48) / 2;
+          const pyLeft = draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
+            radius: 12,
+            topColor: "#38bdf8",
+            bottomColor: "#0284c7",
+            borderColor: "#0f172a",
+            borderWidth: 2.2,
+            lipColor: "#075985",
+            lipDepth: 3,
+            gloss: true
+          });
+          drawOutlinedText(ctx, `\u518D\u6B21\u91C7\u6398 (-${mineCost}\u4F53)`, mx + 20 + btnW / 2, pyLeft + 20.5, {
+            font: `800 12.5px ${FONT_STACK}`,
+            fill: "#ffffff",
+            stroke: "#0c4a6e",
+            lineWidth: 2.8
+          });
+          hits.add(mx + 20, btnY, btnW, 43, () => {
+            soundFX.playClick();
+            arena.onReplayMine(arena.mineTier.id);
+          });
+          const pyRight = draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
+            radius: 12,
+            topColor: "#fbbf24",
+            bottomColor: "#f59e0b",
+            borderColor: "#4a2b13",
+            borderWidth: 2.2,
+            lipColor: "#78350f",
+            lipDepth: 3,
+            gloss: true
+          });
+          drawOutlinedText(ctx, "\u8FD4\u56DE\u5BB6\u56ED", mx + 20 + btnW + 8 + btnW / 2, pyRight + 20.5, {
+            font: `800 13.5px ${FONT_STACK}`,
+            fill: "#ffffff",
+            stroke: "#78350f",
+            lineWidth: 2.8
+          });
+          hits.add(mx + 20 + btnW + 8, btnY, btnW, 43, () => {
+            soundFX.playClick();
+            arena.onExitToLobby();
+          });
+        } else {
+          const fullW = mw - 40;
+          const py = draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
+            radius: 12,
+            topColor: "#fbbf24",
+            bottomColor: "#f59e0b",
+            borderColor: "#4a2b13",
+            borderWidth: 2.2,
+            lipColor: "#4a2b13",
+            lipDepth: 3,
+            gloss: true
+          });
+          drawOutlinedText(ctx, "\u8FD4\u56DE\u5BB6\u56ED\u5F3A\u5316\u88C5\u5907", mx + 20 + fullW / 2, py + 20.5, {
+            font: `800 13.5px ${FONT_STACK}`,
+            fill: "#ffffff",
+            stroke: "#78350f",
+            lineWidth: 2.8
+          });
+          hits.add(mx + 20, btnY, fullW, 43, () => {
+            soundFX.playClick();
+            arena.onExitToLobby();
+          });
+        }
+      } else if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Win || hasEscort) {
         const fullW = mw - 40;
         const singleLabel = isTutPost1 ? "\u56DE\u5230\u5BB6\u56ED\uFF08\u7EE7\u7EED\u5267\u60C5\uFF09" : isTutPost2 || isTutPost3Win ? "\u56DE\u5230\u5BB6\u56ED\u5C0F\u9547" : isTutEarlyDefeat ? "\u56DE\u5230\u5BB6\u56ED" : "\u62A4\u9001\u65B0\u4F19\u4F34\u56DE\u9547";
         const guideArrowLabel = isTutPost1 ? "\u80DC\u5229\uFF01\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED" : isTutPost2 || isTutPost3Win ? "\u80DC\u5229\uFF01\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED" : isTutEarlyDefeat ? "\u522B\u7070\u5FC3\uFF01\u70B9\u51FB\u6309\u94AE\u56DE\u5230\u5BB6\u56ED" : null;
@@ -20950,26 +22848,36 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       } else {
         const btnW = (mw - 48) / 2;
         const isNext = res.victory && arena.mode === "normal" && stage.globalStage < 30;
+        const canAffordNormal = arena.mode !== "normal" || arena.save && arena.save.tutorialStep !== "DONE" || (arena.save && arena.save.stamina || 0) >= BATTLE_STAMINA_COST;
         const pyLeft = draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
           radius: 12,
-          topColor: "#fbbf24",
-          bottomColor: "#f59e0b",
-          borderColor: "#4a2b13",
+          topColor: canAffordNormal ? "#fbbf24" : "#94a3b8",
+          bottomColor: canAffordNormal ? "#f59e0b" : "#64748b",
+          borderColor: canAffordNormal ? "#4a2b13" : "#334155",
           borderWidth: 2.2,
-          lipColor: "#4a2b13",
+          lipColor: canAffordNormal ? "#4a2b13" : "#334155",
           lipDepth: 3,
-          gloss: true
+          gloss: canAffordNormal
         });
-        drawOutlinedText(ctx, isNext ? "\u4E0B\u4E00\u5173" : "\u518D\u6765\u4E00\u5C40", mx + 20 + btnW / 2, pyLeft + 20.5, {
-          font: `800 13.5px ${FONT_STACK}`,
-          fill: "#ffffff",
-          stroke: "#78350f",
-          lineWidth: 2.8
-        });
+        drawOutlinedText(
+          ctx,
+          !canAffordNormal ? "\u4F53\u529B\u4E0D\u8DB3" : isNext ? "\u4E0B\u4E00\u5173" : "\u518D\u6765\u4E00\u5C40",
+          mx + 20 + btnW / 2,
+          pyLeft + 20.5,
+          {
+            font: `800 13.5px ${FONT_STACK}`,
+            fill: "#ffffff",
+            stroke: canAffordNormal ? "#78350f" : "#334155",
+            lineWidth: 2.8
+          }
+        );
         hits.add(mx + 20, btnY, btnW, 43, () => {
           soundFX.playClick();
-          if (isNext) arena.onNextStage(stage.globalStage + 1);
-          else arena.initSimulation();
+          if (arena.mode === "normal") {
+            arena.onNextStage(isNext ? stage.globalStage + 1 : stage.globalStage);
+          } else {
+            arena.initSimulation();
+          }
         });
         const pyRight = draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
           radius: 12,
@@ -21027,6 +22935,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   function getBossVillagerSolidObstacle(bv) {
     if (!bv || bv.phase === "running" || bv.phase === "rescued") return null;
     return { x: bv.targetX, y: bv.targetY, halfW: 24, halfH: 26 };
+  }
+  function pickWeightedMineDrop(tierCfg) {
+    const pool = tierCfg && tierCfg.dropPool || [];
+    if (pool.length === 0) return { tier: "green", amount: 1 };
+    const totalWeight = pool.reduce((sum, entry) => sum + Math.max(1, entry.weight || 1), 0);
+    let r = Math.random() * totalWeight;
+    for (let i = 0; i < pool.length; i++) {
+      const entry = pool[i];
+      r -= Math.max(1, entry.weight || 1);
+      if (r <= 0 || i === pool.length - 1) {
+        const min = Math.max(1, entry.min || 1);
+        const max = Math.max(min, entry.max || min);
+        const amount = min + Math.floor(Math.random() * (max - min + 1));
+        return { tier: entry.tier, amount };
+      }
+    }
+    return { tier: "green", amount: 1 };
   }
   function pickBossVillagerRoute(topOverflow = 0) {
     const randRange = (min, max) => min + Math.random() * (max - min);
@@ -21123,16 +23048,40 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
   }
   var BattleArena = class {
-    constructor(save, mode, onFinish, onNextStage, onExitToLobby) {
+    constructor(save, mode, onFinish, onNextStage, onExitToLobby, options = {}) {
       this.save = save;
       this.mode = mode || "normal";
+      this.options = options || {};
       this.onFinish = onFinish;
       this.onNextStage = onNextStage;
       this.onExitToLobby = onExitToLobby;
+      this.onReplayMine = this.options.onReplayMine || null;
       this.lockedStageNum = save.selectedStage || 1;
-      this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
-      this.mapCfg = MAPS2.find((m) => m.id === this.stage.mapId) || MAPS2[0];
-      this.stage5HpLock = this.stage.globalStage === 5 && !(save.clearedStages || []).includes(5) && !save.stage5LostPending;
+      if (this.mode === "mine") {
+        const reqTierId = this.options.mineTierId || save.mineActivitySelectedTier || 1;
+        this.mineTier = MINE_ACTIVITY_TIERS.find((t) => t.id === reqTierId) || MINE_ACTIVITY_TIERS[0];
+        this.mapCfg = MAPS2[0];
+        this.stage = {
+          globalStage: 5,
+          mapId: 1,
+          stageInMap: this.mineTier.id,
+          isMajorBoss: false,
+          durationSec: this.mineTier.durationSec,
+          mobHpMult: this.mineTier.mobHpMult,
+          mobSpeedMult: this.mineTier.mobSpeedMult,
+          crateHpMult: this.mineTier.crateHpMult,
+          bossName: this.mineTier.bossName,
+          bossHp: this.mineTier.bossHp,
+          rewardCoins: this.mineTier.rewardCoins,
+          rewardGems: 0,
+          mechanic: MAPS2[0].mechanic
+        };
+      } else {
+        this.mineTier = null;
+        this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
+        this.mapCfg = MAPS2.find((m) => m.id === this.stage.mapId) || MAPS2[0];
+      }
+      this.stage5HpLock = this.mode === "normal" && this.stage.globalStage === 5 && !(save.clearedStages || []).includes(5) && !save.stage5LostPending;
       const hid = save.activeHeroClass || "gun";
       const hLv = save.heroCharacterLevels && save.heroCharacterLevels[hid] || 1;
       const hBt = save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[hid] || 0;
@@ -21157,7 +23106,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       this.damageStats = [];
       this.endResult = null;
       this.bossWarningActive = false;
-      this.bannerNotice = this.mode === "dungeon" ? `\u9996\u9886\u60AC\u8D4F\u8BD5\u70BC \xB7 ${this.stage.bossName}` : `\u7B2C ${this.stage.globalStage} \u5173 (${this.stage.mapId}-${this.stage.stageInMap}) \xB7 ${this.stage.isMajorBoss ? "\u5927Boss\u51B3\u6218" : "\u524D\u54E8\u7A81\u56F4"}`;
+      this.bannerNotice = this.mode === "mine" && this.mineTier ? `\u5E9F\u5F03\u77FF\u6D1E \xB7 ${this.mineTier.name}\uFF08\u51FB\u788E\u6676\u77FF\u7BB1\u6536\u96C6\u6750\u6599\uFF09` : this.mode === "dungeon" ? `\u9996\u9886\u60AC\u8D4F\u8BD5\u70BC \xB7 ${this.stage.bossName}` : `\u7B2C ${this.stage.globalStage} \u5173 (${this.stage.mapId}-${this.stage.stageInMap}) \xB7 ${this.stage.isMajorBoss ? "\u5927Boss\u51B3\u6218" : "\u524D\u54E8\u7A81\u56F4"}`;
       this.bannerTimer = 2.4;
       this.simNowMs = 0;
       this.hudTick = 0;
@@ -21268,6 +23217,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         spawnedRescueNpcs: [],
         rescuedNpcs: [],
         npcShardDrops: {},
+        materialDrops: { green: 0, blue: 0, purple: 0, gold: 0 },
         bossVillager: null,
         scriptedLossPhase: 0,
         scriptedLossTimer: 0,
@@ -21328,21 +23278,44 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         }
       }
       const recruitCandidate = !isStage1Tutorial ? loadout.find((id) => id !== defaultWeapon && HEROES[id]) || null : null;
-      s.crates.push({
-        id: s.nextId++,
-        lane: 1,
-        x: RIGHT_LANE_CENTER,
-        y: 255,
-        w: 68,
-        h: 46,
-        hp: Math.round(160 * this.stage.crateHpMult),
-        maxHp: Math.round(160 * this.stage.crateHpMult),
-        speed: 24,
-        hitFlash: 0,
-        isGolden: false,
-        rewardType: "stream",
-        badgeLabel: "\u5F39\u9053+1"
-      });
+      if (this.mode === "mine" && this.mineTier) {
+        const oreDrop = pickWeightedMineDrop(this.mineTier);
+        const oreTierCfg = MATERIAL_TIERS[oreDrop.tier];
+        s.crates.push({
+          id: s.nextId++,
+          lane: 1,
+          x: RIGHT_LANE_CENTER,
+          y: 255,
+          w: 70,
+          h: 48,
+          hp: Math.round(145 * this.stage.crateHpMult),
+          maxHp: Math.round(145 * this.stage.crateHpMult),
+          speed: 24,
+          hitFlash: 0,
+          isGolden: false,
+          isMineOre: true,
+          dropTier: oreDrop.tier,
+          dropAmount: oreDrop.amount,
+          rewardType: "material",
+          badgeLabel: `${oreTierCfg && oreTierCfg.shortName || oreDrop.tier}+${oreDrop.amount}`
+        });
+      } else {
+        s.crates.push({
+          id: s.nextId++,
+          lane: 1,
+          x: RIGHT_LANE_CENTER,
+          y: 255,
+          w: 68,
+          h: 46,
+          hp: Math.round(160 * this.stage.crateHpMult),
+          maxHp: Math.round(160 * this.stage.crateHpMult),
+          speed: 24,
+          hitFlash: 0,
+          isGolden: false,
+          rewardType: "stream",
+          badgeLabel: "\u5F39\u9053+1"
+        });
+      }
       if (recruitCandidate) {
         s.crates.push({
           id: s.nextId++,
@@ -21359,6 +23332,27 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           rewardHero: recruitCandidate,
           rewardType: "hero",
           badgeLabel: HEROES[recruitCandidate] && HEROES[recruitCandidate].name || recruitCandidate
+        });
+      } else if (this.mode === "mine" && this.mineTier) {
+        const oreDrop2 = pickWeightedMineDrop(this.mineTier);
+        const oreTierCfg2 = MATERIAL_TIERS[oreDrop2.tier];
+        s.crates.push({
+          id: s.nextId++,
+          lane: 1,
+          x: RIGHT_LANE_CENTER,
+          y: 145,
+          w: 70,
+          h: 48,
+          hp: Math.round(160 * this.stage.crateHpMult),
+          maxHp: Math.round(160 * this.stage.crateHpMult),
+          speed: 24,
+          hitFlash: 0,
+          isGolden: false,
+          isMineOre: true,
+          dropTier: oreDrop2.tier,
+          dropAmount: oreDrop2.amount,
+          rewardType: "material",
+          badgeLabel: `${oreTierCfg2 && oreTierCfg2.shortName || oreDrop2.tier}+${oreDrop2.amount}`
         });
       } else {
         s.crates.push({
@@ -21418,6 +23412,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           }
         }
       }
+      if (victory && this.mode === "mine" && this.mineTier) {
+        const totalOre = Object.values(s.materialDrops || {}).reduce((a, b) => a + Number(b || 0), 0);
+        if (totalOre === 0) {
+          const bonus = pickWeightedMineDrop(this.mineTier);
+          s.materialDrops[bonus.tier] = (s.materialDrops[bonus.tier] || 0) + bonus.amount;
+        }
+      }
       this._finishBattle(s, !!victory);
     }
     _addFloatingText(s, x, y, text, color, scale = 1) {
@@ -21440,18 +23441,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         });
       }
     }
-    // 第 5 关首次挑战：把 Boss 血量钳制在 20% 下限，打不死，只能被防线攻破自然失败。
-    _applyStage5HpLock(s, e) {
+    // 第 5 关首次挑战：把 Boss 血量静默钳制在 20% 下限，不显示锁血文字。
+    _applyStage5HpLock(_s, e) {
       if (!this.stage5HpLock) return false;
       if (e.kind !== "boss" && e.kind !== "miniboss") return false;
       const floor = e.maxHp * 0.2;
       if (e.hp >= floor) return false;
       e.hp = floor;
-      const now = this.simNowMs || 0;
-      if (now - (s.stage5LockHintAt || 0) > 900) {
-        s.stage5LockHintAt = now;
-        this._addFloatingText(s, e.x, e.y - 36, "\u9996\u9886\u5782\u6B7B\u6323\u624E \xB7 \u8840\u91CF\u9501\u5B9A\uFF01", "#fde047", 1);
-      }
       return true;
     }
     _finishBattle(s, victory) {
@@ -21460,13 +23456,52 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const luckyCatBonus = s.squad.includes("luckycat") ? 1.2 : 1;
       const lootMult = luckyCatBonus * (s.affixFx && s.affixFx.lootMult || 1);
       const baseWinCoins = Math.round(this.stage.rewardCoins * (this.mode === "dungeon" ? 1.6 : 1));
-      const totalCoins = Math.round(
-        (victory ? s.coins + baseWinCoins : Math.round(s.coins * 0.65)) * lootMult
-      );
+      const prevDefeatCoins = Math.round(Math.round(s.coins * 0.65) * lootMult);
+      const totalCoins = victory ? Math.round((s.coins + baseWinCoins) * lootMult) : this.mode === "normal" ? Math.round(prevDefeatCoins / 5) : prevDefeatCoins;
       const gems = victory ? Math.round(this.stage.rewardGems * (this.mode === "dungeon" ? 1.4 : 1)) : 0;
+      let materialDrops;
+      if (this.mode === "mine" && this.mineTier) {
+        const drops = {
+          green: s.materialDrops && s.materialDrops.green || 0,
+          blue: s.materialDrops && s.materialDrops.blue || 0,
+          purple: s.materialDrops && s.materialDrops.purple || 0,
+          gold: s.materialDrops && s.materialDrops.gold || 0
+        };
+        if (victory && this.mineTier.guaranteedMaterials) {
+          Object.entries(this.mineTier.guaranteedMaterials).forEach(([tier, amt]) => {
+            if (amt > 0) {
+              drops[tier] = (drops[tier] || 0) + amt;
+            }
+          });
+        } else if (!victory) {
+          const total = Object.values(drops).reduce((a, b) => a + b, 0);
+          if (total === 0) {
+            drops.green = MATERIAL_ECONOMY_MULTIPLIER;
+          }
+        }
+        materialDrops = drops;
+      }
       soundFX.setBgmDucked(true);
       if (victory) soundFX.playVictory();
       else soundFX.playDefeat();
+      let bossCoreDrop;
+      if (this.mode === "normal" && victory) {
+        const cores = this.save && this.save.mineBossCores || {};
+        const pickTier = this.save && this.save.minePickaxeTier || 1;
+        if (this.stage.globalStage === 5 && pickTier < 2 && !(cores.stage5_bee > 0)) {
+          bossCoreDrop = "stage5_bee";
+        } else if (this.stage.globalStage === 10 && pickTier < 3 && !(cores.stage10_puffer > 0)) {
+          bossCoreDrop = "stage10_puffer";
+        }
+      }
+      let unlockedHeroClasses;
+      if (this.mode === "normal" && victory) {
+        const prevClasses = this.save && this.save.unlockedHeroClasses || ["gun"];
+        const newlyUnlocked = HERO_CLASS_ORDER.filter(
+          (cid) => HERO_CLASSES[cid].unlockStage === this.stage.globalStage && !prevClasses.includes(cid)
+        );
+        if (newlyUnlocked.length > 0) unlockedHeroClasses = newlyUnlocked;
+      }
       const summary = {
         victory,
         globalStage: this.stage.globalStage,
@@ -21475,7 +23510,12 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         gemsEarned: gems,
         kills: s.kills,
         rescuedNpcs: s.rescuedNpcs && s.rescuedNpcs.length > 0 ? [...s.rescuedNpcs] : void 0,
-        npcShardDrops: s.npcShardDrops && Object.keys(s.npcShardDrops).length > 0 ? { ...s.npcShardDrops } : void 0
+        npcShardDrops: s.npcShardDrops && Object.keys(s.npcShardDrops).length > 0 ? { ...s.npcShardDrops } : void 0,
+        materialDrops,
+        bossCoreDrop,
+        unlockedHeroClasses,
+        mineTierId: this.mineTier ? this.mineTier.id : void 0,
+        mineTierName: this.mineTier ? this.mineTier.name : void 0
       };
       this.endResult = summary;
       this.onFinish(summary);
@@ -22161,12 +24201,13 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         soundFX.playHit();
         if (c.hp <= 0) {
           s.crates.splice(crateIdx, 1);
-          s.coins += c.isRescueCage ? 24 : c.isGolden ? 32 : 16;
+          s.coins += c.isRescueCage ? 24 : c.isGolden ? 32 : c.isMineOre ? 18 : 16;
+          const oreParticleColor = c.isMineOre && c.dropTier && MATERIAL_TIERS[c.dropTier] ? MATERIAL_TIERS[c.dropTier].color : "#38bdf8";
           this._spawnParticles(
             s,
             c.x,
             c.y,
-            c.isRescueCage ? "#4ade80" : c.isGolden ? "#facc15" : "#d97706",
+            c.isRescueCage ? "#4ade80" : c.isMineOre ? oreParticleColor : c.isGolden ? "#facc15" : "#d97706",
             16
           );
           if (c.isRescueCage && c.rescueNpcId) {
@@ -22217,6 +24258,21 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
               s.modifiers.damageMult = Number((s.modifiers.damageMult + 0.14).toFixed(2));
               this._addFloatingText(s, c.x, c.y, "\u5168\u961F\u706B\u529B +14%\uFF01", "#fde047", 1.25);
             }
+          } else if (c.rewardType === "material" && c.dropTier) {
+            soundFX.playChestUnlock();
+            const tier = c.dropTier;
+            const amt = Math.max(1, c.dropAmount || 1);
+            if (!s.materialDrops) s.materialDrops = { green: 0, blue: 0, purple: 0, gold: 0 };
+            s.materialDrops[tier] = (s.materialDrops[tier] || 0) + amt;
+            const matCfg = MATERIAL_TIERS[tier];
+            this._addFloatingText(
+              s,
+              c.x,
+              c.y,
+              `${matCfg && matCfg.name || tier} +${amt}\uFF01`,
+              matCfg && matCfg.color || "#67e8f9",
+              1.3
+            );
           } else {
             soundFX.playCrateBreak();
             switch (c.rewardType) {
@@ -22695,40 +24751,64 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           }
         }
         if (s.crateTimer <= 0) {
-          s.crateTimer = s.bossSpawned ? 8.5 : this.mode === "dungeon" ? 4.4 : 5.4;
+          s.crateTimer = this.mode === "mine" ? s.bossSpawned ? 6.4 : 3.7 : s.bossSpawned ? 8.5 : this.mode === "dungeon" ? 4.4 : 5.4;
           const center = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
           const isStage1Tutorial = this.stage.globalStage === 1 && (this.save.tutorialStep === "STAGE_1" || this.save.tutorialStep === "INTRO_COMIC");
           const unequipped = this.save.equippedSlots.filter((id) => !s.squad.includes(id));
-          const shouldDropHero = !isStage1Tutorial && s.squad.length < 4 && unequipped.length > 0 && Math.random() < 0.48;
-          const hp = Math.round(
-            (shouldDropHero ? 360 + progress * 340 : 210 + progress * 240) * this.stage.crateHpMult
-          );
-          const rewardHero = unequipped[0] || ["wukong", "needle", "flashlight", "bullet"][Math.floor(Math.random() * 4)];
-          const crateBuffPool = [
-            { type: "stream", label: "\u5F39\u9053+1" },
-            { type: "firerate", label: "\u653B\u901F+12%" },
-            { type: "damage", label: "\u706B\u529B+12%" },
-            { type: "pierce", label: "\u7A7F\u900F+1" },
-            { type: "crit", label: "\u66B4\u51FB+10%" },
-            { type: "spread", label: "\u6563\u5C04\u9635\u578B" }
-          ];
-          const chosen = crateBuffPool[Math.floor(Math.random() * crateBuffPool.length)];
-          s.crates.push({
-            id: s.nextId++,
-            lane,
-            x: center,
-            y: -(s.topOverflow || 0) - 45,
-            w: shouldDropHero ? 72 : 68,
-            h: shouldDropHero ? 48 : 46,
-            hp,
-            maxHp: hp,
-            speed: 25,
-            hitFlash: 0,
-            isGolden: shouldDropHero,
-            rewardHero: shouldDropHero ? rewardHero : void 0,
-            rewardType: shouldDropHero ? "hero" : chosen.type,
-            badgeLabel: shouldDropHero ? HEROES[rewardHero] && HEROES[rewardHero].name || rewardHero : chosen.label
-          });
+          if (this.mode === "mine" && this.mineTier && Math.random() < 0.62) {
+            const oreDrop = pickWeightedMineDrop(this.mineTier);
+            const oreTierCfg = MATERIAL_TIERS[oreDrop.tier];
+            const oreHp = Math.round((165 + progress * 170) * this.stage.crateHpMult);
+            s.crates.push({
+              id: s.nextId++,
+              lane,
+              x: center,
+              y: -(s.topOverflow || 0) - 45,
+              w: 70,
+              h: 48,
+              hp: oreHp,
+              maxHp: oreHp,
+              speed: 25,
+              hitFlash: 0,
+              isGolden: false,
+              isMineOre: true,
+              dropTier: oreDrop.tier,
+              dropAmount: oreDrop.amount,
+              rewardType: "material",
+              badgeLabel: `${oreTierCfg && oreTierCfg.shortName || oreDrop.tier}+${oreDrop.amount}`
+            });
+          } else {
+            const shouldDropHero = !isStage1Tutorial && s.squad.length < 4 && unequipped.length > 0 && Math.random() < 0.48;
+            const hp = Math.round(
+              (shouldDropHero ? 360 + progress * 340 : 210 + progress * 240) * this.stage.crateHpMult
+            );
+            const rewardHero = unequipped[0] || ["wukong", "needle", "flashlight", "bullet"][Math.floor(Math.random() * 4)];
+            const crateBuffPool = [
+              { type: "stream", label: "\u5F39\u9053+1" },
+              { type: "firerate", label: "\u653B\u901F+12%" },
+              { type: "damage", label: "\u706B\u529B+12%" },
+              { type: "pierce", label: "\u7A7F\u900F+1" },
+              { type: "crit", label: "\u66B4\u51FB+10%" },
+              { type: "spread", label: "\u6563\u5C04\u9635\u578B" }
+            ];
+            const chosen = crateBuffPool[Math.floor(Math.random() * crateBuffPool.length)];
+            s.crates.push({
+              id: s.nextId++,
+              lane,
+              x: center,
+              y: -(s.topOverflow || 0) - 45,
+              w: shouldDropHero ? 72 : 68,
+              h: shouldDropHero ? 48 : 46,
+              hp,
+              maxHp: hp,
+              speed: 25,
+              hitFlash: 0,
+              isGolden: shouldDropHero,
+              rewardHero: shouldDropHero ? rewardHero : void 0,
+              rewardType: shouldDropHero ? "hero" : chosen.type,
+              badgeLabel: shouldDropHero ? HEROES[rewardHero] && HEROES[rewardHero].name || rewardHero : chosen.label
+            });
+          }
         }
       }
       if (s.bossVillager) {
@@ -23563,6 +25643,2871 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
   };
 
+  // src/unified/screens/mineExpeditionScreen.js
+  var COLS = 6;
+  var ROWS = 6;
+  var MINE_GEM_DROP_CHANCE = 3e-3;
+  var ORE_COLOR_MAP = {
+    green: "#4ade80",
+    blue: "#38bdf8",
+    purple: "#c084fc",
+    gold: "#fbbf24"
+  };
+  function pickWeightedTier(tierCfg, floorNum, radarLv, pickaxeCfg) {
+    const rawPool = tierCfg && tierCfg.dropPool || [{ tier: "green", min: 1, max: 2, weight: 100 }];
+    const caps = pickaxeCfg && pickaxeCfg.dropCaps || null;
+    const filteredPool = caps ? rawPool.filter((e) => (caps[e.tier] || 0) > 0) : rawPool;
+    const pool = filteredPool.length > 0 ? filteredPool : [{ tier: "green", min: 1, max: 2, weight: 100 }];
+    const depthBoost = Math.max(0, floorNum - (tierCfg.startFloor || 1));
+    const radarBonus = Math.max(0, (radarLv || 1) - 1);
+    const adjusted = pool.map((entry) => {
+      let w = Math.max(1, entry.weight || 10);
+      if (entry.tier === "blue") w += depthBoost * 4 + radarBonus * 3;
+      if (entry.tier === "purple") w += depthBoost * 5 + radarBonus * 4;
+      if (entry.tier === "gold") w += depthBoost * 4 + radarBonus * 3;
+      return { ...entry, weight: w };
+    });
+    const total = adjusted.reduce((acc, item) => acc + item.weight, 0);
+    let r = Math.random() * total;
+    for (let i = 0; i < adjusted.length; i++) {
+      r -= adjusted[i].weight;
+      if (r <= 0 || i === adjusted.length - 1) {
+        const min = Math.max(1, adjusted[i].min || 1);
+        const max = Math.max(min, adjusted[i].max || min);
+        const amt = min + Math.floor(Math.random() * (max - min + 1));
+        return { tier: adjusted[i].tier, amount: amt };
+      }
+    }
+    return { tier: "green", amount: 1 };
+  }
+  function getMineArt(path) {
+    if (!path) return null;
+    const img = getImage(path);
+    if (!img) {
+      preloadAsset(path);
+    }
+    return img;
+  }
+  var MineExpeditionScreen = class {
+    constructor(save, options = {}, onFinish, onReplayMine, onExitToLobby) {
+      this.save = save;
+      this.options = options || {};
+      this.onFinish = onFinish;
+      this.onReplayMine = onReplayMine;
+      this.onExitToLobby = onExitToLobby;
+      const reqTierId = this.options.mineTierId || save.mineActivitySelectedTier || 1;
+      this.tier = MINE_ACTIVITY_TIERS.find((t) => t.id === reqTierId) || MINE_ACTIVITY_TIERS[0];
+      const tools = save && save.mineToolLevels || { drill: 1, lamp: 1, radar: 1 };
+      this.drillLv = Math.max(1, tools.drill || 1);
+      this.lampLv = Math.max(1, tools.lamp || 1);
+      this.radarLv = Math.max(1, tools.radar || 1);
+      this.pickaxeCfg = getPickaxeTierConfig(save && save.minePickaxeTier);
+      const classId = save && save.activeHeroClass || "gun";
+      const heroLv = save && save.heroCharacterLevels && save.heroCharacterLevels[classId] || 1;
+      const heroBt = save && save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[classId] || 0;
+      this.activeHeroClass = classId;
+      this.heroCfg = HERO_CLASSES[classId] || HERO_CLASSES.gun;
+      this.activeLoadout = save ? getHeroActiveLoadout(save) : [];
+      const teamStats = getHeroCombatStats(
+        classId,
+        heroLv,
+        heroBt,
+        this.activeLoadout,
+        save && save.heroLevels || {},
+        save && save.weaponBreakthroughs || {}
+      );
+      this.teamPower = teamStats.combatPower;
+      this.teamStats = teamStats;
+      this.animTime = 0;
+      this.paused = false;
+      this.showRelicBeltModal = false;
+      this.endResult = null;
+      this.relicDraftChoices = null;
+      this.encounterReveal = null;
+      this.battleAnim = null;
+      this.screenShake = 0;
+      this.particles = [];
+      this.floaters = [];
+      this.beams = [];
+      this.slashes = [];
+      this.flyLoot = [];
+      this.lootPulse = { green: 0, blue: 0, purple: 0, gold: 0, coin: 0 };
+      this.lootSlots = {};
+      this.floorFlash = 0;
+      this.floorBannerTimer = 2.4;
+      this.floorBannerText = "";
+      this.motes = Array.from({ length: 18 }, () => ({
+        rx: Math.random(),
+        ry: Math.random(),
+        r: 1.2 + Math.random() * 2.2,
+        spdY: 0.015 + Math.random() * 0.028,
+        drift: Math.random() * Math.PI * 2,
+        hue: Math.random() < 0.55 ? "#fde68a" : "#67e8f9"
+      }));
+      [
+        GAME_IMAGES2.mineCavernBackdrop,
+        GAME_IMAGES2.mineRelicAltar,
+        GAME_IMAGES2.mineToolBomb,
+        GAME_IMAGES2.mineCrystalCluster,
+        GAME_IMAGES2.mineMobMole,
+        GAME_IMAGES2.mineMobSpore,
+        GAME_IMAGES2.mineMobCrystal,
+        GAME_IMAGES2.mineMobGolem
+      ].forEach((p) => getMineArt(p));
+      this._initRun();
+    }
+    _initRun() {
+      const tierExtraEnergy = (this.tier.id - 1) * 2;
+      this.maxEnergy = (24 + (this.lampLv - 1) * 3 + tierExtraEnergy) * 3;
+      this.energy = this.maxEnergy;
+      this.bombs = 0;
+      this.sonars = 0;
+      this.floor = this.tier.startFloor || 1;
+      this.maxFloorReached = this.floor;
+      this.floorsCleared = 0;
+      this.tilesBroken = 0;
+      this.monstersDefeated = 0;
+      this.monstersLost = 0;
+      this.coinsEarned = 0;
+      this.gemsEarned = 0;
+      this.pointsEarned = 0;
+      this.materialDrops = { green: 0, blue: 0, purple: 0, gold: 0 };
+      this.relics = [];
+      this.combo = 0;
+      this.resonanceCharge = 0;
+      this.overdriveTurns = 0;
+      this.paused = false;
+      this.showRelicBeltModal = false;
+      this.endResult = null;
+      this.relicDraftChoices = null;
+      this.encounterReveal = null;
+      this.battleAnim = null;
+      this.particles = [];
+      this.floaters = [];
+      this.beams = [];
+      this.slashes = [];
+      this.flyLoot = [];
+      this.lootPulse = { green: 0, blue: 0, purple: 0, gold: 0, coin: 0 };
+      this.floorFlash = 0;
+      this._generateFloor(this.floor);
+    }
+    hasRelic(id) {
+      return this.relics.includes(id);
+    }
+    _getPickPower(targetKind) {
+      let base = 1 + Math.floor((this.drillLv - 1) / 2);
+      if (this.overdriveTurns > 0) base *= 2;
+      if (this.hasRelic("armor_breaker") && (targetKind === "granite" || targetKind === "chest")) {
+        base *= 2;
+      }
+      return base;
+    }
+    _generateFloor(floorNum) {
+      const grid = [];
+      for (let r = 0; r < ROWS; r++) {
+        const row = [];
+        for (let c = 0; c < COLS; c++) {
+          row.push({
+            r,
+            c,
+            kind: "soil",
+            hp: 1,
+            maxHp: 1,
+            dug: false,
+            revealed: false,
+            hitFlash: 0,
+            pulse: Math.random() * 6,
+            oreTier: null,
+            oreAmount: 0,
+            hasStairs: false
+          });
+        }
+        grid.push(row);
+      }
+      const entryR = 0;
+      const entryC = 2;
+      const entry = grid[entryR][entryC];
+      entry.kind = "empty";
+      entry.hp = 0;
+      entry.maxHp = 0;
+      entry.dug = true;
+      entry.revealed = true;
+      const isSafeFromHazard = (r, c) => Math.abs(r - entryR) <= 1 && Math.abs(c - entryC) <= 1;
+      const allCoords = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (r === entryR && c === entryC) continue;
+          allCoords.push([r, c]);
+        }
+      }
+      for (let i = allCoords.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = allCoords[i];
+        allCoords[i] = allCoords[j];
+        allCoords[j] = tmp;
+      }
+      const used = /* @__PURE__ */ new Set([`${entryR},${entryC}`]);
+      const takeSlot = (predicate) => {
+        for (let i = 0; i < allCoords.length; i++) {
+          const [r, c] = allCoords[i];
+          const key = `${r},${c}`;
+          if (used.has(key)) continue;
+          if (!predicate || predicate(r, c)) {
+            used.add(key);
+            return grid[r][c];
+          }
+        }
+        return null;
+      };
+      const floorIdxInRun = floorNum - (this.tier.startFloor || 1);
+      const hasGatekeeper = floorIdxInRun > 0 && floorIdxInRun % 6 === 5;
+      const stairsCell = takeSlot((r) => r >= 4) || takeSlot();
+      if (stairsCell) {
+        stairsCell.hasStairs = true;
+        stairsCell.hasGatekeeper = hasGatekeeper;
+        stairsCell.gatekeeperDefeated = false;
+        stairsCell.gatekeeperMonster = hasGatekeeper ? createMineMonsterEncounter(floorNum, true) : null;
+        stairsCell.kind = Math.random() < 0.5 ? "granite" : "soil";
+        stairsCell.hp = stairsCell.kind === "granite" ? 2 : 1;
+        stairsCell.maxHp = stairsCell.hp;
+      }
+      if (floorIdxInRun % 2 === 0 && this.relics.length < MINE_RELICS.length) {
+        const shrineCell = takeSlot((r) => r >= 1 && r <= 4);
+        if (shrineCell) {
+          shrineCell.kind = "shrine";
+          shrineCell.hp = 1;
+          shrineCell.maxHp = 1;
+        }
+      }
+      const monsterCount = floorIdxInRun === 0 ? 2 : Math.min(3, 2 + Math.floor(floorIdxInRun / 3));
+      for (let i = 0; i < monsterCount; i++) {
+        const mCell = takeSlot((r, c) => !isSafeFromHazard(r, c));
+        if (mCell) {
+          mCell.kind = "monster";
+          mCell.monster = createMineMonsterEncounter(floorNum, false);
+          mCell.hp = 1;
+          mCell.maxHp = 1;
+        }
+      }
+      const oreCount = 5 + (floorIdxInRun >= 2 ? 1 : 0) + (this.radarLv >= 4 ? 1 : 0);
+      for (let i = 0; i < oreCount; i++) {
+        const cell = takeSlot((r) => r >= 0);
+        if (!cell) break;
+        const drop = pickWeightedTier(this.tier, floorNum, this.radarLv, this.pickaxeCfg);
+        cell.kind = "ore";
+        cell.oreTier = drop.tier;
+        cell.oreAmount = drop.amount;
+        cell.hp = drop.tier === "purple" || drop.tier === "gold" ? 2 : 1;
+        cell.maxHp = cell.hp;
+      }
+      const crystalCell = takeSlot((r) => r >= 1 && r <= 4);
+      if (crystalCell) {
+        crystalCell.kind = "crystal";
+        crystalCell.hp = 1;
+        crystalCell.maxHp = 1;
+      }
+      const barrelCell = takeSlot((r) => r >= 1);
+      if (barrelCell) {
+        barrelCell.kind = "barrel";
+        barrelCell.hp = 1;
+        barrelCell.maxHp = 1;
+      }
+      const batteryCell = takeSlot((r) => r >= 1);
+      if (batteryCell) {
+        batteryCell.kind = "battery";
+        batteryCell.hp = 1;
+        batteryCell.maxHp = 1;
+      }
+      if (Math.random() < 0.75) {
+        const chestCell = takeSlot((r) => r >= 2);
+        if (chestCell) {
+          chestCell.kind = "chest";
+          chestCell.hp = 2;
+          chestCell.maxHp = 2;
+        }
+      }
+      const hazardCount = Math.min(5, 2 + (this.tier.id - 1) + Math.floor(floorIdxInRun / 2));
+      for (let i = 0; i < hazardCount; i++) {
+        const hCell = takeSlot((r, c) => !isSafeFromHazard(r, c));
+        if (hCell) {
+          hCell.kind = "hazard";
+          hCell.hp = 1;
+          hCell.maxHp = 1;
+        }
+      }
+      const graniteCount = 4 + Math.min(4, floorIdxInRun);
+      for (let i = 0; i < graniteCount; i++) {
+        const gCell = takeSlot((r) => r >= 1);
+        if (gCell) {
+          gCell.kind = "granite";
+          gCell.hp = 2 + (floorIdxInRun >= 3 ? 1 : 0);
+          gCell.maxHp = gCell.hp;
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        const cCell = takeSlot();
+        if (cCell) {
+          cCell.kind = "cracked";
+          cCell.hp = 1;
+          cCell.maxHp = 1;
+        }
+      }
+      this.grid = grid;
+      this._updateVisibilityFromDug();
+      const autoRevealCount = Math.min(6, this.radarLv + (this.hasRelic("lucky_sonar") ? 2 : 0));
+      this._autoRevealValuables(autoRevealCount);
+      this.floorFlash = 0.7;
+      this.floorBannerText = `\u7B2C B${floorNum} \u5C42 \xB7 \u987A\u7740\u77FF\u8109\u8C28\u614E\u6398\u8FDB\uFF0C\u7559\u610F\u5CA9\u58C1\u4E2D\u6697\u85CF\u5F3A\u654C`;
+      this.floorBannerTimer = 2.6;
+    }
+    _updateVisibilityFromDug() {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = this.grid[r][c];
+          if (cell.dug) {
+            cell.revealed = true;
+            continue;
+          }
+          if (r === 0) {
+            cell.revealed = true;
+            continue;
+          }
+          const adj = [
+            [r - 1, c],
+            [r + 1, c],
+            [r, c - 1],
+            [r, c + 1]
+          ];
+          for (let k = 0; k < adj.length; k++) {
+            const [ar, ac] = adj[k];
+            if (ar >= 0 && ar < ROWS && ac >= 0 && ac < COLS && this.grid[ar][ac].dug) {
+              cell.revealed = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+    _isReachable(r, c) {
+      const cell = this.grid[r][c];
+      if (!cell) return false;
+      if (cell.dug && cell.kind === "stairs") return true;
+      if (cell.dug) return false;
+      if (r === 0) return true;
+      const adj = [
+        [r - 1, c],
+        [r + 1, c],
+        [r, c - 1],
+        [r, c + 1]
+      ];
+      return adj.some(([ar, ac]) => ar >= 0 && ar < ROWS && ac >= 0 && ac < COLS && this.grid[ar][ac].dug);
+    }
+    _autoRevealValuables(count) {
+      const candidates = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = this.grid[r][c];
+          if (!cell.dug && (cell.kind === "ore" || cell.kind === "shrine" || cell.hasStairs)) {
+            candidates.push(cell);
+          }
+        }
+      }
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = candidates[i];
+        candidates[i] = candidates[j];
+        candidates[j] = t;
+      }
+      candidates.slice(0, count).forEach((cell) => {
+        cell.revealed = true;
+      });
+    }
+    _cellCenter(r, c) {
+      if (!this._gridRect) return { x: 210, y: 360 };
+      const { gx, gy, cellSize, gap } = this._gridRect;
+      return {
+        x: gx + c * (cellSize + gap) + cellSize / 2,
+        y: gy + r * (cellSize + gap) + cellSize / 2
+      };
+    }
+    _addFloater(x, y, text, color = "#fde68a", scale = 1) {
+      if (this.floaters.length > 26) this.floaters.shift();
+      this.floaters.push({ x, y, text, color, life: 0.95, scale });
+    }
+    _spawnParticles(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 48 + Math.random() * 155;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 24,
+          color,
+          size: 2.8 + Math.random() * 3.4,
+          life: 0.38 + Math.random() * 0.28,
+          maxLife: 0.66
+        });
+      }
+    }
+    _spawnSlash(x, y, color = "#fde68a") {
+      this.slashes.push({
+        x,
+        y,
+        ang: (Math.random() - 0.5) * 0.6 - 0.5,
+        color,
+        life: 0.18,
+        dur: 0.18
+      });
+    }
+    _spawnFlyLoot(fromX, fromY, tier) {
+      const dst = this.lootSlots[tier];
+      if (!dst) return;
+      this.flyLoot.push({
+        sx: fromX,
+        sy: fromY,
+        tx: dst.x,
+        ty: dst.y,
+        cx: (fromX + dst.x) / 2 + (Math.random() - 0.5) * 60,
+        cy: Math.min(fromY, dst.y) - 42,
+        t: 0,
+        dur: 0.42,
+        tier,
+        color: ORE_COLOR_MAP[tier] || "#fbbf24"
+      });
+    }
+    _bumpCombo(pt) {
+      this.combo += 1;
+      if (this.combo >= 3) {
+        const bonusPts = Math.min(4, Math.floor(this.combo / 2));
+        this.pointsEarned += bonusPts;
+        if (this.combo % 3 === 0) {
+          this._addFloater(pt.x, pt.y - 22, `\u8FDE\u6316 \xD7${this.combo} \xB7 +${bonusPts}\u70B9`, "#fde047", 1.05);
+        }
+      }
+    }
+    _grantCappedMaterial(rawTier, rawAmt) {
+      const caps = this.pickaxeCfg && this.pickaxeCfg.dropCaps || {
+        green: 6 * MATERIAL_ECONOMY_MULTIPLIER,
+        blue: 4 * MATERIAL_ECONOMY_MULTIPLIER,
+        purple: 2 * MATERIAL_ECONOMY_MULTIPLIER,
+        gold: MATERIAL_ECONOMY_MULTIPLIER
+      };
+      let tier = rawTier || "green";
+      if ((caps[tier] || 0) <= 0) {
+        tier = (caps.blue || 0) > 0 ? "blue" : "green";
+      }
+      const cap = caps[tier] || 0;
+      const cur = this.materialDrops[tier] || 0;
+      let added = Math.max(0, Math.min(rawAmt, cap - cur));
+      if (added <= 0 && tier !== "green") {
+        const greenCap = caps.green || 0;
+        const greenCur = this.materialDrops.green || 0;
+        if (greenCur < greenCap) {
+          tier = "green";
+          added = Math.min(1, greenCap - greenCur);
+        }
+      }
+      if (added > 0) {
+        this.materialDrops[tier] = (this.materialDrops[tier] || 0) + added;
+      }
+      return { tier, amount: added };
+    }
+    _awardOre(cell) {
+      const reqTier = cell.oreTier || "green";
+      let reqAmt = Math.max(1, cell.oreAmount || 1);
+      if (this.overdriveTurns > 0) reqAmt *= 2;
+      if (this.hasRelic("greed_pick")) reqAmt += 1;
+      const granted = this._grantCappedMaterial(reqTier, reqAmt);
+      const tier = granted.tier;
+      const amt = granted.amount;
+      this.pointsEarned += tier === "gold" ? 12 : tier === "purple" ? 8 : tier === "blue" ? 5 : 3;
+      this.coinsEarned += tier === "gold" ? 28 : tier === "purple" ? 18 : 10;
+      const pt = this._cellCenter(cell.r, cell.c);
+      this._bumpCombo(pt);
+      const matCfg = MATERIAL_TIERS[tier];
+      this._addFloater(
+        pt.x,
+        pt.y - 8,
+        amt > 0 ? `${matCfg && matCfg.shortName || tier} +${amt}` : `${this.pickaxeCfg.name}\u627F\u8F7D\u4E0A\u9650 \xB7 \u52D8\u63A2\u70B9+3`,
+        ORE_COLOR_MAP[tier] || "#fde68a",
+        amt > 0 ? 1.15 : 0.96
+      );
+      this._spawnParticles(pt.x, pt.y, ORE_COLOR_MAP[tier] || "#fde68a", 15);
+      if (amt > 0) this._spawnFlyLoot(pt.x, pt.y, tier);
+      this._spawnFlyLoot(pt.x + 6, pt.y - 4, "coin");
+      this._gainResonance(1);
+    }
+    _gainResonance(steps = 1) {
+      if (this.overdriveTurns > 0) return;
+      this.resonanceCharge += steps;
+      if (this.resonanceCharge >= 5) {
+        this.resonanceCharge = 0;
+        this.overdriveTurns = 3;
+        soundFX.playGateBuff();
+        this.screenShake = Math.max(this.screenShake, 5);
+        this._addFloater(210, 220, "\u9EC4\u91D1\u5171\u632F\u72C2\u70ED\uFF013\u6B210\u8017\u80FD\u53CC\u500D\u6398\u8FDB", "#fde047", 1.25);
+      }
+    }
+    _calcWinRate(monsterPower) {
+      const ratio = this.teamPower / Math.max(1, monsterPower || 100);
+      return Math.round(Math.max(12, Math.min(96, 50 + (ratio - 1) * 65)));
+    }
+    _startMonsterBattle(monster, opts = {}) {
+      if (!monster || this.encounterReveal || this.battleAnim || this.endResult) return;
+      const { source = "tile", cell = null } = opts;
+      const winRate = this._calcWinRate(monster.power);
+      const pt = cell ? this._cellCenter(cell.r, cell.c) : { x: 210, y: 360 };
+      soundFX.playCrateBreak();
+      this.screenShake = Math.max(this.screenShake, 7);
+      this._spawnParticles(pt.x, pt.y, "#0f172a", 14);
+      this._spawnParticles(pt.x, pt.y, monster.accentColor || "#fb7185", 8);
+      this.encounterReveal = {
+        monster,
+        source,
+        cell,
+        winRate,
+        originX: pt.x,
+        originY: pt.y,
+        t: 0,
+        spotlightDur: 0.62,
+        unveilAt: 1.24,
+        totalDur: 2.75,
+        triggeredSpotlight: false,
+        triggeredUnveil: false,
+        motes: Array.from({ length: 14 }, () => ({
+          rx: 0.1 + Math.random() * 0.8,
+          ry: 0.15 + Math.random() * 0.72,
+          r: 1.2 + Math.random() * 2.2,
+          phase: Math.random() * Math.PI * 2
+        }))
+      };
+    }
+    _beginBattleFromReveal() {
+      const r = this.encounterReveal;
+      if (!r) return;
+      this.encounterReveal = null;
+      this._launchBattleAnim(r.monster, {
+        source: r.source,
+        cell: r.cell,
+        winRate: r.winRate
+      });
+    }
+    _launchBattleAnim(monster, opts = {}) {
+      if (!monster || this.battleAnim || this.endResult) return;
+      const { source = "tile", cell = null, winRate: presetWinRate } = opts;
+      const winRate = typeof presetWinRate === "number" ? presetWinRate : this._calcWinRate(monster.power);
+      const victory = Math.random() * 100 < winRate;
+      const heroEndHp = victory ? Math.max(0.24, Math.min(0.82, winRate / 115)) : 0;
+      const mobEndHp = victory ? 0 : Math.max(0.16, Math.min(0.58, (100 - winRate) / 110));
+      const dmgScale = Math.max(40, Math.round(this.teamPower * 0.42));
+      const mobDmgScale = Math.max(30, Math.round(monster.power * 0.36));
+      const beats = [
+        {
+          t: 0.42,
+          attacker: "hero",
+          crit: false,
+          dmg: Math.round(dmgScale * (0.9 + Math.random() * 0.25)),
+          heroHp: 1,
+          mobHp: 1 - (1 - mobEndHp) * 0.32,
+          fired: false
+        },
+        {
+          t: 0.9,
+          attacker: "mob",
+          crit: false,
+          dmg: Math.round(mobDmgScale * (0.85 + Math.random() * 0.25)),
+          heroHp: 1 - (1 - heroEndHp) * 0.42,
+          mobHp: 1 - (1 - mobEndHp) * 0.32,
+          fired: false
+        },
+        {
+          t: 1.4,
+          attacker: "hero",
+          crit: victory,
+          dmg: Math.round(dmgScale * (victory ? 1.55 : 0.95)),
+          heroHp: 1 - (1 - heroEndHp) * 0.42,
+          mobHp: 1 - (1 - mobEndHp) * 0.72,
+          fired: false
+        },
+        {
+          t: 1.92,
+          attacker: victory ? "hero" : "mob",
+          crit: true,
+          dmg: victory ? Math.round(dmgScale * 1.95) : Math.round(mobDmgScale * 1.85),
+          heroHp: heroEndHp,
+          mobHp: mobEndHp,
+          fired: false
+        }
+      ];
+      if (monster.rarity === "boss" || monster.isGatekeeper) {
+        soundFX.playBossWarning();
+      } else {
+        soundFX.playPop();
+      }
+      this.battleAnim = {
+        monster,
+        source,
+        cell,
+        winRate,
+        victory,
+        t: 0,
+        battleDur: 2.25,
+        totalDur: 3.45,
+        heroHp: 1,
+        mobHp: 1,
+        heroFlash: 0,
+        mobFlash: 0,
+        heroLunge: 0,
+        mobLunge: 0,
+        beats,
+        bolts: [],
+        sparks: [],
+        floaters: [],
+        resolved: false,
+        lootAmt: 0,
+        energyLost: 0
+      };
+    }
+    _resolveMonsterBattle(b) {
+      if (!b || b.resolved) return;
+      b.resolved = true;
+      const m = b.monster;
+      if (b.victory) {
+        this.monstersDefeated += 1;
+        const granted = this._grantCappedMaterial("green", Math.max(1, m.dropAmount || 1));
+        b.lootAmt = granted.amount;
+        b.lootTier = granted.tier;
+        this.coinsEarned += m.rewardCoins || 14;
+        this.pointsEarned += m.rewardPoints || 3;
+        this._gainResonance(1);
+        if (b.source === "stairs" && b.cell) {
+          b.cell.gatekeeperDefeated = true;
+        }
+        soundFX.playChestUnlock();
+      } else {
+        this.monstersLost += 1;
+        const loss = Math.max(1, m.energyPenalty || 6);
+        b.energyLost = loss;
+        this.energy = Math.max(0, this.energy - loss);
+        this.combo = 0;
+        this.screenShake = Math.max(this.screenShake, 10);
+        if (b.source === "stairs" && b.cell && b.cell.gatekeeperMonster) {
+          b.cell.gatekeeperMonster.power = Math.max(
+            90,
+            Math.round(b.cell.gatekeeperMonster.power * 0.85)
+          );
+          b.cell.gatekeeperMonster.weakened = true;
+        }
+        soundFX.playDefeat();
+      }
+    }
+    _finishBattleOverlay() {
+      const b = this.battleAnim;
+      if (!b) return;
+      if (!b.resolved) this._resolveMonsterBattle(b);
+      this.battleAnim = null;
+      const m = b.monster;
+      if (b.victory) {
+        const lootTier = b.lootTier || "green";
+        if (b.lootAmt > 0) this._spawnFlyLoot(210, 340, lootTier);
+        this._spawnFlyLoot(220, 330, "coin");
+        const matCfg = MATERIAL_TIERS[lootTier];
+        this._addFloater(
+          210,
+          280,
+          b.lootAmt > 0 ? `\u51FB\u8D25${m.name}\uFF01${matCfg && matCfg.shortName || ""}+${b.lootAmt}` : `\u51FB\u8D25${m.name}\uFF01\u91D1\u5E01 +${m.rewardCoins || 14}`,
+          "#4ade80",
+          1.12
+        );
+        if (b.source === "stairs") {
+          this._descendNextFloor();
+        }
+      } else {
+        this._addFloater(210, 280, `\u4E0D\u654C${m.name} \xB7 \u80FD\u91CF -${b.energyLost}`, "#fda4af", 1.15);
+        if (this.energy <= 0 && !this.endResult) {
+          this._finishRun(false);
+        }
+      }
+    }
+    _breakCell(cell, opts = {}) {
+      if (!cell || cell.dug) return;
+      const { fromExplosion = false, visited = /* @__PURE__ */ new Set() } = opts;
+      const key = `${cell.r},${cell.c}`;
+      if (visited.has(key)) return;
+      visited.add(key);
+      const pt = this._cellCenter(cell.r, cell.c);
+      const origKind = cell.kind;
+      const hadStairs = cell.hasStairs;
+      if (origKind === "monster" && cell.monster && fromExplosion) {
+        return;
+      }
+      cell.hp = 0;
+      cell.dug = true;
+      cell.revealed = true;
+      cell.kind = hadStairs ? "stairs" : "empty";
+      this.tilesBroken += 1;
+      if (Math.random() < MINE_GEM_DROP_CHANCE) {
+        this.gemsEarned += 1;
+        this._spawnParticles(pt.x, pt.y, "#a5f3fc", 24);
+        this._addFloater(pt.x, pt.y - 26, "\u7A00\u6709\u53D1\u73B0\uFF01\u94BB\u77F3 +1", "#a5f3fc", 1.35);
+        soundFX.playChestUnlock();
+      }
+      if (hadStairs) {
+        soundFX.playChestUnlock();
+        this._spawnParticles(pt.x, pt.y, "#4ade80", 20);
+        this._addFloater(pt.x, pt.y - 10, "\u53D1\u73B0\u4E0B\u6F5C\u77FF\u68AF\uFF01\u70B9\u51FB\u6DF1\u5165\u4E0B\u4E00\u5C42", "#6ee7b7", 1.18);
+      }
+      if (origKind === "ore") {
+        soundFX.playChestUnlock();
+        this._awardOre(cell);
+        if (this.hasRelic("crystal_magnet") && !fromExplosion) {
+          const adj = [
+            [cell.r - 1, cell.c],
+            [cell.r + 1, cell.c],
+            [cell.r, cell.c - 1],
+            [cell.r, cell.c + 1]
+          ];
+          adj.forEach(([ar, ac]) => {
+            if (ar >= 0 && ar < ROWS && ac >= 0 && ac < COLS) {
+              const nc = this.grid[ar][ac];
+              if (!nc.dug && (nc.kind === "soil" || nc.kind === "cracked")) {
+                this._breakCell(nc, { fromExplosion: true, visited });
+              }
+            }
+          });
+        }
+      } else if (origKind === "soil") {
+        soundFX.playCrateBreak();
+        this._spawnParticles(pt.x, pt.y, "#b45309", 9);
+        if (Math.random() < 0.25) {
+          const cGain = 6 + this.tier.id * 3;
+          this.coinsEarned += cGain;
+          this._addFloater(pt.x, pt.y, `+${cGain} \u91D1\u5E01`, "#fcd34d", 0.95);
+          this._spawnFlyLoot(pt.x, pt.y, "coin");
+        }
+        this.pointsEarned += 1;
+      } else if (origKind === "granite") {
+        soundFX.playCrateBreak();
+        this._spawnParticles(pt.x, pt.y, "#94a3b8", 15);
+        this.pointsEarned += 2;
+        this.coinsEarned += 8;
+        this._spawnFlyLoot(pt.x, pt.y, "coin");
+      } else if (origKind === "cracked") {
+        soundFX.playCrateBreak();
+        this._spawnParticles(pt.x, pt.y, "#f59e0b", 14);
+        this.pointsEarned += 2;
+        this._bumpCombo(pt);
+        const adj = [
+          [cell.r - 1, cell.c],
+          [cell.r + 1, cell.c],
+          [cell.r, cell.c - 1],
+          [cell.r, cell.c + 1]
+        ];
+        adj.forEach(([ar, ac]) => {
+          if (ar >= 0 && ar < ROWS && ac >= 0 && ac < COLS) {
+            const nc = this.grid[ar][ac];
+            if (!nc.dug && (nc.kind === "soil" || nc.kind === "cracked")) {
+              this._breakCell(nc, { fromExplosion: true, visited });
+            }
+          }
+        });
+      } else if (origKind === "battery") {
+        soundFX.playGateBuff();
+        const gain = 4;
+        this.energy = Math.min(this.maxEnergy + 6, this.energy + gain);
+        this._bumpCombo(pt);
+        this._spawnParticles(pt.x, pt.y, "#22d3ee", 18);
+        this._addFloater(pt.x, pt.y - 6, `\u94BB\u63A2\u80FD\u91CF +${gain}`, "#67e8f9", 1.15);
+      } else if (origKind === "chest") {
+        soundFX.playChestUnlock();
+        const coinGain = 35 + this.tier.id * 18;
+        this.coinsEarned += coinGain;
+        const drop = pickWeightedTier(this.tier, this.floor + 1, this.radarLv, this.pickaxeCfg);
+        const granted = this._grantCappedMaterial(drop.tier, drop.amount);
+        this.pointsEarned += 10;
+        this._bumpCombo(pt);
+        const matCfg = MATERIAL_TIERS[granted.tier];
+        this._spawnParticles(pt.x, pt.y, "#fde047", 20);
+        if (granted.amount > 0) this._spawnFlyLoot(pt.x, pt.y, granted.tier);
+        this._spawnFlyLoot(pt.x, pt.y, "coin");
+        this._addFloater(
+          pt.x,
+          pt.y - 10,
+          granted.amount > 0 ? `\u5B9D\u7BB1: ${matCfg && matCfg.shortName || ""}+${granted.amount} \xB7 +${coinGain}\u91D1` : `\u5B9D\u7BB1: +${coinGain}\u91D1 \xB7 \u52D8\u63A2\u70B9+10`,
+          "#fde047",
+          1.1
+        );
+      } else if (origKind === "crystal") {
+        soundFX.playExplosion(false);
+        this.screenShake = Math.max(this.screenShake, 7);
+        this._bumpCombo(pt);
+        this._gainResonance(2);
+        this._addFloater(pt.x, pt.y - 10, "\u5171\u9E23\u6676\u7C07\u5341\u5B57\u9707\u7206\uFF01", "#e879f9", 1.2);
+        const dirs = [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1]
+        ];
+        dirs.forEach(([dr, dc]) => {
+          for (let step = 1; step <= 2; step++) {
+            const nr = cell.r + dr * step;
+            const nc = cell.c + dc * step;
+            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+              const p2 = this._cellCenter(nr, nc);
+              this.beams.push({ x1: pt.x, y1: pt.y, x2: p2.x, y2: p2.y, color: "#e879f9", life: 0.34 });
+              this._breakCell(this.grid[nr][nc], { fromExplosion: true, visited });
+            }
+          }
+        });
+      } else if (origKind === "barrel") {
+        this._detonateAt(cell.r, cell.c, this.hasRelic("chain_boom") ? 2 : 1, visited);
+      } else if (origKind === "hazard") {
+        if (fromExplosion) {
+          soundFX.playPop();
+          this.pointsEarned += 5;
+          this._spawnParticles(pt.x, pt.y, "#38bdf8", 14);
+          this._addFloater(pt.x, pt.y, "\u5B89\u5168\u6392\u96F7 +5\u52D8\u63A2\u70B9", "#67e8f9", 1);
+        } else {
+          soundFX.playExplosion(true);
+          this.screenShake = Math.max(this.screenShake, 11);
+          this.energy = Math.max(0, this.energy - 3);
+          this.combo = 0;
+          this._spawnParticles(pt.x, pt.y, "#ef4444", 22);
+          this._addFloater(pt.x, pt.y - 8, "\u89E6\u53D1\u5730\u4E0B\u6697\u96F7\uFF01\u80FD\u91CF -3", "#fda4af", 1.18);
+        }
+      } else if (origKind === "shrine") {
+        soundFX.playChestUnlock();
+        this._bumpCombo(pt);
+        this._spawnParticles(pt.x, pt.y, "#c084fc", 20);
+        this._openRelicDraft();
+      } else if (origKind === "monster" && cell.monster) {
+        this._spawnParticles(pt.x, pt.y, cell.monster.accentColor || "#fde047", 16);
+        this._startMonsterBattle(cell.monster, { source: "tile", cell });
+      }
+      this._updateVisibilityFromDug();
+    }
+    _detonateAt(centerR, centerC, radius = 1, visited = /* @__PURE__ */ new Set()) {
+      soundFX.playExplosion(true);
+      this.screenShake = Math.max(this.screenShake, 10);
+      const pt = this._cellCenter(centerR, centerC);
+      this._spawnParticles(pt.x, pt.y, "#fb923c", 24);
+      this._addFloater(pt.x, pt.y - 10, "\u8109\u51B2\u7206\u7834\u6E05\u573A\uFF01", "#fb923c", 1.2);
+      for (let dr = -radius; dr <= radius; dr++) {
+        for (let dc = -radius; dc <= radius; dc++) {
+          if (radius >= 2 && Math.abs(dr) + Math.abs(dc) > 2) continue;
+          const nr = centerR + dr;
+          const nc = centerC + dc;
+          if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+            const target = this.grid[nr][nc];
+            if (!target.dug) {
+              this._breakCell(target, { fromExplosion: true, visited });
+            }
+          }
+        }
+      }
+    }
+    _openRelicDraft() {
+      const remaining = MINE_RELICS.filter((r) => !this.relics.includes(r.id));
+      if (remaining.length === 0) {
+        this.energy = Math.min(this.maxEnergy + 6, this.energy + 4);
+        this._addFloater(210, 260, "\u5723\u7269\u5DF2\u96C6\u9F50 \xB7 \u8F6C\u5316\u80FD\u91CF +4", "#fde68a", 1.1);
+        return;
+      }
+      const pool = [...remaining];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = pool[i];
+        pool[i] = pool[j];
+        pool[j] = t;
+      }
+      this.relicDraftChoices = pool.slice(0, 3);
+    }
+    _pickRelic(relic) {
+      if (!relic) return;
+      soundFX.playChestUnlock();
+      if (!this.relics.includes(relic.id)) {
+        this.relics.push(relic.id);
+      }
+      this.relicDraftChoices = null;
+      this.pointsEarned += 8;
+      this._addFloater(210, 260, `\u83B7\u5F97\u5723\u7269\uFF1A${relic.name}`, relic.accentColor || "#fde047", 1.15);
+      if (relic.id === "lucky_sonar") {
+        this._autoRevealValuables(2);
+      }
+    }
+    _descendNextFloor() {
+      soundFX.playChestUnlock();
+      this.floorsCleared += 1;
+      this.floor += 1;
+      this.maxFloorReached = Math.max(this.maxFloorReached, this.floor);
+      const energyRecover = 3 + (this.hasRelic("warm_stove") ? 4 : 0);
+      this.energy = Math.min(this.maxEnergy + 6, this.energy + energyRecover);
+      this.pointsEarned += 15 + this.tier.id * 5;
+      this.coinsEarned += 24 + this.tier.id * 10;
+      this._gainResonance(1);
+      this._generateFloor(this.floor);
+      this._addFloater(210, 210, `\u4E0B\u6F5C B${this.floor}F \xB7 \u80FD\u91CF +${energyRecover}`, "#4ade80", 1.15);
+    }
+    _handleTapCell(r, c) {
+      if (this.paused || this.showRelicBeltModal || this.endResult || this.relicDraftChoices || this.encounterReveal || this.battleAnim) {
+        return;
+      }
+      const cell = this.grid[r] && this.grid[r][c];
+      if (!cell) return;
+      if (cell.dug && cell.kind === "stairs") {
+        if (cell.hasGatekeeper && !cell.gatekeeperDefeated && cell.gatekeeperMonster) {
+          this._startMonsterBattle(cell.gatekeeperMonster, { source: "stairs", cell });
+          return;
+        }
+        this._descendNextFloor();
+        return;
+      }
+      if (cell.dug) return;
+      if (!this._isReachable(r, c)) {
+        soundFX.playClick();
+        const pt2 = this._cellCenter(r, c);
+        this._addFloater(pt2.x, pt2.y, "\u8BF7\u5148\u6316\u5F00\u76F8\u90BB\u901A\u9053", "#cbd5e1", 0.95);
+        return;
+      }
+      if (this.energy <= 0 && this.overdriveTurns <= 0) {
+        this._finishRun(false);
+        return;
+      }
+      if (this.overdriveTurns > 0) {
+        this.overdriveTurns -= 1;
+      } else if (this.hasRelic("free_swing") && Math.random() < 0.3) {
+        const pt2 = this._cellCenter(r, c);
+        this._addFloater(pt2.x, pt2.y - 16, "\u8282\u80FD\u94BB\u5934\uFF1A0\u8017\u80FD!", "#38bdf8", 0.92);
+      } else {
+        this.energy = Math.max(0, this.energy - 1);
+      }
+      const pt = this._cellCenter(r, c);
+      this._spawnSlash(pt.x, pt.y, this.overdriveTurns > 0 ? "#fde047" : "#f8fafc");
+      const dmg = this._getPickPower(cell.kind);
+      cell.hp -= dmg;
+      cell.hitFlash = 1;
+      if (cell.hp <= 0) {
+        this._breakCell(cell);
+      } else {
+        soundFX.playHit();
+        this._spawnParticles(pt.x, pt.y, "#94a3b8", 7);
+      }
+      if (this.energy <= 0 && this.overdriveTurns <= 0 && !this.relicDraftChoices && !this.endResult && !this.encounterReveal && !this.battleAnim) {
+        this._finishRun(false);
+      }
+    }
+    _finishRun(safeExtract) {
+      if (this.endResult) return;
+      const victory = Boolean(safeExtract || this.floorsCleared >= 1);
+      const finalDrops = {
+        green: this.materialDrops.green || 0,
+        blue: this.materialDrops.blue || 0,
+        purple: this.materialDrops.purple || 0,
+        gold: this.materialDrops.gold || 0
+      };
+      const coinBonusBase = Math.round(
+        ((this.tier.rewardCoins || 160) + (this.pickaxeCfg.rewardCoins || 160)) * 0.5
+      );
+      if (safeExtract) {
+        const guaranteed = this.pickaxeCfg.guaranteedExtract || {};
+        if (this.floorsCleared >= 1) {
+          Object.entries(guaranteed).forEach(([t, amt]) => {
+            if (amt > 0) finalDrops[t] = (finalDrops[t] || 0) + amt;
+          });
+        } else {
+          finalDrops.green = (finalDrops.green || 0) + MATERIAL_ECONOMY_MULTIPLIER;
+        }
+        this.coinsEarned += this.floorsCleared >= 1 ? coinBonusBase : Math.round(coinBonusBase * 0.45);
+      } else {
+        Object.keys(finalDrops).forEach((t) => {
+          if (finalDrops[t] > 0) finalDrops[t] = Math.max(1, Math.ceil(finalDrops[t] * 0.75));
+        });
+        const total = Object.values(finalDrops).reduce((a, b) => a + b, 0);
+        if (total === 0) finalDrops.green = MATERIAL_ECONOMY_MULTIPLIER;
+        this.coinsEarned += Math.round(coinBonusBase * 0.45);
+      }
+      const prevDeepest = this.save && this.save.mineDeepestFloor || 0;
+      const isNewRecord = this.maxFloorReached > prevDeepest;
+      const pointsGained = Math.max(12, this.pointsEarned + (safeExtract ? 10 : 4));
+      soundFX.setBgmDucked(true);
+      if (victory) soundFX.playVictory();
+      else soundFX.playDefeat();
+      this.endResult = {
+        victory,
+        safeExtract: Boolean(safeExtract),
+        mineTierId: this.tier.id,
+        mineTierName: this.tier.name,
+        maxFloorReached: this.maxFloorReached,
+        floorsCleared: this.floorsCleared,
+        isNewRecord,
+        coinsEarned: this.coinsEarned,
+        gemsEarned: this.gemsEarned,
+        kills: this.tilesBroken,
+        pointsEarned: pointsGained,
+        materialDrops: finalDrops,
+        relicsCollected: [...this.relics]
+      };
+      this.onFinish(this.endResult);
+    }
+    update(dt) {
+      this.animTime += dt;
+      if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt * 26);
+      if (this.floorBannerTimer > 0) this.floorBannerTimer = Math.max(0, this.floorBannerTimer - dt);
+      if (this.floorFlash > 0) this.floorFlash = Math.max(0, this.floorFlash - dt * 1.4);
+      Object.keys(this.lootPulse).forEach((k) => {
+        if (this.lootPulse[k] > 0) this.lootPulse[k] = Math.max(0, this.lootPulse[k] - dt * 4);
+      });
+      this.motes.forEach((m) => {
+        m.ry -= m.spdY * dt;
+        m.rx += Math.sin(this.animTime * 1.2 + m.drift) * 8e-3 * dt;
+        if (m.ry < -0.02) {
+          m.ry = 1.02;
+          m.rx = Math.random();
+        }
+      });
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = this.grid[r][c];
+          if (cell.hitFlash > 0) cell.hitFlash = Math.max(0, cell.hitFlash - dt * 5);
+        }
+      }
+      for (let i = this.slashes.length - 1; i >= 0; i--) {
+        this.slashes[i].life -= dt;
+        if (this.slashes[i].life <= 0) this.slashes.splice(i, 1);
+      }
+      for (let i = this.flyLoot.length - 1; i >= 0; i--) {
+        const fl = this.flyLoot[i];
+        fl.t += dt;
+        if (fl.t >= fl.dur) {
+          this.lootPulse[fl.tier] = 1;
+          this.flyLoot.splice(i, 1);
+        }
+      }
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          this.particles.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 240 * dt;
+      }
+      for (let i = this.floaters.length - 1; i >= 0; i--) {
+        const f = this.floaters[i];
+        f.life -= dt;
+        if (f.life <= 0) {
+          this.floaters.splice(i, 1);
+          continue;
+        }
+        f.y -= dt * 36;
+      }
+      for (let i = this.beams.length - 1; i >= 0; i--) {
+        this.beams[i].life -= dt;
+        if (this.beams[i].life <= 0) this.beams.splice(i, 1);
+      }
+      if (this.encounterReveal && !this.paused && !this.endResult) {
+        this._updateEncounterReveal(dt);
+      }
+      if (this.battleAnim && !this.paused && !this.endResult) {
+        this._updateBattleAnim(dt);
+      }
+    }
+    _updateEncounterReveal(dt) {
+      const r = this.encounterReveal;
+      if (!r) return;
+      r.t += dt;
+      if (!r.triggeredSpotlight && r.t >= r.spotlightDur) {
+        r.triggeredSpotlight = true;
+        soundFX.playBossWarning();
+        this.screenShake = Math.max(this.screenShake, 5);
+      }
+      if (!r.triggeredUnveil && r.t >= r.unveilAt) {
+        r.triggeredUnveil = true;
+        soundFX.playPop();
+        this.screenShake = Math.max(this.screenShake, 6);
+      }
+      if (r.t >= r.totalDur) {
+        this._beginBattleFromReveal();
+      }
+    }
+    _updateBattleAnim(dt) {
+      const b = this.battleAnim;
+      if (!b) return;
+      b.t += dt;
+      if (b.heroFlash > 0) b.heroFlash = Math.max(0, b.heroFlash - dt * 5.2);
+      if (b.mobFlash > 0) b.mobFlash = Math.max(0, b.mobFlash - dt * 5.2);
+      if (b.heroLunge > 0) b.heroLunge = Math.max(0, b.heroLunge - dt * 4.5);
+      if (b.mobLunge > 0) b.mobLunge = Math.max(0, b.mobLunge - dt * 4.5);
+      b.beats.forEach((beat) => {
+        if (!beat.fired && b.t >= beat.t) {
+          beat.fired = true;
+          if (beat.attacker === "hero") {
+            b.heroLunge = 1;
+            b.mobFlash = 1;
+            soundFX.playShoot();
+            if (beat.crit) soundFX.playExplosion(false);
+            else soundFX.playHit();
+            b.bolts.push({ t: 0, dur: 0.16, dir: 1, col: beat.crit ? "#fde047" : "#38bdf8" });
+            for (let i = 0; i < (beat.crit ? 14 : 8); i++) {
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 45 + Math.random() * 115;
+              b.sparks.push({
+                x: 0.72,
+                y: 0.48,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                col: beat.crit ? "#fde047" : "#f8fafc",
+                life: 0.35,
+                maxLife: 0.35,
+                size: 2.5 + Math.random() * 2.5
+              });
+            }
+            b.floaters.push({
+              side: "mob",
+              text: beat.crit ? `\u66B4\u51FB -${beat.dmg}!` : `-${beat.dmg}`,
+              col: beat.crit ? "#fde047" : "#ffffff",
+              life: 0.75,
+              scale: beat.crit ? 1.25 : 1,
+              dy: 0
+            });
+          } else {
+            b.mobLunge = 1;
+            b.heroFlash = 1;
+            soundFX.playDamage();
+            if (beat.crit) this.screenShake = Math.max(this.screenShake, 7);
+            b.bolts.push({ t: 0, dur: 0.16, dir: -1, col: b.monster.accentColor || "#fb7185" });
+            for (let i = 0; i < (beat.crit ? 14 : 8); i++) {
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 45 + Math.random() * 115;
+              b.sparks.push({
+                x: 0.28,
+                y: 0.48,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                col: "#fb7185",
+                life: 0.35,
+                maxLife: 0.35,
+                size: 2.5 + Math.random() * 2.5
+              });
+            }
+            b.floaters.push({
+              side: "hero",
+              text: beat.crit ? `\u91CD\u51FB -${beat.dmg}!` : `-${beat.dmg}`,
+              col: "#fda4af",
+              life: 0.75,
+              scale: beat.crit ? 1.2 : 1,
+              dy: 0
+            });
+          }
+          b.heroHp = beat.heroHp;
+          b.mobHp = beat.mobHp;
+        }
+      });
+      for (let i = b.bolts.length - 1; i >= 0; i--) {
+        b.bolts[i].t += dt;
+        if (b.bolts[i].t >= b.bolts[i].dur) b.bolts.splice(i, 1);
+      }
+      for (let i = b.sparks.length - 1; i >= 0; i--) {
+        const s = b.sparks[i];
+        s.life -= dt;
+        s.x += s.vx * dt / 310;
+        s.y += s.vy * dt / 170;
+        if (s.life <= 0) b.sparks.splice(i, 1);
+      }
+      for (let i = b.floaters.length - 1; i >= 0; i--) {
+        const f = b.floaters[i];
+        f.life -= dt;
+        f.dy -= dt * 32;
+        if (f.life <= 0) b.floaters.splice(i, 1);
+      }
+      if (!b.resolved && b.t >= b.battleDur) {
+        this._resolveMonsterBattle(b);
+      }
+      if (b.t >= b.totalDur) {
+        this._finishBattleOverlay();
+      }
+    }
+    _renderCavernBackdrop(ctx, W, H) {
+      const bgImg = getMineArt(GAME_IMAGES2.mineCavernBackdrop);
+      if (bgImg) {
+        drawCoverImage(ctx, bgImg, 0, 0, W, H, 1.02);
+        const tint = this.floor >= 10 ? "rgba(38, 12, 64, 0.54)" : this.floor >= 5 ? "rgba(10, 28, 56, 0.56)" : "rgba(12, 16, 26, 0.56)";
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        ctx.fillStyle = makeLinearGradient(ctx, 0, 0, 0, H, [
+          [0, "#1c120d"],
+          [0.4, "#111827"],
+          [1, "#090d16"]
+        ]);
+        ctx.fillRect(0, 0, W, H);
+      }
+      const vg = ctx.createRadialGradient(W / 2, H * 0.52, W * 0.16, W / 2, H * 0.52, H * 0.65);
+      vg.addColorStop(0, "rgba(9, 13, 22, 0.35)");
+      vg.addColorStop(1, "rgba(4, 7, 15, 0.78)");
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+      const flick = 0.7 + 0.3 * Math.sin(this.animTime * 4.5);
+      const lGlow = ctx.createRadialGradient(26, 48, 2, 26, 48, 135);
+      lGlow.addColorStop(0, `rgba(251, 191, 36, ${0.18 * flick})`);
+      lGlow.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = lGlow;
+      ctx.fillRect(0, 0, 170, 190);
+      this.motes.forEach((m) => {
+        const mx = m.rx * W;
+        const my = m.ry * H;
+        const a = 0.25 + 0.22 * Math.sin(this.animTime * 2.4 + m.drift);
+        ctx.fillStyle = m.hue;
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+    _renderCell(ctx, cell, x, y, cellSize, reachable, isBombAim, pulse) {
+      const cx = x + cellSize / 2;
+      const cy = y + cellSize / 2;
+      if (cell.dug) {
+        ctx.fillStyle = makeLinearGradient(ctx, x, y, x, y + cellSize, [
+          [0, "#0a0f1d"],
+          [1, "#12192b"]
+        ]);
+        ctx.strokeStyle = "rgba(51, 65, 85, 0.55)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(x, y, cellSize, cellSize, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(2, 6, 23, 0.65)";
+        ctx.beginPath();
+        ctx.moveTo(x + 6, y + 2);
+        ctx.lineTo(x + cellSize - 6, y + 2);
+        ctx.stroke();
+        if (cell.kind === "stairs") {
+          const ringPulse = 0.6 + 0.4 * Math.sin(this.animTime * 5);
+          ctx.fillStyle = `rgba(16, 185, 129, ${0.18 + ringPulse * 0.14})`;
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.roundRect(x + 2.5, y + 2.5, cellSize - 5, cellSize - 5, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(110, 231, 183, 0.45)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.roundRect(x + 7, y + 7, cellSize - 14, cellSize - 14, 5);
+          ctx.stroke();
+          drawVectorIcon(ctx, "arrowDown", cx, cy - 6, 18, "#6ee7b7", 2.8);
+          drawOutlinedText(ctx, `B${this.floor + 1}F`, cx, cy + 13, {
+            font: `900 9.5px ${FONT_NUM}`,
+            fill: "#ecfdf5",
+            stroke: "#064e3b",
+            lineWidth: 2.5
+          });
+        } else if (cell.r === 0 && cell.c === 2) {
+          drawVectorIcon(ctx, "compass", cx, cy - 5, 13, "rgba(148, 163, 184, 0.65)", 1.8);
+          ctx.font = `800 8.5px ${FONT_STACK}`;
+          ctx.fillStyle = "rgba(148, 163, 184, 0.65)";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("\u5165\u53E3", cx, cy + 11);
+        }
+        return;
+      }
+      let topCol = "#3b4358";
+      let botCol = "#1e2436";
+      let lipCol = "#0f1320";
+      let borderCol = "#111827";
+      if (cell.revealed) {
+        if (cell.kind === "soil" || cell.kind === "hazard" || cell.kind === "monster") {
+          topCol = "#855029";
+          botCol = "#543016";
+          lipCol = "#2d180a";
+          borderCol = "#6b3e1d";
+        } else if (cell.kind === "granite") {
+          topCol = "#64748b";
+          botCol = "#334155";
+          lipCol = "#1e293b";
+          borderCol = "#94a3b8";
+        } else if (cell.kind === "cracked") {
+          topCol = "#a16207";
+          botCol = "#5c3409";
+          lipCol = "#361e04";
+          borderCol = "#f59e0b";
+        } else if (cell.kind === "ore") {
+          topCol = "#332b38";
+          botCol = "#1b1624";
+          lipCol = "#0f0c16";
+          borderCol = ORE_COLOR_MAP[cell.oreTier] || "#fbbf24";
+        } else if (cell.kind === "crystal") {
+          topCol = "#581c87";
+          botCol = "#2e1065";
+          lipCol = "#19063a";
+          borderCol = "#e879f9";
+        } else if (cell.kind === "barrel") {
+          topCol = "#991b1b";
+          botCol = "#450a0a";
+          lipCol = "#260505";
+          borderCol = "#fb923c";
+        } else if (cell.kind === "battery") {
+          topCol = "#0e7490";
+          botCol = "#155e75";
+          lipCol = "#083344";
+          borderCol = "#22d3ee";
+        } else if (cell.kind === "chest") {
+          topCol = "#854d0e";
+          botCol = "#422006";
+          lipCol = "#271203";
+          borderCol = "#fde047";
+        } else if (cell.kind === "shrine") {
+          topCol = "#4c1d95";
+          botCol = "#271052";
+          lipCol = "#14062e";
+          borderCol = "#d8b4fe";
+        }
+      } else {
+        topCol = "#283044";
+        botCol = "#171c2b";
+        lipCol = "#0c101b";
+        borderCol = "#1e293b";
+      }
+      const lipH = 3.5;
+      const faceH = cellSize - lipH;
+      ctx.fillStyle = lipCol;
+      ctx.beginPath();
+      ctx.roundRect(x, y + 2, cellSize, cellSize - 2, 9);
+      ctx.fill();
+      ctx.fillStyle = makeLinearGradient(ctx, x, y, x, y + faceH, [
+        [0, topCol],
+        [1, botCol]
+      ]);
+      ctx.beginPath();
+      ctx.roundRect(x, y, cellSize, faceH, 9);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x + 7, y + 1.5);
+      ctx.lineTo(x + cellSize - 7, y + 1.5);
+      ctx.stroke();
+      ctx.strokeStyle = isBombAim ? `rgba(251, 146, 60, ${0.65 + pulse * 0.35})` : reachable ? `rgba(253, 224, 71, ${0.7 + pulse * 0.3})` : borderCol;
+      ctx.lineWidth = reachable || isBombAim ? 2.1 : 1.3;
+      ctx.beginPath();
+      ctx.roundRect(x, y, cellSize, faceH, 9);
+      ctx.stroke();
+      if (reachable && !isBombAim) {
+        const tk = 6;
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + 2, y + tk);
+        ctx.lineTo(x + 2, y + 2);
+        ctx.lineTo(x + tk, y + 2);
+        ctx.moveTo(x + cellSize - tk, y + 2);
+        ctx.lineTo(x + cellSize - 2, y + 2);
+        ctx.lineTo(x + cellSize - 2, y + tk);
+        ctx.stroke();
+      }
+      if (cell.hitFlash > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${cell.hitFlash * 0.5})`;
+        ctx.beginPath();
+        ctx.roundRect(x, y, cellSize, faceH, 9);
+        ctx.fill();
+      }
+      const faceCy = y + faceH / 2;
+      if (cell.revealed) {
+        if (cell.kind === "soil" || cell.kind === "hazard" || cell.kind === "monster") {
+          ctx.fillStyle = "rgba(254, 215, 170, 0.14)";
+          ctx.beginPath();
+          ctx.arc(x + cellSize * 0.32, y + faceH * 0.36, 2.2, 0, Math.PI * 2);
+          ctx.arc(x + cellSize * 0.68, y + faceH * 0.62, 1.8, 0, Math.PI * 2);
+          ctx.arc(x + cellSize * 0.45, y + faceH * 0.72, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (cell.kind === "ore") {
+          const glowCol = ORE_COLOR_MAP[cell.oreTier] || "#fde68a";
+          const rg = ctx.createRadialGradient(cx, faceCy - 2, 2, cx, faceCy - 2, cellSize * 0.44);
+          rg.addColorStop(0, `${glowCol}55`);
+          rg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = rg;
+          ctx.fillRect(x + 2, y + 2, cellSize - 4, faceH - 4);
+          drawMaterialIcon(ctx, cell.oreTier, cx, faceCy - 4, Math.round(cellSize * 0.52));
+          drawOutlinedText(ctx, `+${cell.oreAmount}`, cx, y + faceH - 8, {
+            font: `900 10px ${FONT_NUM}`,
+            fill: glowCol,
+            stroke: "#020617",
+            lineWidth: 2.6
+          });
+        } else if (cell.kind === "granite") {
+          ctx.fillStyle = "rgba(226, 232, 240, 0.25)";
+          [
+            [x + 6, y + 6],
+            [x + cellSize - 6, y + 6],
+            [x + 6, y + faceH - 6],
+            [x + cellSize - 6, y + faceH - 6]
+          ].forEach(([rx, ry]) => {
+            ctx.beginPath();
+            ctx.arc(rx, ry, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          drawVectorIcon(ctx, "shield", cx, faceCy - 4, 17, "#cbd5e1", 2);
+          if (cell.hp < cell.maxHp) {
+            ctx.strokeStyle = "#fde68a";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(x + 8, y + 10);
+            ctx.lineTo(cx, faceCy);
+            ctx.lineTo(x + cellSize - 9, y + faceH - 12);
+            ctx.stroke();
+          }
+          ctx.font = `900 9px ${FONT_NUM}`;
+          ctx.fillStyle = "#e2e8f0";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${cell.hp}\u8840`, cx, y + faceH - 8);
+        } else if (cell.kind === "cracked") {
+          ctx.save();
+          ctx.strokeStyle = `rgba(253, 224, 71, ${0.7 + pulse * 0.3})`;
+          ctx.shadowColor = "#f59e0b";
+          ctx.shadowBlur = 6;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx - 11, faceCy - 11);
+          ctx.lineTo(cx - 1, faceCy - 1);
+          ctx.lineTo(cx + 10, faceCy - 6);
+          ctx.moveTo(cx - 1, faceCy - 1);
+          ctx.lineTo(cx - 6, faceCy + 11);
+          ctx.stroke();
+          ctx.restore();
+        } else if (cell.kind === "crystal") {
+          const cryImg = getMineArt(GAME_IMAGES2.mineCrystalCluster);
+          if (cryImg) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, faceCy - 2, cellSize * 0.36, 0, Math.PI * 2);
+            ctx.clip();
+            drawCoverImage(
+              ctx,
+              cryImg,
+              cx - cellSize * 0.38,
+              faceCy - 2 - cellSize * 0.38,
+              cellSize * 0.76,
+              cellSize * 0.76,
+              1.14
+            );
+            ctx.restore();
+            ctx.strokeStyle = "#f0abfc";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(cx, faceCy - 2, cellSize * 0.36, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            drawVectorIcon(ctx, "sparkles", cx, faceCy - 4, 19, "#f0abfc", 2.2);
+          }
+          drawOutlinedText(ctx, "\u5171\u9E23", cx, y + faceH - 7, {
+            font: `800 8.5px ${FONT_STACK}`,
+            fill: "#f5d0fe",
+            stroke: "#2e1065",
+            lineWidth: 2.3
+          });
+        } else if (cell.kind === "barrel") {
+          const bombImg = getMineArt(GAME_IMAGES2.mineToolBomb);
+          if (bombImg) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(x + 5, y + 4, cellSize - 10, faceH - 14, 6);
+            ctx.clip();
+            drawCoverImage(ctx, bombImg, x + 5, y + 4, cellSize - 10, faceH - 14, 1.08);
+            ctx.restore();
+          } else {
+            drawVectorIcon(ctx, "flame", cx, faceCy - 4, 19, "#fb923c", 2.2);
+          }
+          drawOutlinedText(ctx, "\u7206\u7834", cx, y + faceH - 7, {
+            font: `800 8.5px ${FONT_STACK}`,
+            fill: "#fed7aa",
+            stroke: "#450a0a",
+            lineWidth: 2.3
+          });
+        } else if (cell.kind === "battery") {
+          drawVectorIcon(ctx, "zap", cx, faceCy - 4, 19, "#67e8f9", 2.2);
+          drawOutlinedText(ctx, "+4\u80FD", cx, y + faceH - 7, {
+            font: `900 9px ${FONT_NUM}`,
+            fill: "#cffafe",
+            stroke: "#083344",
+            lineWidth: 2.3
+          });
+        } else if (cell.kind === "chest") {
+          const chestImg = getSprite("chest_gold") || getUiIcon("chest_gold");
+          if (chestImg) {
+            ctx.drawImage(chestImg, cx - 15, faceCy - 17, 30, 28);
+          } else {
+            drawVectorIcon(ctx, "gift", cx, faceCy - 4, 19, "#fde047", 2.2);
+          }
+          drawOutlinedText(ctx, "\u5B9D\u7BB1", cx, y + faceH - 7, {
+            font: `800 8.5px ${FONT_STACK}`,
+            fill: "#fef08a",
+            stroke: "#422006",
+            lineWidth: 2.3
+          });
+        } else if (cell.kind === "shrine") {
+          const shrineImg = getMineArt(GAME_IMAGES2.mineRelicAltar);
+          if (shrineImg) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(x + 5, y + 4, cellSize - 10, faceH - 14, 7);
+            ctx.clip();
+            drawCoverImage(ctx, shrineImg, x + 5, y + 4, cellSize - 10, faceH - 14, 1.12);
+            ctx.restore();
+            ctx.strokeStyle = "#e9d5ff";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(x + 5, y + 4, cellSize - 10, faceH - 14, 7);
+            ctx.stroke();
+          } else {
+            drawVectorIcon(ctx, "star", cx, faceCy - 4, 19, "#d8b4fe", 2.2);
+          }
+          drawOutlinedText(ctx, "\u5723\u7269", cx, y + faceH - 7, {
+            font: `800 8.5px ${FONT_STACK}`,
+            fill: "#f3e8ff",
+            stroke: "#2e1065",
+            lineWidth: 2.3
+          });
+        }
+        if (cell.hasStairs) {
+          ctx.fillStyle = "#22c55e";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(x + cellSize - 8, y + 8, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else {
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x + 8, faceCy + 4);
+        ctx.lineTo(x + cellSize - 12, faceCy - 4);
+        ctx.stroke();
+        ctx.font = `800 11px ${FONT_NUM}`;
+        ctx.fillStyle = "rgba(148, 163, 184, 0.28)";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("?", cx, faceCy);
+      }
+    }
+    render(ctx, W, H, hits, safeTop = 0, safeBottom = 0) {
+      hits.clear();
+      const topY = Math.max(12, safeTop);
+      const botBase = H - Math.max(12, safeBottom);
+      ctx.save();
+      if (this.screenShake > 0.2) {
+        ctx.translate(
+          (Math.random() - 0.5) * this.screenShake,
+          (Math.random() - 0.5) * this.screenShake
+        );
+      }
+      this._renderCavernBackdrop(ctx, W, H);
+      const pausePy = draw3DButton(ctx, 12, topY, 38, 38, {
+        radius: 11,
+        topColor: "#334155",
+        bottomColor: "#1e293b",
+        borderColor: "#0f172a",
+        borderWidth: 2,
+        lipColor: "#020617",
+        lipDepth: 2.5,
+        gloss: true
+      });
+      drawVectorIcon(ctx, this.paused ? "play" : "pause", 31, pausePy + 19, 17, "#ffffff", 2.2);
+      hits.add(12, topY, 40, 42, () => {
+        soundFX.playClick();
+        this.paused = !this.paused;
+      });
+      const plaqueW = Math.min(W - 154, 212);
+      const plaqueX = Math.round((W - plaqueW) / 2);
+      ctx.fillStyle = makeLinearGradient(ctx, plaqueX, topY, plaqueX, topY + 38, [
+        [0, "rgba(30, 41, 59, 0.94)"],
+        [1, "rgba(15, 23, 42, 0.96)"]
+      ]);
+      ctx.strokeStyle = this.tier.accentColor || "#fbbf24";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(plaqueX, topY + 1, plaqueW, 36, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = `900 12.5px ${FONT_STACK}`;
+      ctx.fillStyle = "#fef3c7";
+      ctx.fillText(`${this.tier.name} \xB7 B${this.floor}F`, plaqueX + plaqueW / 2, topY + 17, plaqueW - 14);
+      ctx.font = `700 9.5px ${FONT_NUM}`;
+      ctx.fillStyle = this.combo >= 3 ? "#fb923c" : "#94a3b8";
+      ctx.fillText(
+        this.combo >= 3 ? `\u6218\u529B ${this.teamPower} \xB7 \u8FDE\u6316 \xD7${this.combo} \xB7 \u52D8\u63A2\u70B9 +${this.pointsEarned}` : `\u6218\u529B ${this.teamPower} \xB7 \u7834\u5CA9 ${this.tilesBroken} \xB7 \u52D8\u63A2\u70B9 +${this.pointsEarned}`,
+        plaqueX + plaqueW / 2,
+        topY + 30.5,
+        plaqueW - 14
+      );
+      const rpW = 62;
+      const rpX = W - 12 - rpW;
+      const coinScale = 1 + (this.lootPulse.coin || 0) * 0.14;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(rpX, topY + 1, rpW, 36, 11);
+      ctx.fill();
+      ctx.stroke();
+      this.lootSlots.coin = { x: rpX + 18, y: topY + 19 };
+      drawResourceIcon(ctx, "coin", rpX + 15, topY + 19, Math.round(15 * coinScale));
+      ctx.font = `900 11px ${FONT_NUM}`;
+      ctx.fillStyle = "#fcd34d";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${this.coinsEarned}`, rpX + 26, topY + 19.5, rpW - 29);
+      const barY = topY + 44;
+      const barW = W - 24;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.strokeStyle = this.overdriveTurns > 0 ? "#fbbf24" : "#334155";
+      ctx.lineWidth = this.overdriveTurns > 0 ? 2 : 1.5;
+      ctx.beginPath();
+      ctx.roundRect(12, barY, barW, 64, 14);
+      ctx.fill();
+      ctx.stroke();
+      const eX = 22;
+      const eY = barY + 10;
+      const eBarW = Math.round((barW - 20) * 0.54);
+      ctx.fillStyle = "#090d16";
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(eX, eY, eBarW, 16, 8);
+      ctx.fill();
+      ctx.stroke();
+      const eRatio = Math.max(0, Math.min(1, this.energy / Math.max(1, this.maxEnergy)));
+      if (eRatio > 0) {
+        ctx.fillStyle = makeLinearGradient(ctx, eX, eY, eX + eBarW, eY, [
+          [0, this.energy <= 4 ? "#f43f5e" : "#0ea5e9"],
+          [1, this.energy <= 4 ? "#fb7185" : "#38bdf8"]
+        ]);
+        ctx.beginPath();
+        ctx.roundRect(eX + 1.5, eY + 1.5, Math.max(8, (eBarW - 3) * eRatio), 13, 6.5);
+        ctx.fill();
+      }
+      drawOutlinedText(
+        ctx,
+        this.overdriveTurns > 0 ? `\u9EC4\u91D1\u72C2\u70ED\u514D\u8D39 \xD7${this.overdriveTurns}` : `\u80FD\u91CF ${this.energy}/${this.maxEnergy}`,
+        eX + eBarW / 2,
+        eY + 8.5,
+        {
+          font: `900 9.5px ${FONT_NUM}`,
+          fill: this.overdriveTurns > 0 ? "#fde047" : "#ffffff",
+          stroke: "#020617",
+          lineWidth: 2.6
+        }
+      );
+      const resX = eX + eBarW + 10;
+      const resW = barW - 20 - eBarW - 10;
+      const pipGap = 3.5;
+      const pipW = Math.max(8, Math.floor((resW - 40 - pipGap * 4) / 5));
+      ctx.font = `800 9px ${FONT_STACK}`;
+      ctx.fillStyle = this.overdriveTurns > 0 ? "#fde047" : "#cbd5e1";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("\u5171\u632F", resX, eY + 8);
+      for (let p = 0; p < 5; p++) {
+        const px = resX + 26 + p * (pipW + pipGap);
+        const active = this.overdriveTurns > 0 || p < this.resonanceCharge;
+        ctx.fillStyle = active ? "#fbbf24" : "#1e293b";
+        ctx.strokeStyle = active ? "#fef08a" : "#475569";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(px, eY + 3, pipW, 10, 3);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(20, barY + 33);
+      ctx.lineTo(W - 20, barY + 33);
+      ctx.stroke();
+      const matRowY = barY + 48;
+      const relicBtnW = 66;
+      const mAreaW = barW - 20 - relicBtnW - 6;
+      const mSlotW = mAreaW / 4;
+      ["green", "blue", "purple", "gold"].forEach((tier, i) => {
+        const mx = 22 + i * mSlotW;
+        const amt = this.materialDrops[tier] || 0;
+        const sc = 1 + (this.lootPulse[tier] || 0) * 0.25;
+        this.lootSlots[tier] = { x: mx + 10, y: matRowY };
+        drawMaterialIcon(ctx, tier, mx + 10, matRowY, Math.round(17 * sc));
+        ctx.font = `900 ${Math.round(11 * sc)}px ${FONT_NUM}`;
+        ctx.fillStyle = amt > 0 ? ORE_COLOR_MAP[tier] : "#64748b";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`\xD7${amt}`, mx + 22, matRowY + 0.5, mSlotW - 22);
+      });
+      const rbX = 12 + barW - relicBtnW - 8;
+      const rbY = barY + 37;
+      ctx.fillStyle = this.relics.length > 0 ? "rgba(88, 28, 135, 0.85)" : "rgba(30, 41, 59, 0.85)";
+      ctx.strokeStyle = this.relics.length > 0 ? "#c084fc" : "#475569";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(rbX, rbY, relicBtnW, 21, 7);
+      ctx.fill();
+      ctx.stroke();
+      drawVectorIcon(ctx, "star", rbX + 12, rbY + 10.5, 11, "#e9d5ff", 2);
+      ctx.font = `800 9.5px ${FONT_NUM}`;
+      ctx.fillStyle = "#f3e8ff";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`\u5723\u7269\xD7${this.relics.length}`, rbX + 21, rbY + 11, relicBtnW - 24);
+      if (!this.paused && !this.endResult && !this.relicDraftChoices && !this.encounterReveal && !this.battleAnim) {
+        hits.add(rbX, rbY, relicBtnW, 24, () => {
+          soundFX.playClick();
+          if (this.relics.length === 0) {
+            this._addFloater(W / 2, barY + 86, "\u6316\u5F00\u5723\u7269\u796D\u575B\u5373\u53EF\u83B7\u5F97\u77FF\u5DE5\u5723\u7269", "#e9d5ff", 1);
+            return;
+          }
+          this.showRelicBeltModal = !this.showRelicBeltModal;
+        });
+      }
+      const dockH = 74;
+      const gridTop = barY + 74;
+      const gridBot = botBase - dockH - 12;
+      const availH = Math.max(240, gridBot - gridTop);
+      const availW = W - 24;
+      const gap = 5.5;
+      const cellSize = Math.floor(
+        Math.min((availW - gap * (COLS - 1)) / COLS, (availH - gap * (ROWS - 1)) / ROWS)
+      );
+      const totalGridW = cellSize * COLS + gap * (COLS - 1);
+      const totalGridH = cellSize * ROWS + gap * (ROWS - 1);
+      const gx = Math.round((W - totalGridW) / 2);
+      const gy = Math.round(gridTop + (availH - totalGridH) / 2);
+      this._gridRect = { gx, gy, cellSize, gap };
+      const framePad = 9;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = this.overdriveTurns > 0 ? "#fde047" : "#5c3d22";
+      ctx.lineWidth = this.overdriveTurns > 0 ? 3 : 2.6;
+      ctx.beginPath();
+      ctx.roundRect(gx - framePad, gy - framePad, totalGridW + framePad * 2, totalGridH + framePad * 2, 15);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#d97706";
+      [
+        [gx - 4, gy - 4],
+        [gx + totalGridW + 4, gy - 4],
+        [gx - 4, gy + totalGridH + 4],
+        [gx + totalGridW + 4, gy + totalGridH + 4]
+      ].forEach(([bx, by]) => {
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 5.5);
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = this.grid[r][c];
+          const x = gx + c * (cellSize + gap);
+          const y = gy + r * (cellSize + gap);
+          const reachable = this._isReachable(r, c);
+          this._renderCell(ctx, cell, x, y, cellSize, reachable, false, pulse);
+          if (!this.paused && !this.showRelicBeltModal && !this.endResult && !this.relicDraftChoices && !this.encounterReveal && !this.battleAnim) {
+            hits.add(x, y, cellSize, cellSize, () => this._handleTapCell(r, c));
+          }
+        }
+      }
+      this.beams.forEach((b) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, b.life / 0.34);
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+        ctx.restore();
+      });
+      this.slashes.forEach((s) => {
+        const p = 1 - s.life / s.dur;
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.ang);
+        ctx.globalAlpha = Math.max(0, 1 - p);
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 3.5 * (1 - p * 0.4);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, -Math.PI * 0.38, Math.PI * 0.25);
+        ctx.stroke();
+        ctx.restore();
+      });
+      this.particles.forEach((p) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      this.flyLoot.forEach((fl) => {
+        const u = Math.min(1, fl.t / fl.dur);
+        const inv = 1 - u;
+        const px = inv * inv * fl.sx + 2 * inv * u * fl.cx + u * u * fl.tx;
+        const py2 = inv * inv * fl.sy + 2 * inv * u * fl.cy + u * u * fl.ty;
+        ctx.save();
+        ctx.shadowColor = fl.color;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = fl.color;
+        ctx.beginPath();
+        ctx.arc(px, py2, 5.5 - u * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(px - 1, py2 - 1, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      this.floaters.forEach((f) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.35));
+        drawOutlinedText(ctx, f.text, f.x, f.y, {
+          font: `900 ${Math.round(12 * f.scale)}px ${FONT_STACK}`,
+          fill: f.color,
+          stroke: "#020617",
+          lineWidth: 3.2
+        });
+        ctx.restore();
+      });
+      if (this.floorFlash > 0) {
+        ctx.fillStyle = `rgba(56, 189, 248, ${this.floorFlash * 0.16})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (this.floorBannerTimer > 0 && this.floorBannerText) {
+        const bw = Math.min(W - 36, 320);
+        const bx = Math.round((W - bw) / 2);
+        const by = gy - 22;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.floorBannerTimer / 0.4);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, 25, 12.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = `800 10.5px ${FONT_STACK}`;
+        ctx.fillStyle = "#fde68a";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(this.floorBannerText, W / 2, by + 13, bw - 16);
+        ctx.restore();
+      }
+      const dockY = botBase - dockH;
+      const btnW = Math.min(280, W - 32);
+      const btnX = Math.round((W - btnW) / 2);
+      const btnH = 54;
+      const py = draw3DButton(ctx, btnX, dockY + 9, btnW, btnH, {
+        radius: 14,
+        topColor: "#4ade80",
+        bottomColor: "#16a34a",
+        borderColor: "#0f172a",
+        borderWidth: 2.2,
+        lipColor: "#020617",
+        lipDepth: 3.5,
+        gloss: true
+      });
+      drawVectorIcon(ctx, "home", btnX + 26, py + 27, 18, "#ffffff", 2.4);
+      drawOutlinedText(ctx, "\u5B89\u5168\u64A4\u79BB \xB7 \u5E26\u56DE\u5168\u90E8\u6750\u6599", btnX + 16 + btnW / 2, py + 27, {
+        font: `900 13.5px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: "#14532d",
+        lineWidth: 2.8,
+        maxWidth: btnW - 56
+      });
+      if (!this.paused && !this.showRelicBeltModal && !this.endResult && !this.relicDraftChoices && !this.encounterReveal && !this.battleAnim) {
+        hits.add(btnX, dockY + 9, btnW, btnH + 4, () => {
+          soundFX.playClick();
+          this._finishRun(true);
+        });
+      }
+      ctx.restore();
+      if (this.encounterReveal && !this.endResult) {
+        this._renderEncounterRevealOverlay(ctx, W, H, hits, topY, botBase);
+      }
+      if (this.battleAnim && !this.endResult) {
+        this._renderBattleOverlay(ctx, W, H, hits, topY, botBase);
+      }
+      if (this.showRelicBeltModal && !this.endResult && !this.relicDraftChoices && !this.encounterReveal && !this.battleAnim) {
+        this._renderRelicBeltModal(ctx, W, H, hits, topY, botBase);
+      }
+      if (this.relicDraftChoices && !this.encounterReveal && !this.battleAnim) {
+        this._renderRelicDraftModal(ctx, W, H, hits, topY, botBase);
+      }
+      if (this.paused && !this.endResult && !this.relicDraftChoices) {
+        this._renderPauseModal(ctx, W, H, hits, topY, botBase);
+      }
+      if (this.endResult) {
+        this._renderSettlementModal(ctx, W, H, hits, topY, botBase);
+      }
+    }
+    _renderEncounterRevealOverlay(ctx, W, H, hits, topY, botBase) {
+      const r = this.encounterReveal;
+      if (!r) return;
+      const m = r.monster;
+      const accent = m.accentColor || "#fb7185";
+      const mobSprite = getSprite(m.spriteKey);
+      const darkSprite = getDarkSprite(m.spriteKey);
+      if (r.t < r.spotlightDur) {
+        const p = Math.min(1, r.t / r.spotlightDur);
+        const easeOut = 1 - Math.pow(1 - p, 3);
+        const ox = r.originX;
+        const oy = r.originY;
+        const vigR = 170 - easeOut * 75;
+        const vg = ctx.createRadialGradient(ox, oy, 18, ox, oy, vigR);
+        vg.addColorStop(0, "rgba(4, 7, 16, 0.08)");
+        vg.addColorStop(0.5, "rgba(4, 7, 16, 0.62)");
+        vg.addColorStop(1, `rgba(2, 4, 12, ${0.86 * easeOut})`);
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, W, H);
+        ctx.save();
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.85 * Math.sin(p * Math.PI);
+        ctx.lineWidth = 2.2;
+        for (let i = 0; i < 6; i++) {
+          const ang = i / 6 * Math.PI * 2 + 0.35;
+          const len = 14 + easeOut * 28;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(ox + Math.cos(ang) * len * 0.5, oy + Math.sin(ang) * len * 0.5 + 3);
+          ctx.lineTo(ox + Math.cos(ang + 0.14) * len, oy + Math.sin(ang + 0.14) * len);
+          ctx.stroke();
+        }
+        ctx.restore();
+        const emergeScale = 0.25 + easeOut * 0.85;
+        const shadowSize = Math.round(52 * emergeScale);
+        ctx.save();
+        ctx.translate(ox, oy - easeOut * 14);
+        if (darkSprite) {
+          ctx.globalAlpha = Math.min(0.95, easeOut * 1.15);
+          ctx.drawImage(darkSprite, -shadowSize / 2, -shadowSize / 2, shadowSize, shadowSize);
+        } else {
+          ctx.fillStyle = "rgba(6, 9, 20, 0.92)";
+          ctx.beginPath();
+          ctx.arc(0, 0, shadowSize * 0.38, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const eyeAlpha = Math.min(1, p * 2.2);
+        ctx.globalAlpha = eyeAlpha;
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.ellipse(-6 * emergeScale, -2, 3.2 * emergeScale, 1.9 * emergeScale, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(6 * emergeScale, -2, 3.2 * emergeScale, 1.9 * emergeScale, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-6 * emergeScale, -2, 1.1 * emergeScale, 0, Math.PI * 2);
+        ctx.arc(6 * emergeScale, -2, 1.1 * emergeScale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        drawOutlinedText(
+          ctx,
+          r.source === "stairs" ? "\u77FF\u68AF\u4E0B\u65B9\u4F20\u6765\u4F4E\u6C89\u5636\u543C\u2026" : "\u5CA9\u77F3\u6DF1\u5904\u6697\u5F71\u6D8C\u52A8\u2026",
+          ox,
+          Math.max(topY + 24, oy - 48 - easeOut * 8),
+          {
+            font: `900 12.5px ${FONT_STACK}`,
+            fill: "#fde68a",
+            stroke: "#020617",
+            lineWidth: 3.2
+          }
+        );
+        hits.add(0, 0, W, H, () => {
+        });
+        return;
+      }
+      const stageT = r.t - r.spotlightDur;
+      const bloom = Math.min(1, stageT / 0.24);
+      const cardScale = 0.86 + 0.14 * (1 - Math.pow(1 - bloom, 3));
+      const unveiled = r.t >= r.unveilAt;
+      const unveilProgress = unveiled ? Math.min(1, (r.t - r.unveilAt) / 0.24) : 0;
+      ctx.fillStyle = `rgba(2, 4, 12, ${0.88 * Math.min(1, 0.55 + bloom * 0.45)})`;
+      ctx.fillRect(0, 0, W, H);
+      const canTapEngage = r.t >= r.unveilAt - 0.15;
+      const handleTapOverlay = () => {
+        if (!canTapEngage) return;
+        soundFX.playClick();
+        this._beginBattleFromReveal();
+      };
+      hits.add(0, 0, W, H, handleTapOverlay);
+      const { mx, my, mw, mh } = computeModalBox(W, H, 344, 392, {
+        minMarginX: 12,
+        minTop: topY,
+        maxBot: botBase
+      });
+      const cx = mx + mw / 2;
+      const cy = my + mh / 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(cardScale, cardScale);
+      ctx.translate(-cx, -cy);
+      ctx.fillStyle = "#090d18";
+      ctx.strokeStyle = unveiled ? accent : "#475569";
+      ctx.lineWidth = unveiled ? 2.4 : 1.8;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, mw, mh, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = `800 10px ${FONT_STACK}`;
+      ctx.fillStyle = unveiled ? accent : "#94a3b8";
+      const kicker = !unveiled ? r.source === "stairs" ? "\u77FF\u68AF\u5F02\u53D8 \xB7 \u672A\u77E5\u5B88\u536B\u8FEB\u8FD1" : "\u6697\u6E0A\u906D\u9047 \xB7 \u672A\u77E5\u6F5C\u4F0F\u8005\u73B0\u8EAB" : r.source === "stairs" ? "\u4F0F\u51FB\u5B88\u95E8\u5F3A\u654C \xB7 \u9AD8\u5371\u62E6\u622A" : "\u5CA9\u58C1\u6697\u85CF\u602A\u7269 \xB7 \u9AD8\u5371\u906D\u9047";
+      ctx.fillText(kicker, mx + 16, my + 24);
+      ctx.font = `900 17px ${FONT_STACK}`;
+      ctx.fillStyle = unveiled ? "#ffffff" : "#cbd5e1";
+      const titleStr = unveiled ? m.displayName || m.name : "\uFF1F\uFF1F\uFF1F";
+      ctx.fillText(titleStr, mx + 16, my + 47, mw - 108);
+      ctx.textAlign = "right";
+      ctx.font = `800 11px ${FONT_NUM}`;
+      ctx.fillStyle = unveiled ? r.winRate >= 60 ? "#4ade80" : r.winRate >= 40 ? "#fde047" : "#fb7185" : "#64748b";
+      ctx.fillText(unveiled ? `\u9884\u4F30\u80DC\u7387 ${r.winRate}%` : "\u5A01\u80C1\u4FA6\u6D4B\u4E2D\u2026", mx + mw - 16, my + 45);
+      const arX = mx + 14;
+      const arY = my + 60;
+      const arW = mw - 28;
+      const arH = 188;
+      const bgImg = getMineArt(GAME_IMAGES2.mineCavernBackdrop);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(arX, arY, arW, arH, 14);
+      ctx.clip();
+      if (bgImg) {
+        drawCoverImage(ctx, bgImg, arX, arY, arW, arH, 1.08);
+        ctx.fillStyle = unveiled ? "rgba(6, 9, 19, 0.62)" : "rgba(3, 5, 13, 0.82)";
+        ctx.fillRect(arX, arY, arW, arH);
+      } else {
+        ctx.fillStyle = makeLinearGradient(ctx, arX, arY, arX, arY + arH, [
+          [0, "#0f172a"],
+          [1, "#020617"]
+        ]);
+        ctx.fillRect(arX, arY, arW, arH);
+      }
+      const cone = ctx.createLinearGradient(cx, arY, cx, arY + arH);
+      cone.addColorStop(0, unveiled ? `${accent}44` : "rgba(253, 224, 71, 0.16)");
+      cone.addColorStop(0.65, unveiled ? `${accent}1a` : "rgba(15, 23, 42, 0.08)");
+      cone.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, arY);
+      ctx.lineTo(cx + 28, arY);
+      ctx.lineTo(cx + 115, arY + arH);
+      ctx.lineTo(cx - 115, arY + arH);
+      ctx.closePath();
+      ctx.fill();
+      if (!unveiled) {
+        const sweepP = Math.max(0, Math.min(1, (r.t - r.spotlightDur) / (r.unveilAt - r.spotlightDur)));
+        const beamX = arX + sweepP * arW;
+        const beamGrad = ctx.createLinearGradient(beamX - 42, arY, beamX + 42, arY + arH);
+        beamGrad.addColorStop(0, "rgba(253, 224, 71, 0)");
+        beamGrad.addColorStop(0.5, "rgba(253, 224, 71, 0.24)");
+        beamGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(beamX - 24, arY);
+        ctx.lineTo(beamX + 24, arY);
+        ctx.lineTo(beamX + 68, arY + arH);
+        ctx.lineTo(beamX - 68, arY + arH);
+        ctx.closePath();
+        ctx.fill();
+      }
+      r.motes.forEach((mt) => {
+        const mxPt = arX + mt.rx * arW + Math.sin(r.t * 2.1 + mt.phase) * 8;
+        const myPt = arY + mt.ry * arH - r.t * 14 % 18;
+        ctx.fillStyle = unveiled ? accent : "#fde68a";
+        ctx.globalAlpha = 0.25 + 0.2 * Math.sin(r.t * 4 + mt.phase);
+        ctx.beginPath();
+        ctx.arc(mxPt, myPt, mt.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      const stageCy = arY + arH * 0.52;
+      ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
+      ctx.beginPath();
+      ctx.ellipse(cx, stageCy + 48, 52, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (unveiled && unveilProgress < 1) {
+        ctx.save();
+        ctx.globalAlpha = 1 - unveilProgress;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 4 * (1 - unveilProgress * 0.6);
+        ctx.beginPath();
+        ctx.arc(cx, stageCy, 28 + unveilProgress * 82, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const mobSize = m.rarity === "boss" || m.isGatekeeper ? 116 : 104;
+      const hoverBob = Math.sin(this.animTime * 4.5) * 3;
+      const popScale = unveiled ? 1 + Math.sin(unveilProgress * Math.PI) * 0.14 : 0.94;
+      ctx.save();
+      ctx.translate(cx, stageCy - 4 + hoverBob);
+      ctx.scale(popScale, popScale);
+      if (darkSprite && unveilProgress < 1) {
+        ctx.globalAlpha = 1 - unveilProgress;
+        ctx.drawImage(darkSprite, -mobSize / 2, -mobSize / 2, mobSize, mobSize);
+      }
+      if (!unveiled || unveilProgress < 0.65) {
+        const eyeFade = unveiled ? Math.max(0, 1 - unveilProgress / 0.65) : 1;
+        ctx.save();
+        ctx.globalAlpha = eyeFade;
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.ellipse(-11, -10, 5.2, 3, -0.18, 0, Math.PI * 2);
+        ctx.ellipse(11, -10, 5.2, 3, 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-11, -10, 1.8, 0, Math.PI * 2);
+        ctx.arc(11, -10, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (unveiled && mobSprite) {
+        ctx.globalAlpha = unveilProgress;
+        ctx.drawImage(mobSprite, -mobSize / 2, -mobSize / 2, mobSize, mobSize);
+      } else if (unveiled && !mobSprite) {
+        ctx.globalAlpha = unveilProgress;
+        drawVectorIcon(ctx, "skull", 0, 0, 44, accent, 2.8);
+      }
+      ctx.restore();
+      ctx.restore();
+      ctx.strokeStyle = unveiled ? `${accent}88` : "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(arX, arY, arW, arH, 14);
+      ctx.stroke();
+      const infoY = arY + arH + 16;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = `700 11px ${FONT_STACK}`;
+      ctx.fillStyle = unveiled ? "#cbd5e1" : "#64748b";
+      const descText = unveiled ? m.desc : "\u9ED1\u6697\u4E2D\u4F3C\u4E4E\u6709\u67D0\u79CD\u5730\u4E0B\u751F\u7269\u88AB\u4F60\u7684\u77FF\u9550\u60CA\u9192\u2026\u2026";
+      const dLines = wrapLines(ctx, descText, mw - 36).slice(0, 2);
+      dLines.forEach((ln, li) => {
+        ctx.fillText(ln, cx, infoY + li * 16);
+      });
+      const riskY = infoY + 42;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(mx + 18, riskY - 14);
+      ctx.lineTo(mx + mw - 18, riskY - 14);
+      ctx.stroke();
+      ctx.font = `800 11px ${FONT_NUM}`;
+      ctx.fillStyle = "#bae6fd";
+      ctx.textAlign = "left";
+      ctx.fillText(`\u6211\u65B9\u6218\u529B ${this.teamPower}`, mx + 18, riskY);
+      ctx.textAlign = "center";
+      ctx.fillStyle = unveiled ? accent : "#94a3b8";
+      ctx.fillText(unveiled ? `\u654C\u65B9\u6218\u529B ${m.power}` : "\u654C\u65B9\u6218\u529B ???", cx, riskY);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fda4af";
+      ctx.fillText(unveiled ? `\u6218\u8D25 -${m.energyPenalty} \u80FD\u91CF` : "\u9AD8\u5371\u672A\u77E5\u4E8B\u4EF6", mx + mw - 18, riskY);
+      const footY = my + mh - 42;
+      const barW = mw - 32;
+      const barX = mx + 16;
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.roundRect(barX, footY, barW, 26, 9);
+      ctx.fill();
+      const fillRatio = unveiled ? Math.min(1, (r.t - r.unveilAt) / Math.max(0.1, r.totalDur - r.unveilAt)) : 0.08 * Math.min(1, (r.t - r.spotlightDur) / Math.max(0.1, r.unveilAt - r.spotlightDur));
+      ctx.fillStyle = unveiled ? accent : "#fbbf24";
+      ctx.beginPath();
+      ctx.roundRect(barX + 2, footY + 2, Math.max(8, (barW - 4) * fillRatio), 22, 7);
+      ctx.fill();
+      drawOutlinedText(
+        ctx,
+        unveiled ? "\u5373\u5C06\u81EA\u52A8\u8FCE\u6218\u2026\uFF08\u70B9\u51FB\u753B\u9762\u7ACB\u5373\u5F00\u6218\uFF09" : "\u77FF\u706F\u6B63\u5728\u63A2\u7167\u672A\u77E5\u9634\u5F71\u2026",
+        cx,
+        footY + 13.5,
+        {
+          font: `900 10.5px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: "#020617",
+          lineWidth: 2.6
+        }
+      );
+      ctx.restore();
+    }
+    _renderBattleOverlay(ctx, W, H, hits, topY, botBase) {
+      const b = this.battleAnim;
+      if (!b) return;
+      const m = b.monster;
+      const accent = m.accentColor || "#fbbf24";
+      ctx.fillStyle = "rgba(4, 7, 16, 0.84)";
+      ctx.fillRect(0, 0, W, H);
+      hits.add(0, 0, W, H, () => {
+        if (b.resolved) {
+          soundFX.playClick();
+          this._finishBattleOverlay();
+        }
+      });
+      const { mx, my, mw, mh } = computeModalBox(W, H, 344, 376, {
+        minMarginX: 12,
+        minTop: topY,
+        maxBot: botBase
+      });
+      hits.add(mx, my, mw, mh, () => {
+        if (b.resolved) {
+          soundFX.playClick();
+          this._finishBattleOverlay();
+        }
+      });
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, mw, mh, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = `800 10px ${FONT_STACK}`;
+      ctx.fillStyle = accent;
+      const subTag = b.source === "stairs" ? "\u4F0F\u51FB\u5B88\u95E8\u5F3A\u654C \xB7 \u9AD8\u5371\u62E6\u622A" : "\u5CA9\u58C1\u6697\u85CF\u602A\u7269 \xB7 \u9AD8\u5371\u906D\u9047";
+      ctx.fillText(subTag, mx + 16, my + 24);
+      ctx.font = `900 16px ${FONT_STACK}`;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(m.displayName || m.name, mx + 16, my + 45, mw - 108);
+      ctx.textAlign = "right";
+      ctx.font = `900 12px ${FONT_NUM}`;
+      ctx.fillStyle = b.winRate >= 60 ? "#4ade80" : b.winRate >= 40 ? "#fde047" : "#fb7185";
+      ctx.fillText(`\u9884\u4F30\u80DC\u7387 ${b.winRate}%`, mx + mw - 16, my + 44);
+      const pwX = mx + 16;
+      const pwY = my + 56;
+      const pwW = mw - 32;
+      const totalP = Math.max(1, this.teamPower + m.power);
+      const heroShare = Math.max(0.18, Math.min(0.82, this.teamPower / totalP));
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.roundRect(pwX, pwY, pwW, 10, 5);
+      ctx.fill();
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(pwX, pwY, pwW * heroShare, 10, [5, 0, 0, 5]);
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.roundRect(pwX + pwW * heroShare + 2, pwY, pwW * (1 - heroShare) - 2, 10, [0, 5, 5, 0]);
+      ctx.fill();
+      ctx.font = `800 10px ${FONT_NUM}`;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillText(`\u6211\u65B9\u6218\u529B ${this.teamPower}`, pwX, pwY + 23);
+      ctx.textAlign = "right";
+      ctx.fillStyle = accent;
+      ctx.fillText(`\u654C\u65B9\u6218\u529B ${m.power}`, pwX + pwW, pwY + 23);
+      const arX = mx + 14;
+      const arY = my + 90;
+      const arW = mw - 28;
+      const arH = 180;
+      const bgImg = getMineArt(GAME_IMAGES2.mineCavernBackdrop);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(arX, arY, arW, arH, 14);
+      ctx.clip();
+      if (bgImg) {
+        drawCoverImage(ctx, bgImg, arX, arY, arW, arH, 1.06);
+        ctx.fillStyle = "rgba(10, 15, 30, 0.56)";
+        ctx.fillRect(arX, arY, arW, arH);
+      } else {
+        ctx.fillStyle = makeLinearGradient(ctx, arX, arY, arX, arY + arH, [
+          [0, "#1e293b"],
+          [1, "#090d16"]
+        ]);
+        ctx.fillRect(arX, arY, arW, arH);
+      }
+      ctx.restore();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(arX, arY, arW, arH, 14);
+      ctx.stroke();
+      const heroBaseX = arX + arW * 0.26;
+      const mobBaseX = arX + arW * 0.74;
+      const actorY = arY + arH * 0.5;
+      const heroX = heroBaseX + b.heroLunge * 28 - b.heroFlash * 7;
+      const mobX = mobBaseX - b.mobLunge * 28 + b.mobFlash * 8;
+      ctx.fillStyle = "rgba(2, 6, 23, 0.58)";
+      ctx.beginPath();
+      ctx.ellipse(heroX, actorY + 38, 34, 9, 0, 0, Math.PI * 2);
+      ctx.ellipse(mobX, actorY + 38, 36, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawOutlinedText(ctx, "VS", arX + arW / 2, actorY - 6, {
+        font: `900 18px ${FONT_NUM}`,
+        fill: "rgba(253, 224, 71, 0.5)",
+        stroke: "#020617",
+        lineWidth: 3
+      });
+      const heroBob = Math.sin(this.animTime * 6) * 2.5;
+      const heroAvatar = getHeroClassAvatarImage(this.activeHeroClass);
+      const heroR = 31;
+      ctx.save();
+      if (b.resolved && !b.victory) ctx.globalAlpha = 0.48;
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = b.heroFlash > 0.2 ? "#fda4af" : "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(heroX, actorY + heroBob, heroR, 0, Math.PI * 2);
+      ctx.fill();
+      if (heroAvatar) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(heroX, actorY + heroBob, heroR - 2, 0, Math.PI * 2);
+        ctx.clip();
+        drawCoverImage(
+          ctx,
+          heroAvatar,
+          heroX - heroR,
+          actorY + heroBob - heroR,
+          heroR * 2,
+          heroR * 2,
+          1.05
+        );
+        ctx.restore();
+      } else {
+        drawVectorIcon(ctx, "shield", heroX, actorY + heroBob, 28, "#38bdf8", 2.4);
+      }
+      ctx.stroke();
+      this.activeLoadout.slice(0, 3).forEach((wid, wi) => {
+        const wImg = getHeroIcon(wid);
+        if (!wImg) return;
+        const wx2 = heroX - 30 + wi * 22;
+        const wy = actorY - 36 + Math.sin(this.animTime * 5 + wi * 1.4) * 2.5;
+        ctx.drawImage(wImg, wx2 - 10, wy - 10, 20, 20);
+      });
+      ctx.restore();
+      const mobBob = Math.sin(this.animTime * 5.2 + 1) * 3;
+      const mobSprite = b.mobFlash > 0.35 ? getFlashSprite(m.spriteKey) || getSprite(m.spriteKey) : getSprite(m.spriteKey);
+      const mobSize = m.rarity === "boss" || m.isGatekeeper ? 94 : 84;
+      ctx.save();
+      const fadeScale = b.resolved && b.victory ? Math.max(0.1, 1 - (b.t - b.battleDur) * 1.8) : 1;
+      if (b.resolved && b.victory) ctx.globalAlpha = Math.max(0, 1 - (b.t - b.battleDur) * 1.8);
+      ctx.translate(mobX, actorY + mobBob);
+      ctx.scale(fadeScale, fadeScale);
+      if (mobSprite) {
+        ctx.drawImage(mobSprite, -mobSize / 2, -mobSize / 2, mobSize, mobSize);
+      } else {
+        drawVectorIcon(ctx, "skull", 0, 0, 36, accent, 2.6);
+      }
+      ctx.restore();
+      b.bolts.forEach((bl) => {
+        const u = Math.min(1, bl.t / bl.dur);
+        const sx = bl.dir > 0 ? heroX + 24 : mobX - 24;
+        const tx = bl.dir > 0 ? mobX - 20 : heroX + 20;
+        const px = sx + (tx - sx) * u;
+        const py = actorY - Math.sin(u * Math.PI) * 18;
+        ctx.save();
+        ctx.shadowColor = bl.col;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = bl.col;
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      b.sparks.forEach((sp) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
+        ctx.fillStyle = sp.col;
+        ctx.beginPath();
+        ctx.arc(arX + sp.x * arW, arY + sp.y * arH, sp.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      const hpW = arW * 0.38;
+      const hpY = arY + arH - 28;
+      [
+        { x: arX + 12, ratio: b.heroHp, label: this.heroCfg.name, col: "#38bdf8" },
+        { x: arX + arW - hpW - 12, ratio: b.mobHp, label: m.name, col: accent }
+      ].forEach((bar) => {
+        ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(bar.x, hpY, hpW, 12, 6);
+        ctx.fill();
+        ctx.stroke();
+        if (bar.ratio > 0) {
+          ctx.fillStyle = bar.col;
+          ctx.beginPath();
+          ctx.roundRect(bar.x + 1.5, hpY + 1.5, Math.max(6, (hpW - 3) * bar.ratio), 9, 4.5);
+          ctx.fill();
+        }
+        ctx.font = `800 9.5px ${FONT_STACK}`;
+        ctx.fillStyle = "#f8fafc";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(bar.label, bar.x + hpW / 2, hpY - 4, hpW);
+      });
+      b.floaters.forEach((f) => {
+        const fx = f.side === "mob" ? mobX : heroX;
+        const fy = actorY - 34 + f.dy;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.25));
+        drawOutlinedText(ctx, f.text, fx, fy, {
+          font: `900 ${Math.round(13 * f.scale)}px ${FONT_NUM}`,
+          fill: f.col,
+          stroke: "#020617",
+          lineWidth: 3.2
+        });
+        ctx.restore();
+      });
+      const footY = arY + arH + 12;
+      const footH = mh - (footY - my) - 14;
+      ctx.fillStyle = b.resolved ? b.victory ? "rgba(20, 83, 45, 0.55)" : "rgba(127, 29, 29, 0.55)" : "rgba(30, 41, 59, 0.72)";
+      ctx.strokeStyle = b.resolved ? b.victory ? "#4ade80" : "#fb7185" : "#334155";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(mx + 14, footY, mw - 28, footH, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (!b.resolved) {
+        ctx.font = `800 12px ${FONT_STACK}`;
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillText("\u81EA\u52A8\u8FCE\u6218\u4E2D \xB7 \u65E0\u9700\u64CD\u4F5C", W / 2, footY + footH * 0.36);
+        ctx.font = `600 10px ${FONT_STACK}`;
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(
+          `\u4F9D\u82F1\u96C4\u6218\u529B\u81EA\u52A8\u5224\u5B9A\u80DC\u8D1F \xB7 \u6218\u8D25\u5C06\u635F\u5931 ${m.energyPenalty} \u80FD\u91CF`,
+          W / 2,
+          footY + footH * 0.68,
+          mw - 44
+        );
+      } else if (b.victory) {
+        const lootTier = b.lootTier || "green";
+        const matCfg = MATERIAL_TIERS[lootTier];
+        drawOutlinedText(
+          ctx,
+          b.source === "stairs" ? "\u5B88\u536B\u5F3A\u654C\u51FB\u9000 \xB7 \u89E3\u9501\u4E0B\u4E00\u5C42!" : "\u60CA\u9669\u83B7\u80DC \xB7 \u62FE\u53D6\u666E\u901A\u6563\u843D\u6750\u6599!",
+          W / 2,
+          footY + footH * 0.34,
+          {
+            font: `900 13.5px ${FONT_STACK}`,
+            fill: "#86efac",
+            stroke: "#052e16",
+            lineWidth: 2.6
+          }
+        );
+        ctx.font = `800 11px ${FONT_NUM}`;
+        ctx.fillStyle = "#fde68a";
+        ctx.fillText(
+          `${matCfg && matCfg.shortName || ""} +${b.lootAmt}  \xB7  \u91D1\u5E01 +${m.rewardCoins}  \xB7  \u52D8\u63A2\u70B9 +${m.rewardPoints}  (\u70B9\u6B64\u7EE7\u7EED)`,
+          W / 2,
+          footY + footH * 0.68,
+          mw - 42
+        );
+      } else {
+        drawOutlinedText(
+          ctx,
+          `\u6218\u529B\u4E0D\u654C \xB7 \u7D27\u6025\u64A4\u9000\u6D88\u8017 ${b.energyLost} \u70B9\u80FD\u91CF`,
+          W / 2,
+          footY + footH * 0.34,
+          {
+            font: `900 13.5px ${FONT_STACK}`,
+            fill: "#fda4af",
+            stroke: "#450a0a",
+            lineWidth: 2.6
+          }
+        );
+        ctx.font = `700 10.5px ${FONT_STACK}`;
+        ctx.fillStyle = "#fecdd3";
+        ctx.fillText(
+          b.source === "stairs" ? "\u5B88\u95E8\u5F3A\u654C\u5DF2\u88AB\u524A\u5F31 15%\uFF0C\u53EF\u5F3A\u5316\u88C5\u5907\u6216\u6D88\u8017\u80FD\u91CF\u518D\u6218 (\u70B9\u6B64\u7EE7\u7EED)" : "\u63D0\u793A\uFF1A\u5347\u7EA7\u5BB6\u56ED\u82F1\u96C4\u4E0E\u6B66\u5668\u53EF\u5927\u5E45\u63D0\u5347\u6316\u77FF\u80DC\u7387 (\u70B9\u6B64\u7EE7\u7EED)",
+          W / 2,
+          footY + footH * 0.68,
+          mw - 42
+        );
+      }
+    }
+    _renderRelicBeltModal(ctx, W, H, hits, topY, botBase) {
+      ctx.fillStyle = "rgba(9, 13, 22, 0.78)";
+      ctx.fillRect(0, 0, W, H);
+      hits.add(0, 0, W, H, () => {
+        this.showRelicBeltModal = false;
+      });
+      const rowH = 54;
+      const desiredH = Math.min(420, 110 + this.relics.length * rowH);
+      const { mx, my, mw, mh } = computeModalBox(W, H, 326, desiredH, {
+        minMarginX: 16,
+        minTop: topY,
+        maxBot: botBase
+      });
+      hits.add(mx, my, mw, mh, () => {
+      });
+      ctx.fillStyle = "#fff8ea";
+      ctx.strokeStyle = "#5c3618";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, mw, mh, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `900 16px ${FONT_STACK}`;
+      ctx.fillStyle = "#4a2b13";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`\u672C\u8D9F\u5DF2\u6FC0\u6D3B\u5723\u7269 (${this.relics.length})`, W / 2, my + 30);
+      this.relics.forEach((rid, idx) => {
+        const cfg = MINE_RELICS.find((r) => r.id === rid);
+        if (!cfg) return;
+        const ry = my + 46 + idx * rowH;
+        ctx.fillStyle = "#faeed6";
+        ctx.strokeStyle = cfg.accentColor || "#d97706";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(mx + 14, ry, mw - 28, rowH - 8, 11);
+        ctx.fill();
+        ctx.stroke();
+        drawVectorIcon(ctx, "star", mx + 34, ry + (rowH - 8) / 2, 18, cfg.accentColor || "#d97706", 2.2);
+        ctx.textAlign = "left";
+        ctx.font = `900 12px ${FONT_STACK}`;
+        ctx.fillStyle = "#2b180c";
+        ctx.fillText(cfg.name, mx + 52, ry + 18);
+        ctx.font = `600 9.8px ${FONT_STACK}`;
+        ctx.fillStyle = "#7c4d25";
+        ctx.fillText(cfg.desc, mx + 52, ry + 34, mw - 74);
+      });
+      const btnY = my + mh - 46;
+      const py = draw3DButton(ctx, mx + 24, btnY, mw - 48, 34, {
+        radius: 11,
+        topColor: "#fbbf24",
+        bottomColor: "#f59e0b",
+        borderColor: "#4a2b13",
+        borderWidth: 2,
+        lipColor: "#78350f",
+        lipDepth: 2.5,
+        gloss: true
+      });
+      drawOutlinedText(ctx, "\u7EE7\u7EED\u6316\u6398", W / 2, py + 17, {
+        font: `800 12.5px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: "#78350f",
+        lineWidth: 2.4
+      });
+      hits.add(mx + 24, btnY, mw - 48, 37, () => {
+        soundFX.playClick();
+        this.showRelicBeltModal = false;
+      });
+    }
+    _renderRelicDraftModal(ctx, W, H, hits, topY, botBase) {
+      ctx.fillStyle = "rgba(9, 13, 22, 0.84)";
+      ctx.fillRect(0, 0, W, H);
+      hits.add(0, 0, W, H, () => {
+      });
+      const { mx, my, mw, mh } = computeModalBox(W, H, 348, 412, {
+        minMarginX: 14,
+        minTop: topY,
+        maxBot: botBase
+      });
+      ctx.fillStyle = "#fff8ea";
+      ctx.strokeStyle = "#5c3618";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, mw, mh, 18);
+      ctx.fill();
+      ctx.stroke();
+      const altarImg = getMineArt(GAME_IMAGES2.mineRelicAltar);
+      const crestY = my + 14;
+      const crestS = 54;
+      if (altarImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(W / 2 - crestS / 2, crestY, crestS, crestS, 12);
+        ctx.clip();
+        drawCoverImage(ctx, altarImg, W / 2 - crestS / 2, crestY, crestS, crestS, 1.12);
+        ctx.restore();
+        ctx.strokeStyle = "#d97706";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(W / 2 - crestS / 2, crestY, crestS, crestS, 12);
+        ctx.stroke();
+      }
+      ctx.font = `900 17px ${FONT_STACK}`;
+      ctx.fillStyle = "#4a2b13";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("\u53D1\u73B0\u53E4\u4EE3\u77FF\u5DE5\u5723\u7269\u796D\u575B", W / 2, my + 86);
+      ctx.font = `700 10.5px ${FONT_STACK}`;
+      ctx.fillStyle = "#7c4d25";
+      ctx.fillText("\u4EFB\u9009 1 \u4EF6\u5723\u7269\u52A0\u6301\u672C\u6B21\u5730\u8109\u6398\u8FDB", W / 2, my + 104);
+      const cardH = 84;
+      const gap = 10;
+      this.relicDraftChoices.forEach((relic, i) => {
+        const cy = my + 118 + i * (cardH + gap);
+        const cx = mx + 14;
+        const cw = mw - 28;
+        ctx.fillStyle = "#faeed6";
+        ctx.strokeStyle = relic.accentColor || "#d97706";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, cardH, 13);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#2b180c";
+        ctx.strokeStyle = relic.accentColor || "#fde047";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(cx + 12, cy + 20, 44, 44, 11);
+        ctx.fill();
+        ctx.stroke();
+        drawVectorIcon(ctx, "star", cx + 34, cy + 42, 22, relic.accentColor || "#fde047", 2.4);
+        ctx.textAlign = "left";
+        ctx.font = `900 14px ${FONT_STACK}`;
+        ctx.fillStyle = "#2b180c";
+        ctx.fillText(relic.name, cx + 66, cy + 32);
+        ctx.font = `700 11px ${FONT_STACK}`;
+        ctx.fillStyle = "#7c4d25";
+        const descLines = wrapLines(ctx, relic.desc, cw - 82);
+        descLines.slice(0, 2).forEach((ln, li) => ctx.fillText(ln, cx + 66, cy + 50 + li * 15));
+        hits.add(cx, cy, cw, cardH, () => this._pickRelic(relic));
+      });
+    }
+    _renderPauseModal(ctx, W, H, hits, topY, botBase) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.fillRect(0, 0, W, H);
+      hits.add(0, 0, W, H, () => {
+      });
+      const { mx, my, mw, mh } = computeModalBox(W, H, 312, 240, {
+        minMarginX: 16,
+        minTop: topY,
+        maxBot: botBase
+      });
+      ctx.fillStyle = "#fff8ea";
+      ctx.strokeStyle = "#5c3618";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, mw, mh, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `900 19px ${FONT_STACK}`;
+      ctx.fillStyle = "#4a2b13";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("\u77FF\u8109\u63A2\u7D22\u6682\u505C\u4E2D", W / 2, my + 34);
+      ctx.font = `700 11.5px ${FONT_NUM}`;
+      ctx.fillStyle = "#7c4d25";
+      ctx.fillText(`${this.tier.name} \xB7 B${this.floor}F \xB7 \u80FD\u91CF ${this.energy}/${this.maxEnergy}`, W / 2, my + 56);
+      const btns = [
+        { label: "\u7EE7\u7EED\u6316\u6398", icon: "play", top: "#fbbf24", bot: "#f59e0b", stroke: "#78350f", act: () => {
+          this.paused = false;
+        } },
+        { label: "\u5B89\u5168\u64A4\u79BB\u5E26\u56DE\u6750\u6599", icon: "home", top: "#4ade80", bot: "#16a34a", stroke: "#14532d", act: () => {
+          this.paused = false;
+          this._finishRun(true);
+        } },
+        { label: "\u76F4\u63A5\u8FD4\u56DE\u5BB6\u56ED", icon: "arrowLeft", top: "#fb7185", bot: "#e11d48", stroke: "#4c0519", act: () => this.onExitToLobby() }
+      ];
+      btns.forEach((b, idx) => {
+        const by = my + 78 + idx * 48;
+        const py = draw3DButton(ctx, mx + 20, by, mw - 40, 40, {
+          radius: 12,
+          topColor: b.top,
+          bottomColor: b.bot,
+          borderColor: "#4a2b13",
+          borderWidth: 2.2,
+          lipColor: "#4a2b13",
+          lipDepth: 3,
+          gloss: true
+        });
+        drawVectorIcon(ctx, b.icon, W / 2 - 58, py + 20, 15, "#ffffff", 2.4);
+        drawOutlinedText(ctx, b.label, W / 2 + 8, py + 20.5, {
+          font: `800 13px ${FONT_STACK}`,
+          fill: "#ffffff",
+          stroke: b.stroke,
+          lineWidth: 2.6
+        });
+        hits.add(mx + 20, by, mw - 40, 43, () => {
+          soundFX.playClick();
+          b.act();
+        });
+      });
+    }
+    _renderSettlementModal(ctx, W, H, hits, topY, botBase) {
+      const res = this.endResult;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+      ctx.fillRect(0, 0, W, H);
+      hits.add(0, 0, W, H, () => {
+      });
+      const tierOrder = { gold: 0, purple: 1, blue: 2, green: 3 };
+      const matEntries = Object.entries(res.materialDrops || {}).filter(([, amt]) => Number(amt) > 0).sort((a, b) => {
+        var _a, _b;
+        return ((_a = tierOrder[a[0]]) != null ? _a : 9) - ((_b = tierOrder[b[0]]) != null ? _b : 9);
+      });
+      const matRows = Math.max(1, Math.ceil(matEntries.length / 4));
+      const desiredH = 290 + matRows * 60;
+      const { mx, my, mw, mh } = computeModalBox(W, H, 336, desiredH, {
+        minMarginX: 12,
+        minTop: topY,
+        maxBot: botBase
+      });
+      const cx = W / 2;
+      ctx.fillStyle = "#fff8ea";
+      ctx.strokeStyle = "#5c3618";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(mx, my, mw, mh, 18);
+      ctx.fill();
+      ctx.stroke();
+      const headH = 82;
+      const bannerImg = getMineArt(GAME_IMAGES2.mineModalBanner);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(mx + 12, my + 12, mw - 24, headH, 13);
+      ctx.clip();
+      if (bannerImg) {
+        drawCoverImage(ctx, bannerImg, mx + 12, my + 12, mw - 24, headH, 1.04);
+        ctx.fillStyle = res.safeExtract ? "rgba(28, 18, 10, 0.62)" : "rgba(56, 14, 18, 0.7)";
+        ctx.fillRect(mx + 12, my + 12, mw - 24, headH);
+      } else {
+        ctx.fillStyle = res.safeExtract ? "#3d2312" : "#431b1b";
+        ctx.fillRect(mx + 12, my + 12, mw - 24, headH);
+      }
+      ctx.restore();
+      ctx.strokeStyle = res.safeExtract ? "#d97706" : "#fb7185";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(mx + 12, my + 12, mw - 24, headH, 13);
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `800 10.5px ${FONT_STACK}`;
+      ctx.fillStyle = "#fde68a";
+      ctx.fillText(
+        res.isNewRecord ? "\u6253\u7834\u6700\u6DF1\u4E0B\u6F5C\u7EAA\u5F55" : res.safeExtract ? "\u6EE1\u8F7D\u5B89\u5168\u64A4\u79BB" : "\u80FD\u91CF\u8017\u5C3D \xB7 \u7D27\u6025\u5F39\u5C04",
+        cx,
+        my + 29
+      );
+      drawOutlinedText(ctx, res.safeExtract ? "\u6676\u8109\u91C7\u6398\u6EE1\u8F7D\u800C\u5F52" : "\u7D27\u6025\u64A4\u79BB\u4FDD\u5B58\u77FF\u77F3", cx, my + 53, {
+        font: `900 19px ${FONT_STACK}`,
+        fill: res.safeExtract ? "#fcd34d" : "#fda4af",
+        stroke: "#1c1008",
+        lineWidth: 3.2
+      });
+      ctx.font = `700 10px ${FONT_NUM}`;
+      ctx.fillStyle = "#fef3c7";
+      ctx.fillText(
+        `${this.pickaxeCfg.name} \xB7 ${res.mineTierName} \xB7 \u6700\u6DF1 B${res.maxFloorReached}F \xB7 \u7834\u5CA9 ${res.kills}`,
+        cx,
+        my + 76
+      );
+      if ((res.gemsEarned || 0) > 0) {
+        ctx.font = `900 11px ${FONT_NUM}`;
+        ctx.fillStyle = "#67e8f9";
+        ctx.fillText(`\u7A00\u6709\u77FF\u85CF \xB7 \u94BB\u77F3 +${res.gemsEarned}`, cx, my + 92);
+      }
+      const rwY = my + 102;
+      const rwW = (mw - 38) / 2;
+      [
+        { label: "\u91D1\u5E01", val: `+${res.coinsEarned}`, col: "#c2410c", x: mx + 14, icon: "coin" },
+        { label: "\u52D8\u63A2\u70B9", val: `+${res.pointsEarned}`, col: "#0369a1", x: mx + 14 + rwW + 10, icon: "compass" }
+      ].forEach((rw) => {
+        ctx.fillStyle = "#faeed6";
+        ctx.strokeStyle = "#dfc39b";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(rw.x, rwY, rwW, 42, 12);
+        ctx.fill();
+        ctx.stroke();
+        if (rw.icon === "coin") drawResourceIcon(ctx, "coin", rw.x + 22, rwY + 21, 20);
+        else drawVectorIcon(ctx, "compass", rw.x + 22, rwY + 21, 18, "#0284c7", 2.2);
+        ctx.font = `800 14px ${FONT_NUM}`;
+        ctx.fillStyle = rw.col;
+        ctx.textAlign = "left";
+        ctx.fillText(`${rw.label} ${rw.val}`, rw.x + 38, rwY + 21.5);
+      });
+      const boxY = rwY + 50;
+      const boxH = 38 + matRows * 60;
+      ctx.fillStyle = "#fffdf7";
+      ctx.strokeStyle = "#b78958";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(mx + 14, boxY, mw - 28, boxH, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = `900 11.5px ${FONT_STACK}`;
+      ctx.fillStyle = "#4a2b13";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("\u6536\u83B7\u5F3A\u5316\u6750\u6599", mx + 24, boxY + 20);
+      const rarityMap = { green: "common", blue: "uncommon", purple: "epic", gold: "rare" };
+      const cardSize = 52;
+      const gridX = mx + 24;
+      matEntries.forEach(([tier, amt], idx) => {
+        const col = idx % 4;
+        const row = Math.floor(idx / 4);
+        const bx = gridX + col * (cardSize + 8);
+        const by = boxY + 32 + row * (cardSize + 8);
+        const [topC, midC, botC] = getRarityColors(rarityMap[tier] || "common", true);
+        const grad = ctx.createLinearGradient(bx, by, bx, by + cardSize);
+        grad.addColorStop(0, topC);
+        grad.addColorStop(0.5, midC);
+        grad.addColorStop(1, botC);
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = "#0b0d14";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, cardSize, cardSize, 12);
+        ctx.fill();
+        ctx.stroke();
+        drawMaterialIcon(ctx, tier, bx + cardSize / 2, by + cardSize / 2 - 2, 34);
+        ctx.save();
+        ctx.font = `800 11px ${FONT_NUM}`;
+        ctx.textAlign = "right";
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = "#133942";
+        ctx.strokeText(`\xD7${amt}`, bx + cardSize - 4, by + cardSize - 6);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(`\xD7${amt}`, bx + cardSize - 4, by + cardSize - 6);
+        ctx.restore();
+      });
+      const btnY = my + mh - 54;
+      const fullW = mw - 40;
+      const py = draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
+        radius: 12,
+        topColor: "#fbbf24",
+        bottomColor: "#f59e0b",
+        borderColor: "#4a2b13",
+        borderWidth: 2.2,
+        lipColor: "#78350f",
+        lipDepth: 3,
+        gloss: true
+      });
+      drawOutlinedText(ctx, "\u8FD4\u56DE\u5BB6\u56ED", mx + 20 + fullW / 2, py + 20.5, {
+        font: `800 13.5px ${FONT_STACK}`,
+        fill: "#ffffff",
+        stroke: "#78350f",
+        lineWidth: 2.8
+      });
+      hits.add(mx + 20, btnY, fullW, 43, () => {
+        soundFX.playClick();
+        this.onExitToLobby();
+      });
+    }
+  };
+
   // src/unified/gameRuntime.ts
   var SAVE_KEY = "home_defense_save_v2";
   var SAVE_RESET_TOKEN = "home_defense_reset_20261207_fresh_v5";
@@ -23586,6 +28531,16 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
   }
   function cloneObj(obj) {
     return JSON.parse(JSON.stringify(obj));
+  }
+  function syncDailyCounters(save, today) {
+    if (!save || save.dailyDate === today) return save;
+    return {
+      ...save,
+      dailyDate: today,
+      dailyShopBought: {},
+      idleQuickUsedToday: 0,
+      mineDailyRunsUsed: 0
+    };
   }
   function sanitizeHeroId2(id) {
     return id && Object.prototype.hasOwnProperty.call(HEROES, id) ? id : null;
@@ -23781,38 +28736,38 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       maxUnlockedStage = Math.max(2, maxUnlockedStage);
       ensureNpc("npc_scout");
       if (step === "HOMELAND_1" && tutorialRewardClaimedSteps.includes("HOMELAND_1")) {
-        ensureGunWeapon("flashlight", true);
+        ensureGunWeapon("sword", true);
       }
     } else if (step === "STAGE_2") {
       selectedStage = 2;
       maxUnlockedStage = Math.max(2, maxUnlockedStage);
-      ensureGunWeapon("flashlight", true);
+      ensureGunWeapon("sword", true);
       ensureNpc("npc_scout");
     } else if (step === "HOMELAND_2") {
       selectedStage = 3;
       maxUnlockedStage = Math.max(3, maxUnlockedStage);
-      ensureGunWeapon("flashlight", true);
+      ensureGunWeapon("sword", true);
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
       if (tutorialRewardClaimedSteps.includes("HOMELAND_2")) ensureGunWeapon("sausage", false);
     } else if (step === "HOMELAND_2_EQUIP") {
       selectedStage = 3;
       maxUnlockedStage = Math.max(3, maxUnlockedStage);
-      ensureGunWeapon("flashlight", true);
+      ensureGunWeapon("sword", true);
       ensureGunWeapon("sausage", false);
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
     } else if (step === "STAGE_3_LOSS") {
       selectedStage = 3;
       maxUnlockedStage = Math.max(3, maxUnlockedStage);
-      ensureGunWeapon("flashlight", true);
+      ensureGunWeapon("sword", true);
       ensureGunWeapon("sausage", false);
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
     } else if (step === "HOMELAND_3_ENCOURAGE") {
       selectedStage = Math.max(4, save.selectedStage);
       maxUnlockedStage = Math.max(4, maxUnlockedStage);
-      ensureGunWeapon("flashlight", true);
+      ensureGunWeapon("sword", true);
       ensureGunWeapon("sausage", true);
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
@@ -23820,7 +28775,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     } else if (step === "FORCE_UPGRADE") {
       selectedStage = Math.max(4, save.selectedStage);
       maxUnlockedStage = Math.max(4, maxUnlockedStage);
-      ensureGunWeapon("flashlight", true);
+      ensureGunWeapon("sword", true);
       ensureGunWeapon("sausage", true);
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
@@ -23842,7 +28797,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       selectedStage = Math.max(4, save.selectedStage);
       maxUnlockedStage = Math.max(4, maxUnlockedStage);
       tutorialUpgradedInForce = true;
-      ensureGunWeapon("flashlight", true);
+      ensureGunWeapon("sword", true);
       ensureGunWeapon("sausage", true);
       ensureNpc("npc_scout");
       ensureNpc("npc_forager");
@@ -24036,6 +28991,37 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           stage5LostPending: Boolean(parsed.stage5LostPending),
           stage3VictoryGuidePending: Boolean(parsed.stage3VictoryGuidePending),
           stage2LaunchGuidePending: Boolean(parsed.stage2LaunchGuidePending),
+          mineActivityUnlocked: Boolean(
+            parsed.mineActivityUnlocked || parsed.stage5LostPending || clearedList.includes(5) || Number(parsed.mineActivityClears || 0) > 0
+          ),
+          mineActivityGuidePending: Boolean(parsed.mineActivityGuidePending),
+          mineActivityClears: typeof parsed.mineActivityClears === "number" && parsed.mineActivityClears >= 0 ? Math.floor(parsed.mineActivityClears) : 0,
+          mineActivitySelectedTier: typeof parsed.mineActivitySelectedTier === "number" && parsed.mineActivitySelectedTier >= 1 ? Math.min(3, Math.floor(parsed.mineActivitySelectedTier)) : 1,
+          minePoints: typeof parsed.minePoints === "number" && parsed.minePoints >= 0 ? Math.floor(parsed.minePoints) : 0,
+          mineDeepestFloor: typeof parsed.mineDeepestFloor === "number" && parsed.mineDeepestFloor >= 0 ? Math.floor(parsed.mineDeepestFloor) : 0,
+          mineToolLevels: {
+            drill: Math.max(1, Math.min(10, Math.floor(parsed.mineToolLevels && parsed.mineToolLevels.drill || 1))),
+            lamp: Math.max(1, Math.min(10, Math.floor(parsed.mineToolLevels && parsed.mineToolLevels.lamp || 1))),
+            radar: Math.max(1, Math.min(10, Math.floor(parsed.mineToolLevels && parsed.mineToolLevels.radar || 1)))
+          },
+          minePickaxeTier: typeof parsed.minePickaxeTier === "number" ? Math.max(1, Math.min(3, Math.floor(parsed.minePickaxeTier))) : 1,
+          mineDailyRunsUsed: typeof parsed.mineDailyRunsUsed === "number" && parsed.mineDailyRunsUsed >= 0 ? Math.floor(parsed.mineDailyRunsUsed) : 0,
+          mineBossCores: (() => {
+            const cores = {};
+            if (parsed.mineBossCores && typeof parsed.mineBossCores === "object") {
+              Object.entries(parsed.mineBossCores).forEach(([k, v]) => {
+                if (typeof v === "number" && v >= 0) cores[k] = Math.floor(v);
+              });
+            }
+            const pTier = typeof parsed.minePickaxeTier === "number" ? Math.max(1, Math.min(3, Math.floor(parsed.minePickaxeTier))) : 1;
+            if (clearedList.includes(5) && pTier < 2 && !(cores.stage5_bee > 0)) {
+              cores.stage5_bee = 1;
+            }
+            if (clearedList.includes(10) && pTier < 3 && !(cores.stage10_puffer > 0)) {
+              cores.stage10_puffer = 1;
+            }
+            return cores;
+          })(),
           staminaLastRegenAt: typeof parsed.staminaLastRegenAt === "number" && parsed.staminaLastRegenAt > 0 ? parsed.staminaLastRegenAt : 0,
           idleLastClaimAt,
           idleQuickUsedToday,
@@ -24050,12 +29036,27 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     );
     const hasClearedStage5 = prelimSave.clearedStages.includes(5);
     const reconciledStage5Pending = Boolean(prelimSave.stage5LostPending) && !hasClearedStage5;
-    return {
-      ...prelimSave,
-      stage5LostPending: reconciledStage5Pending,
-      stage3VictoryGuidePending: Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
-      stage2LaunchGuidePending: Boolean(prelimSave.stage2LaunchGuidePending) && prelimSave.tutorialStep === "STAGE_2" && !prelimSave.clearedStages.includes(2)
-    };
+    return syncDailyCounters(
+      {
+        ...prelimSave,
+        stage5LostPending: reconciledStage5Pending,
+        stage3VictoryGuidePending: Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
+        stage2LaunchGuidePending: Boolean(prelimSave.stage2LaunchGuidePending) && prelimSave.tutorialStep === "STAGE_2" && !prelimSave.clearedStages.includes(2),
+        mineActivityUnlocked: Boolean(
+          prelimSave.mineActivityUnlocked || reconciledStage5Pending || hasClearedStage5 || (prelimSave.mineActivityClears || 0) > 0
+        ),
+        mineActivityGuidePending: Boolean(prelimSave.mineActivityGuidePending),
+        mineActivityClears: prelimSave.mineActivityClears || 0,
+        mineActivitySelectedTier: prelimSave.mineActivitySelectedTier || 1,
+        minePoints: prelimSave.minePoints || 0,
+        mineDeepestFloor: prelimSave.mineDeepestFloor || 0,
+        mineToolLevels: prelimSave.mineToolLevels || { drill: 1, lamp: 1, radar: 1 },
+        minePickaxeTier: prelimSave.minePickaxeTier || 1,
+        mineDailyRunsUsed: prelimSave.mineDailyRunsUsed || 0,
+        mineBossCores: prelimSave.mineBossCores || {}
+      },
+      getTodayKey()
+    );
   }
   function loadSaveData() {
     try {
@@ -24095,7 +29096,9 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     let screenState = "SPLASH";
     let loadingTarget = "LOBBY";
     let lobbyForcedTab = null;
+    let pendingLobbyToast = null;
     let battleMode = "normal";
+    let battleOptions = {};
     let activeScreen = null;
     const hits = makeHitRegistry();
     function applyCanvasSize() {
@@ -24117,7 +29120,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     soundFX.setMusicEnabled(save.musicEnabled !== false);
     soundFX.setMusicVolume(typeof save.musicVolume === "number" ? save.musicVolume : 0.78);
     function persistSave(nextSave) {
-      save = applyTimedStaminaRegen(applyShardUnlocks(nextSave));
+      save = syncDailyCounters(
+        applyTimedStaminaRegen(applyShardUnlocks(nextSave)),
+        getTodayKey()
+      );
       soundFX.setSoundEnabled(save.soundEnabled !== false);
       soundFX.setSoundVolume(typeof save.soundVolume === "number" ? save.soundVolume : 0.85);
       soundFX.setMusicEnabled(save.musicEnabled !== false);
@@ -24128,7 +29134,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       }
       if (screenState === "LOBBY" && activeScreen && activeScreen.setSave) {
         activeScreen.setSave(save);
-      } else if (screenState === "BATTLE" && activeScreen) {
+      } else if ((screenState === "BATTLE" || screenState === "MINE") && activeScreen) {
         activeScreen.save = save;
       }
     }
@@ -24153,13 +29159,14 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
     }
     function launchTutorialStage(stageNum) {
       const clampedStage = Math.min(30, Math.max(1, stageNum));
+      const charged = save.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0;
       updateSave((prev) => ({
-        ...prev,
+        ...spendBattleStamina(prev, prev.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0),
         selectedStage: clampedStage,
-        maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage),
-        stamina: prev.stamina >= BATTLE_STAMINA_COST ? prev.stamina - BATTLE_STAMINA_COST : prev.stamina
+        maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage)
       }));
       battleMode = "normal";
+      battleOptions = { staminaCharged: charged };
       loadingTarget = "BATTLE";
       enterScreen("LOADING");
     }
@@ -24188,11 +29195,29 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         soundFX.playBgm(loadingTarget === "BATTLE" ? "battle" : "lobby");
         const targetStage = STAGES.find((s) => s.globalStage === save.selectedStage) || STAGES[0];
         const targetMap = MAPS2.find((m) => m.id === targetStage.mapId) || MAPS2[0];
+        const mineTier = MINE_ACTIVITY_TIERS.find(
+          (t) => t.id === (battleOptions.mineTierId || save.mineActivitySelectedTier || 1)
+        ) || MINE_ACTIVITY_TIERS[0];
+        const isMineLoading = loadingTarget === "MINE";
+        const battleLabel = isMineLoading ? `\u6B63\u5728\u542F\u52A8\u5723\u6676\u94BB\u63A2\u8F66 \xB7 ${mineTier.name}` : battleMode === "dungeon" ? `\u6B63\u5728\u90E8\u7F72\u9996\u9886\u60AC\u8D4F\u8BD5\u70BC \xB7 ${targetStage.bossName}` : `\u6B63\u5728\u90E8\u7F72\u7B2C ${save.selectedStage} \u5173\u82F1\u96C4\u4E0E\u602A\u6F6E`;
+        const battleBg = targetMap.battleBg;
+        const biomeType = loadingTarget === "BATTLE" ? targetMap.bossType : void 0;
+        const preloadUrls = isMineLoading ? [
+          GAME_IMAGES2.mineCavernBackdrop,
+          GAME_IMAGES2.mineModalBanner,
+          GAME_IMAGES2.mineRelicAltar,
+          GAME_IMAGES2.mineToolBomb,
+          GAME_IMAGES2.mineCrystalCluster,
+          GAME_IMAGES2.mineMobMole,
+          GAME_IMAGES2.mineMobSpore,
+          GAME_IMAGES2.mineMobCrystal,
+          GAME_IMAGES2.mineMobGolem
+        ] : [loadingTarget === "BATTLE" ? battleBg : GAME_IMAGES2.campWorldMap];
         activeScreen = new LoadingScreen({
-          label: loadingTarget === "BATTLE" ? `\u6B63\u5728\u90E8\u7F72\u7B2C ${save.selectedStage} \u5173\u82F1\u96C4\u4E0E\u602A\u6F6E` : "\u6B63\u5728\u8FDB\u5165\u6E38\u620F\u4E3B\u754C\u9762",
-          durationMs: loadingTarget === "BATTLE" ? 950 : 1100,
-          preloadUrls: [loadingTarget === "BATTLE" ? targetMap.battleBg : GAME_IMAGES2.campWorldMap],
-          biomeType: loadingTarget === "BATTLE" ? targetMap.bossType : void 0,
+          label: loadingTarget === "BATTLE" || isMineLoading ? battleLabel : "\u6B63\u5728\u8FDB\u5165\u6E38\u620F\u4E3B\u754C\u9762",
+          durationMs: isMineLoading ? 750 : loadingTarget === "BATTLE" ? 950 : 1100,
+          preloadUrls,
+          biomeType,
           onComplete: () => {
             enterScreen(loadingTarget);
           }
@@ -24217,6 +29242,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
               enterScreen("LOBBY");
               return;
             }
+            const charged = Math.min(BATTLE_STAMINA_COST, Math.max(0, save.stamina || 0));
             updateSave(
               (prev) => syncHeroClassLoadouts({
                 ...prev,
@@ -24231,6 +29257,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
               })
             );
             battleMode = "normal";
+            battleOptions = { staminaCharged: charged };
             loadingTarget = "BATTLE";
             enterScreen("LOADING");
           },
@@ -24250,19 +29277,23 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         soundFX.setBgmDucked(false);
         soundFX.playBgm("lobby");
         const initialTab = lobbyForcedTab || "IDLE";
+        const initialToast = pendingLobbyToast;
         lobbyForcedTab = null;
+        pendingLobbyToast = null;
         activeScreen = new LobbyScreen(
           save,
           updateSave,
-          (mode) => {
+          (mode, opts) => {
             battleMode = mode || "normal";
-            loadingTarget = "BATTLE";
+            battleOptions = opts || {};
+            loadingTarget = battleMode === "mine" ? "MINE" : "BATTLE";
             enterScreen("LOADING");
           },
           resetSave,
           replaceSaveFromCloud,
           {
             forcedTab: initialTab,
+            initialToast,
             onLaunchTutorialStage: launchTutorialStage
           }
         );
@@ -24271,14 +29302,31 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       if (nextState === "BATTLE") {
         soundFX.setBgmDucked(false);
         soundFX.playBgm("battle");
+        let activeNormalStaminaCharged = battleMode === "normal" ? typeof battleOptions.staminaCharged === "number" ? battleOptions.staminaCharged : BATTLE_STAMINA_COST : 0;
         activeScreen = new BattleArena(
           save,
           battleMode,
           (result) => {
+            let staminaRefund = 0;
+            if (battleMode === "normal" && !result.victory && activeNormalStaminaCharged > BATTLE_FAIL_STAMINA_COST) {
+              staminaRefund = activeNormalStaminaCharged - BATTLE_FAIL_STAMINA_COST;
+              activeNormalStaminaCharged = 0;
+              result.staminaRefunded = staminaRefund;
+            }
             updateSave((prev) => {
-              const cleared = result.victory && !prev.clearedStages.includes(result.globalStage) ? [...prev.clearedStages, result.globalStage] : prev.clearedStages;
-              const nextUnlock = result.victory ? Math.min(30, Math.max(prev.maxUnlockedStage, result.globalStage + 1)) : prev.maxUnlockedStage;
-              const nextSelected = result.victory && battleMode === "normal" ? Math.min(30, result.globalStage + 1) : prev.selectedStage;
+              const isMineMode = battleMode === "mine";
+              const cleared = !isMineMode && result.victory && !prev.clearedStages.includes(result.globalStage) ? [...prev.clearedStages, result.globalStage] : prev.clearedStages;
+              const nextUnlock = !isMineMode && result.victory ? Math.min(30, Math.max(prev.maxUnlockedStage, result.globalStage + 1)) : prev.maxUnlockedStage;
+              const nextSelected = !isMineMode && result.victory && battleMode === "normal" ? Math.min(30, result.globalStage + 1) : prev.selectedStage;
+              const nextMaterials = { ...prev.materials || { green: 0, blue: 0, purple: 0, gold: 0 } };
+              if (result.materialDrops) {
+                MATERIAL_TIER_ORDER.forEach((tier) => {
+                  const gain = Number(result.materialDrops[tier] || 0);
+                  if (gain > 0) {
+                    nextMaterials[tier] = (nextMaterials[tier] || 0) + gain;
+                  }
+                });
+              }
               const prevUnlockedSet = new Set(prev.unlockedNpcs || []);
               const nextUnlockedNpcs = [...prev.unlockedNpcs || []];
               const nextNpcLevels = { ...prev.npcLevels || {} };
@@ -24344,6 +29392,7 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
                   ...prev,
                   coins: prev.coins + result.coinsEarned,
                   gems: prev.gems + result.gemsEarned,
+                  materials: nextMaterials,
                   totalKills: prev.totalKills + result.kills,
                   clearedStages: cleared,
                   maxUnlockedStage: nextUnlock,
@@ -24363,32 +29412,72 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
                 })
               );
               let nextStage5LostPending = Boolean(prev.stage5LostPending);
-              if (result.globalStage === 5 && result.victory) {
+              if (!isMineMode && result.globalStage === 5 && result.victory) {
                 nextStage5LostPending = false;
-              } else if (result.globalStage === 5 && !result.victory && !cleared.includes(5)) {
+              } else if (!isMineMode && result.globalStage === 5 && !result.victory && !cleared.includes(5)) {
                 nextStage5LostPending = true;
               }
+              const isFirstStage5Defeat = !isMineMode && battleMode === "normal" && result.globalStage === 5 && !result.victory && !cleared.includes(5) && !prev.mineActivityUnlocked;
+              const nextMineUnlocked = Boolean(prev.mineActivityUnlocked) || isFirstStage5Defeat;
+              const nextMineGuidePending = isFirstStage5Defeat ? true : Boolean(prev.mineActivityGuidePending);
+              const nextMineClears = isMineMode && result.victory ? (prev.mineActivityClears || 0) + 1 : prev.mineActivityClears || 0;
               let nextStage3VictoryGuidePending = Boolean(prev.stage3VictoryGuidePending);
-              if (result.globalStage === 3 && result.victory && !cleared.includes(4)) {
+              if (!isMineMode && result.globalStage === 3 && result.victory && !cleared.includes(4)) {
                 nextStage3VictoryGuidePending = true;
-              } else if (result.globalStage >= 4 && result.victory) {
+              } else if (!isMineMode && result.globalStage >= 4 && result.victory) {
                 nextStage3VictoryGuidePending = false;
               }
-              return {
+              const nextMineBossCores = { ...prev.mineBossCores || {} };
+              if (!isMineMode && result.victory) {
+                if (result.globalStage === 5 && (prev.minePickaxeTier || 1) < 2 && !(nextMineBossCores.stage5_bee > 0)) {
+                  nextMineBossCores.stage5_bee = 1;
+                }
+                if (result.globalStage === 10 && (prev.minePickaxeTier || 1) < 3 && !(nextMineBossCores.stage10_puffer > 0)) {
+                  nextMineBossCores.stage10_puffer = 1;
+                }
+              }
+              if (!isMineMode && result.victory) {
+                const prevUnlocked = new Set(prev.unlockedHeroClasses || ["gun"]);
+                const newlyUnlockedHeroes = (nextBaseSave.unlockedHeroClasses || []).filter(
+                  (cid) => !prevUnlocked.has(cid) && Boolean(HERO_CLASSES[cid])
+                );
+                if (newlyUnlockedHeroes.length > 0) {
+                  const names = newlyUnlockedHeroes.map((cid) => `\u300C${HERO_CLASSES[cid].name}\u300D`).join("\u3001");
+                  pendingLobbyToast = `\u5267\u60C5\u89E3\u9501\u65B0\u82F1\u96C4${names}\uFF01\u53EF\u5728\u5F3A\u5316\u9762\u677F\u5207\u6362\u51FA\u9635`;
+                }
+              }
+              const refundedBaseSave = staminaRefund > 0 ? applyTimedStaminaRegen({
                 ...nextBaseSave,
+                stamina: (nextBaseSave.stamina || 0) + staminaRefund
+              }) : nextBaseSave;
+              return {
+                ...refundedBaseSave,
                 stage5LostPending: nextStage5LostPending,
-                stage3VictoryGuidePending: nextStage3VictoryGuidePending
+                stage3VictoryGuidePending: nextStage3VictoryGuidePending,
+                mineActivityUnlocked: nextMineUnlocked,
+                mineActivityGuidePending: nextMineGuidePending,
+                mineActivityClears: nextMineClears,
+                mineBossCores: nextMineBossCores
               };
             });
           },
           (nextStageNum) => {
             const clampedStage = Math.min(30, Math.max(1, nextStageNum));
+            const current = applyTimedStaminaRegen(save);
+            if ((current.stamina || 0) < BATTLE_STAMINA_COST && current.tutorialStep === "DONE") {
+              pendingLobbyToast = `\u4F53\u529B\u4E0D\u8DB3\uFF08\u6BCF\u6B21\u6311\u6218\u9700 ${BATTLE_STAMINA_COST} \u70B9\u4F53\u529B\uFF09`;
+              lobbyForcedTab = "IDLE";
+              enterScreen("LOBBY");
+              return;
+            }
+            const charged = (current.stamina || 0) >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0;
             updateSave((prev) => ({
-              ...spendBattleStamina(prev, BATTLE_STAMINA_COST),
+              ...spendBattleStamina(prev, prev.stamina >= BATTLE_STAMINA_COST ? BATTLE_STAMINA_COST : 0),
               selectedStage: clampedStage,
               maxUnlockedStage: Math.max(prev.maxUnlockedStage, clampedStage)
             }));
             battleMode = "normal";
+            battleOptions = { staminaCharged: charged };
             loadingTarget = "BATTLE";
             enterScreen("LOADING");
           },
@@ -24399,11 +29488,106 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
             }
             lobbyForcedTab = "IDLE";
             enterScreen("LOBBY");
+          },
+          {
+            ...battleOptions,
+            onReplayMine: (tierId) => {
+              var _a2;
+              const today = getTodayKey();
+              const cost = ((_a2 = MINE_ACTIVITY_TIERS.find((t) => t.id === tierId)) == null ? void 0 : _a2.staminaCost) || BATTLE_STAMINA_COST;
+              const current = syncDailyCounters(applyTimedStaminaRegen(save), today);
+              const quota = getDailyMineQuotaStatus(current, today);
+              if ((current.stamina || 0) < cost || !quota.canEnter) {
+                lobbyForcedTab = "IDLE";
+                enterScreen("LOBBY");
+                return;
+              }
+              updateSave((prev) => {
+                const synced = syncDailyCounters(prev, today);
+                return {
+                  ...spendBattleStamina(synced, cost),
+                  mineActivitySelectedTier: tierId,
+                  mineDailyRunsUsed: (synced.mineDailyRunsUsed || 0) + 1
+                };
+              });
+              battleMode = "mine";
+              battleOptions = { mineTierId: tierId };
+              loadingTarget = "BATTLE";
+              enterScreen("LOADING");
+            }
           }
         );
         if (activeScreen && activeScreen.setViewport) {
           activeScreen.setViewport(viewport.logicalW, viewport.logicalH);
         }
+        return;
+      }
+      if (nextState === "MINE") {
+        soundFX.setBgmDucked(false);
+        soundFX.playBgm("lobby");
+        activeScreen = new MineExpeditionScreen(
+          save,
+          battleOptions,
+          (result) => {
+            updateSave((prev) => {
+              const nextMaterials = {
+                ...prev.materials || { green: 0, blue: 0, purple: 0, gold: 0 }
+              };
+              if (result && result.materialDrops) {
+                MATERIAL_TIER_ORDER.forEach((tier) => {
+                  const gain = Number(result.materialDrops[tier] || 0);
+                  if (gain > 0) {
+                    nextMaterials[tier] = (nextMaterials[tier] || 0) + gain;
+                  }
+                });
+              }
+              const nextDeepest = Math.max(
+                prev.mineDeepestFloor || 0,
+                Number(result && result.maxFloorReached || 0)
+              );
+              const nextPoints = (prev.minePoints || 0) + Number(result && result.pointsEarned || 0);
+              const nextClears = result && (result.safeExtract || result.victory) ? (prev.mineActivityClears || 0) + 1 : prev.mineActivityClears || 0;
+              return applyTimedStaminaRegen({
+                ...prev,
+                coins: prev.coins + Number(result && result.coinsEarned || 0),
+                gems: prev.gems + Number(result && result.gemsEarned || 0),
+                materials: nextMaterials,
+                minePoints: nextPoints,
+                mineDeepestFloor: nextDeepest,
+                mineActivityClears: nextClears
+              });
+            });
+          },
+          (tierId) => {
+            var _a2;
+            const today = getTodayKey();
+            const cost = ((_a2 = MINE_ACTIVITY_TIERS.find((t) => t.id === tierId)) == null ? void 0 : _a2.staminaCost) || BATTLE_STAMINA_COST;
+            const current = syncDailyCounters(applyTimedStaminaRegen(save), today);
+            const quota = getDailyMineQuotaStatus(current, today);
+            if ((current.stamina || 0) < cost || !quota.canEnter) {
+              lobbyForcedTab = "IDLE";
+              enterScreen("LOBBY");
+              return;
+            }
+            updateSave((prev) => {
+              const synced = syncDailyCounters(prev, today);
+              return {
+                ...spendBattleStamina(synced, cost),
+                mineActivitySelectedTier: tierId,
+                mineDailyRunsUsed: (synced.mineDailyRunsUsed || 0) + 1
+              };
+            });
+            battleMode = "mine";
+            battleOptions = { mineTierId: tierId };
+            loadingTarget = "MINE";
+            enterScreen("LOADING");
+          },
+          () => {
+            lobbyForcedTab = "IDLE";
+            enterScreen("LOBBY");
+          }
+        );
+        return;
       }
     }
     enterScreen("SPLASH");
@@ -24684,6 +29868,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
         soundFX.handleAppHide();
         if (screenState === "BATTLE" && activeScreen && !activeScreen.endResult) {
           activeScreen.setPaused(true);
+        } else if (screenState === "MINE" && activeScreen && !activeScreen.endResult && !activeScreen.relicDraftChoices) {
+          activeScreen.paused = true;
         }
       });
       (_c = mg.onShow) == null ? void 0 : _c.call(mg, () => {
@@ -24771,6 +29957,8 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
           soundFX.handleAppHide();
           if (screenState === "BATTLE" && activeScreen && !activeScreen.endResult) {
             activeScreen.setPaused(true);
+          } else if (screenState === "MINE" && activeScreen && !activeScreen.endResult && !activeScreen.relicDraftChoices) {
+            activeScreen.paused = true;
           }
         } else {
           soundFX.handleAppShow();
@@ -24794,6 +29982,10 @@ try { globalThis.__MINIGAME_CDN_CONFIG__ = require("./cdnConfig.js"); } catch (e
       const unsubBack = registerAndroidBackHandler(() => {
         if (screenState === "BATTLE" && activeScreen && !activeScreen.endResult) {
           activeScreen.setPaused(!activeScreen.paused);
+          return true;
+        }
+        if (screenState === "MINE" && activeScreen && !activeScreen.endResult && !activeScreen.relicDraftChoices) {
+          activeScreen.paused = !activeScreen.paused;
           return true;
         }
         if (screenState === "LOBBY" && activeScreen) {

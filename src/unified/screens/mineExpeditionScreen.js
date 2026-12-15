@@ -2,6 +2,7 @@ import {
   GAME_IMAGES,
   HEROES,
   HERO_CLASSES,
+  MATERIAL_ECONOMY_MULTIPLIER,
   MATERIAL_TIERS,
   MINE_ACTIVITY_TIERS,
   MINE_MONSTERS,
@@ -39,6 +40,8 @@ import {
 
 const COLS = 6;
 const ROWS = 6;
+// 每挖开一格掉落 1 颗钻石的极低概率（0.3%）
+const MINE_GEM_DROP_CHANCE = 0.003;
 
 const ORE_COLOR_MAP = {
   green: '#4ade80',
@@ -166,7 +169,8 @@ class MineExpeditionScreen {
 
   _initRun() {
     const tierExtraEnergy = (this.tier.id - 1) * 2;
-    this.maxEnergy = 24 + (this.lampLv - 1) * 3 + tierExtraEnergy;
+    // 层数拉长 3 倍后，初始能量同步放大，保证前期玩家能挖到第 6 层再耗尽。
+    this.maxEnergy = (24 + (this.lampLv - 1) * 3 + tierExtraEnergy) * 3;
     this.energy = this.maxEnergy;
     this.bombs = 0;
     this.sonars = 0;
@@ -178,6 +182,7 @@ class MineExpeditionScreen {
     this.monstersDefeated = 0;
     this.monstersLost = 0;
     this.coinsEarned = 0;
+    this.gemsEarned = 0;
     this.pointsEarned = 0;
     this.materialDrops = { green: 0, blue: 0, purple: 0, gold: 0 };
     this.relics = [];
@@ -280,7 +285,8 @@ class MineExpeditionScreen {
     };
 
     const floorIdxInRun = floorNum - (this.tier.startFloor || 1);
-    const hasGatekeeper = floorIdxInRun % 2 === 1;
+    // 守门强敌间隔从每 2 层拉长到每 6 层：B2/B4 不再拦截，B6F 起才有守门，前期可挖到第 6 层。
+    const hasGatekeeper = floorIdxInRun > 0 && floorIdxInRun % 6 === 5;
     const stairsCell = takeSlot((r) => r >= 4) || takeSlot();
     if (stairsCell) {
       stairsCell.hasStairs = true;
@@ -529,10 +535,10 @@ class MineExpeditionScreen {
 
   _grantCappedMaterial(rawTier, rawAmt) {
     const caps = (this.pickaxeCfg && this.pickaxeCfg.dropCaps) || {
-      green: 6,
-      blue: 4,
-      purple: 2,
-      gold: 1,
+      green: 6 * MATERIAL_ECONOMY_MULTIPLIER,
+      blue: 4 * MATERIAL_ECONOMY_MULTIPLIER,
+      purple: 2 * MATERIAL_ECONOMY_MULTIPLIER,
+      gold: MATERIAL_ECONOMY_MULTIPLIER,
     };
     let tier = rawTier || 'green';
     if ((caps[tier] || 0) <= 0) {
@@ -814,6 +820,14 @@ class MineExpeditionScreen {
     cell.revealed = true;
     cell.kind = hadStairs ? 'stairs' : 'empty';
     this.tilesBroken += 1;
+
+    // 极低概率挖出钻石：每挖开一格独立判定 0.3%，命中得 1 颗
+    if (Math.random() < MINE_GEM_DROP_CHANCE) {
+      this.gemsEarned += 1;
+      this._spawnParticles(pt.x, pt.y, '#a5f3fc', 24);
+      this._addFloater(pt.x, pt.y - 26, '稀有发现！钻石 +1', '#a5f3fc', 1.35);
+      soundFX.playChestUnlock();
+    }
 
     if (hadStairs) {
       soundFX.playChestUnlock();
@@ -1112,7 +1126,7 @@ class MineExpeditionScreen {
           if (amt > 0) finalDrops[t] = (finalDrops[t] || 0) + amt;
         });
       } else {
-        finalDrops.green = (finalDrops.green || 0) + 1;
+        finalDrops.green = (finalDrops.green || 0) + MATERIAL_ECONOMY_MULTIPLIER;
       }
       this.coinsEarned +=
         this.floorsCleared >= 1 ? coinBonusBase : Math.round(coinBonusBase * 0.45);
@@ -1121,7 +1135,7 @@ class MineExpeditionScreen {
         if (finalDrops[t] > 0) finalDrops[t] = Math.max(1, Math.ceil(finalDrops[t] * 0.75));
       });
       const total = Object.values(finalDrops).reduce((a, b) => a + b, 0);
-      if (total === 0) finalDrops.green = 1;
+      if (total === 0) finalDrops.green = MATERIAL_ECONOMY_MULTIPLIER;
       this.coinsEarned += Math.round(coinBonusBase * 0.45);
     }
 
@@ -1142,7 +1156,7 @@ class MineExpeditionScreen {
       floorsCleared: this.floorsCleared,
       isNewRecord,
       coinsEarned: this.coinsEarned,
-      gemsEarned: 0,
+      gemsEarned: this.gemsEarned,
       kills: this.tilesBroken,
       pointsEarned: pointsGained,
       materialDrops: finalDrops,
@@ -3185,6 +3199,11 @@ class MineExpeditionScreen {
       cx,
       my + 76
     );
+    if ((res.gemsEarned || 0) > 0) {
+      ctx.font = `900 11px ${FONT_NUM}`;
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillText(`稀有矿藏 · 钻石 +${res.gemsEarned}`, cx, my + 92);
+    }
 
     // Coins + Exploration Points cards
     const rwY = my + 102;

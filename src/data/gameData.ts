@@ -702,6 +702,16 @@ export const MATERIAL_TIERS: Record<MaterialTier, MaterialConfig> = {
 
 export const MATERIAL_TIER_ORDER: MaterialTier[] = ['green', 'blue', 'purple', 'gold'];
 
+/**
+ * 强化材料统一倍率：强化/突破消耗、新手引导发放、矿洞每趟携带上限与通关保底同比放大 3 倍。
+ * 矿洞「单层掉落」按 1 倍配置（见 MINE_ACTIVITY_TIERS.dropPool / MINE_MONSTERS.dropAmount）：
+ * 单趟材料总量 = 层数 × 单层掉落，层数拉长 3 倍后单趟总量与 3 倍化前挖 2 层持平。
+ * 金币与勘探点不受影响。
+ */
+export const MATERIAL_ECONOMY_MULTIPLIER = 3;
+const scaledMat = (amount: number): number =>
+  Math.max(0, Math.round(amount * MATERIAL_ECONOMY_MULTIPLIER));
+
 export const BREAKTHROUGH_LEVELS = [5, 10, 15] as const;
 export const MAX_WEAPON_LEVEL = 25;
 
@@ -1427,7 +1437,7 @@ export function getWeaponUpgradeCost(
   const tierLocalLvl =
     level < 5 ? level : level < 10 ? level - 4 : level < 15 ? level - 9 : level - 14;
   const baseMat = 2 + Math.floor((tierLocalLvl - 1) * 1.4);
-  const amount = Math.max(2, Math.round(baseMat * rarityMult));
+  const amount = scaledMat(Math.max(2, Math.round(baseMat * rarityMult)));
   const coins = Math.round(getWeaponUpgradeCoins(heroId, level) * (0.85 + rarityMult * 0.15));
   return { tier, amount, coins };
 }
@@ -1442,7 +1452,7 @@ export function getWeaponBreakthroughCost(
   const tier = tierList[Math.min(2, Math.max(0, currentRank))];
   const baseAmount = [4, 6, 8][Math.min(2, Math.max(0, currentRank))];
   const baseCoins = [180, 420, 880][Math.min(2, Math.max(0, currentRank))];
-  const amount = Math.max(3, Math.round(baseAmount * rarityMult));
+  const amount = scaledMat(Math.max(3, Math.round(baseAmount * rarityMult)));
   const coins = Math.round(baseCoins * (0.8 + rarityMult * 0.25));
   const nextCap = getWeaponMaxLevelForBreakthrough(currentRank + 1);
   return { tier, amount, coins, nextCap };
@@ -1503,7 +1513,7 @@ export function getHeroUpgradeCost(
   const tier = getWeaponUpgradeMaterialTier(level);
   const tierLocalLvl =
     level < 5 ? level : level < 10 ? level - 4 : level < 15 ? level - 9 : level - 14;
-  const amount = Math.max(2, Math.round(2 + (tierLocalLvl - 1) * 1.5));
+  const amount = scaledMat(Math.max(2, Math.round(2 + (tierLocalLvl - 1) * 1.5)));
   const coins = Math.round(70 * (1 + Math.max(0, level - 1) * 0.42));
   return { tier, amount, coins };
 }
@@ -1514,7 +1524,7 @@ export function getHeroBreakthroughCost(
 ): { tier: MaterialTier; amount: number; coins: number; nextCap: number } {
   const tierList: MaterialTier[] = ['blue', 'purple', 'gold'];
   const tier = tierList[Math.min(2, Math.max(0, currentRank))];
-  const amount = [5, 8, 12][Math.min(2, Math.max(0, currentRank))];
+  const amount = scaledMat([5, 8, 12][Math.min(2, Math.max(0, currentRank))]);
   const coins = [220, 520, 1050][Math.min(2, Math.max(0, currentRank))];
   const nextCap = getHeroMaxLevelForBreakthrough(currentRank + 1);
   return { tier, amount, coins, nextCap };
@@ -2147,10 +2157,15 @@ export const MINE_PICKAXE_TIERS: MinePickaxeTierConfig[] = [
   {
     tier: 1,
     name: '粗铁矿镐',
-    subtitle: '每日 4 次配额 · 主产绿材精铁（蓝材≤1）',
+    subtitle: `每日 4 次配额 · 主产绿材精铁（蓝材≤${MATERIAL_ECONOMY_MULTIPLIER}）`,
     dailyLimit: 4,
-    dropCaps: { green: 3, blue: 1, purple: 0, gold: 0 },
-    guaranteedExtract: { green: 2 },
+    dropCaps: {
+      green: scaledMat(3),
+      blue: scaledMat(1),
+      purple: 0,
+      gold: 0,
+    },
+    guaranteedExtract: { green: scaledMat(2) },
     rewardCoins: 160,
     accentColor: '#4ade80',
   },
@@ -2163,10 +2178,15 @@ export const MINE_PICKAXE_TIERS: MinePickaxeTierConfig[] = [
     unlockBossCoreName: '蜂王核心',
     unlockBossStage: 5,
     upgradeMatTier: 'green',
-    upgradeMatAmount: 10,
+    upgradeMatAmount: scaledMat(10),
     upgradePoints: 30,
-    dropCaps: { green: 4, blue: 2, purple: 0, gold: 0 },
-    guaranteedExtract: { green: 3, blue: 2 },
+    dropCaps: {
+      green: scaledMat(4),
+      blue: scaledMat(2),
+      purple: 0,
+      gold: 0,
+    },
+    guaranteedExtract: { green: scaledMat(3), blue: scaledMat(2) },
     rewardCoins: 300,
     accentColor: '#38bdf8',
   },
@@ -2179,10 +2199,15 @@ export const MINE_PICKAXE_TIERS: MinePickaxeTierConfig[] = [
     unlockBossCoreName: '深海晶核',
     unlockBossStage: 10,
     upgradeMatTier: 'blue',
-    upgradeMatAmount: 15,
+    upgradeMatAmount: scaledMat(15),
     upgradePoints: 80,
-    dropCaps: { green: 6, blue: 4, purple: 2, gold: 1 },
-    guaranteedExtract: { blue: 3, purple: 1 },
+    dropCaps: {
+      green: scaledMat(6),
+      blue: scaledMat(4),
+      purple: scaledMat(2),
+      gold: scaledMat(1),
+    },
+    guaranteedExtract: { blue: scaledMat(3), purple: scaledMat(1) },
     rewardCoins: 520,
     accentColor: '#c084fc',
   },
@@ -2456,7 +2481,7 @@ export const MINE_ACTIVITY_TIERS: MineTierConfig[] = [
     bossName: '晶甲钻地兽',
     bossHp: 34000,
     rewardCoins: 160,
-    guaranteedMaterials: { green: 2 },
+    guaranteedMaterials: { green: scaledMat(2) },
     dropPool: [
       { tier: 'green', min: 1, max: 2, weight: 80 },
       { tier: 'blue', min: 1, max: 1, weight: 20 },
@@ -2479,7 +2504,7 @@ export const MINE_ACTIVITY_TIERS: MineTierConfig[] = [
     bossName: '秘银巨钳领主',
     bossHp: 64000,
     rewardCoins: 300,
-    guaranteedMaterials: { green: 3, blue: 2 },
+    guaranteedMaterials: { green: scaledMat(3), blue: scaledMat(2) },
     dropPool: [
       { tier: 'green', min: 1, max: 2, weight: 40 },
       { tier: 'blue', min: 1, max: 2, weight: 60 },
@@ -2502,7 +2527,7 @@ export const MINE_ACTIVITY_TIERS: MineTierConfig[] = [
     bossName: '星辉晶核古兽',
     bossHp: 112000,
     rewardCoins: 520,
-    guaranteedMaterials: { blue: 3, purple: 1 },
+    guaranteedMaterials: { blue: scaledMat(3), purple: scaledMat(1) },
     dropPool: [
       { tier: 'blue', min: 1, max: 2, weight: 45 },
       { tier: 'purple', min: 1, max: 2, weight: 45 },

@@ -319,38 +319,38 @@ function repairTutorialProgress(save: any): any {
     maxUnlockedStage = Math.max(2, maxUnlockedStage);
     ensureNpc('npc_scout');
     if (step === 'HOMELAND_1' && tutorialRewardClaimedSteps.includes('HOMELAND_1')) {
-      ensureGunWeapon('flashlight', true);
+      ensureGunWeapon('sword', true);
     }
   } else if (step === 'STAGE_2') {
     selectedStage = 2;
     maxUnlockedStage = Math.max(2, maxUnlockedStage);
-    ensureGunWeapon('flashlight', true);
+    ensureGunWeapon('sword', true);
     ensureNpc('npc_scout');
   } else if (step === 'HOMELAND_2') {
     selectedStage = 3;
     maxUnlockedStage = Math.max(3, maxUnlockedStage);
-    ensureGunWeapon('flashlight', true);
+    ensureGunWeapon('sword', true);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
     if (tutorialRewardClaimedSteps.includes('HOMELAND_2')) ensureGunWeapon('sausage', false);
   } else if (step === 'HOMELAND_2_EQUIP') {
     selectedStage = 3;
     maxUnlockedStage = Math.max(3, maxUnlockedStage);
-    ensureGunWeapon('flashlight', true);
+    ensureGunWeapon('sword', true);
     ensureGunWeapon('sausage', false);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
   } else if (step === 'STAGE_3_LOSS') {
     selectedStage = 3;
     maxUnlockedStage = Math.max(3, maxUnlockedStage);
-    ensureGunWeapon('flashlight', true);
+    ensureGunWeapon('sword', true);
     ensureGunWeapon('sausage', false);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
   } else if (step === 'HOMELAND_3_ENCOURAGE') {
     selectedStage = Math.max(4, save.selectedStage);
     maxUnlockedStage = Math.max(4, maxUnlockedStage);
-    ensureGunWeapon('flashlight', true);
+    ensureGunWeapon('sword', true);
     ensureGunWeapon('sausage', true);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
@@ -358,7 +358,7 @@ function repairTutorialProgress(save: any): any {
   } else if (step === 'FORCE_UPGRADE') {
     selectedStage = Math.max(4, save.selectedStage);
     maxUnlockedStage = Math.max(4, maxUnlockedStage);
-    ensureGunWeapon('flashlight', true);
+    ensureGunWeapon('sword', true);
     ensureGunWeapon('sausage', true);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
@@ -382,7 +382,7 @@ function repairTutorialProgress(save: any): any {
     selectedStage = Math.max(4, save.selectedStage);
     maxUnlockedStage = Math.max(4, maxUnlockedStage);
     tutorialUpgradedInForce = true;
-    ensureGunWeapon('flashlight', true);
+    ensureGunWeapon('sword', true);
     ensureGunWeapon('sausage', true);
     ensureNpc('npc_scout');
     ensureNpc('npc_forager');
@@ -1342,6 +1342,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
             return applyTimedStaminaRegen({
               ...prev,
               coins: prev.coins + Number((result && result.coinsEarned) || 0),
+              gems: prev.gems + Number((result && result.gemsEarned) || 0),
               materials: nextMaterials,
               minePoints: nextPoints,
               mineDeepestFloor: nextDeepest,

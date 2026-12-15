@@ -1,4 +1,4 @@
-import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, MINE_ACTIVITY_TIERS, MINE_BOSS_CORES, MINE_PICKAXE_TIERS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getPickaxeTierConfig, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
+import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, MINE_ACTIVITY_TIERS, MINE_BOSS_CORES, MINE_PICKAXE_TIERS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getPickaxeTierConfig, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
 import { getTodayKey, createCanvasElement } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import * as cloudSave from "../utils/cloudSave";
@@ -456,12 +456,12 @@ class LobbyScreen {
       this.onUpdateSave((prev) => {
         const claimed = prev.tutorialRewardClaimedSteps || [];
         const alreadyClaimed = claimed.includes('HOMELAND_1');
-        const unlocked = prev.unlockedHeroes.includes('flashlight')
+        const unlocked = prev.unlockedHeroes.includes('sword')
           ? prev.unlockedHeroes
-          : [...prev.unlockedHeroes, 'flashlight'];
-        const equipped = prev.equippedSlots.includes('flashlight')
+          : [...prev.unlockedHeroes, 'sword'];
+        const equipped = prev.equippedSlots.includes('sword')
           ? prev.equippedSlots
-          : [...prev.equippedSlots, 'flashlight'].slice(0, 4);
+          : [...prev.equippedSlots, 'sword'].slice(0, 4);
         return {
           ...prev,
           coins: alreadyClaimed ? prev.coins : prev.coins + 120,
@@ -479,8 +479,8 @@ class LobbyScreen {
         items: [
           {
             type: 'hero',
-            heroId: 'flashlight',
-            label: HEROES.needle.name,
+            heroId: 'sword',
+            label: HEROES.sword.name,
             amountText: '新武器上阵',
           },
           { type: 'coin', label: '金币', amountText: '+120' },
@@ -533,7 +533,7 @@ class LobbyScreen {
       (id) => id && !isDefaultHeroWeapon(id)
     );
     const upgradeTargets = equippedWeapons.length ? equippedWeapons : ['sausage'];
-    let materialNeed = { tier: 'green', amount: 2 };
+    let materialNeed = { tier: 'green', amount: 2 * MATERIAL_ECONOMY_MULTIPLIER };
     upgradeTargets.forEach((wid) => {
       const lv = (this.save.heroLevels && this.save.heroLevels[wid]) || 1;
       const bt = (this.save.weaponBreakthroughs && this.save.weaponBreakthroughs[wid]) || 0;
@@ -550,7 +550,7 @@ class LobbyScreen {
     this.onUpdateSave((prev) => {
       const claimed = prev.tutorialRewardClaimedSteps || [];
       const alreadyClaimed = claimed.includes('HOMELAND_3_ENCOURAGE');
-      const trio = ['bullet', 'flashlight', 'sausage'];
+      const trio = ['bullet', 'sword', 'sausage'];
       const unlocked = [...prev.unlockedHeroes];
       const levels = { ...prev.heroLevels };
       const equipped = [...prev.equippedSlots];
@@ -597,12 +597,12 @@ class LobbyScreen {
     if (phase === 'HOMELAND_1') {
       // 对话结束后不直接进战斗：标记待引导出击，由底部「出击」按钮上的箭头+提示强制引导玩家点击。
       this.onUpdateSave((prev) => {
-        const unlocked = prev.unlockedHeroes.includes('flashlight')
+        const unlocked = prev.unlockedHeroes.includes('sword')
           ? prev.unlockedHeroes
-          : [...prev.unlockedHeroes, 'flashlight'];
-        const equipped = prev.equippedSlots.includes('flashlight')
+          : [...prev.unlockedHeroes, 'sword'];
+        const equipped = prev.equippedSlots.includes('sword')
           ? prev.equippedSlots
-          : [...prev.equippedSlots, 'flashlight'].slice(0, 4);
+          : [...prev.equippedSlots, 'sword'].slice(0, 4);
         return {
           ...prev,
           tutorialStep: 'STAGE_2',
@@ -640,7 +640,7 @@ class LobbyScreen {
 
     // HOMELAND_3_ENCOURAGE -> unlock UPGRADE；材料已在收下奖励时按成本发放，这里只解锁武器与装备。
     this.onUpdateSave((prev) => {
-      const trio = ['bullet', 'flashlight', 'sausage'];
+      const trio = ['bullet', 'sword', 'sausage'];
       const unlocked = [...prev.unlockedHeroes];
       const levels = { ...prev.heroLevels };
       const equipped = [...prev.equippedSlots];

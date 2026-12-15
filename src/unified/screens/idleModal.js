@@ -4399,7 +4399,7 @@ function renderEarlyStageHeroEncourageBubble(ctx, W, H, hits, lobby) {
           btnLabel: '点击继续',
         },
         {
-          text: '别忘了我们现在已有「强光手电筒」协同开火，记得多用战车正面迎敌，让扇形光束横扫成群怪物！',
+          text: '别忘了我们现在已有「青冥飞剑」协同开火，它会自动追踪敌军并贯穿前方，记得多用战车正面迎敌！',
           btnLabel: '点击继续',
         },
         {
