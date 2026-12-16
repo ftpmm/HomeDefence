@@ -85,6 +85,26 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
       break;
     }
 
+    case 'windarrow': {
+      const arrowCount =
+        1 + Math.floor((lv - 1) / 4) + (slotIdx === 0 ? Math.min(1, extraTurretStreams) : 0);
+      const arrowPierce = 1 + Math.floor(lv / 4) + s.modifiers.pierceCount;
+      for (let i = 0; i < arrowCount; i++) {
+        const ox = (i - (arrowCount - 1) / 2) * 14;
+        const spreadVx = (i - (arrowCount - 1) / 2) * 32;
+        makeBullet({
+          x: baseX + ox,
+          y: baseY,
+          vx: spreadVx,
+          vy: -projSpeed,
+          pierceLeft: arrowPierce,
+          behavior: 'windarrow',
+          radius: 7,
+        });
+      }
+      break;
+    }
+
     case 'wukong': {
       if (s.cudgels.length > 0) break;
       const nearest = s.enemies
@@ -129,41 +149,6 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           behavior: 'needle',
           radius: 6,
         });
-      }
-      break;
-    }
-
-    case 'flashlight': {
-      const range = 255 + Math.min(110, (lv - 1) * 15);
-      const halfAngle = 0.44 + Math.min(0.24, (lv - 1) * 0.03);
-      s.beams.push({
-        x: baseX,
-        y: baseY + 4,
-        range,
-        halfAngle,
-        life: 0.24,
-        maxLife: 0.24,
-      });
-      for (let ei = s.enemies.length - 1; ei >= 0; ei--) {
-        const e = s.enemies[ei];
-        const dy = baseY - e.y;
-        if (dy > 0 && dy <= range + e.radius) {
-          const maxHalfW = Math.tan(halfAngle) * dy + e.radius;
-          if (Math.abs(e.x - baseX) <= maxHalfW) {
-            const res = applyEnemyHit(ei, heroBaseDmg, heroId, false);
-            if (res.bossDefeated) return true;
-          }
-        }
-      }
-      for (let ci = s.crates.length - 1; ci >= 0; ci--) {
-        const c = s.crates[ci];
-        const dy = baseY - c.y;
-        if (dy > 0 && dy <= range + c.h / 2) {
-          const maxHalfW = Math.tan(halfAngle) * dy + c.w * 0.42;
-          if (Math.abs(c.x - baseX) <= maxHalfW) {
-            applyCrateHit(ci, heroBaseDmg, heroId);
-          }
-        }
       }
       break;
     }
@@ -785,7 +770,6 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
     s.modifiers.spreadShot &&
     slotIdx === 0 &&
     heroId !== 'wukong' &&
-    heroId !== 'flashlight' &&
     heroId !== 'laserbeam' &&
     heroId !== 'tornado' &&
     heroId !== 'relic' &&

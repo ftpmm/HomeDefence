@@ -983,34 +983,20 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.restore();
   }
 
-  // Beams (flashlight + laserbeam)
+  // Beams (laserbeam)
   for (let i = 0; i < s.beams.length; i++) {
     const bm = s.beams[i];
     ctx.save();
     const alpha = Math.max(0, bm.life / bm.maxLife);
-    if (bm.kind === 'laser') {
-      const halfW = (bm.width || 28) / 2;
-      const grad = ctx.createLinearGradient(bm.x - halfW, 0, bm.x + halfW, 0);
-      grad.addColorStop(0, 'rgba(6, 182, 212, 0)');
-      grad.addColorStop(0.5, `rgba(165, 243, 252, ${0.9 * alpha})`);
-      grad.addColorStop(1, 'rgba(6, 182, 212, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(bm.x - halfW, bm.y - bm.range, halfW * 2, bm.range);
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * alpha})`;
-      ctx.fillRect(bm.x - 3, bm.y - bm.range, 6, bm.range);
-    } else {
-      const topHalfW = Math.tan(bm.halfAngle) * bm.range;
-      const grad = ctx.createLinearGradient(bm.x, bm.y, bm.x, bm.y - bm.range);
-      grad.addColorStop(0, `rgba(254, 240, 138, ${0.55 * alpha})`);
-      grad.addColorStop(1, `rgba(56, 189, 248, ${0.06 * alpha})`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(bm.x, bm.y);
-      ctx.lineTo(bm.x - topHalfW, bm.y - bm.range);
-      ctx.lineTo(bm.x + topHalfW, bm.y - bm.range);
-      ctx.closePath();
-      ctx.fill();
-    }
+    const halfW = (bm.width || 28) / 2;
+    const grad = ctx.createLinearGradient(bm.x - halfW, 0, bm.x + halfW, 0);
+    grad.addColorStop(0, 'rgba(6, 182, 212, 0)');
+    grad.addColorStop(0.5, `rgba(165, 243, 252, ${0.9 * alpha})`);
+    grad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(bm.x - halfW, bm.y - bm.range, halfW * 2, bm.range);
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * alpha})`;
+    ctx.fillRect(bm.x - 3, bm.y - bm.range, 6, bm.range);
     ctx.restore();
   }
 
@@ -1195,6 +1181,52 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.save();
     ctx.translate(b.x, b.y);
     switch (b.behavior) {
+      case 'windarrow': {
+        const ang = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+        ctx.rotate(ang);
+        // 翠绿风痕尾流
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(0, 10);
+        ctx.lineTo(0, 24);
+        ctx.stroke();
+        // 尾羽
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 7);
+        ctx.lineTo(5.5, 14);
+        ctx.lineTo(0, 11.5);
+        ctx.lineTo(-5.5, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 箭杆
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(0, 10);
+        ctx.stroke();
+        // 金色箭颈箍
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-2.5, -6, 5, 2.5);
+        // 翡翠箭头
+        ctx.fillStyle = '#4ade80';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(0, -15);
+        ctx.lineTo(5, -5);
+        ctx.lineTo(0, -7);
+        ctx.lineTo(-5, -5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
       case 'needle': {
         const ang = Math.atan2(b.vy, b.vx) + Math.PI / 2;
         ctx.rotate(ang);

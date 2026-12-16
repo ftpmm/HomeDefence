@@ -1,4 +1,4 @@
-import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, getHeroDefaultWeapon, getHeroMaxSlotCount } from "../data/gameData";
+import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, getHeroClassForDefaultWeapon, getHeroDefaultWeapon, getHeroMaxSlotCount, isDefaultHeroWeapon } from "../data/gameData";
 import { pickStageRescueNpc } from "../utils/idleSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, preloadAsset, preloadBiomeSprites } from "../utils/spriteLoader";
@@ -33,6 +33,101 @@ function stageModifiers(mech) {
     count: m === 'swarm' ? 1.35 : m === 'elite' ? 1.15 : 1,
     bossLead: m === 'bossrush' ? 6 : 0,
   };
+}
+
+// 估算武器自带多弹道数量（与 battleWeapons.js 保持同一口诀），用于自适应难度估算
+function getWeaponIntrinsicStreamCount(heroId, lv) {
+  switch (heroId) {
+    case 'wanbing':
+    case 'icicle':
+      return 3 + Math.floor((lv - 1) / 2);
+    case 'caishen':
+      return 3 + Math.floor((lv - 1) / 3);
+    case 'trieye':
+      return 3;
+    case 'pea':
+      return 2 + Math.floor((lv - 1) / 2);
+    case 'needle':
+      return 1 + Math.floor((lv - 1) / 2);
+    case 'sword':
+    case 'boomerang':
+    case 'fireman':
+    case 'banana':
+    case 'monstereye':
+    case 'paperplane':
+      return 1 + Math.floor((lv - 1) / 3);
+    case 'wheel':
+    case 'basketball':
+    case 'windarrow':
+      return 1 + Math.floor((lv - 1) / 4);
+    default:
+      return 1;
+  }
+}
+
+const NO_CRIT_AOE_WEAPONS = new Set(['laserbeam', 'vine', 'dragon']);
+
+function estimateSquadAdaptedDps(squad, save, modifiers) {
+  let estimatedDps = 0;
+  const activeHeroClass = (save && save.activeHeroClass) || 'gun';
+
+  squad.forEach((heroId, slotIdx) => {
+    const cfg = HEROES[heroId];
+    if (!cfg) return;
+
+    const ownerHeroClass = isDefaultHeroWeapon(heroId)
+      ? getHeroClassForDefaultWeapon(heroId) || activeHeroClass
+      : null;
+    const lv = ownerHeroClass
+      ? (save.heroCharacterLevels && save.heroCharacterLevels[ownerHeroClass]) || 1
+      : (save.heroLevels && save.heroLevels[heroId]) || 1;
+    const btRank = ownerHeroClass
+      ? (save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[ownerHeroClass]) || 0
+      : (save.weaponBreakthroughs && save.weaponBreakthroughs[heroId]) || 0;
+
+    const intervalSec = cfg.fireIntervalMs / 1000 / Math.max(0.5, modifiers.fireRateMult);
+    // 保留成长红利：武器突破实际每阶 +22%，自适应估算只折半按 +11% 计入
+    const btAdaptBonus = 1 + Math.max(0, btRank) * 0.11;
+    const baseDmg =
+      cfg.baseDamage *
+      (1 + Math.max(0, lv - 1) * 0.28) *
+      btAdaptBonus *
+      modifiers.damageMult;
+
+    // 暴击修正：即时 AoE 武器不触发暴击；圣器必暴；菜刀计入自带暴击（减半折算保留红利）
+    let critFactor = 1;
+    if (heroId === 'relic') {
+      critFactor = modifiers.critDamageMult;
+    } else if (!NO_CRIT_AOE_WEAPONS.has(heroId)) {
+      const extraCrit = heroId === 'cleaver' ? (0.35 + Math.max(0, lv - 1) * 0.03) * 0.5 : 0;
+      const critChance = Math.min(0.9, modifiers.critChance + extraCrit);
+      const critDamageMult =
+        heroId === 'cleaver' ? modifiers.critDamageMult + 0.22 : modifiers.critDamageMult;
+      critFactor = 1 + critChance * (critDamageMult - 1);
+    }
+
+    // 多发弹道用开方阻尼计入（保留多发/神话武器的爽感红利）
+    const intrinsicStreams = getWeaponIntrinsicStreamCount(heroId, lv);
+    const slotExtraStreams = slotIdx === 0 ? Math.min(3, modifiers.extraStreams) : 0;
+    const streamFactor = Math.sqrt(intrinsicStreams) + slotExtraStreams * 0.9;
+
+    const spreadFactor =
+      slotIdx === 0 &&
+      modifiers.spreadShot &&
+      heroId !== 'wukong' &&
+      heroId !== 'tornado' &&
+      heroId !== 'relic' &&
+      !NO_CRIT_AOE_WEAPONS.has(heroId)
+        ? 1.35
+        : 1;
+    const pierceFactor = 1 + Math.min(0.45, modifiers.pierceCount * 0.12);
+
+    estimatedDps +=
+      (baseDmg * streamFactor * spreadFactor * critFactor * pierceFactor) /
+      Math.max(0.08, intervalSec);
+  });
+
+  return estimatedDps;
 }
 
 function getBossVillagerSolidObstacle(bv) {
@@ -1753,21 +1848,7 @@ class BattleArena {
     }
 
     // Live squad DPS adaptation
-    let estimatedDps = 0;
-    s.squad.forEach((heroId, slotIdx) => {
-      const cfg = HEROES[heroId];
-      if (!cfg) return;
-      const lv = (this.save.heroLevels && this.save.heroLevels[heroId]) || 1;
-      const intervalSec = cfg.fireIntervalMs / 1000 / Math.max(0.5, s.modifiers.fireRateMult);
-      const baseDmg = cfg.baseDamage * (1 + (lv - 1) * 0.28) * s.modifiers.damageMult;
-      const critFactor = 1 + s.modifiers.critChance * (s.modifiers.critDamageMult - 1);
-      const streams = slotIdx === 0 ? Math.min(3, 1 + s.modifiers.extraStreams) : 1;
-      const spreadFactor = slotIdx === 0 && s.modifiers.spreadShot ? 1.35 : 1;
-      const pierceFactor = 1 + Math.min(0.45, s.modifiers.pierceCount * 0.12);
-      estimatedDps +=
-        (baseDmg * streams * spreadFactor * critFactor * pierceFactor) /
-        Math.max(0.08, intervalSec);
-    });
+    const estimatedDps = estimateSquadAdaptedDps(s.squad, this.save, s.modifiers);
     const baselineDps = Math.max(85, 130 * this.stage.mobHpMult);
     const dpsRatio = estimatedDps / baselineDps;
     const dpsCountScale = Math.min(2.35, Math.max(0.75, 0.55 + Math.sqrt(dpsRatio) * 0.5));
@@ -2133,7 +2214,7 @@ class BattleArena {
           );
           const rewardHero =
             unequipped[0] ||
-            ['wukong', 'needle', 'flashlight', 'bullet'][Math.floor(Math.random() * 4)];
+            ['wukong', 'needle', 'pea', 'bullet'][Math.floor(Math.random() * 4)];
 
           const crateBuffPool = [
             { type: 'stream', label: '弹道+1' },

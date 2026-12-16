@@ -362,7 +362,7 @@ export function rollWeaponShardDistribution(
     unlockedHeroes && unlockedHeroes.length > 0
       ? unlockedHeroes.filter((id) => id in HEROES && !isDefaultHeroWeapon(id))
       : (EQUIPPABLE_WEAPON_ORDER.slice(0, 4) as HeroId[]);
-  const safePool: HeroId[] = pool.length > 0 ? pool : ['flashlight', 'sausage', 'wukong', 'pea'];
+  const safePool: HeroId[] = pool.length > 0 ? pool : ['needle', 'sausage', 'wukong', 'pea'];
 
   for (let i = 0; i < totalShards; i++) {
     const pick = safePool[Math.floor(Math.random() * safePool.length)];

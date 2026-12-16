@@ -397,7 +397,7 @@ function createSurpriseBonus(npcId, save) {
     // H5: filter out default weapons; fallback to equippable pool
     const equippablePool = (save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
     const pool =
-      equippablePool.length > 0 ? equippablePool : ['flashlight', 'sausage', 'wukong'];
+      equippablePool.length > 0 ? equippablePool : ['needle', 'sausage', 'wukong'];
     const heroId = pool[Math.floor(Math.random() * pool.length)];
     const heroName = (HEROES[heroId] && HEROES[heroId].name) || '武器';
     return {
@@ -4399,7 +4399,7 @@ function renderEarlyStageHeroEncourageBubble(ctx, W, H, hits, lobby) {
           btnLabel: '点击继续',
         },
         {
-          text: '别忘了我们现在已有「青冥飞剑」协同开火，它会自动追踪敌军并贯穿前方，记得多用战车正面迎敌！',
+          text: '别忘了我们现在已有「红线银针」协同开火，它能高速直线穿刺一整排敌军，记得多用战车正面迎敌！',
           btnLabel: '点击继续',
         },
         {

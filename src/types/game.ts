@@ -68,9 +68,9 @@ export interface CampLandmarkConfig {
 
 export type HeroId =
   | 'bullet'
+  | 'windarrow'
   | 'wukong'
   | 'needle'
-  | 'flashlight'
   | 'poop'
   | 'fireman'
   | 'pea'

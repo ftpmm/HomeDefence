@@ -350,13 +350,13 @@ export const COMIC_STORIES: Record<'intro' | 'rescue', ComicStoryConfig> = {
             bubble: {
               speaker: '阿木',
               role: 'villager',
-              text: '以后小镇后勤侦察包在我身上！这把强光手电和路线图请收好！',
+              text: '以后小镇后勤侦察包在我身上！这枚红线银针和路线图请收好！',
               topPct: 62.5,
               leftPct: 22,
               maxWidthPct: 54,
               tailDir: 'down',
             },
-            caption: '回到镇口广场，阿木兴冲冲献出路线图与强光手电武器，携手重建家园！',
+            caption: '回到镇口广场，阿木兴冲冲献出路线图与红线银针武器，携手重建家园！',
           },
         ],
       },
@@ -636,11 +636,11 @@ export const HERO_CLASS_ORDER: HeroClassId[] = ['gun', 'magic', 'bow', 'cannon']
 export const HERO_DEFAULT_WEAPONS: Record<HeroClassId, HeroId> = {
   gun: 'bullet',
   magic: 'fireman',
-  bow: 'needle',
+  bow: 'windarrow',
   cannon: 'poop',
 };
 
-export const DEFAULT_WEAPON_IDS: HeroId[] = ['bullet', 'fireman', 'needle', 'poop'];
+export const DEFAULT_WEAPON_IDS: HeroId[] = ['bullet', 'fireman', 'windarrow', 'poop'];
 
 export function getHeroDefaultWeapon(heroClassId: HeroClassId): HeroId {
   return HERO_DEFAULT_WEAPONS[heroClassId] || 'bullet';
@@ -734,6 +734,24 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     upgradeBaseCoins: 40,
     canStarter: true,
   },
+  windarrow: {
+    id: 'windarrow',
+    name: '风羽箭',
+    rarity: 'common',
+    role: '游侠默认 · 疾风穿刺羽箭',
+    description: '羽汐的专属翠羽长箭，乘风疾射、箭矢自带贯穿锋芒，可沿直线连续穿透前排敌军。',
+    attackSummary: '极速翠羽箭矢 · 直线穿透连射',
+    upgradeSummary: '随羽汐升级提升箭矢伤害，高阶增加连射箭数',
+    unlockNote: '羽汐默认自带武器（随羽汐升级同步强化）',
+    weaponName: '疾风羽箭',
+    baseDamage: 26,
+    fireIntervalMs: 300,
+    projectileSpeed: 880,
+    accentColor: '#4ade80',
+    unlockGems: 0,
+    upgradeBaseCoins: 50,
+    canStarter: true,
+  },
   wukong: {
     id: 'wukong',
     name: '金箍棒',
@@ -760,7 +778,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '牵引红线发射高速银针，自带多目标直线穿透与精准收割能力。',
     attackSummary: '高速直线穿刺 · 穿透多名敌人',
     upgradeSummary: '升级提升飞针伤害；突破解锁高阶伤害加成',
-    unlockNote: '羽汐默认自带武器（随羽汐升级同步强化）',
+    unlockNote: '第1关营救阿木获赠',
     weaponName: '红线银针',
     baseDamage: 24,
     fireIntervalMs: 280,
@@ -769,24 +787,6 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     unlockGems: 0,
     upgradeBaseCoins: 50,
     canStarter: true,
-  },
-  flashlight: {
-    id: 'flashlight',
-    name: '手电筒',
-    rarity: 'common',
-    role: '战术武器 · 前方扇形持续照射',
-    description: '向前方照亮一片扇形强光光束区域，对处于扇形照射范围内的所有敌人造成高频率范围光束伤害。',
-    attackSummary: '扇形光束照射 · 范围内群体伤害',
-    upgradeSummary: '升级提升光束伤害；突破提高等级与面板倍率',
-    unlockNote: '第1关营救阿木获赠',
-    weaponName: '强光射线',
-    baseDamage: 26,
-    fireIntervalMs: 480,
-    projectileSpeed: 600,
-    accentColor: '#38bdf8',
-    unlockGems: 0,
-    upgradeBaseCoins: 50,
-    canStarter: false,
   },
   poop: {
     id: 'poop',
@@ -1102,7 +1102,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     description: '御剑飞出自动追踪场上最近或高血量目标的灵剑，命中后可继续贯穿前方敌人。',
     attackSummary: '自动追踪锁敌 · 贯穿伤害',
     upgradeSummary: '升级提升飞剑锋锐度；突破解放高阶上限',
-    unlockNote: '武器抽卡解锁',
+    unlockNote: '仅限宝箱抽卡解锁',
     weaponName: '青冥灵剑',
     baseDamage: 40,
     fireIntervalMs: 460,
@@ -1350,9 +1350,9 @@ export const HEROES: Record<HeroId, HeroConfig> = {
 
 export const HERO_ORDER: HeroId[] = [
   'bullet',
+  'windarrow',
   'wukong',
   'needle',
-  'flashlight',
   'poop',
   'fireman',
   'pea',

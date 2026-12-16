@@ -456,12 +456,12 @@ class LobbyScreen {
       this.onUpdateSave((prev) => {
         const claimed = prev.tutorialRewardClaimedSteps || [];
         const alreadyClaimed = claimed.includes('HOMELAND_1');
-        const unlocked = prev.unlockedHeroes.includes('sword')
+        const unlocked = prev.unlockedHeroes.includes('needle')
           ? prev.unlockedHeroes
-          : [...prev.unlockedHeroes, 'sword'];
-        const equipped = prev.equippedSlots.includes('sword')
+          : [...prev.unlockedHeroes, 'needle'];
+        const equipped = prev.equippedSlots.includes('needle')
           ? prev.equippedSlots
-          : [...prev.equippedSlots, 'sword'].slice(0, 4);
+          : [...prev.equippedSlots, 'needle'].slice(0, 4);
         return {
           ...prev,
           coins: alreadyClaimed ? prev.coins : prev.coins + 120,
@@ -474,13 +474,13 @@ class LobbyScreen {
       });
       this.rewardShowcase = {
         title: '获得家园谢礼',
-        subtitle: '阿木递上塔楼珍藏的新子弹与金币',
+        subtitle: '阿木递上塔楼珍藏的新武器与金币',
         giverNpcId: (this.save.unlockedNpcs && this.save.unlockedNpcs[0]) || 'npc_scout',
         items: [
           {
             type: 'hero',
-            heroId: 'sword',
-            label: HEROES.sword.name,
+            heroId: 'needle',
+            label: HEROES.needle.name,
             amountText: '新武器上阵',
           },
           { type: 'coin', label: '金币', amountText: '+120' },
@@ -550,7 +550,7 @@ class LobbyScreen {
     this.onUpdateSave((prev) => {
       const claimed = prev.tutorialRewardClaimedSteps || [];
       const alreadyClaimed = claimed.includes('HOMELAND_3_ENCOURAGE');
-      const trio = ['bullet', 'sword', 'sausage'];
+      const trio = ['bullet', 'needle', 'sausage'];
       const unlocked = [...prev.unlockedHeroes];
       const levels = { ...prev.heroLevels };
       const equipped = [...prev.equippedSlots];
@@ -597,12 +597,12 @@ class LobbyScreen {
     if (phase === 'HOMELAND_1') {
       // 对话结束后不直接进战斗：标记待引导出击，由底部「出击」按钮上的箭头+提示强制引导玩家点击。
       this.onUpdateSave((prev) => {
-        const unlocked = prev.unlockedHeroes.includes('sword')
+        const unlocked = prev.unlockedHeroes.includes('needle')
           ? prev.unlockedHeroes
-          : [...prev.unlockedHeroes, 'sword'];
-        const equipped = prev.equippedSlots.includes('sword')
+          : [...prev.unlockedHeroes, 'needle'];
+        const equipped = prev.equippedSlots.includes('needle')
           ? prev.equippedSlots
-          : [...prev.equippedSlots, 'sword'].slice(0, 4);
+          : [...prev.equippedSlots, 'needle'].slice(0, 4);
         return {
           ...prev,
           tutorialStep: 'STAGE_2',
@@ -640,7 +640,7 @@ class LobbyScreen {
 
     // HOMELAND_3_ENCOURAGE -> unlock UPGRADE；材料已在收下奖励时按成本发放，这里只解锁武器与装备。
     this.onUpdateSave((prev) => {
-      const trio = ['bullet', 'sword', 'sausage'];
+      const trio = ['bullet', 'needle', 'sausage'];
       const unlocked = [...prev.unlockedHeroes];
       const levels = { ...prev.heroLevels };
       const equipped = [...prev.equippedSlots];
@@ -917,7 +917,7 @@ class LobbyScreen {
 
   applyShopReward(item) {
     const pickedHero =
-      this.save.unlockedHeroes[Math.floor(Math.random() * this.save.unlockedHeroes.length)] || 'flashlight';
+      this.save.unlockedHeroes[Math.floor(Math.random() * this.save.unlockedHeroes.length)] || 'needle';
     const alreadyHasCaishen = this.save.unlockedHeroes.includes('caishen');
     const alreadyHasIcetea = this.save.unlockedHeroes.includes('icetea');
     const today = this.todayKey;
@@ -1053,9 +1053,14 @@ class LobbyScreen {
     const coinBonus = variant === 'normal' ? 220 + this.shopLevel * 40 : 520 + this.shopLevel * 80;
     const ticketBonus = variant === 'normal' ? 1 : 3;
 
-    const lockedPool = HERO_ORDER.filter((id) => !this.save.unlockedHeroes.includes(id));
+    const lockedPool = EQUIPPABLE_WEAPON_ORDER.filter(
+      (id) => !this.save.unlockedHeroes.includes(id)
+    );
     const lockedBluePurplePool = lockedPool.filter(
-      (id) => HEROES[id].rarity === 'uncommon' || HEROES[id].rarity === 'epic'
+      (id) =>
+        HEROES[id].rarity === 'common' ||
+        HEROES[id].rarity === 'uncommon' ||
+        HEROES[id].rarity === 'epic'
     );
     const lockedRarePool = lockedPool.filter((id) => HEROES[id].rarity === 'rare');
     const lockedMythicPool = lockedPool.filter((id) => HEROES[id].rarity === 'mythic');
@@ -1077,10 +1082,10 @@ class LobbyScreen {
     }
 
     const equippablePool = (this.save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
-    const shardPool = equippablePool.length > 0 ? equippablePool : ['flashlight', 'sausage', 'wukong', 'pea'];
+    const shardPool = equippablePool.length > 0 ? equippablePool : ['needle', 'sausage', 'wukong', 'pea'];
     const shardPick1 = shardPool[Math.floor(Math.random() * shardPool.length)];
     const shardAmt1 = variant === 'epic' ? 12 + Math.floor(Math.random() * 8) : 5 + Math.floor(Math.random() * 5);
-    const shardPick2Pool = HERO_ORDER.filter((id) =>
+    const shardPick2Pool = EQUIPPABLE_WEAPON_ORDER.filter((id) =>
       variant === 'epic' ? HEROES[id].rarity !== 'common' : HEROES[id].rarity !== 'mythic'
     );
     const shardPick2 =
