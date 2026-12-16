@@ -4,7 +4,7 @@ import { FONT_NUM, FONT_STACK, drawCoverImage, drawOutlinedText } from "../utils
 
 class LoadingScreen {
   constructor({ label, durationMs, preloadUrls, biomeType, onComplete }) {
-    this.label = label || '正在准备战车与英雄防线';
+    this.label = label || '正在准备英雄与防线';
     this.durationMs = durationMs || 1100;
     this.onComplete = onComplete;
     this.elapsed = 0;
@@ -68,22 +68,25 @@ class LoadingScreen {
     ctx.fillStyle = '#69DFE6';
     ctx.fillRect(0, 0, W, H);
 
-    // Repeating rotated (-18 deg) white armored-buggy pattern
+    // Repeating rotated (-18 deg) white hero-shield & star pattern
     ctx.save();
-    ctx.globalAlpha = 0.25;
+    ctx.globalAlpha = 0.22;
     ctx.translate(W / 2, H / 2);
     ctx.rotate((-18 * Math.PI) / 180);
     ctx.fillStyle = '#ffffff';
-    const step = 110;
+    const step = 104;
     for (let py = -H; py <= H; py += step) {
       for (let px = -W; px <= W; px += step) {
+        const cx = px + 52;
+        const cy = py + 52;
         ctx.beginPath();
-        ctx.roundRect(px + 30, py + 34, 44, 32, 9);
-        ctx.roundRect(px + 46, py + 20, 12, 16, 4);
-        ctx.roundRect(px + 23, py + 38, 9, 12, 3);
-        ctx.roundRect(px + 72, py + 38, 9, 12, 3);
-        ctx.roundRect(px + 23, py + 54, 9, 12, 3);
-        ctx.roundRect(px + 72, py + 54, 9, 12, 3);
+        ctx.moveTo(cx, cy - 16);
+        ctx.lineTo(cx + 15, cy - 10);
+        ctx.lineTo(cx + 12, cy + 7);
+        ctx.lineTo(cx, cy + 17);
+        ctx.lineTo(cx - 12, cy + 7);
+        ctx.lineTo(cx - 15, cy - 10);
+        ctx.closePath();
         ctx.fill();
       }
     }

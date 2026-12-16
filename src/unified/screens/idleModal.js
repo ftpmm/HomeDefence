@@ -3653,7 +3653,7 @@ function renderFeatureUnlockOverlay(ctx, W, H, hits, lobby) {
       ? save.tutorialStep === 'HOMELAND_2'
         ? {
             title: '强化入口',
-            subtitle: '战车装配与武器强化开放',
+            subtitle: '英雄装配与武器强化开放',
             npcId:
               (save.unlockedNpcs && save.unlockedNpcs[save.unlockedNpcs.length - 1]) ||
               'npc_forager',
@@ -4044,7 +4044,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
         },
         {
           speaker: 'player',
-          text: '大家都平平安安就好！前面镇里肯定还有乡亲被困着，我这就整顿战车再出发！',
+          text: '大家都平平安安就好！前面镇里肯定还有乡亲被困着，我这就整顿装备再出发！',
           btnLabel: '点击继续',
         },
         {
@@ -4054,7 +4054,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
         },
         {
           speaker: 'npc',
-          text: '这枚银针能连环穿透一整排怪物！有它装在战车上，第 2 关一定顺风顺水，快出发救回更多伙伴吧！',
+          text: '这枚银针能连环穿透一整排怪物！有它上阵助战，第 2 关一定顺风顺水，快出发救回更多伙伴吧！',
           btnLabel: '结束对话',
         },
       ]
@@ -4062,7 +4062,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
       ? [
           {
             speaker: 'npc',
-            text: '风车街口又听见乡亲的笑声啦！大家已经把街边的摊位和炉灶点亮了，都会乖乖替战车攒补给呢！',
+            text: '风车街口又听见乡亲的笑声啦！大家已经把街边的摊位和炉灶点亮了，都会乖乖替英雄攒补给呢！',
             btnLabel: '点击继续',
           },
           {
@@ -4077,7 +4077,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
           },
           {
             speaker: 'npc',
-            text: '烤肠飞弹自带穿刺与击退效果！我已经为您开放左上角「强化」入口，先把「香肠」装进战车空槽位吧！',
+            text: '烤肠飞弹自带穿刺与击退效果！我已经为您开放左上角「强化」入口，先把「香肠」装进空槽位吧！',
             btnLabel: '去装备香肠',
           },
         ]
@@ -4089,7 +4089,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
           },
           {
             speaker: 'player',
-            text: '多亏了大伙帮忙备齐的新武器！不过前面第 4 关一定还有更棘手的怪物，战车火力还得继续提升才行！',
+            text: '多亏了大伙帮忙备齐的新武器！不过前面第 4 关一定还有更棘手的怪物，英雄火力还得继续提升才行！',
             btnLabel: '点击继续',
           },
           {
@@ -4385,11 +4385,11 @@ function renderEarlyStageHeroEncourageBubble(ctx, W, H, hits, lobby) {
           btnLabel: '点击继续',
         },
         {
-          text: '左右滑动战车灵活走位，优先把火力集中在怪物最密集的一侧并击碎补给木箱，我们很快就能冲破防线救回村民！',
+          text: '左右滑动英雄灵活走位，优先把火力集中在怪物最密集的一侧并击碎补给木箱，我们很快就能冲破防线救回村民！',
           btnLabel: '点击继续',
         },
         {
-          text: '战车和弹药我已经替您重新校准完毕啦！准备好了就点击「继续闯关」，这次我们一定拿下第 1 关！',
+          text: '武器和弹药我已经替您重新校准完毕啦！准备好了就点击「继续闯关」，这次我们一定拿下第 1 关！',
           btnLabel: `继续闯关 · 第 ${stageNum} 关`,
         },
       ]
@@ -4399,7 +4399,7 @@ function renderEarlyStageHeroEncourageBubble(ctx, W, H, hits, lobby) {
           btnLabel: '点击继续',
         },
         {
-          text: '别忘了我们现在已有「红线银针」协同开火，它能高速直线穿刺一整排敌军，记得多用战车正面迎敌！',
+          text: '别忘了我们现在已有「红线银针」协同开火，它能高速直线穿刺一整排敌军，记得多用英雄正面迎敌！',
           btnLabel: '点击继续',
         },
         {

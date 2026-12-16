@@ -233,21 +233,21 @@ export const COMIC_STORIES: Record<'intro' | 'rescue', ComicStoryConfig> = {
               maxWidthPct: 48,
               tailDir: 'down',
             },
-            caption: '镇口石门外，侥幸逃出的乡亲急切求助，主角立刻启动装甲战车装填铜弹！',
+            caption: '镇口石门外，侥幸逃出的乡亲急切求助，枪手艾琳立刻举枪装填连发铜弹！',
           },
           {
             id: 'intro-1-p3',
             clipPath: 'polygon(0% 64.6%, 100% 57.8%, 100% 100%, 0% 100%)',
             bubble: {
-              speaker: '战车主角',
+              speaker: '艾琳',
               role: 'hero',
-              text: '别害怕！守住小镇、救回乡亲就交给我和这台战车吧！',
+              text: '别害怕！守住小镇、救回乡亲就交给我和我的武器吧！',
               topPct: 64.5,
               leftPct: 3,
               maxWidthPct: 48,
               tailDir: 'down',
             },
-            caption: '主角驾车冲上森林石桥，迎着林间夜风向蜂王怪潮打响第一轮反击！',
+            caption: '艾琳持枪冲上森林石桥，迎着林间夜风向蜂王怪潮打响第一轮反击！',
           },
         ],
       },
@@ -264,7 +264,7 @@ export const COMIC_STORIES: Record<'intro' | 'rescue', ComicStoryConfig> = {
             bubble: {
               speaker: '森林蜂王',
               role: 'boss',
-              text: '可恶的铁皮战车！快把俘虏带进深林桥头布阵拦住他！',
+              text: '可恶的小镇英雄！快把俘虏带进深林桥头布阵拦住她！',
               topPct: 2.2,
               leftPct: 3,
               maxWidthPct: 49,
@@ -284,21 +284,21 @@ export const COMIC_STORIES: Record<'intro' | 'rescue', ComicStoryConfig> = {
               maxWidthPct: 38,
               tailDir: 'right',
             },
-            caption: '战车炮塔蓄能锁定蜂王冠冕，被困囚笼的斥候阿木奋力挥手呼救！',
+            caption: '艾琳枪口蓄能锁定蜂王冠冕，被困囚笼的斥候阿木奋力挥手呼救！',
           },
           {
             id: 'intro-2-p3',
             clipPath: 'polygon(0% 60.0%, 100% 52.6%, 100% 100%, 0% 100%)',
             bubble: {
-              speaker: '战车主角',
+              speaker: '艾琳',
               role: 'hero',
-              text: '火力全开！击破补给木箱强化战车，把怪物全部轰飞！',
+              text: '火力全开！击破补给木箱强化武器，把怪物全部轰飞！',
               topPct: 59.8,
               leftPct: 3,
               maxWidthPct: 42,
               tailDir: 'down',
             },
-            caption: '双线石桥怪潮逼近，主角持枪就位——第 1 关营救之战一触即发！',
+            caption: '双线石桥怪潮逼近，艾琳持枪就位——第 1 关营救之战一触即发！',
           },
         ],
       },
@@ -342,7 +342,7 @@ export const COMIC_STORIES: Record<'intro' | 'rescue', ComicStoryConfig> = {
               maxWidthPct: 44,
               tailDir: 'down',
             },
-            caption: '花瓣随风飘落，战车护送阿木沿着石道凯旋回到温暖的家园广场！',
+            caption: '花瓣随风飘落，艾琳护送阿木沿着石道凯旋回到温暖的家园广场！',
           },
           {
             id: 'rescue-1-p3',
@@ -584,7 +584,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassConfig> = {
     unlockGems: 0,
     accentColor: '#fb923c',
     badgeGradient: 'from-orange-500 to-red-600',
-    description: '精通战车改装与重火力防御的工程师。大幅加厚防线耐久、强化击退与木箱破坏力，并提升战后金币材料掉落。',
+    description: '精通重装防线与重火力防御的工程师。大幅加厚防线耐久、强化击退与木箱破坏力，并提升战后金币材料掉落。',
     chibiQuote: '护甲已焊死，把怪物轰出防线外还能顺手捞战利品！',
     baseAtk: 130,
     baseHp: 1380,
@@ -598,7 +598,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassConfig> = {
         color: '#fb923c',
         describe: (lv, bt) => {
           const hp = Math.round(240 + Math.max(0, lv - 1) * 45 + bt * 150);
-          return `战车木栅防线最大耐久值额外增加 +${hp} 点，大幅提高容错率`;
+          return `木栅防线最大耐久值额外增加 +${hp} 点，大幅提高容错率`;
         },
         effectTag: (lv, bt) => `耐久 +${Math.round(240 + Math.max(0, lv - 1) * 45 + bt * 150)}`,
       },
@@ -991,7 +991,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     name: '香蕉',
     rarity: 'epic',
     role: '回旋武器 · 弧线回旋滑倒减速',
-    description: '掷出旋转大香蕉沿弧线飞出再回旋返回战车，命中敌人使其打滑减速并受到往返双段伤害。',
+    description: '掷出旋转大香蕉沿弧线飞出再回旋返回英雄身边，命中敌人使其打滑减速并受到往返双段伤害。',
     attackSummary: '香蕉回旋两段伤害 · 命中打滑减速',
     upgradeSummary: '升级提升回旋爆发；突破解放更高面板',
     unlockNote: '武器抽卡解锁',
@@ -1153,7 +1153,7 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     name: '回旋镖',
     rarity: 'rare',
     role: '回旋武器 · 去程回程两段穿透',
-    description: '向前掷出高速旋转的四角回旋镖，穿透敌群到达顶点后自动折返战车，打出往返两段高额伤害。',
+    description: '向前掷出高速旋转的四角回旋镖，穿透敌群到达顶点后自动折返英雄身边，打出往返两段高额伤害。',
     attackSummary: '飞出折返回收 · 往返双段穿透',
     upgradeSummary: '升级提升回旋锐利度；突破提升伤害上限',
     unlockNote: '武器抽卡解锁',
@@ -1764,7 +1764,7 @@ const MAPS_BASE: MapConfig[] = [
     miniBossName: '蜜蜂巡逻官',
     majorBossName: '蜂王柴犬领主',
     bossType: 'bee',
-    description: '第 1~5 关：难度循序渐进，前 4 关可轻松熟悉走位与击破宝箱强化战车，第 5 关迎战森林大 Boss。',
+    description: '第 1~5 关：难度循序渐进，前 4 关可轻松熟悉走位与击破宝箱强化英雄，第 5 关迎战森林大 Boss。',
   },
   {
     id: 2,
@@ -1829,7 +1829,7 @@ const MAPS_BASE: MapConfig[] = [
     miniBossName: '黄金诅咒卫',
     majorBossName: '不朽大法老王',
     bossType: 'pharaoh',
-    description: '第 26~30 关：最终防线挑战！第 30 关不朽大法老王拥有极强压迫力，全力武装战车迎战终局！',
+    description: '第 26~30 关：最终防线挑战！第 30 关不朽大法老王拥有极强压迫力，全力武装英雄迎战终局！',
   },
 ];
 
@@ -1955,7 +1955,7 @@ export const DAILY_SHOP_ITEMS: DailyShopItem[] = [
   {
     id: 'ad_coins_pack',
     title: '广告金库补贴',
-    subtitle: '免费领取 200 金币用于强化战车',
+    subtitle: '免费领取 200 金币用于强化英雄与武器',
     currency: 'ad',
     price: 0,
     dailyLimit: 3,
@@ -2749,7 +2749,7 @@ export const EXPLORATION_LANDMARKS: CampLandmarkConfig[] = [
     futureGameplay: '遗迹解谜 · 古代圣物铭文激活',
     previewRewards: '稀有/神话武器碎片、家园效率祝福',
     description:
-      '村西南林地间长满青苔的古代符文石碑，刻着守护战车的失落秘术，敬请期待后续遗迹挑战玩法。',
+      '村西南林地间长满青苔的古代符文石碑，刻着守护英雄与防线的失落秘术，敬请期待后续遗迹挑战玩法。',
     xPct: 21,
     yPct: 80,
     accentColor: '#a855f7',
@@ -2837,7 +2837,7 @@ export const NPCS: Record<NpcId, NpcConfig> = {
     stationId: 'forge',
     roleCategory: '工匠',
     workVerb: '锻打齿轮',
-    idleChatter: ['叮叮当当~', '需要修战车吗?', '去井边透透气'],
+    idleChatter: ['叮叮当当~', '需要修武器吗?', '去井边透透气'],
     accentColor: '#38bdf8',
     hairColor: '#334155',
     outfitColor: '#0284c7',
@@ -3113,13 +3113,13 @@ export const NPC_WELCOME_DIALOGUES: Record<NpcId, NpcDialogueBeat[]> = {
     },
     {
       speaker: 'npc',
-      text: '包在我身上！回到工坊听到熔炉和齿轮响就踏实了，平时我还能帮您敲打拆解些武器碎片出来，咱们战车一定会越来越强！',
+      text: '包在我身上！回到工坊听到熔炉和齿轮响就踏实了，平时我还能帮您敲打拆解些武器碎片出来，咱们英雄一定会越来越强！',
     },
   ],
   npc_medic: [
     {
       speaker: 'npc',
-      text: '指挥官，非常感谢您冒着危险救我脱困！一路上看到战车那么拼命守护大家，我都感动得不行呢。',
+      text: '指挥官，非常感谢您冒着危险救我脱困！一路上看到大家那么拼命守护乡亲，我都感动得不行呢。',
     },
     {
       speaker: 'player',
@@ -3155,7 +3155,7 @@ export const NPC_WELCOME_DIALOGUES: Record<NpcId, NpcDialogueBeat[]> = {
     },
     {
       speaker: 'npc',
-      text: '小意思啦！镇中央那口水井看着就清凉，有空我再去水底摸几箱沉船金币回来，给战车添添家底！',
+      text: '小意思啦！镇中央那口水井看着就清凉，有空我再去水底摸几箱沉船金币回来，给小队添添家底！',
     },
   ],
   npc_sentry: [
@@ -3189,7 +3189,7 @@ export const NPC_WELCOME_DIALOGUES: Record<NpcId, NpcDialogueBeat[]> = {
   npc_guardian: [
     {
       speaker: 'npc',
-      text: '哈哈，痛快！感谢指挥官一路杀进沙海救出老巴图！您战车的炮火可比沙漠的烈日还要威风！',
+      text: '哈哈，痛快！感谢指挥官一路杀进沙海救出老巴图！您小队的火力可比沙漠的烈日还要威风！',
     },
     {
       speaker: 'player',
@@ -3225,7 +3225,7 @@ export const NPC_WELCOME_DIALOGUES: Record<NpcId, NpcDialogueBeat[]> = {
     },
     {
       speaker: 'npc',
-      text: '好铁还需千锤百炼！等工坊炉火重新烧旺，我每天都会尽力锻出更精良的武器碎片，助您的战车一路势如破竹！',
+      text: '好铁还需千锤百炼！等工坊炉火重新烧旺，我每天都会尽力锻出更精良的武器碎片，助您的英雄一路势如破竹！',
     },
   ],
   npc_oracle: [
@@ -3253,7 +3253,7 @@ export const NPC_WELCOME_DIALOGUES: Record<NpcId, NpcDialogueBeat[]> = {
     },
     {
       speaker: 'npc',
-      text: '荣幸之至。黄金圣库的秘钥已随我归来，今后镇上的集市与各类物资产出都将受我庇佑，愿您的战车所向披靡！',
+      text: '荣幸之至。黄金圣库的秘钥已随我归来，今后镇上的集市与各类物资产出都将受我庇佑，愿您的英雄所向披靡！',
     },
   ],
 };

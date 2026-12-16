@@ -2247,7 +2247,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         label = '⚠ 防线被攻破！';
         bannerAlpha = 0.7 + Math.sin(t * 18) * 0.3;
       } else if (t >= 1.55 && t < 2.95) {
-        label = '战车损毁 · 紧急撤离';
+        label = '防线崩溃 · 紧急撤离';
         bannerAlpha = Math.min(1, (t - 1.55) / 0.3) * (t > 2.65 ? (2.95 - t) / 0.3 : 1);
       }
       if (label) {
