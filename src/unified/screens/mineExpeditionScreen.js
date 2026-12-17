@@ -119,7 +119,8 @@ class MineExpeditionScreen {
       heroBt,
       this.activeLoadout,
       (save && save.heroLevels) || {},
-      (save && save.weaponBreakthroughs) || {}
+      (save && save.weaponBreakthroughs) || {},
+      save
     );
     this.teamPower = teamStats.combatPower;
     this.teamStats = teamStats;

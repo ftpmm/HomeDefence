@@ -9,14 +9,19 @@ function makeHitRegistry() {
     scrolls: [],
     sliders: [],
     pans: [],
+    drags: [],
     clear() {
       this.items.length = 0;
       this.scrolls.length = 0;
       this.sliders.length = 0;
       this.pans.length = 0;
+      this.drags.length = 0;
     },
     add(x, y, w, h, onTap, z = 0) {
       this.items.push({ x, y, w, h, onTap, z });
+    },
+    addDrag(x, y, w, h, handlers) {
+      this.drags.push({ x, y, w, h, ...(handlers || {}) });
     },
     addSlider(x, y, w, h, onDrag) {
       this.sliders.push({ x, y, w, h, onDrag });
@@ -70,6 +75,15 @@ function makeHitRegistry() {
         const p = this.pans[i];
         if (px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h) {
           return p;
+        }
+      }
+      return null;
+    },
+    findDrag(px, py) {
+      for (let i = this.drags.length - 1; i >= 0; i--) {
+        const d = this.drags[i];
+        if (px >= d.x && px <= d.x + d.w && py >= d.y && py <= d.y + d.h) {
+          return d;
         }
       }
       return null;
@@ -186,6 +200,136 @@ function draw3DButton(ctx, x, y, w, h, opts = {}) {
   }
   ctx.restore();
   return py;
+}
+
+function drawImagePanel(ctx, img, x, y, w, h, opts = {}) {
+  const {
+    radius = 12,
+    tintColor = null,
+    tintAlpha = 0.14,
+    borderColor = '#4b2c15',
+    borderWidth = 1.6,
+    shadow = true,
+  } = opts;
+  ctx.save();
+  if (shadow) {
+    ctx.fillStyle = 'rgba(20, 11, 5, 0.34)';
+    ctx.beginPath();
+    ctx.roundRect(x, y + 3, w, h, radius);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+  if (img && img.width && img.height) {
+    ctx.drawImage(img, x, y, w, h);
+  } else {
+    ctx.fillStyle = '#e7c998';
+    ctx.fillRect(x, y, w, h);
+  }
+  if (tintColor && tintAlpha > 0) {
+    ctx.fillStyle = tintColor;
+    ctx.globalAlpha = tintAlpha;
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  if (borderWidth > 0 && borderColor) {
+    ctx.save();
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = borderWidth;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.stroke();
+    ctx.restore();
+  }
+  return y;
+}
+
+function drawImagePlankButton(ctx, img, x, y, w, h, opts = {}) {
+  const {
+    radius = 10,
+    tintColor = null,
+    tintAlpha = 0.24,
+    disabled = false,
+    active = false,
+    lipDepth = 2.5,
+  } = opts;
+  ctx.save();
+  ctx.fillStyle = '#291708';
+  ctx.beginPath();
+  ctx.roundRect(x, y + lipDepth, w, h, radius);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+  if (img && img.width && img.height) {
+    // Crop strictly inside ui_carved_plank_btn.jpg to remove outer sandstone edge
+    const sx = img.width * 0.068;
+    const sy = img.height * 0.165;
+    const sw = img.width * 0.867;
+    const sh = img.height * 0.690;
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  } else {
+    ctx.fillStyle = '#c88743';
+    ctx.fillRect(x, y, w, h);
+  }
+  if (disabled) {
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.45)';
+    ctx.fillRect(x, y, w, h);
+  } else if (tintColor && tintAlpha > 0) {
+    ctx.fillStyle = tintColor;
+    ctx.globalAlpha = tintAlpha;
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = active ? '#fef08a' : '#3a200d';
+  ctx.lineWidth = active ? 2.2 : 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.stroke();
+  ctx.restore();
+  return y;
+}
+
+function drawImageHeaderPlank(ctx, img, x, y, w, h, opts = {}) {
+  const { radius = 10, borderColor = '#5c3618', borderWidth = 1.6 } = opts;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20, 11, 5, 0.35)';
+  ctx.beginPath();
+  ctx.roundRect(x, y + 2, w, h, radius);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+  if (img && img.width && img.height) {
+    // Crop strictly inside ruins_hud_plank.jpg stone/wood banner frame
+    const sx = img.width * 0.08;
+    const sy = img.height * 0.205;
+    const sw = img.width * 0.84;
+    const sh = img.height * 0.59;
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  } else {
+    ctx.fillStyle = '#4a2b13';
+    ctx.fillRect(x, y, w, h);
+  }
+  ctx.restore();
+
+  if (borderWidth > 0) {
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = borderWidth;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.stroke();
+  }
+  ctx.restore();
+  return y;
 }
 
 function getRarityColors(rarity, unlocked) {
@@ -1578,6 +1722,9 @@ export {
   makeLinearGradient,
   drawOutlinedText,
   draw3DButton,
+  drawImagePanel,
+  drawImagePlankButton,
+  drawImageHeaderPlank,
   getRarityColors,
   drawResourceIcon,
   drawHeroIcon,

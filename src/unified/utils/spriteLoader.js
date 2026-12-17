@@ -30,6 +30,8 @@ const SPRITE_FILES = {
   mine_mob_spore: 'assets/sprites/mine_mob_spore.jpg',
   mine_mob_crystal: 'assets/sprites/mine_mob_crystal.jpg',
   mine_mob_golem: 'assets/sprites/mine_mob_golem.jpg',
+  ruins_crystal_node: 'assets/ruins/ruins_crystal_node.jpg',
+  ruins_coffer_node: 'assets/ruins/ruins_coffer_node.jpg',
 };
 
 const ICON_FILES = {
@@ -73,6 +75,21 @@ const TEXTURE_FILES = [
   'assets/mine/mine_relic_altar.jpg',
   'assets/mine/mine_tool_bomb.jpg',
   'assets/mine/mine_crystal_cluster.jpg',
+  'assets/ruins/ruins_banner_art.jpg',
+  'assets/ruins/ruins_slab_board.jpg',
+  'assets/ruins/ruins_forge_pedestal.jpg',
+  'assets/ruins/ruins_guardian_emblem.jpg',
+  'assets/ruins/ruins_sanctum_backdrop.jpg',
+  'assets/ruins/ruins_world_map.jpg',
+  'assets/ruins/ruins_hud_plank.jpg',
+  'assets/ruins/ruins_rune_tile_red.jpg',
+  'assets/ruins/ruins_rune_tile_blue.jpg',
+  'assets/ruins/ruins_rune_tile_gold.jpg',
+  'assets/ruins/ui_carved_plank_btn.jpg',
+  'assets/ruins/ui_stone_tray_panel.jpg',
+  'assets/mist/mist_world_map.jpg',
+  'assets/pier/pier_world_map.jpg',
+  'assets/mine/mine_vertical_map.jpg',
 ];
 
 const COMIC_FILES = [
@@ -101,6 +118,8 @@ const WHITE_KEY_SPRITES = new Set([
   'mine_mob_spore',
   'mine_mob_crystal',
   'mine_mob_golem',
+  'ruins_crystal_node',
+  'ruins_coffer_node',
 ]);
 
 const imageCache = new Map();
@@ -674,7 +693,19 @@ function getAllImageTaskEntries(options = {}) {
   addTask('assets/mine/mine_relic_altar.jpg');
   addTask('assets/mine/mine_tool_bomb.jpg');
   addTask('assets/mine/mine_crystal_cluster.jpg');
-  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem'].forEach((key) => {
+  addTask('assets/ruins/ruins_banner_art.jpg');
+  addTask('assets/ruins/ruins_slab_board.jpg');
+  addTask('assets/ruins/ruins_forge_pedestal.jpg');
+  addTask('assets/ruins/ruins_guardian_emblem.jpg');
+  addTask('assets/ruins/ruins_sanctum_backdrop.jpg');
+  addTask('assets/ruins/ruins_world_map.jpg');
+  addTask('assets/ruins/ruins_hud_plank.jpg');
+  addTask('assets/ruins/ruins_rune_tile_red.jpg');
+  addTask('assets/ruins/ruins_rune_tile_blue.jpg');
+  addTask('assets/ruins/ruins_rune_tile_gold.jpg');
+  addTask('assets/ruins/ui_carved_plank_btn.jpg');
+  addTask('assets/ruins/ui_stone_tray_panel.jpg');
+  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'ruins_crystal_node', 'ruins_coffer_node'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }

@@ -242,7 +242,8 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   const maxSlots = getHeroMaxSlotCount(save);
   const combat = getHeroCombatStats(
     classId, heroLv, heroBt, loadout,
-    save.heroLevels || {}, save.weaponBreakthroughs || {}
+    save.heroLevels || {}, save.weaponBreakthroughs || {},
+    save
   );
   const heroCanUpgradeOrBt = canHeroClassUpgradeOrBreakthrough(save, classId);
   const anyWeaponCanUpgrade = hasAnyWeaponUpgradeAvailable(save);

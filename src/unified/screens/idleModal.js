@@ -5,6 +5,51 @@ import { calculateAccumulatedIdleRewards, getNpcRarityLabel } from "../utils/idl
 import { getImage, getSprite, getHeroClassAvatarImage, preloadAsset } from "../utils/spriteLoader";
 import { FONT_NUM, FONT_STACK, computeModalBox, draw3DButton, drawCoverImage, drawHeroIcon, drawMaterialIcon, drawNpcIcon, drawNpcHeadIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawTutorialGuideArrow, drawVectorIcon, getLobbyModalBounds, getRarityColors, makeLinearGradient, wrapLines } from "../utils/canvasUi";
 import { advanceTypewriter, completeTypewriter, createTypewriterState, sliceQuotedWrappedLines } from "../utils/typewriter";
+import { renderAltarModal, updateAltarTrial } from "./altarModal";
+import { renderMistForestModal } from "./mistForestModal";
+import { renderCreekPierModal } from "./creekPierModal";
+
+function getLandmarkUnlockInfo(lmId, save) {
+  const cleared = Array.isArray(save?.clearedStages) ? save.clearedStages : [];
+  const maxSt = save?.maxUnlockedStage || 1;
+  if (lmId === 'mine') {
+    return {
+      unlocked: Boolean(save?.mineActivityUnlocked),
+      reqStage: 5,
+      actionTag: '采掘',
+      icon: 'hammer',
+      lockHint: '第5关解锁',
+    };
+  }
+  if (lmId === 'ruins') {
+    return {
+      unlocked: cleared.includes(5) || maxSt >= 6,
+      reqStage: 5,
+      actionTag: '符文',
+      icon: 'sparkles',
+      lockHint: '通关第5关解锁',
+    };
+  }
+  if (lmId === 'mist_forest') {
+    return {
+      unlocked: cleared.includes(10) || maxSt >= 11,
+      reqStage: 10,
+      actionTag: '探险',
+      icon: 'leaf',
+      lockHint: '通关第10关解锁',
+    };
+  }
+  if (lmId === 'creek_pier') {
+    return {
+      unlocked: cleared.includes(15) || maxSt >= 16,
+      reqStage: 15,
+      actionTag: '垂钓',
+      icon: 'compass',
+      lockHint: '通关第15关解锁',
+    };
+  }
+  return { unlocked: false, reqStage: 99, actionTag: '', icon: 'compass', lockHint: '敬请期待' };
+}
 
 // Connected cobblestone & sandy village lanes — 适配新家园地图（homeland_village_map_v5_outpaint）
 // 坐标按整图百分比标注，全部沿石板路/门前空地分布，右下河流区域（紫线以下）不布点，避免 NPC 走进水里穿帮。
@@ -544,6 +589,7 @@ function updateHomelandState(lobby, dt) {
   const save = lobby.save;
   const dtMs = dt * 1000;
   hs.simClockMs = (hs.simClockMs || 0) + dtMs;
+  updateAltarTrial(lobby, dt);
 
   if (hs._dialogueRenderedThisFrame && hs.dialogueTypewriter && !hs.dialogueTypewriter.completed) {
     advanceTypewriter(hs.dialogueTypewriter, dt, {
@@ -1219,19 +1265,28 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
       const ly = oy + (lm.yPct / 100) * mapH;
       if (lx < -90 || lx > W + 90 || ly < -60 || ly > H + 60) return;
 
-      const isMineUnlocked = lm.id === 'mine' && Boolean(save.mineActivityUnlocked);
-      if (isMineUnlocked) {
+      const lmInfo = getLandmarkUnlockInfo(lm.id, save);
+      const isLmUnlocked = lmInfo.unlocked;
+      const accentRgb =
+        lm.id === 'ruins'
+          ? '245, 158, 11'
+          : lm.id === 'mist_forest'
+            ? '52, 211, 153'
+            : lm.id === 'creek_pier'
+              ? '56, 189, 248'
+              : '251, 191, 36';
+      if (isLmUnlocked) {
         const pulse = 0.5 + 0.5 * Math.sin(lobby.animTime * 4.5);
         ctx.save();
         const ringR = (26 + pulse * 10) * zoom;
         const glow = ctx.createRadialGradient(lx, ly + 8, 4, lx, ly + 8, ringR * 1.5);
-        glow.addColorStop(0, `rgba(251, 191, 36, ${0.42 + pulse * 0.25})`);
-        glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        glow.addColorStop(0, `rgba(${accentRgb}, ${0.42 + pulse * 0.25})`);
+        glow.addColorStop(1, `rgba(${accentRgb}, 0)`);
         ctx.fillStyle = glow;
         ctx.beginPath();
         ctx.arc(lx, ly + 8, ringR * 1.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = `rgba(253, 224, 71, ${0.65 + pulse * 0.35})`;
+        ctx.strokeStyle = lm.accentColor || '#fde047';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.arc(lx, ly + 8, ringR, 0, Math.PI * 2);
@@ -1239,17 +1294,17 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
         ctx.restore();
       }
 
-      const labelText = isMineUnlocked ? `${lm.name} · 采掘` : lm.name;
+      const labelText = isLmUnlocked ? `${lm.name} · ${lmInfo.actionTag}` : `${lm.name}`;
       ctx.font = `800 11px ${FONT_STACK}`;
-      const pillW = Math.max(isMineUnlocked ? 104 : 76, Math.round(ctx.measureText(labelText).width + 34));
+      const pillW = Math.max(isLmUnlocked ? 104 : 76, Math.round(ctx.measureText(labelText).width + 34));
       const pillH = 24;
       const px = lx - pillW / 2;
       const py = ly - 18;
 
       ctx.save();
-      ctx.fillStyle = isMineUnlocked ? 'rgba(69, 26, 3, 0.96)' : 'rgba(42, 23, 11, 0.92)';
-      ctx.strokeStyle = isMineUnlocked ? '#fde047' : 'rgba(252, 211, 77, 0.8)';
-      ctx.lineWidth = isMineUnlocked ? 2.2 : 1.8;
+      ctx.fillStyle = isLmUnlocked ? 'rgba(30, 20, 12, 0.96)' : 'rgba(42, 23, 11, 0.92)';
+      ctx.strokeStyle = isLmUnlocked ? (lm.accentColor || '#fde047') : 'rgba(252, 211, 77, 0.8)';
+      ctx.lineWidth = isLmUnlocked ? 2.2 : 1.8;
       ctx.beginPath();
       ctx.roundRect(px, py, pillW, pillH, 10);
       ctx.fill();
@@ -1257,20 +1312,20 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
 
       drawVectorIcon(
         ctx,
-        isMineUnlocked ? 'hammer' : 'compass',
+        isLmUnlocked ? lmInfo.icon : 'lock',
         px + 13,
         py + pillH / 2,
         13,
-        isMineUnlocked ? '#fde047' : '#fcd34d',
+        isLmUnlocked ? (lm.accentColor || '#fde047') : '#fcd34d',
         2.1
       );
       ctx.font = `800 11px ${FONT_STACK}`;
-      ctx.fillStyle = isMineUnlocked ? '#fde68a' : '#fef3c7';
+      ctx.fillStyle = isLmUnlocked ? '#fef9c3' : '#fef3c7';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(labelText, px + 24, py + pillH / 2 + 0.5);
 
-      if (isMineUnlocked) {
+      if (isLmUnlocked) {
         ctx.fillStyle = '#22c55e';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.4;
@@ -1285,10 +1340,32 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
       if (!hs.mineIntroCutscene) {
         addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
           soundFX.playClick();
+          if (lm.id === 'mine' && isLmUnlocked && lobby.onEnterMineMap) {
+            lobby.onEnterMineMap();
+            return;
+          }
+          if (lm.id === 'ruins' && isLmUnlocked && lobby.onEnterAltarMap) {
+            lobby.onEnterAltarMap();
+            return;
+          }
+          if (lm.id === 'mist_forest' && isLmUnlocked && lobby.onEnterMistMap) {
+            lobby.onEnterMistMap();
+            return;
+          }
+          if (lm.id === 'creek_pier' && isLmUnlocked && lobby.onEnterPierMap) {
+            lobby.onEnterPierMap();
+            return;
+          }
           hs.inspectLandmark = lm;
           if (lm.id === 'mine') {
             hs.mineSelectedTierId = save.mineActivitySelectedTier || 1;
             hs.mineModalTab = 'explore';
+          } else if (lm.id === 'ruins') {
+            hs.altarModalTab = hs.altarModalTab || 'trial';
+          } else if (lm.id === 'mist_forest') {
+            hs.mistModalTab = hs.mistModalTab || 'explore';
+          } else if (lm.id === 'creek_pier') {
+            hs.pierModalTab = hs.pierModalTab || 'fish';
           }
         });
       }
@@ -2854,8 +2931,21 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
   const lm = hs.inspectLandmark;
   if (!lm) return;
 
-  if (lm.id === 'mine' && lobby.save && lobby.save.mineActivityUnlocked) {
+  const lmInfo = getLandmarkUnlockInfo(lm.id, lobby.save);
+  if (lm.id === 'mine' && lmInfo.unlocked) {
     renderMineActivityModal(ctx, W, H, hits, lobby);
+    return;
+  }
+  if (lm.id === 'ruins' && lmInfo.unlocked) {
+    renderAltarModal(ctx, W, H, hits, lobby);
+    return;
+  }
+  if (lm.id === 'mist_forest' && lmInfo.unlocked) {
+    renderMistForestModal(ctx, W, H, hits, lobby);
+    return;
+  }
+  if (lm.id === 'creek_pier' && lmInfo.unlocked) {
+    renderCreekPierModal(ctx, W, H, hits, lobby);
     return;
   }
 
@@ -2866,7 +2956,7 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
   });
 
   const { minTop, maxBot } = getLobbyModalBounds(W, H, lobby);
-  const { mx, my, mw, mh } = computeModalBox(W, H, 326, 286, {
+  const { mx, my, mw, mh } = computeModalBox(W, H, 326, 294, {
     minMarginX: 16,
     minTop,
     maxBot,
@@ -2944,8 +3034,8 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
   ctx.stroke();
   ctx.font = `600 10.5px ${FONT_STACK}`;
   ctx.fillStyle = '#94a3b8';
-  ctx.fillText('规划玩法', mx + 26, infoY + 17);
-  ctx.fillText('预期掉落', mx + 26, infoY + 37);
+  ctx.fillText('特色玩法', mx + 26, infoY + 17);
+  ctx.fillText('战力产出', mx + 26, infoY + 37);
   ctx.textAlign = 'right';
   ctx.font = `700 10.5px ${FONT_STACK}`;
   ctx.fillStyle = '#6ee7b7';
@@ -2956,18 +3046,18 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
   const btnY = my + mh - 48;
   const py = draw3DButton(ctx, mx + 16, btnY, mw - 32, 36, {
     radius: 12,
-    topColor: '#38bdf8',
-    bottomColor: '#0284c7',
+    topColor: '#64748b',
+    bottomColor: '#334155',
     borderColor: '#0b0d14',
     borderWidth: 2.2,
     lipColor: '#0b0d14',
     lipDepth: 3,
-    gloss: true,
+    gloss: false,
   });
-  drawOutlinedText(ctx, '探索区域即将开放 · 敬请期待', mx + mw / 2, py + 18.5, {
+  drawOutlinedText(ctx, `暂未开放 · ${lmInfo.lockHint}`, mx + mw / 2, py + 18.5, {
     font: `800 12.5px ${FONT_STACK}`,
     fill: '#ffffff',
-    stroke: '#0c4a6e',
+    stroke: '#0f172a',
     lineWidth: 2.8,
   });
   hits.add(mx + 16, btnY, mw - 32, 39, () => {
@@ -2994,7 +3084,8 @@ function renderMineActivityModal(ctx, W, H, hits, lobby) {
     heroBt,
     teamLoadout,
     save.heroLevels || {},
-    save.weaponBreakthroughs || {}
+    save.weaponBreakthroughs || {},
+    save
   ).combatPower;
   const activeTab = guideStep !== null ? 'explore' : hs.mineModalTab || 'explore';
   const selectedId = hs.mineSelectedTierId || save.mineActivitySelectedTier || 1;

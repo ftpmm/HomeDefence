@@ -60,12 +60,36 @@ const mineMobMole = 'assets/sprites/mine_mob_mole.jpg';
 const mineMobSpore = 'assets/sprites/mine_mob_spore.jpg';
 const mineMobCrystal = 'assets/sprites/mine_mob_crystal.jpg';
 const mineMobGolem = 'assets/sprites/mine_mob_golem.jpg';
+const ruinsBannerArt = 'assets/ruins/ruins_banner_art.jpg';
+const ruinsSlabBoard = 'assets/ruins/ruins_slab_board.jpg';
+const ruinsForgePedestal = 'assets/ruins/ruins_forge_pedestal.jpg';
+const ruinsGuardianEmblem = 'assets/ruins/ruins_guardian_emblem.jpg';
+const ruinsSanctumBackdrop = 'assets/ruins/ruins_sanctum_backdrop.jpg';
+const ruinsWorldMap = 'assets/ruins/ruins_world_map.jpg';
+const ruinsHudPlank = 'assets/ruins/ruins_hud_plank.jpg';
+const ruinsRuneTileRed = 'assets/ruins/ruins_rune_tile_red.jpg';
+const ruinsRuneTileBlue = 'assets/ruins/ruins_rune_tile_blue.jpg';
+const ruinsRuneTileGold = 'assets/ruins/ruins_rune_tile_gold.jpg';
+const ruinsCrystalNode = 'assets/ruins/ruins_crystal_node.jpg';
+const ruinsCofferNode = 'assets/ruins/ruins_coffer_node.jpg';
+const uiCarvedPlankBtn = 'assets/ruins/ui_carved_plank_btn.jpg';
+const uiStoneTrayPanel = 'assets/ruins/ui_stone_tray_panel.jpg';
+const mistWorldMap = 'assets/mist/mist_world_map.jpg';
+const pierWorldMap = 'assets/pier/pier_world_map.jpg';
+const mineVerticalMap = 'assets/mine/mine_vertical_map.jpg';
 import {
+  AltarPlacedRune,
+  AltarRuneAffixType,
+  AltarRuneColor,
+  AltarRuneItem,
+  AltarRuneShape,
+  BossSlot,
   CampLandmarkConfig,
   CampStationConfig,
   CoinPack,
   DailyShopItem,
   DiamondPack,
+  ForestPotionId,
   HeroAffixEffects,
   HeroClassConfig,
   HeroClassId,
@@ -82,12 +106,16 @@ import {
   MineTierConfig,
   MineToolConfig,
   MineToolId,
+  MistHerbTier,
+  MistResearchMapKey,
   NpcAvatarSpec,
   NpcConfig,
   NpcId,
   NpcRarity,
+  PierRelicId,
   PlayerSaveData,
   StageConfig,
+  StageDifficultyTier,
   TutorialStep,
   TutorialUiFlags,
   UnlockableFeatureId,
@@ -157,6 +185,23 @@ export const GAME_IMAGES = {
   mineMobSpore,
   mineMobCrystal,
   mineMobGolem,
+  ruinsBannerArt,
+  ruinsSlabBoard,
+  ruinsForgePedestal,
+  ruinsGuardianEmblem,
+  ruinsSanctumBackdrop,
+  ruinsWorldMap,
+  ruinsHudPlank,
+  ruinsRuneTileRed,
+  ruinsRuneTileBlue,
+  ruinsRuneTileGold,
+  ruinsCrystalNode,
+  ruinsCofferNode,
+  uiCarvedPlankBtn,
+  uiStoneTrayPanel,
+  mistWorldMap,
+  pierWorldMap,
+  mineVerticalMap,
 };
 
 export interface ComicBubbleConfig {
@@ -1662,7 +1707,8 @@ export function getHeroCombatStats(
   btRank: number,
   equippedWeaponIds: HeroId[],
   weaponLevels: Partial<Record<HeroId, number>>,
-  weaponBts: Partial<Record<HeroId, number>>
+  weaponBts: Partial<Record<HeroId, number>>,
+  save?: Partial<PlayerSaveData> | null
 ): { atk: number; hp: number; critPct: number; combatPower: number } {
   const cfg = HERO_CLASSES[heroId] || HERO_CLASSES.gun;
   const fx = getHeroAffixEffects(heroId, heroLevel, btRank);
@@ -1677,11 +1723,29 @@ export function getHeroCombatStats(
     weaponAtkSum += getWeaponDamageAtLevel(wid, weaponLevels[wid] || 1, weaponBts[wid] || 0);
   });
 
-  const atk = Math.round((heroAtk + weaponAtkSum * 2.4) * fx.damageMult);
-  const hp = Math.round(cfg.baseHp * (1 + (lv - 1) * 0.1 + bt * 0.16) + fx.maxHpBonus);
-  const critPct = Math.round((cfg.baseCritPct + fx.critChanceBonus * 100) * 10) / 10;
+  const stageCfg = save?.selectedStage
+    ? STAGES.find((s) => s.globalStage === save.selectedStage)
+    : undefined;
+  const lm = computeLandmarkCombatBonuses(save, stageCfg?.mapId || 1);
+
+  const atk = Math.round(
+    (heroAtk + weaponAtkSum * 2.4) * fx.damageMult * (1 + lm.damageMultBonus + lm.chapterDmgBonus)
+  );
+  const hp = Math.round(
+    cfg.baseHp * (1 + (lv - 1) * 0.1 + bt * 0.16) + fx.maxHpBonus + lm.maxHpBonus
+  );
+  const critPct =
+    Math.round((cfg.baseCritPct + (fx.critChanceBonus + lm.critChanceBonus) * 100) * 10) / 10;
+  const rateMult = fx.fireRateMult * (1 + lm.fireRateBonus + lm.frenzyOpeningRate * 0.4);
+  const extraUtilityPower =
+    lm.pierceBonus * 65 +
+    (lm.shieldDamageMult - 1) * 280 +
+    lm.bossDamageBonus * 320 +
+    lm.armorBypassBonus * 260 +
+    lm.chainLightningChance * 240 +
+    lm.blastSplashChance * 240;
   const combatPower = Math.round(
-    atk * 1.45 * fx.fireRateMult + hp * 0.32 + critPct * 12 + (bt * 160)
+    atk * 1.45 * rateMult + hp * 0.32 + critPct * 12 + bt * 160 + extraUtilityPower
   );
   return { atk, hp, critPct, combatPower };
 }
@@ -1722,33 +1786,33 @@ export const MAP_MECHANICS: Record<number, MapMechanic> = {
   },
   2: {
     bossMechanic: 'shield', minionMechanic: 'exploder', stageModifier: 'swift',
-    bossSkillName: '潮汐护盾',
-    bossSkillDesc: '刺豚皇周期性展开水膜护盾，需以穿透火力击破',
-    minionTraitName: '自爆刺豚',
+    bossSkillName: '深海潮汐 · 水柱海胆',
+    bossSkillDesc: '水柱喷泉与漂流海胆雷封路，3大首领轮番镇守；注意打爆海胆雷炸伤怪潮',
+    minionTraitName: '刺豚·寄居蟹·电鳗·水母·章鱼·巨蟹',
   },
   3: {
     bossMechanic: 'revive', minionMechanic: 'burrower', stageModifier: 'armored',
-    bossSkillName: '亡灵复生',
-    bossSkillDesc: '法老不断唤醒阵亡的圣甲虫，优先击破本体',
-    minionTraitName: '钻地圣甲虫',
+    bossSkillName: '古墓沙暴 · 流沙火碑',
+    bossSkillDesc: '流沙陷坑与烈焰喷口交织，击碎天降祝福石碑可获全队暴击加护',
+    minionTraitName: '甲虫·木乃伊·毒蝎·盾兵·祭司·石像鬼',
   },
   4: {
     bossMechanic: 'phantom', minionMechanic: 'splitter', stageModifier: 'swarm',
-    bossSkillName: '毒雾分身',
-    bossSkillDesc: '暗影蜂王制造幻影分身，唯有击中真身方能造成伤害',
-    minionTraitName: '分裂毒蜂',
+    bossSkillName: '迷雾孢子 · 幽影树心',
+    bossSkillDesc: '毒雾圈与荆棘蔓延，踩亮荧光花获攻速增益，击碎枯萎树心净化全屏毒雾',
+    minionTraitName: '毒蜂·幽影蝶·蝙蝠·史莱姆·寄生妖·蜂卫',
   },
   5: {
     bossMechanic: 'reflect', minionMechanic: 'armor', stageModifier: 'elite',
-    bossSkillName: '晶壳弹反',
-    bossSkillDesc: '巨兽张开折射甲壳，正面攻击将被反弹',
-    minionTraitName: '重甲蟹卫',
+    bossSkillName: '深渊重压 · 热泉声呐',
+    bossSkillDesc: '频繁左右换位释放水压，引重甲怪进热泉破甲、借声呐脉冲标记增伤',
+    minionTraitName: '重甲蟹·灯笼鱼·潜行鳐·双生珊瑚·冰水母·吞噬螺',
   },
   6: {
     bossMechanic: 'gauntlet', minionMechanic: 'mixed', stageModifier: 'bossrush',
-    bossSkillName: '亡者车轮战',
-    bossSkillDesc: '法老王轮转护盾、复生与弹反三重权能',
-    minionTraitName: '王陵禁卫',
+    bossSkillName: '王陵机关 · 聚光神罚',
+    bossSkillDesc: '飞刃圆锯、神罚落雷齐发，击打太阳聚光镜可折射激光横扫双路怪潮',
+    minionTraitName: '金甲禁卫·死灵师·诅咒木乃伊·沙魂·石狮·虫群',
   },
 };
 
@@ -1762,6 +1826,7 @@ const MAPS_BASE: MapConfig[] = [
     bgFilterClass: '',
     themeAccent: '#10b981',
     miniBossName: '蜜蜂巡逻官',
+    bossPool: ['翠甲独角虫', '蜜蜂巡逻官', '蜂王柴犬领主'],
     majorBossName: '蜂王柴犬领主',
     bossType: 'bee',
     description: '第 1~5 关：难度循序渐进，前 4 关可轻松熟悉走位与击破宝箱强化英雄，第 5 关迎战森林大 Boss。',
@@ -1774,10 +1839,11 @@ const MAPS_BASE: MapConfig[] = [
     battleBg: GAME_IMAGES.battleUnderwaterBg,
     bgFilterClass: '',
     themeAccent: '#06b6d4',
-    miniBossName: '铁甲刺豚队长',
+    miniBossName: '涡流剑旗鱼',
+    bossPool: ['涡流剑旗鱼', '珊瑚双生海妖', '深海刺豚皇'],
     majorBossName: '深海刺豚皇',
     bossType: 'puffer',
-    description: '第 6~10 关：深海怪群加快推进节奏，击破宝箱获取多重强化，第 10 关击败深海刺豚皇即可解锁「菲娜」与三阶矿具核心！',
+    description: '第 6~10 关：水柱喷泉、海胆雷与暗流漩涡交织，涡流剑旗鱼、双生海妖与深海刺豚皇三大首领把守！',
   },
   {
     id: 3,
@@ -1787,10 +1853,11 @@ const MAPS_BASE: MapConfig[] = [
     battleBg: GAME_IMAGES.battleDesertBg,
     bgFilterClass: '',
     themeAccent: '#f59e0b',
-    miniBossName: '沙暴圣甲卫',
+    miniBossName: '沙海双尾魔蝎',
+    bossPool: ['沙海双尾魔蝎', '阿努比斯黄金守卫', '翡翠法老木乃伊'],
     majorBossName: '翡翠法老木乃伊',
     bossType: 'pharaoh',
-    description: '第 11~15 关：烈日古道迎战亡灵守卫，合理击破强化宝箱冲破第 15 关大 Boss 即可剧情解锁「羽汐」！',
+    description: '第 11~15 关：流沙、烈焰喷口与天降石碑降临，双尾魔蝎、黄金守卫与翡翠法老木乃伊重重设伏！',
   },
   {
     id: 4,
@@ -1800,10 +1867,11 @@ const MAPS_BASE: MapConfig[] = [
     battleBg: GAME_IMAGES.battleForestBg,
     bgFilterClass: 'hue-rotate-[38deg] saturate-125 brightness-90',
     themeAccent: '#8b5cf6',
-    miniBossName: '毒刺蜂卫',
+    miniBossName: '迷雾千足蜈蚣',
+    bossPool: ['迷雾千足蜈蚣', '腐化古树长老', '暗影蜂王皇'],
     majorBossName: '暗影蜂王皇',
     bossType: 'bee',
-    description: '第 16~20 关：幽暗古林怪物护甲更高，提升英雄潜能击败第 20 关大 Boss 即可剧情解锁「洛琳」。',
+    description: '第 16~20 关：毒雾孢子与枯萎树心蔓延，千足蜈蚣、腐化古树长老与暗影蜂王皇齐聚幽暗林道！',
   },
   {
     id: 5,
@@ -1813,10 +1881,11 @@ const MAPS_BASE: MapConfig[] = [
     battleBg: GAME_IMAGES.battleUnderwaterBg,
     bgFilterClass: 'hue-rotate-[-25deg] contrast-110 brightness-85',
     themeAccent: '#3b82f6',
-    miniBossName: '渊海重装蟹',
+    miniBossName: '熔岩电鳗皇',
+    bossPool: ['熔岩电鳗皇', '泰坦深海章鱼', '海渊巨兽领主'],
     majorBossName: '海渊巨兽领主',
     bossType: 'puffer',
-    description: '第 21~25 关：深渊高压海流来袭，高密度宝箱与狂暴时钟门将是击溃第 25 关巨兽的关键。',
+    description: '第 21~25 关：深渊水压、热泉破甲与声呐标记考验走位，电鳗皇、泰坦章鱼与海渊巨兽领主镇守深海！',
   },
   {
     id: 6,
@@ -1826,10 +1895,11 @@ const MAPS_BASE: MapConfig[] = [
     battleBg: GAME_IMAGES.battleDesertBg,
     bgFilterClass: 'hue-rotate-[-18deg] saturate-125 contrast-105',
     themeAccent: '#ef4444',
-    miniBossName: '黄金诅咒卫',
+    miniBossName: '黄金战神阿努比斯',
+    bossPool: ['黄金战神阿努比斯', '太阳神翼兽斯芬克斯', '不朽大法老王'],
     majorBossName: '不朽大法老王',
     bossType: 'pharaoh',
-    description: '第 26~30 关：最终防线挑战！第 30 关不朽大法老王拥有极强压迫力，全力武装英雄迎战终局！',
+    description: '第 26~30 关：机关飞刃、神罚落雷与聚光镜决战！战神阿努比斯、斯芬克斯与不朽大法老王迎战终局！',
   },
 ];
 
@@ -1839,12 +1909,7 @@ export const MAPS: MapConfig[] = MAPS_BASE.map((map) => ({
   mechanic: MAP_MECHANICS[map.id] || MAP_MECHANICS[1],
 }));
 
-// Build balanced 30 stages (6 maps * 5 stages) anchored at Stage 5 (+15% => 153,321 Boss HP / 2.74 mobHpMult):
-// - Stage 5: Day-1 capstone (drops 蜂王核心 for T2 pickaxe)
-// - Stage 10: Day-2 capstone (~299k HP + 14% tidal shield, unlocks 菲娜 & 深海晶核 for T3 pickaxe)
-// - Stage 15: Breakthrough II milestone (667k HP + revive, unlocks 羽汐)
-// - Stage 20: Breakthrough II cap (1,173k HP + phantom, unlocks 洛琳)
-// - Stage 25 / 30: Breakthrough III / Lv25 endgame (2,185k / 3,220k HP)
+// 第 1~5 关保持新手节奏不变；第 6~30 关按「每章前 2 关适应(Boss A) -> 中期 2 关高压(Boss B) -> 末关决战(Boss C)」重新校准曲线。
 const STAGE_BALANCE_PRESETS: Record<
   number,
   { bossHp: number; mobHpMult: number; crateHpMult: number; mobSpeedMult?: number; durationSec: number }
@@ -1854,37 +1919,45 @@ const STAGE_BALANCE_PRESETS: Record<
   3: { bossHp: 13500, mobHpMult: 0.82, crateHpMult: 0.78, mobSpeedMult: 0.95, durationSec: 40 },
   4: { bossHp: 28000, mobHpMult: 1.15, crateHpMult: 1.05, durationSec: 58 },
   5: { bossHp: 153321, mobHpMult: 2.74, crateHpMult: 1.55, durationSec: 68 },
-  6: { bossHp: 170000, mobHpMult: 2.93, crateHpMult: 1.85, durationSec: 52 },
-  7: { bossHp: 193000, mobHpMult: 3.22, crateHpMult: 2.1, durationSec: 56 },
-  8: { bossHp: 223000, mobHpMult: 3.57, crateHpMult: 2.4, durationSec: 60 },
-  9: { bossHp: 259000, mobHpMult: 3.97, crateHpMult: 2.75, durationSec: 64 },
-  10: { bossHp: 299000, mobHpMult: 4.43, crateHpMult: 3.15, durationSec: 72 },
-  11: { bossHp: 345000, mobHpMult: 4.77, crateHpMult: 3.4, durationSec: 54 },
-  12: { bossHp: 408000, mobHpMult: 5.12, crateHpMult: 3.65, durationSec: 58 },
-  13: { bossHp: 483000, mobHpMult: 5.46, crateHpMult: 3.9, durationSec: 62 },
-  14: { bossHp: 569000, mobHpMult: 5.81, crateHpMult: 4.2, durationSec: 66 },
-  15: { bossHp: 667000, mobHpMult: 6.33, crateHpMult: 4.55, durationSec: 72 },
-  16: { bossHp: 736000, mobHpMult: 6.84, crateHpMult: 4.9, durationSec: 54 },
-  17: { bossHp: 828000, mobHpMult: 7.22, crateHpMult: 5.2, durationSec: 58 },
-  18: { bossHp: 932000, mobHpMult: 7.59, crateHpMult: 5.5, durationSec: 62 },
-  19: { bossHp: 1047000, mobHpMult: 7.99, crateHpMult: 5.8, durationSec: 66 },
-  20: { bossHp: 1173000, mobHpMult: 8.51, crateHpMult: 6.2, durationSec: 72 },
-  21: { bossHp: 1311000, mobHpMult: 9.09, crateHpMult: 6.6, durationSec: 54 },
-  22: { bossHp: 1484000, mobHpMult: 9.55, crateHpMult: 6.95, durationSec: 58 },
-  23: { bossHp: 1691000, mobHpMult: 10.01, crateHpMult: 7.3, durationSec: 62 },
-  24: { bossHp: 1921000, mobHpMult: 10.47, crateHpMult: 7.65, durationSec: 66 },
-  25: { bossHp: 2185000, mobHpMult: 11.04, crateHpMult: 8.1, durationSec: 72 },
-  26: { bossHp: 2358000, mobHpMult: 11.62, crateHpMult: 8.5, durationSec: 54 },
-  27: { bossHp: 2553000, mobHpMult: 12.08, crateHpMult: 8.85, durationSec: 58 },
-  28: { bossHp: 2760000, mobHpMult: 12.59, crateHpMult: 9.25, durationSec: 62 },
-  29: { bossHp: 2979000, mobHpMult: 13.11, crateHpMult: 9.65, durationSec: 66 },
-  30: { bossHp: 3220000, mobHpMult: 13.8, crateHpMult: 10.2, durationSec: 72 },
+  // 第 2 章：海底世界（6-10）
+  6: { bossHp: 148000, mobHpMult: 2.55, crateHpMult: 1.65, mobSpeedMult: 1.06, durationSec: 52 },
+  7: { bossHp: 176000, mobHpMult: 2.90, crateHpMult: 1.90, mobSpeedMult: 1.10, durationSec: 55 },
+  8: { bossHp: 230000, mobHpMult: 3.45, crateHpMult: 2.25, mobSpeedMult: 1.14, durationSec: 58 },
+  9: { bossHp: 278000, mobHpMult: 3.95, crateHpMult: 2.60, mobSpeedMult: 1.18, durationSec: 62 },
+  10: { bossHp: 365000, mobHpMult: 4.65, crateHpMult: 3.05, mobSpeedMult: 1.22, durationSec: 72 },
+  // 第 3 章：失落沙漠（11-15）
+  11: { bossHp: 340000, mobHpMult: 4.45, crateHpMult: 3.20, mobSpeedMult: 1.15, durationSec: 54 },
+  12: { bossHp: 405000, mobHpMult: 4.95, crateHpMult: 3.55, mobSpeedMult: 1.19, durationSec: 56 },
+  13: { bossHp: 515000, mobHpMult: 5.65, crateHpMult: 3.95, mobSpeedMult: 1.23, durationSec: 60 },
+  14: { bossHp: 625000, mobHpMult: 6.35, crateHpMult: 4.35, mobSpeedMult: 1.27, durationSec: 64 },
+  15: { bossHp: 810000, mobHpMult: 7.40, crateHpMult: 4.85, mobSpeedMult: 1.31, durationSec: 72 },
+  // 第 4 章：幽暗古林（16-20）
+  16: { bossHp: 760000, mobHpMult: 7.10, crateHpMult: 5.05, mobSpeedMult: 1.24, durationSec: 54 },
+  17: { bossHp: 890000, mobHpMult: 7.85, crateHpMult: 5.45, mobSpeedMult: 1.28, durationSec: 56 },
+  18: { bossHp: 1100000, mobHpMult: 8.75, crateHpMult: 5.90, mobSpeedMult: 1.32, durationSec: 60 },
+  19: { bossHp: 1310000, mobHpMult: 9.60, crateHpMult: 6.35, mobSpeedMult: 1.36, durationSec: 64 },
+  20: { bossHp: 1650000, mobHpMult: 11.00, crateHpMult: 6.90, mobSpeedMult: 1.40, durationSec: 72 },
+  // 第 5 章：深渊海沟（21-25）
+  21: { bossHp: 1560000, mobHpMult: 10.60, crateHpMult: 7.10, mobSpeedMult: 1.32, durationSec: 54 },
+  22: { bossHp: 1820000, mobHpMult: 11.60, crateHpMult: 7.55, mobSpeedMult: 1.36, durationSec: 56 },
+  23: { bossHp: 2220000, mobHpMult: 12.80, crateHpMult: 8.10, mobSpeedMult: 1.40, durationSec: 60 },
+  24: { bossHp: 2620000, mobHpMult: 13.90, crateHpMult: 8.65, mobSpeedMult: 1.44, durationSec: 64 },
+  25: { bossHp: 3250000, mobHpMult: 15.80, crateHpMult: 9.30, mobSpeedMult: 1.48, durationSec: 72 },
+  // 第 6 章：法老王陵（26-30）
+  26: { bossHp: 3080000, mobHpMult: 15.20, crateHpMult: 9.50, mobSpeedMult: 1.40, durationSec: 54 },
+  27: { bossHp: 3550000, mobHpMult: 16.40, crateHpMult: 10.00, mobSpeedMult: 1.44, durationSec: 56 },
+  28: { bossHp: 4280000, mobHpMult: 18.00, crateHpMult: 10.60, mobSpeedMult: 1.48, durationSec: 60 },
+  29: { bossHp: 4980000, mobHpMult: 19.60, crateHpMult: 11.20, mobSpeedMult: 1.52, durationSec: 64 },
+  30: { bossHp: 6200000, mobHpMult: 22.50, crateHpMult: 12.00, mobSpeedMult: 1.56, durationSec: 72 },
 };
 
 export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
   [1, 2, 3, 4, 5].map((stageInMap) => {
     const globalStage = (map.id - 1) * 5 + stageInMap;
     const isMajorBoss = stageInMap === 5;
+    const bossSlot: BossSlot = stageInMap <= 2 ? 'A' : stageInMap <= 4 ? 'B' : 'C';
+    const difficultyTier: StageDifficultyTier =
+      stageInMap <= 2 ? 'intro' : stageInMap <= 4 ? 'pressure' : 'climax';
     const preset = STAGE_BALANCE_PRESETS[globalStage];
     const post10Idx = Math.max(1, globalStage - 10);
 
@@ -1903,20 +1976,26 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
       : Math.round(345000 * Math.pow(1.115, post10Idx - 1) * (isMajorBoss ? 1.15 : 1));
     const durationSec = preset ? preset.durationSec : isMajorBoss ? 72 : 50 + stageInMap * 4;
 
+    const poolBossName =
+      map.bossPool &&
+      (bossSlot === 'A' ? map.bossPool[0] : bossSlot === 'B' ? map.bossPool[1] : map.bossPool[2]);
+
     const bossName =
       globalStage === 1
         ? '翠甲独角虫 (1-1)'
         : globalStage === 2
           ? '苍蓝双角甲王 (1-2)'
           : isMajorBoss
-            ? map.majorBossName
-            : `${map.miniBossName} (${map.id}-${stageInMap})`;
+            ? poolBossName || map.majorBossName
+            : `${poolBossName || map.miniBossName} (${map.id}-${stageInMap})`;
 
     return {
       globalStage,
       mapId: map.id,
       stageInMap,
       isMajorBoss,
+      bossSlot,
+      difficultyTier,
       bossName,
       durationSec,
       mobHpMult,
@@ -2130,6 +2209,32 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   minePickaxeTier: 1,
   mineDailyRunsUsed: 0,
   mineBossCores: {},
+  altarDust: 0,
+  altarDailyFreeUsed: 0,
+  altarExploreUsedToday: 0,
+  altarWellBlessedDate: '',
+  altarPuzzlesCleared: 0,
+  altarShards: { red: 0, blue: 0, gold: 0 },
+  altarCores: 0,
+  altarDeepestFloor: 0,
+  altarSelectedFloor: 1,
+  altarRunes: [],
+  altarPlacements: [],
+  mistHerbs: { moonleaf: 0, sunspore: 0, abyssmoss: 0 },
+  mistSamples: { map2: 0, map3: 0, map4: 0, map5: 0, map6: 0 },
+  mistResearchLevels: { map2: 0, map3: 0, map4: 0, map5: 0, map6: 0 },
+  mistUnlockedPotions: [],
+  mistEquippedPotion: null,
+  mistExpeditionsCleared: 0,
+  mistDailyFreeUsed: 0,
+  pierSeaCoins: 0,
+  pierBaitCount: 5,
+  pierDailyFishFreeUsed: 0,
+  pierFishCaught: {},
+  pierRelics: {},
+  pierEquippedRelics: [],
+  pierVoyageEndAt: 0,
+  pierVoyageRouteId: null,
 };
 
 export const MINE_STAMINA_COST = BATTLE_STAMINA_COST;
@@ -2733,11 +2838,11 @@ export const EXPLORATION_LANDMARKS: CampLandmarkConfig[] = [
   {
     id: 'mist_forest',
     name: '迷雾深林',
-    subtitle: '荧光菌菇秘境',
-    futureGameplay: '迷雾探险 · 稀有草药与神秘宝箱事件',
-    previewRewards: '钻石、体力烤肉、伙伴好感信物',
+    subtitle: '荧光生态探险 · 炼金魔药',
+    futureGameplay: '迷雾战棋 · 生态图鉴研究与魔药配制',
+    previewRewards: '防线炼金魔药、各章克制专精加成',
     description:
-      '村北东方散发着蓝色灵光的神秘森林石拱门，林间潜藏未知奇遇。后续将开放伙伴组队林间探险玩法！',
+      '第 10 关通关后开放！派出探索队深入战争迷雾收集荧光草药与怪物生态样本，解锁各章怪物克制研究与强力战前炼金魔药！',
     xPct: 75,
     yPct: 24,
     accentColor: '#38bdf8',
@@ -2745,23 +2850,23 @@ export const EXPLORATION_LANDMARKS: CampLandmarkConfig[] = [
   {
     id: 'ruins',
     name: '古老祭坛',
-    subtitle: '石刻符文遗迹',
-    futureGameplay: '遗迹解谜 · 古代圣物铭文激活',
-    previewRewards: '稀有/神话武器碎片、家园效率祝福',
+    subtitle: '遗迹试炼 · 符文铸造 · 4×4 共鸣石板',
+    futureGameplay: '20层守卫试炼 + 碎片定向锻造 + 升星洗炼',
+    previewRewards: '三色符文碎片、星刻古石、4×4 共鸣矩阵战力',
     description:
-      '村西南林地间长满青苔的古代符文石碑，刻着守护英雄与防线的失落秘术，敬请期待后续遗迹挑战玩法。',
+      '第 5 关通关后开放！挑战 20 层遗迹守卫收集符文碎片与星刻古石，在圣殿锻造炉铸造并升星洗炼专属异形符文，解锁石板灵脉旋转拼盘，激活强力三色共鸣特效！',
     xPct: 21,
     yPct: 80,
-    accentColor: '#a855f7',
+    accentColor: '#d97706',
   },
   {
     id: 'creek_pier',
     name: '隐秘码头',
-    subtitle: '清澈溪流渡口',
-    futureGameplay: '休闲垂钓 · 远航商船漂流寻宝',
-    previewRewards: '钻石、体力补给、限定收藏徽章',
+    subtitle: '深海垂钓 · 远航打捞藏品',
+    futureGameplay: '张力垂钓 + 远航商船 + 传家宝藏品柜',
+    previewRewards: '传家宝圣物、套装被动、海量海币',
     description:
-      '村东南碧波闪烁的小溪木码头，小木船正静静泊在岸边。后续版本可在此休闲垂钓与接待神秘商船！',
+      '第 15 关通关后开放！掌控收线张力垂钓奇鱼与沉船宝匣，派遣商船远航贸易，收集并抛光传家宝藏品解锁全局神技！',
     xPct: 74,
     yPct: 78,
     accentColor: '#22d3ee',
@@ -3257,4 +3362,728 @@ export const NPC_WELCOME_DIALOGUES: Record<NpcId, NpcDialogueBeat[]> = {
     },
   ],
 };
+
+// ===== 非主线耐玩强化系统配置（古老祭坛 · 迷雾深林 · 隐秘码头）=====
+
+export const ALTAR_SHAPE_CELLS: Record<AltarRuneShape, Array<[number, number]>> = {
+  dot: [[0, 0]],
+  h2: [[0, 0], [1, 0]],
+  v2: [[0, 0], [0, 1]],
+  l3: [[0, 0], [0, 1], [1, 1]],
+  sq4: [[0, 0], [1, 0], [0, 1], [1, 1]],
+};
+
+export const ALTAR_COLOR_META: Record<
+  AltarRuneColor,
+  { name: string; color: string; resonanceTitle: string; resonanceDesc: string }
+> = {
+  red: {
+    name: '炽炎符文',
+    color: '#f87171',
+    resonanceTitle: '炽炎破甲连线',
+    resonanceDesc: '每连成 1 条 3+ 炽炎横/竖线：全队伤害 +14%，并附带爆炎破甲溅射',
+  },
+  blue: {
+    name: '寒霜符文',
+    color: '#38bdf8',
+    resonanceTitle: '极寒壁垒连线',
+    resonanceDesc: '每连成 1 条 3+ 寒霜横/竖线：防线耐久 +320，命中附加寒冰迟缓 18%',
+  },
+  gold: {
+    name: '圣雷符文',
+    color: '#eab308',
+    resonanceTitle: '圣雷贯穿连线',
+    resonanceDesc: '每连成 1 条 3+ 圣雷横/竖线：对护盾伤害 +35%，暴击伤害 +25%',
+  },
+};
+
+export const ALTAR_DAILY_EXPLORE_LIMIT = 6;
+
+export const ALTAR_AFFIX_META: Record<
+  AltarRuneAffixType,
+  { name: string; unit: string; format: (v: number) => string }
+> = {
+  boss_dmg: { name: '首领压制', unit: '%', format: (v) => `首领伤害 +${v}%` },
+  fire_rate: { name: '疾风律动', unit: '%', format: (v) => `全队攻速 +${v}%` },
+  crit_dmg: { name: '裂魂暴伤', unit: '%', format: (v) => `暴击伤害 +${v}%` },
+  kill_heal: { name: '生机汲取', unit: '', format: (v) => `击杀回血 +${v}` },
+  armor_bypass: { name: '碎甲穿刺', unit: '%', format: (v) => `无视重甲 +${v}%` },
+};
+
+export const ALTAR_SLAB_CORNER_UNLOCKS: Record<string, { reqFloor: number; name: string }> = {
+  '0,0': { reqFloor: 2, name: '炎阳灵脉槽' },
+  '3,0': { reqFloor: 5, name: '凛冬灵脉槽' },
+  '0,3': { reqFloor: 9, name: '圣雷灵脉槽' },
+  '3,3': { reqFloor: 14, name: '星穹灵脉槽' },
+};
+
+export function isAltarCellUnlocked(x: number, y: number, deepestFloor = 0): boolean {
+  const vein = ALTAR_SLAB_CORNER_UNLOCKS[`${x},${y}`];
+  if (!vein) return true;
+  return deepestFloor >= vein.reqFloor;
+}
+
+export interface AltarTrialFloorConfig {
+  floor: number;
+  name: string;
+  guardianTitle: string;
+  guardianColor: AltarRuneColor;
+  weaknessDesc: string;
+  recommendedPower: number;
+  hp: number;
+  shieldTriggerHpPct: number;
+  shieldAmount: number;
+  rewardDust: [number, number];
+  rewardShards: [number, number];
+  coreChance: number;
+  firstClearShards: number;
+  firstClearDust: number;
+  firstClearCores: number;
+}
+
+const GUARDIAN_FLAVORS: Array<{
+  title: string;
+  color: AltarRuneColor;
+  weaknessDesc: string;
+}> = [
+  { title: '苔石哨卫', color: 'red', weaknessDesc: '受「炽炎」符文伤害 +35%，破盾需重击' },
+  { title: '霜纹碑灵', color: 'blue', weaknessDesc: '受「寒霜」符文共鸣压制 +35%，高频率护盾' },
+  { title: '圣雷守门像', color: 'gold', weaknessDesc: '受「圣雷」破盾伤害 +40%，暴击命中双倍充能' },
+  { title: '焦岩古卫', color: 'red', weaknessDesc: '炽炎共鸣穿透护甲，注意护盾读条震碎' },
+  { title: '苍穹石魔', color: 'gold', weaknessDesc: '圣雷贯穿打击生效，首领高耐力厚盾' },
+];
+
+export const ALTAR_TRIAL_FLOORS: AltarTrialFloorConfig[] = Array.from({ length: 20 }, (_, i) => {
+  const floor = i + 1;
+  const flav = GUARDIAN_FLAVORS[i % GUARDIAN_FLAVORS.length];
+  const recommendedPower = Math.round(620 + i * 320 + Math.pow(i, 1.55) * 185);
+  const hp = Math.round(2800 + i * 2400 + Math.pow(i, 1.85) * 1450);
+  const baseDust = 16 + floor * 3;
+  const baseShard = 4 + Math.floor(floor * 0.65);
+  const milestoneCore = floor % 3 === 0 || floor >= 15 ? 1 : 0;
+  return {
+    floor,
+    name: `第 ${floor} 层 · ${flav.title}`,
+    guardianTitle: flav.title,
+    guardianColor: flav.color,
+    weaknessDesc: flav.weaknessDesc,
+    recommendedPower,
+    hp,
+    shieldTriggerHpPct: floor >= 4 ? 0.55 : 0.45,
+    shieldAmount: Math.round(hp * (0.16 + Math.min(0.18, floor * 0.008))),
+    rewardDust: [baseDust, baseDust + 10],
+    rewardShards: [baseShard, baseShard + 3],
+    coreChance: Math.min(0.95, 0.14 + floor * 0.04),
+    firstClearShards: 6 + Math.floor(floor * 0.8),
+    firstClearDust: 22 + floor * 5,
+    firstClearCores: milestoneCore + (floor === 20 ? 2 : 0),
+  };
+});
+
+export interface AltarForgeRecipeConfig {
+  tier: 1 | 2 | 3;
+  name: string;
+  subtitle: string;
+  shardCost: number;
+  dustCost: number;
+  coreCost: number;
+  minRarity: WeaponRarity;
+  rarityDesc: string;
+}
+
+export const ALTAR_FORGE_RECIPES: AltarForgeRecipeConfig[] = [
+  {
+    tier: 1,
+    name: '初阶石刻符文',
+    subtitle: '积攒 1~2 日探索稳定铸造',
+    shardCost: 12,
+    dustCost: 24,
+    coreCost: 0,
+    minRarity: 'uncommon',
+    rarityDesc: '70% 精良 / 30% 史诗',
+  },
+  {
+    tier: 2,
+    name: '古韵秘纹符文',
+    subtitle: '中后期主战符文（必定附带词条）',
+    shardCost: 28,
+    dustCost: 58,
+    coreCost: 1,
+    minRarity: 'epic',
+    rarityDesc: '65% 史诗 / 35% 稀有',
+  },
+  {
+    tier: 3,
+    name: '神铸圣纹符文',
+    subtitle: '高阶核心共鸣（高概率神话）',
+    shardCost: 54,
+    dustCost: 135,
+    coreCost: 3,
+    minRarity: 'rare',
+    rarityDesc: '62% 稀有 / 38% 神话',
+  },
+];
+
+export function rollAltarAffix(rarity: WeaponRarity): {
+  affixType: AltarRuneAffixType;
+  affixValue: number;
+} {
+  const types: AltarRuneAffixType[] = ['boss_dmg', 'fire_rate', 'crit_dmg', 'kill_heal', 'armor_bypass'];
+  const affixType = types[Math.floor(Math.random() * types.length)];
+  const rMult = rarity === 'mythic' ? 2.1 : rarity === 'rare' ? 1.55 : rarity === 'epic' ? 1.25 : 1.0;
+  const base =
+    affixType === 'boss_dmg'
+      ? 6
+      : affixType === 'fire_rate'
+        ? 4
+        : affixType === 'crit_dmg'
+          ? 12
+          : affixType === 'kill_heal'
+            ? 3
+            : 8;
+  return {
+    affixType,
+    affixValue: Math.max(1, Math.round(base * rMult)),
+  };
+}
+
+export function getAltarRuneCells(
+  rune: Pick<AltarRuneItem, 'shape'>,
+  x: number,
+  y: number,
+  rot = 0
+): Array<[number, number]> {
+  const base = ALTAR_SHAPE_CELLS[rune.shape] || ALTAR_SHAPE_CELLS.dot;
+  const steps = ((rot % 4) + 4) % 4;
+  let pts = base.map(([dx, dy]) => {
+    let rx = dx;
+    let ry = dy;
+    for (let i = 0; i < steps; i++) {
+      const nx = -ry;
+      const ny = rx;
+      rx = nx;
+      ry = ny;
+    }
+    return [rx, ry] as [number, number];
+  });
+  let minX = Infinity;
+  let minY = Infinity;
+  pts.forEach(([px, py]) => {
+    if (px < minX) minX = px;
+    if (py < minY) minY = py;
+  });
+  return pts.map(([px, py]) => [x + (px - minX), y + (py - minY)]);
+}
+
+export function canPlaceAltarRune(
+  runes: AltarRuneItem[],
+  placements: AltarPlacedRune[],
+  runeId: string,
+  x: number,
+  y: number,
+  rot = 0,
+  deepestFloor = 99
+): boolean {
+  const target = runes.find((r) => r.id === runeId);
+  if (!target) return false;
+  const targetCells = getAltarRuneCells(target, x, y, rot);
+  if (targetCells.some(([cx, cy]) => cx < 0 || cx >= 4 || cy < 0 || cy >= 4)) return false;
+  if (targetCells.some(([cx, cy]) => !isAltarCellUnlocked(cx, cy, deepestFloor))) return false;
+
+  const occupied = new Set<string>();
+  placements.forEach((p) => {
+    if (p.runeId === runeId) return;
+    const r = runes.find((item) => item.id === p.runeId);
+    if (!r) return;
+    getAltarRuneCells(r, p.x, p.y, p.rot || 0).forEach(([cx, cy]) => occupied.add(`${cx},${cy}`));
+  });
+  return targetCells.every(([cx, cy]) => !occupied.has(`${cx},${cy}`));
+}
+
+export function forgeAltarRune(
+  color: AltarRuneColor,
+  tier: 1 | 2 | 3 = 1
+): AltarRuneItem {
+  const shapes: AltarRuneShape[] = ['dot', 'h2', 'v2', 'l3', 'sq4'];
+  const shape = shapes[Math.floor(Math.random() * shapes.length)];
+  const rRoll = Math.random();
+  const rarity: WeaponRarity =
+    tier >= 3
+      ? rRoll < 0.38
+        ? 'mythic'
+        : 'rare'
+      : tier === 2
+        ? rRoll < 0.35
+          ? 'rare'
+          : 'epic'
+        : rRoll < 0.3
+          ? 'epic'
+          : 'uncommon';
+  const mult = rarity === 'mythic' ? 2.15 : rarity === 'rare' ? 1.6 : rarity === 'epic' ? 1.3 : 1.0;
+  const shapePrefix =
+    shape === 'dot' ? '微光' : shape === 'h2' ? '横纹' : shape === 'v2' ? '纵纹' : shape === 'l3' ? '折角' : '方阵';
+  const colorName = color === 'red' ? '炎印' : color === 'blue' ? '霜印' : '雷印';
+  const affix = tier >= 2 || rarity !== 'uncommon' ? rollAltarAffix(rarity) : {};
+  return {
+    id: `rune_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    name: `${shapePrefix}${colorName}`,
+    color,
+    shape,
+    rarity,
+    level: 1,
+    stars: 1,
+    dmgPct: Math.round((color === 'red' ? 9 : 4) * mult),
+    shieldDmgPct: Math.round((color === 'gold' ? 16 : 6) * mult),
+    pierce: rarity === 'mythic' || (color === 'gold' && rarity === 'rare') ? 1 : 0,
+    maxHp: Math.round((color === 'blue' ? 160 : 75) * mult),
+    critPct: Math.round((color === 'gold' ? 5 : 2) * mult),
+    ...affix,
+  };
+}
+
+export function rollAltarRune(tier: 1 | 2 | 3 = 1): AltarRuneItem {
+  const colors: AltarRuneColor[] = ['red', 'blue', 'gold'];
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  return forgeAltarRune(color, tier);
+}
+
+export function computeAltarMatrixBonuses(
+  runes: AltarRuneItem[] = [],
+  placements: AltarPlacedRune[] = [],
+  deepestFloor = 0
+) {
+  const grid: Array<Array<AltarRuneColor | null>> = Array.from({ length: 4 }, () => [null, null, null, null]);
+  let dmgPct = 0;
+  let shieldDmgPct = 0;
+  let pierce = 0;
+  let maxHp = 0;
+  let critPct = 0;
+  let bossDmgPct = 0;
+  let fireRatePct = 0;
+  let affixCritDmgPct = 0;
+  let killHeal = 0;
+  let armorBypassPct = 0;
+  let equippedCells = 0;
+  let veinBonusCount = 0;
+
+  placements.forEach((p) => {
+    const rune = runes.find((r) => r.id === p.runeId);
+    if (!rune) return;
+    const cells = getAltarRuneCells(rune, p.x, p.y, p.rot || 0);
+    let touchesUnlockedVein = false;
+    cells.forEach(([cx, cy]) => {
+      if (cx >= 0 && cx < 4 && cy >= 0 && cy < 4) {
+        grid[cy][cx] = rune.color;
+        equippedCells += 1;
+        if (ALTAR_SLAB_CORNER_UNLOCKS[`${cx},${cy}`] && isAltarCellUnlocked(cx, cy, deepestFloor)) {
+          touchesUnlockedVein = true;
+        }
+      }
+    });
+    if (touchesUnlockedVein) veinBonusCount += 1;
+    const lvMult = 1 + Math.max(0, (rune.level || 1) - 1) * 0.22;
+    const starMult = 1 + Math.max(0, (rune.stars || 1) - 1) * 0.22;
+    const veinMult = touchesUnlockedVein ? 1.2 : 1.0;
+    const totalMult = lvMult * starMult * veinMult;
+
+    dmgPct += Math.round(rune.dmgPct * totalMult);
+    shieldDmgPct += Math.round(rune.shieldDmgPct * totalMult);
+    pierce += (rune.pierce || 0) + ((rune.stars || 1) >= 4 ? 1 : 0);
+    maxHp += Math.round(rune.maxHp * totalMult);
+    critPct += Math.round(rune.critPct * totalMult);
+
+    if (rune.affixType && rune.affixValue) {
+      const aVal = Math.round(rune.affixValue * (1 + Math.max(0, (rune.stars || 1) - 1) * 0.25));
+      if (rune.affixType === 'boss_dmg') bossDmgPct += aVal;
+      else if (rune.affixType === 'fire_rate') fireRatePct += aVal;
+      else if (rune.affixType === 'crit_dmg') affixCritDmgPct += aVal;
+      else if (rune.affixType === 'kill_heal') killHeal += aVal;
+      else if (rune.affixType === 'armor_bypass') armorBypassPct += aVal;
+    }
+  });
+
+  const resonanceCounts: Record<AltarRuneColor, number> = { red: 0, blue: 0, gold: 0 };
+  const checkLine = (cells: Array<AltarRuneColor | null>) => {
+    (['red', 'blue', 'gold'] as AltarRuneColor[]).forEach((c) => {
+      let streak = 0;
+      let maxStreak = 0;
+      cells.forEach((v) => {
+        if (v === c) {
+          streak += 1;
+          if (streak > maxStreak) maxStreak = streak;
+        } else {
+          streak = 0;
+        }
+      });
+      if (maxStreak >= 3) resonanceCounts[c] += 1;
+    });
+  };
+  for (let r = 0; r < 4; r++) checkLine(grid[r]);
+  for (let c = 0; c < 4; c++) checkLine([grid[0][c], grid[1][c], grid[2][c], grid[3][c]]);
+
+  dmgPct += resonanceCounts.red * 14;
+  maxHp += resonanceCounts.blue * 320;
+  shieldDmgPct += resonanceCounts.gold * 35;
+  const critDmgBonus = resonanceCounts.gold * 0.25 + affixCritDmgPct / 100;
+  const slowPct = Math.min(0.36, resonanceCounts.blue * 0.14);
+  const chainLightningChance = Math.min(0.45, resonanceCounts.gold * 0.18);
+  const blastSplashChance = Math.min(0.45, resonanceCounts.red * 0.2);
+
+  return {
+    grid,
+    equippedCells,
+    veinBonusCount,
+    resonanceCounts,
+    dmgPct,
+    shieldDmgPct,
+    pierce,
+    maxHp,
+    critPct,
+    bossDmgPct,
+    fireRatePct,
+    killHeal,
+    armorBypassPct,
+    critDmgBonus,
+    slowPct,
+    chainLightningChance,
+    blastSplashChance,
+  };
+}
+
+export const MIST_HERB_META: Record<MistHerbTier, { name: string; color: string }> = {
+  moonleaf: { name: '月光苔叶', color: '#4ade80' },
+  sunspore: { name: '荧光孢子', color: '#38bdf8' },
+  abyssmoss: { name: '幽渊灵芝', color: '#c084fc' },
+};
+
+export interface MistResearchConfig {
+  key: MistResearchMapKey;
+  mapId: number;
+  title: string;
+  targetChapter: string;
+  accentColor: string;
+  effectDesc: (lv: number) => string;
+}
+
+export const MIST_RESEARCH_CONFIGS: MistResearchConfig[] = [
+  {
+    key: 'map2',
+    mapId: 2,
+    title: '海底异兽生态解析',
+    targetChapter: '第 2 章（6~10关）',
+    accentColor: '#06b6d4',
+    effectDesc: (lv) => `海底伤害 +${lv * 10}% · 破水盾额外 +${lv * 18}%`,
+  },
+  {
+    key: 'map3',
+    mapId: 3,
+    title: '沙漠亡灵弱点研究',
+    targetChapter: '第 3 章（11~15关）',
+    accentColor: '#f59e0b',
+    effectDesc: (lv) => `沙漠伤害 +${lv * 10}% · 抑制复活与破土易伤 +${lv * 15}%`,
+  },
+  {
+    key: 'map4',
+    mapId: 4,
+    title: '古林毒雾抗性解析',
+    targetChapter: '第 4 章（16~20关）',
+    accentColor: '#a855f7',
+    effectDesc: (lv) => `古林伤害 +${lv * 10}% · 毒雾/异常减伤 +${lv * 12}%`,
+  },
+  {
+    key: 'map5',
+    mapId: 5,
+    title: '深渊重甲晶壳解剖',
+    targetChapter: '第 5 章（21~25关）',
+    accentColor: '#3b82f6',
+    effectDesc: (lv) => `深渊伤害 +${lv * 10}% · 护甲穿透效果 +${lv * 12}%`,
+  },
+  {
+    key: 'map6',
+    mapId: 6,
+    title: '王陵机关秘术破译',
+    targetChapter: '第 6 章（26~30关）',
+    accentColor: '#ef4444',
+    effectDesc: (lv) => `王陵伤害 +${lv * 10}% · 对首领及陷阱减伤 +${lv * 10}%`,
+  },
+];
+
+export interface ForestPotionConfig {
+  id: ForestPotionId;
+  name: string;
+  subtitle: string;
+  accentColor: string;
+  craftCost: Partial<Record<MistHerbTier, number>>;
+  effectDesc: string;
+}
+
+export const FOREST_POTIONS: ForestPotionConfig[] = [
+  {
+    id: 'thorns',
+    name: '荆棘铁壁灵液',
+    subtitle: '防线反震',
+    accentColor: '#4ade80',
+    craftCost: { moonleaf: 4, sunspore: 2 },
+    effectDesc: '防线耐久 +450；每次防线受击时向全屏发射震荡波击退怪物并造成反伤',
+  },
+  {
+    id: 'frenzy',
+    name: '狂热孢子灵液',
+    subtitle: '开局爆发',
+    accentColor: '#fb923c',
+    craftCost: { moonleaf: 3, sunspore: 4 },
+    effectDesc: '战斗前 22 秒全队攻速 +28%、对补给木箱伤害 +35%',
+  },
+  {
+    id: 'aegis',
+    name: '月光圣盾灵液',
+    subtitle: '击杀续航',
+    accentColor: '#38bdf8',
+    craftCost: { sunspore: 4, abyssmoss: 2 },
+    effectDesc: '每击杀 1 名怪物回复 6 点防线耐久，且陷阱伤害降低 35%',
+  },
+  {
+    id: 'acid',
+    name: '强酸蚀甲灵液',
+    subtitle: '重甲克星',
+    accentColor: '#c084fc',
+    craftCost: { sunspore: 5, abyssmoss: 4 },
+    effectDesc: '全队穿透 +1、暴击率 +8%，所有攻击无视重甲怪 35% 护盾减伤',
+  },
+];
+
+export interface PierFishConfig {
+  id: string;
+  name: string;
+  rarity: WeaponRarity;
+  minWeight: number;
+  maxWeight: number;
+  seaCoins: number;
+  color: string;
+  relicDropChance: number;
+}
+
+export const PIER_FISH_SPECIES: PierFishConfig[] = [
+  { id: 'creek_carp', name: '银鳞溪鲤', rarity: 'common', minWeight: 1.2, maxWeight: 4.5, seaCoins: 18, color: '#94a3b8', relicDropChance: 0.08 },
+  { id: 'coral_clown', name: '珊瑚小丑鱼', rarity: 'uncommon', minWeight: 0.5, maxWeight: 2.2, seaCoins: 30, color: '#fb923c', relicDropChance: 0.14 },
+  { id: 'lantern_eel', name: '星辉电鳗', rarity: 'epic', minWeight: 3.4, maxWeight: 11.8, seaCoins: 55, color: '#38bdf8', relicDropChance: 0.25 },
+  { id: 'golden_tuna', name: '黄金金枪鱼', rarity: 'rare', minWeight: 12.0, maxWeight: 38.0, seaCoins: 95, color: '#facc15', relicDropChance: 0.42 },
+  { id: 'abyss_whale', name: '渊海秘宝巨鳐', rarity: 'mythic', minWeight: 42.0, maxWeight: 120.0, seaCoins: 180, color: '#c084fc', relicDropChance: 0.78 },
+];
+
+export interface PierRelicConfig {
+  id: PierRelicId;
+  name: string;
+  accentColor: string;
+  effectDesc: (star: number) => string;
+}
+
+export const PIER_RELICS: PierRelicConfig[] = [
+  {
+    id: 'trident',
+    name: '海神三叉戟',
+    accentColor: '#38bdf8',
+    effectDesc: (star) => `全队伤害 +${8 + star * 6}%，对首领额外 +${10 + star * 6}%`,
+  },
+  {
+    id: 'compass',
+    name: '法老黄金罗盘',
+    accentColor: '#facc15',
+    effectDesc: (star) => `强化木箱血量 -${15 + star * 4}%，击破木箱额外获得护盾与金币`,
+  },
+  {
+    id: 'coral',
+    name: '蓄能七彩珊瑚',
+    accentColor: '#fb7185',
+    effectDesc: (star) => `防线耐久 +${220 + star * 160}，每击破 2 个木箱释放全屏冲击波`,
+  },
+  {
+    id: 'scarab',
+    name: '圣甲黑曜护符',
+    accentColor: '#a855f7',
+    effectDesc: (star) => `穿透 +${star >= 3 ? 2 : 1}，暴击率 +${4 + star * 2.5}%`,
+  },
+  {
+    id: 'anchor',
+    name: '暴风铁锚',
+    accentColor: '#60a5fa',
+    effectDesc: (star) => `全队射速 +${6 + star * 4}%，击退效果提升 +${20 + star * 12}%`,
+  },
+  {
+    id: 'hourglass',
+    name: '不朽秘银沙漏',
+    accentColor: '#34d399',
+    effectDesc: (star) => `每场一次：防线濒死时触发 ${2 + star * 0.5}s 无敌并回复 ${20 + star * 5}% 耐久`,
+  },
+];
+
+export interface PierVoyageRoute {
+  id: string;
+  name: string;
+  durationSec: number;
+  costSeaCoins: number;
+  rewardSeaCoins: [number, number];
+  relicChance: number;
+  baitGain: number;
+}
+
+export const PIER_VOYAGE_ROUTES: PierVoyageRoute[] = [
+  { id: 'reef', name: '珊瑚浅湾短航', durationSec: 20, costSeaCoins: 30, rewardSeaCoins: [55, 85], relicChance: 0.35, baitGain: 2 },
+  { id: 'ruin_sea', name: '沉船遗迹打捞', durationSec: 45, costSeaCoins: 75, rewardSeaCoins: [140, 210], relicChance: 0.72, baitGain: 4 },
+  { id: 'abyss_trade', name: '深渊黑市远航', durationSec: 90, costSeaCoins: 150, rewardSeaCoins: [290, 440], relicChance: 1.0, baitGain: 6 },
+];
+
+export interface LandmarkCombatBonuses {
+  damageMultBonus: number;
+  bossDamageBonus: number;
+  shieldDamageMult: number;
+  fireRateBonus: number;
+  frenzyOpeningRate: number;
+  pierceBonus: number;
+  critChanceBonus: number;
+  critDamageBonus: number;
+  maxHpBonus: number;
+  killHealBonus: number;
+  crateHpReduction: number;
+  trapDamageReduction: number;
+  armorBypassBonus: number;
+  knockbackMultBonus: number;
+  slowPct: number;
+  chainLightningChance: number;
+  blastSplashChance: number;
+  thornsReflect: boolean;
+  crateShockwave: number;
+  emergencyShieldSec: number;
+  emergencyHealPct: number;
+  chapterDmgBonus: number;
+  chapterShieldBonus: number;
+  chapterTrapResist: number;
+}
+
+export function computeLandmarkCombatBonuses(
+  save?: Partial<PlayerSaveData> | null,
+  mapId = 1
+): LandmarkCombatBonuses {
+  const res: LandmarkCombatBonuses = {
+    damageMultBonus: 0,
+    bossDamageBonus: 0,
+    shieldDamageMult: 1,
+    fireRateBonus: 0,
+    frenzyOpeningRate: 0,
+    pierceBonus: 0,
+    critChanceBonus: 0,
+    critDamageBonus: 0,
+    maxHpBonus: 0,
+    killHealBonus: 0,
+    crateHpReduction: 0,
+    trapDamageReduction: 0,
+    armorBypassBonus: 0,
+    knockbackMultBonus: 0,
+    slowPct: 0,
+    chainLightningChance: 0,
+    blastSplashChance: 0,
+    thornsReflect: false,
+    crateShockwave: 0,
+    emergencyShieldSec: 0,
+    emergencyHealPct: 0,
+    chapterDmgBonus: 0,
+    chapterShieldBonus: 0,
+    chapterTrapResist: 0,
+  };
+  if (!save) return res;
+
+  // 1. 古老祭坛：符文石板 + 3色连线共鸣 + 词条/灵脉加成
+  const altar = computeAltarMatrixBonuses(
+    save.altarRunes || [],
+    save.altarPlacements || [],
+    save.altarDeepestFloor || 0
+  );
+  res.damageMultBonus += altar.dmgPct / 100;
+  res.shieldDamageMult += altar.shieldDmgPct / 100;
+  res.pierceBonus += altar.pierce;
+  res.maxHpBonus += altar.maxHp;
+  res.critChanceBonus += altar.critPct / 100;
+  res.critDamageBonus += altar.critDmgBonus;
+  res.bossDamageBonus += (altar.bossDmgPct || 0) / 100;
+  res.fireRateBonus += (altar.fireRatePct || 0) / 100;
+  res.killHealBonus += altar.killHeal || 0;
+  res.armorBypassBonus += (altar.armorBypassPct || 0) / 100;
+  res.slowPct = Math.max(res.slowPct, altar.slowPct);
+  res.chainLightningChance = altar.chainLightningChance;
+  res.blastSplashChance = altar.blastSplashChance;
+
+  // 2. 迷雾深林：怪物生态图鉴 + 战前魔药
+  const researchMap = save.mistResearchLevels || ({} as Record<MistResearchMapKey, number>);
+  const mKey = `map${mapId}` as MistResearchMapKey;
+  const rLv = Math.max(0, Math.min(5, Number(researchMap[mKey] || 0)));
+  if (mapId >= 2 && rLv > 0) {
+    res.chapterDmgBonus += rLv * 0.1;
+    if (mapId === 2) res.chapterShieldBonus += rLv * 0.18;
+    if (mapId === 3) res.chapterDmgBonus += rLv * 0.06;
+    if (mapId === 4) res.chapterTrapResist += rLv * 0.12;
+    if (mapId === 5) res.armorBypassBonus += rLv * 0.12;
+    if (mapId === 6) {
+      res.bossDamageBonus += rLv * 0.08;
+      res.chapterTrapResist += rLv * 0.08;
+    }
+  }
+  const pot = save.mistEquippedPotion;
+  if (pot === 'thorns') {
+    res.maxHpBonus += 450;
+    res.thornsReflect = true;
+  } else if (pot === 'frenzy') {
+    res.frenzyOpeningRate = 0.28;
+    res.crateHpReduction += 0.18;
+  } else if (pot === 'aegis') {
+    res.killHealBonus += 6;
+    res.trapDamageReduction += 0.35;
+  } else if (pot === 'acid') {
+    res.pierceBonus += 1;
+    res.critChanceBonus += 0.08;
+    res.armorBypassBonus += 0.35;
+  }
+
+  // 3. 隐秘码头：传家宝藏品
+  const relics = save.pierRelics || {};
+  const equipped = Array.isArray(save.pierEquippedRelics) ? save.pierEquippedRelics.slice(0, 4) : [];
+  equipped.forEach((rid) => {
+    const star = Math.max(1, Number(relics[rid] || 0));
+    if (!relics[rid]) return;
+    if (rid === 'trident') {
+      res.damageMultBonus += (8 + star * 6) / 100;
+      res.bossDamageBonus += (10 + star * 6) / 100;
+    } else if (rid === 'compass') {
+      res.crateHpReduction = Math.min(0.45, res.crateHpReduction + (15 + star * 4) / 100);
+    } else if (rid === 'coral') {
+      res.maxHpBonus += 220 + star * 160;
+      res.crateShockwave = Math.max(res.crateShockwave, 1 + star * 0.35);
+    } else if (rid === 'scarab') {
+      res.pierceBonus += star >= 3 ? 2 : 1;
+      res.critChanceBonus += (4 + star * 2.5) / 100;
+    } else if (rid === 'anchor') {
+      res.fireRateBonus += (6 + star * 4) / 100;
+      res.knockbackMultBonus += (20 + star * 12) / 100;
+    } else if (rid === 'hourglass') {
+      res.emergencyShieldSec = Math.max(res.emergencyShieldSec, 2 + star * 0.5);
+      res.emergencyHealPct = Math.max(res.emergencyHealPct, (20 + star * 5) / 100);
+    }
+  });
+
+  return res;
+}
+
+export function getBarricadeMaxHp(
+  save?: Partial<PlayerSaveData> | null,
+  heroClass?: HeroClassId,
+  heroLv?: number,
+  heroBt?: number
+): number {
+  const hid = heroClass || save?.activeHeroClass || 'gun';
+  const lv = heroLv ?? save?.heroCharacterLevels?.[hid] ?? 1;
+  const bt = heroBt ?? save?.heroCharacterBreakthroughs?.[hid] ?? 0;
+  const stageScaleHp = Math.max(0, (save?.maxUnlockedStage || 1) - 5) * 115;
+  const affixHp = getHeroAffixEffects(hid, lv, bt).maxHpBonus;
+  const landmarkHp = computeLandmarkCombatBonuses(save, 1).maxHpBonus;
+  return Math.round(1000 + stageScaleHp + affixHp + landmarkHp);
+}
 

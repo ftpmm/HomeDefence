@@ -44,6 +44,10 @@ import { ComicScreen } from './screens/comicScreen';
 import { LobbyScreen } from './screens/lobbyScreen';
 import { BattleArena } from './screens/battleArena';
 import { MineExpeditionScreen } from './screens/mineExpeditionScreen';
+import { AltarSanctuaryScreen } from './screens/altarSanctuaryScreen';
+import { MistForestScreen } from './screens/mistForestScreen';
+import { CreekPierScreen } from './screens/creekPierScreen';
+import { MineVerticalMapScreen } from './screens/mineVerticalMapScreen';
 
 const SAVE_KEY = 'home_defense_save_v2';
 const SAVE_RESET_TOKEN = 'home_defense_reset_20261207_fresh_v5';
@@ -80,6 +84,10 @@ function syncDailyCounters(save: any, today: string): any {
     dailyShopBought: {},
     idleQuickUsedToday: 0,
     mineDailyRunsUsed: 0,
+    altarDailyFreeUsed: 0,
+    altarExploreUsedToday: 0,
+    mistDailyFreeUsed: 0,
+    pierDailyFishFreeUsed: 0,
   };
 }
 
@@ -689,6 +697,103 @@ function sanitizeSaveObject(parsed: any): any {
         },
         dailyShopBought: parsed.dailyShopBought || {},
         firstRechargeClaimed: parsed.firstRechargeClaimed || {},
+        altarDust: Math.max(0, Math.floor(parsed.altarDust || 0)),
+        altarDailyFreeUsed: Math.max(0, Math.floor(parsed.altarDailyFreeUsed || 0)),
+        altarExploreUsedToday: Math.max(0, Math.floor(parsed.altarExploreUsedToday || 0)),
+        altarWellBlessedDate:
+          typeof parsed.altarWellBlessedDate === 'string' ? parsed.altarWellBlessedDate : '',
+        altarPuzzlesCleared: Math.max(0, Math.floor(parsed.altarPuzzlesCleared || 0)),
+        altarShards: {
+          red: Math.max(0, Math.floor(parsed.altarShards?.red || 0)),
+          blue: Math.max(0, Math.floor(parsed.altarShards?.blue || 0)),
+          gold: Math.max(0, Math.floor(parsed.altarShards?.gold || 0)),
+        },
+        altarCores: Math.max(0, Math.floor(parsed.altarCores || 0)),
+        altarDeepestFloor: Math.max(0, Math.min(20, Math.floor(parsed.altarDeepestFloor || 0))),
+        altarSelectedFloor: Math.max(1, Math.min(20, Math.floor(parsed.altarSelectedFloor || 1))),
+        altarRunes: Array.isArray(parsed.altarRunes)
+          ? parsed.altarRunes
+              .filter((r: any) => r && typeof r.id === 'string' && ['red', 'blue', 'gold'].includes(r.color))
+              .map((r: any) => ({
+                ...r,
+                level: Math.max(1, Math.min(8, Math.floor(r.level || 1))),
+                stars: Math.max(1, Math.min(5, Math.floor(r.stars || 1))),
+              }))
+          : [],
+        altarPlacements: Array.isArray(parsed.altarPlacements)
+          ? parsed.altarPlacements
+              .filter(
+                (p: any) =>
+                  p &&
+                  typeof p.runeId === 'string' &&
+                  typeof p.x === 'number' &&
+                  typeof p.y === 'number' &&
+                  p.x >= 0 &&
+                  p.x <= 3 &&
+                  p.y >= 0 &&
+                  p.y <= 3
+              )
+              .map((p: any) => ({
+                ...p,
+                rot: Math.max(0, Math.min(3, Math.floor(p.rot || 0))),
+              }))
+          : [],
+        mistHerbs: {
+          moonleaf: Math.max(0, Math.floor(parsed.mistHerbs?.moonleaf || 0)),
+          sunspore: Math.max(0, Math.floor(parsed.mistHerbs?.sunspore || 0)),
+          abyssmoss: Math.max(0, Math.floor(parsed.mistHerbs?.abyssmoss || 0)),
+        },
+        mistSamples: {
+          map2: Math.max(0, Math.floor(parsed.mistSamples?.map2 || 0)),
+          map3: Math.max(0, Math.floor(parsed.mistSamples?.map3 || 0)),
+          map4: Math.max(0, Math.floor(parsed.mistSamples?.map4 || 0)),
+          map5: Math.max(0, Math.floor(parsed.mistSamples?.map5 || 0)),
+          map6: Math.max(0, Math.floor(parsed.mistSamples?.map6 || 0)),
+        },
+        mistResearchLevels: {
+          map2: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map2 || 0))),
+          map3: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map3 || 0))),
+          map4: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map4 || 0))),
+          map5: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map5 || 0))),
+          map6: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map6 || 0))),
+        },
+        mistUnlockedPotions: Array.isArray(parsed.mistUnlockedPotions)
+          ? Array.from(
+              new Set(
+                parsed.mistUnlockedPotions.filter((id: any) =>
+                  ['thorns', 'frenzy', 'aegis', 'acid'].includes(String(id))
+                )
+              )
+            )
+          : [],
+        mistEquippedPotion:
+          parsed.mistEquippedPotion &&
+          ['thorns', 'frenzy', 'aegis', 'acid'].includes(String(parsed.mistEquippedPotion))
+            ? parsed.mistEquippedPotion
+            : null,
+        mistExpeditionsCleared: Math.max(0, Math.floor(parsed.mistExpeditionsCleared || 0)),
+        mistDailyFreeUsed: Math.max(0, Math.floor(parsed.mistDailyFreeUsed || 0)),
+        pierSeaCoins: Math.max(0, Math.floor(parsed.pierSeaCoins || 0)),
+        pierBaitCount:
+          typeof parsed.pierBaitCount === 'number' && parsed.pierBaitCount >= 0
+            ? Math.floor(parsed.pierBaitCount)
+            : 5,
+        pierDailyFishFreeUsed: Math.max(0, Math.floor(parsed.pierDailyFishFreeUsed || 0)),
+        pierFishCaught:
+          parsed.pierFishCaught && typeof parsed.pierFishCaught === 'object'
+            ? parsed.pierFishCaught
+            : {},
+        pierRelics:
+          parsed.pierRelics && typeof parsed.pierRelics === 'object' ? parsed.pierRelics : {},
+        pierEquippedRelics: Array.isArray(parsed.pierEquippedRelics)
+          ? Array.from(new Set(parsed.pierEquippedRelics)).slice(0, 4)
+          : [],
+        pierVoyageEndAt:
+          typeof parsed.pierVoyageEndAt === 'number' && parsed.pierVoyageEndAt > 0
+            ? parsed.pierVoyageEndAt
+            : 0,
+        pierVoyageRouteId:
+          typeof parsed.pierVoyageRouteId === 'string' ? parsed.pierVoyageRouteId : null,
       })
     )
   );
@@ -816,7 +921,15 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     } catch {
       // ignore storage errors
     }
-    if (screenState === 'LOBBY' && activeScreen && activeScreen.setSave) {
+    if (
+      (screenState === 'LOBBY' ||
+        screenState === 'ALTAR_MAP' ||
+        screenState === 'MIST_MAP' ||
+        screenState === 'PIER_MAP' ||
+        screenState === 'MINE_MAP') &&
+      activeScreen &&
+      activeScreen.setSave
+    ) {
       activeScreen.setSave(save);
     } else if ((screenState === 'BATTLE' || screenState === 'MINE') && activeScreen) {
       activeScreen.save = save;
@@ -998,8 +1111,72 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
           forcedTab: initialTab,
           initialToast,
           onLaunchTutorialStage: launchTutorialStage,
+          onEnterAltarMap: () => {
+            enterScreen('ALTAR_MAP');
+          },
+          onEnterMistMap: () => {
+            enterScreen('MIST_MAP');
+          },
+          onEnterPierMap: () => {
+            enterScreen('PIER_MAP');
+          },
+          onEnterMineMap: () => {
+            enterScreen('MINE_MAP');
+          },
         }
       );
+      return;
+    }
+
+    if (nextState === 'MINE_MAP') {
+      soundFX.setBgmDucked(false);
+      soundFX.playBgm('lobby');
+      activeScreen = new MineVerticalMapScreen(save, updateSave, () => {
+        lobbyForcedTab = 'IDLE';
+        enterScreen('LOBBY');
+      });
+      if (activeScreen && activeScreen.setViewport) {
+        activeScreen.setViewport(viewport.logicalW, viewport.logicalH);
+      }
+      return;
+    }
+
+    if (nextState === 'ALTAR_MAP') {
+      soundFX.setBgmDucked(false);
+      soundFX.playBgm('lobby');
+      activeScreen = new AltarSanctuaryScreen(save, updateSave, () => {
+        lobbyForcedTab = 'IDLE';
+        enterScreen('LOBBY');
+      });
+      if (activeScreen && activeScreen.setViewport) {
+        activeScreen.setViewport(viewport.logicalW, viewport.logicalH);
+      }
+      return;
+    }
+
+    if (nextState === 'MIST_MAP') {
+      soundFX.setBgmDucked(false);
+      soundFX.playBgm('lobby');
+      activeScreen = new MistForestScreen(save, updateSave, () => {
+        lobbyForcedTab = 'IDLE';
+        enterScreen('LOBBY');
+      });
+      if (activeScreen && activeScreen.setViewport) {
+        activeScreen.setViewport(viewport.logicalW, viewport.logicalH);
+      }
+      return;
+    }
+
+    if (nextState === 'PIER_MAP') {
+      soundFX.setBgmDucked(false);
+      soundFX.playBgm('lobby');
+      activeScreen = new CreekPierScreen(save, updateSave, () => {
+        lobbyForcedTab = 'IDLE';
+        enterScreen('LOBBY');
+      });
+      if (activeScreen && activeScreen.setViewport) {
+        activeScreen.setViewport(viewport.logicalW, viewport.logicalH);
+      }
       return;
     }
 
@@ -1394,6 +1571,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     lastY: 0,
     moved: false,
     sliderTarget: null,
+    dragTarget: null,
     scrollTarget: null,
     scrollStartOffset: 0,
     panTarget: null,
@@ -1478,6 +1656,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     pinch.panX = Number.isFinite(st.x) ? st.x : 0;
     pinch.panY = Number.isFinite(st.y) ? st.y : 0;
     touchState.sliderTarget = null;
+    touchState.dragTarget = null;
     touchState.scrollTarget = null;
     touchState.draggingBattle = false;
     touchState.moved = true;
@@ -1530,6 +1709,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     const slider = hits.findSlider(pt.x, pt.y);
     if (slider) {
       touchState.sliderTarget = slider;
+      touchState.dragTarget = null;
       touchState.scrollTarget = null;
       touchState.panTarget = null;
       touchState.draggingBattle = false;
@@ -1537,7 +1717,19 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
       return;
     }
 
+    const drag = hits.findDrag(pt.x, pt.y);
+    if (drag) {
+      touchState.sliderTarget = null;
+      touchState.dragTarget = drag;
+      touchState.scrollTarget = null;
+      touchState.panTarget = null;
+      touchState.draggingBattle = false;
+      if (drag.onStart) drag.onStart(pt);
+      return;
+    }
+
     touchState.sliderTarget = null;
+    touchState.dragTarget = null;
     touchState.scrollTarget = hits.findScroll(pt.x, pt.y);
     touchState.scrollStartOffset = touchState.scrollTarget ? touchState.scrollTarget.state.offset : 0;
     // 按在地图热区（NPC / 探索入口 / 按钮）上同样允许拖动平移。
@@ -1576,6 +1768,13 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     if (touchState.sliderTarget) {
       if (touchState.sliderTarget.onDrag) {
         touchState.sliderTarget.onDrag(pt.x);
+      }
+      return;
+    }
+
+    if (touchState.dragTarget) {
+      if (touchState.dragTarget.onMove) {
+        touchState.dragTarget.onMove(pt, dist);
       }
       return;
     }
@@ -1629,23 +1828,28 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
   function onPointerUp(clientX: number, clientY: number) {
     if (!touchState.active) return;
     const pt = toLogical(clientX, clientY);
+    const drag = touchState.dragTarget;
     const wasSlider = Boolean(touchState.sliderTarget);
-    const wasTap =
-      !wasSlider &&
-      !touchState.moved &&
-      Math.hypot(pt.x - touchState.startX, pt.y - touchState.startY) <= 10;
+    const movedDist = Math.hypot(pt.x - touchState.startX, pt.y - touchState.startY);
+    const wasTap = !wasSlider && !drag && !touchState.moved && movedDist <= 10;
 
     touchState.active = false;
     touchState.touchId = null;
     touchState.sliderTarget = null;
+    touchState.dragTarget = null;
     touchState.draggingBattle = false;
     touchState.scrollTarget = null;
     touchState.panTarget = null;
 
+    if (drag) {
+      if (drag.onEnd) drag.onEnd(pt, touchState.moved || movedDist > 8);
+      return;
+    }
+
     if (wasTap) {
       const hit = hits.hitTest(pt.x, pt.y);
       if (hit && hit.onTap) {
-        hit.onTap();
+        hit.onTap(pt);
       }
     }
   }
@@ -1721,6 +1925,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
       touchState.active = false;
       touchState.touchId = null;
       touchState.sliderTarget = null;
+      touchState.dragTarget = null;
       touchState.draggingBattle = false;
       touchState.scrollTarget = null;
       touchState.panTarget = null;
@@ -1865,6 +2070,20 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
         !activeScreen.relicDraftChoices
       ) {
         activeScreen.paused = !activeScreen.paused;
+        return true;
+      }
+      if (
+        (screenState === 'ALTAR_MAP' ||
+          screenState === 'MIST_MAP' ||
+          screenState === 'PIER_MAP' ||
+          screenState === 'MINE_MAP') &&
+        activeScreen
+      ) {
+        if (activeScreen.handleBack && activeScreen.handleBack()) {
+          return true;
+        }
+        lobbyForcedTab = 'IDLE';
+        enterScreen('LOBBY');
         return true;
       }
       if (screenState === 'LOBBY' && activeScreen) {

@@ -92,7 +92,8 @@ function renderHeroClassModal(ctx, W, H, hits, lobby) {
     classBt,
     loadout,
     save.heroLevels || {},
-    save.weaponBreakthroughs || {}
+    save.weaponBreakthroughs || {},
+    save
   );
   const atWall =
     classLv >= getHeroMaxLevelForBreakthrough(classBt) && classLv < MAX_HERO_LEVEL && classBt < 3;

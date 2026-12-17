@@ -1,11 +1,69 @@
-import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, getHeroActiveLoadout, getHeroAffixEffects, getHeroClassForDefaultWeapon, getHeroDefaultWeapon, getHeroMaxSlotCount, isDefaultHeroWeapon } from "../data/gameData";
+import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, computeLandmarkCombatBonuses, getBarricadeMaxHp, getHeroActiveLoadout, getHeroAffixEffects, getHeroClassForDefaultWeapon, getHeroDefaultWeapon, getHeroMaxSlotCount, isDefaultHeroWeapon } from "../data/gameData";
 import { pickStageRescueNpc } from "../utils/idleSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, preloadAsset, preloadBiomeSprites } from "../utils/spriteLoader";
 import { BARRICADE_Y, DIVIDER_HALF, LEFT_LANE_CENTER, RIGHT_LANE_CENTER, ROAD_LEFT, ROAD_RIGHT, VEHICLE_Y, WORLD_H, WORLD_W, fireHeroWeapon, updateBulletsAndEffects } from "./battleWeapons";
 import { getBattleTransform, renderBattleHud, renderBattleWorld } from "./battleRenderer";
 
-// ===== 七日新鲜感：机制辅助函数（与 H5 端保持同一套规则）=====
+// ===== 章节生态词缀与小怪变种库（第 6~30 关启用，第 1~5 关保持原生节奏）=====
+const CHAPTER_MOB_VARIANTS = {
+  2: [
+    { variant: 'hermit_crab', label: '寄居蟹', kind: 'crab', species: 'armored', hpMult: 1.55, speedMult: 0.85, shieldMult: 1.15 },
+    { variant: 'giant_crab', label: '巨蟹', kind: 'crab', species: 'armored', hpMult: 1.85, speedMult: 0.78, armorMult: 0.35, shieldMult: 0.8 },
+    { variant: 'electric_eel', label: '电鳗', kind: 'puffer', species: 'agile', hpMult: 0.88, speedMult: 1.22, shooter: true, bulletColor: '#38bdf8' },
+    { variant: 'split_jelly', label: '水母', kind: 'puffer', species: 'agile', hpMult: 0.92, speedMult: 1.05, trait: 'splitter' },
+    { variant: 'puffer_bomb', label: '刺豚', kind: 'puffer', species: 'primary', hpMult: 1.0, speedMult: 1.08, trait: 'exploder' },
+    { variant: 'ink_octopus', label: '章鱼', kind: 'puffer', species: 'primary', hpMult: 1.15, speedMult: 0.96, inkSplash: true },
+  ],
+  3: [
+    { variant: 'dune_scarab', label: '甲虫', kind: 'crab', species: 'armored', hpMult: 1.55, speedMult: 0.88, armorMult: 0.32, shieldMult: 0.9 },
+    { variant: 'sand_shielder', label: '盾兵', kind: 'crab', species: 'armored', hpMult: 1.75, speedMult: 0.80, shieldMult: 1.35 },
+    { variant: 'venom_scorpion', label: '毒蝎', kind: 'puffer', species: 'agile', hpMult: 0.95, speedMult: 1.18, shooter: true, bulletColor: '#a3e635' },
+    { variant: 'sand_gargoyle', label: '石像鬼', kind: 'puffer', species: 'agile', hpMult: 1.05, speedMult: 1.10, trait: 'burrower' },
+    { variant: 'bandaged_mummy', label: '木乃伊', kind: 'puffer', species: 'primary', hpMult: 1.12, speedMult: 0.94, canRevive: true },
+    { variant: 'dune_priest', label: '祭司', kind: 'puffer', species: 'primary', hpMult: 1.10, speedMult: 0.90, healer: true },
+  ],
+  4: [
+    { variant: 'hive_guard', label: '蜂卫', kind: 'crab', species: 'armored', hpMult: 1.65, speedMult: 0.86, armorMult: 0.36, shieldMult: 1.0 },
+    { variant: 'venom_wasp', label: '毒蜂', kind: 'puffer', species: 'agile', hpMult: 0.90, speedMult: 1.24, swooper: true },
+    { variant: 'night_bat', label: '蝙蝠', kind: 'puffer', species: 'agile', hpMult: 0.86, speedMult: 1.26 },
+    { variant: 'shadow_moth', label: '幽影蝶', kind: 'puffer', species: 'agile', hpMult: 1.02, speedMult: 1.12, cloaked: true },
+    { variant: 'split_slime', label: '史莱姆', kind: 'puffer', species: 'primary', hpMult: 1.08, speedMult: 0.98, trait: 'splitter' },
+    { variant: 'parasite_fey', label: '寄生妖', kind: 'puffer', species: 'primary', hpMult: 1.12, speedMult: 0.96, healer: true },
+  ],
+  5: [
+    { variant: 'abyss_heavy_crab', label: '重甲蟹', kind: 'crab', species: 'armored', hpMult: 1.95, speedMult: 0.80, armorMult: 0.52, shieldMult: 1.25 },
+    { variant: 'devour_conch', label: '吞噬螺', kind: 'crab', species: 'armored', hpMult: 1.65, speedMult: 0.85, devourer: true },
+    { variant: 'stealth_ray', label: '潜行鳐', kind: 'puffer', species: 'agile', hpMult: 1.00, speedMult: 1.18, trait: 'burrower' },
+    { variant: 'ice_jelly', label: '冰水母', kind: 'puffer', species: 'agile', hpMult: 0.95, speedMult: 1.10, shooter: true, bulletColor: '#7dd3fc', chillShot: true },
+    { variant: 'lantern_fish', label: '灯笼鱼', kind: 'puffer', species: 'primary', hpMult: 1.14, speedMult: 1.02, inkSplash: true },
+    { variant: 'twin_coral', label: '双生珊瑚', kind: 'puffer', species: 'primary', hpMult: 1.12, speedMult: 0.96, trait: 'splitter' },
+  ],
+  6: [
+    { variant: 'gold_guard', label: '金甲禁卫', kind: 'crab', species: 'armored', hpMult: 2.05, speedMult: 0.84, armorMult: 0.50, shieldMult: 1.40 },
+    { variant: 'stone_lion', label: '石狮', kind: 'crab', species: 'armored', hpMult: 1.85, speedMult: 0.92, armorMult: 0.42 },
+    { variant: 'sand_wraith', label: '沙魂', kind: 'puffer', species: 'agile', hpMult: 1.02, speedMult: 1.22, trait: 'burrower', cloaked: true },
+    { variant: 'scarab_swarm', label: '虫群', kind: 'puffer', species: 'agile', hpMult: 0.92, speedMult: 1.20, trait: 'splitter' },
+    { variant: 'necromancer', label: '死灵师', kind: 'puffer', species: 'primary', hpMult: 1.20, speedMult: 0.88, healer: true },
+    { variant: 'cursed_mummy', label: '诅咒木乃伊', kind: 'puffer', species: 'primary', hpMult: 1.18, speedMult: 0.96, canRevive: true, trait: 'exploder' },
+  ],
+};
+
+function pickChapterMobTemplate(mapId, preferSpecies, seqIndex) {
+  const list = CHAPTER_MOB_VARIANTS[mapId];
+  if (!list || list.length === 0) return null;
+  if (preferSpecies === 'armored') {
+    const pool = list.filter((m) => m.species === 'armored');
+    return pool[seqIndex % pool.length] || list[0];
+  }
+  if (preferSpecies === 'agile') {
+    const pool = list.filter((m) => m.species === 'agile');
+    return pool[seqIndex % pool.length] || list[0];
+  }
+  const pool = list.filter((m) => m.species === 'primary');
+  return pool[seqIndex % pool.length] || list[seqIndex % list.length];
+}
+
 function pickMinionTrait(mech) {
   if (!mech) return undefined;
   switch (mech.minionMechanic) {
@@ -28,9 +86,9 @@ function traitShieldHp(trait, maxHp) {
 function stageModifiers(mech) {
   const m = mech && mech.stageModifier;
   return {
-    speed: m === 'swift' ? 1.25 : 1,
-    hp: m === 'armored' ? 1.3 : 1,
-    count: m === 'swarm' ? 1.35 : m === 'elite' ? 1.15 : 1,
+    speed: m === 'swift' ? 1.12 : 1,
+    hp: m === 'armored' ? 1.18 : 1,
+    count: m === 'swarm' ? 1.24 : m === 'elite' ? 1.12 : 1,
     bossLead: m === 'bossrush' ? 6 : 0,
   };
 }
@@ -330,7 +388,11 @@ class BattleArena {
     const hid = save.activeHeroClass || 'gun';
     const hLv = (save.heroCharacterLevels && save.heroCharacterLevels[hid]) || 1;
     const hBt = (save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[hid]) || 0;
-    this.maxBarricadeHp = 1000 + getHeroAffixEffects(hid, hLv, hBt).maxHpBonus;
+    this.landmarkBonuses = computeLandmarkCombatBonuses(
+      save,
+      this.mode === 'mine' ? 1 : this.stage.mapId
+    );
+    this.maxBarricadeHp = getBarricadeMaxHp(save, hid, hLv, hBt);
     this.bgReady = Boolean(getImage(this.mapCfg.battleBg));
     if (!this.bgReady) {
       preloadAsset(this.mapCfg.battleBg).then(() => {
@@ -422,13 +484,20 @@ class BattleArena {
         stageModifiers(this.stage.mechanic).bossLead
     );
 
+    const lm = computeLandmarkCombatBonuses(
+      curSave,
+      this.mode === 'mine' ? 1 : this.stage.mapId
+    );
+    this.landmarkBonuses = lm;
+    this.maxBarricadeHp = getBarricadeMaxHp(curSave, activeHeroId, heroLv, heroBt);
+
     const initialModifiers = {
-      damageMult: affixFx.damageMult,
-      fireRateMult: affixFx.fireRateMult,
+      damageMult: affixFx.damageMult + lm.damageMultBonus + lm.chapterDmgBonus,
+      fireRateMult: affixFx.fireRateMult + lm.fireRateBonus,
       extraStreams: affixFx.extraStreamsBonus,
-      pierceCount: affixFx.pierceBonus,
-      critChance: 0.08 + affixFx.critChanceBonus,
-      critDamageMult: 1.75 + affixFx.critDamageBonus,
+      pierceCount: affixFx.pierceBonus + lm.pierceBonus,
+      critChance: Math.min(0.88, 0.08 + affixFx.critChanceBonus + lm.critChanceBonus),
+      critDamageMult: 1.75 + affixFx.critDamageBonus + lm.critDamageBonus,
       crateDamageMult: affixFx.crateDamageMult,
       spreadShot: false,
     };
@@ -450,6 +519,17 @@ class BattleArena {
       kills: 0,
       coins: 0,
       overdriveUntil: 0,
+      frenzyUntil: lm.frenzyOpeningRate > 0 ? 22000 : 0,
+      heroSlowUntil: 0,
+      inkOverlayUntil: 0,
+      invincibleUntil: 0,
+      hourglassUsed: false,
+      thornsReflectCooldownUntil: 0,
+      crateBreaksCount: 0,
+      landmarkBonuses: lm,
+      mobSeq: 0,
+      traps: [],
+      trapSpawnTimer: this.mode !== 'mine' && this.stage.mapId >= 2 ? 3.2 : 999,
       muzzleFlash: 0,
       heroHitFlash: 0,
       screenShake: 0,
@@ -515,31 +595,58 @@ class BattleArena {
 
     const openRows = this.stage.globalStage <= 2 ? 2 : 3;
     const openSm = stageModifiers(this.stage.mechanic);
+    const isPost5Map = this.mode !== 'mine' && this.stage.mapId >= 2;
     for (let row = 0; row < openRows; row++) {
       for (let col = 0; col < 3; col++) {
-        const species = row === 0 && col !== 1 ? 'agile' : 'primary';
-        const hpVal = Math.round((species === 'agile' ? 38 : 44) * this.stage.mobHpMult * openSm.hp);
-        const openTrait = this.stage.globalStage >= 4 ? pickMinionTrait(this.stage.mechanic) : undefined;
+        const prefSpecies = row === 0 && col !== 1 ? 'agile' : 'primary';
+        const tpl = isPost5Map ? pickChapterMobTemplate(this.stage.mapId, prefSpecies, s.mobSeq++) : null;
+        const species = tpl ? tpl.species : prefSpecies;
+        const hpVal = Math.round(
+          (species === 'agile' ? 38 : 44) *
+            this.stage.mobHpMult *
+            openSm.hp *
+            (tpl ? tpl.hpMult : 1)
+        );
+        const openTrait = tpl
+          ? tpl.trait
+          : this.stage.globalStage >= 4
+            ? pickMinionTrait(this.stage.mechanic)
+            : undefined;
         s.enemies.push({
           id: s.nextId++,
-          kind: 'puffer',
+          kind: tpl ? tpl.kind : 'puffer',
           species,
+          mobVariant: tpl ? tpl.variant : undefined,
+          variantLabel: tpl ? tpl.label : undefined,
+          armorMult: tpl && tpl.armorMult ? tpl.armorMult : 0,
+          canRevive: Boolean(tpl && tpl.canRevive),
+          cloaked: Boolean(tpl && tpl.cloaked),
+          healer: Boolean(tpl && tpl.healer),
+          shooter: Boolean(tpl && tpl.shooter),
+          bulletColor: tpl && tpl.bulletColor ? tpl.bulletColor : undefined,
+          inkSplash: Boolean(tpl && tpl.inkSplash),
+          devourer: Boolean(tpl && tpl.devourer),
+          swooper: Boolean(tpl && tpl.swooper),
           lane: 0,
           x: LEFT_LANE_CENTER + (col - 1) * 42,
           y: 36 + row * 40,
-          radius: 17,
+          radius: species === 'armored' ? 20 : 17,
           hp: hpVal,
           maxHp: hpVal,
-          speed: (species === 'agile' ? 42 : 36) * this.stage.mobSpeedMult * openSm.speed,
+          speed:
+            (species === 'agile' ? 42 : 36) *
+            this.stage.mobSpeedMult *
+            openSm.speed *
+            (tpl ? tpl.speedMult : 1),
           hitFlash: 0,
           wobbleOffset: row * 0.7 + col * 0.5,
           coinValue: 4,
           age: 0,
-          nextActionAt: 0,
+          nextActionAt: 1.5 + (row + col) * 0.6,
           vx: 0,
           stepDustTimer: 0.25 + (row + col) * 0.14,
           trait: openTrait,
-          shieldHp: traitShieldHp(openTrait, hpVal),
+          shieldHp: tpl && tpl.shieldMult ? Math.round(hpVal * tpl.shieldMult) : traitShieldHp(openTrait, hpVal),
         });
       }
     }
@@ -548,6 +655,7 @@ class BattleArena {
       ? loadout.find((id) => id !== defaultWeapon && HEROES[id]) || null
       : null;
 
+    const crateHpMultAdj = 1 - Math.min(0.45, lm.crateHpReduction || 0);
     if (this.mode === 'mine' && this.mineTier) {
       const oreDrop = pickWeightedMineDrop(this.mineTier);
       const oreTierCfg = MATERIAL_TIERS[oreDrop.tier];
@@ -558,8 +666,8 @@ class BattleArena {
         y: 255,
         w: 70,
         h: 48,
-        hp: Math.round(145 * this.stage.crateHpMult),
-        maxHp: Math.round(145 * this.stage.crateHpMult),
+        hp: Math.round(145 * this.stage.crateHpMult * crateHpMultAdj),
+        maxHp: Math.round(145 * this.stage.crateHpMult * crateHpMultAdj),
         speed: 24,
         hitFlash: 0,
         isGolden: false,
@@ -577,8 +685,8 @@ class BattleArena {
         y: 255,
         w: 68,
         h: 46,
-        hp: Math.round(160 * this.stage.crateHpMult),
-        maxHp: Math.round(160 * this.stage.crateHpMult),
+        hp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
+        maxHp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
         speed: 24,
         hitFlash: 0,
         isGolden: false,
@@ -595,8 +703,8 @@ class BattleArena {
         y: 145,
         w: 72,
         h: 48,
-        hp: Math.round(280 * this.stage.crateHpMult),
-        maxHp: Math.round(280 * this.stage.crateHpMult),
+        hp: Math.round(280 * this.stage.crateHpMult * crateHpMultAdj),
+        maxHp: Math.round(280 * this.stage.crateHpMult * crateHpMultAdj),
         speed: 24,
         hitFlash: 0,
         isGolden: true,
@@ -614,8 +722,8 @@ class BattleArena {
         y: 145,
         w: 70,
         h: 48,
-        hp: Math.round(160 * this.stage.crateHpMult),
-        maxHp: Math.round(160 * this.stage.crateHpMult),
+        hp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
+        maxHp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
         speed: 24,
         hitFlash: 0,
         isGolden: false,
@@ -633,8 +741,8 @@ class BattleArena {
         y: 145,
         w: 68,
         h: 46,
-        hp: Math.round(170 * this.stage.crateHpMult),
-        maxHp: Math.round(170 * this.stage.crateHpMult),
+        hp: Math.round(170 * this.stage.crateHpMult * crateHpMultAdj),
+        maxHp: Math.round(170 * this.stage.crateHpMult * crateHpMultAdj),
         speed: 24,
         hitFlash: 0,
         isGolden: false,
@@ -955,6 +1063,427 @@ class BattleArena {
       flashColor: '#ef4444',
       vignetteAlpha: 0.15,
     };
+  }
+
+  _damageBarricade(s, rawDmg, label, isTrap = false, color = '#fca5a5', shake = 9) {
+    const now = this.simNowMs;
+    const lm = s.landmarkBonuses || {};
+    if (now < (s.invincibleUntil || 0)) {
+      if (Math.random() < 0.25) {
+        this._addFloatingText(s, s.vehicleX, VEHICLE_Y - 40, '沙漏护盾免疫！', '#34d399', 1.05);
+      }
+      return false;
+    }
+
+    let mult = 1;
+    if (isTrap) {
+      const resist = Math.min(
+        0.75,
+        (lm.trapDamageReduction || 0) +
+          (this.stage.mapId === 4 || this.stage.mapId === 6 ? lm.chapterTrapResist || 0 : 0)
+      );
+      mult *= 1 - resist;
+    }
+    const dmg = Math.max(1, Math.round(rawDmg * mult));
+    s.barricadeHp = Math.max(0, s.barricadeHp - dmg);
+    s.heroHitFlash = 1;
+    s.screenShake = Math.max(s.screenShake, shake);
+    soundFX.playDamage();
+    this._spawnParticles(s, s.vehicleX, BARRICADE_Y - 4, color, 12);
+    this._addFloatingText(s, s.vehicleX, BARRICADE_Y - 26, `${label} -${dmg}`, color, 1.18);
+
+    // 荆棘铁壁灵液：受击反震全屏击退 + 反伤
+    if (lm.thornsReflect && now >= (s.thornsReflectCooldownUntil || 0)) {
+      s.thornsReflectCooldownUntil = now + 1500;
+      s.slashes.push({ kind: 'vine', x: WORLD_W / 2, y: BARRICADE_Y - 40, radius: 195, life: 0.35, maxLife: 0.35 });
+      const reflectDmg = Math.max(40, Math.round(dmg * 1.35 + s.maxBarricadeHp * 0.04));
+      s.enemies.forEach((en) => {
+        if (en.kind !== 'boss' && en.kind !== 'miniboss') {
+          en.y = Math.max(30, en.y - 42);
+          en.hp -= reflectDmg;
+          en.hitFlash = 0.8;
+        }
+      });
+      this._addFloatingText(s, s.vehicleX, BARRICADE_Y - 54, '荆棘反震！', '#4ade80', 1.15);
+    }
+
+    // 不朽秘银沙漏：濒死触发无敌与回血
+    if (s.barricadeHp <= 0 && (lm.emergencyShieldSec || 0) > 0 && !s.hourglassUsed) {
+      s.hourglassUsed = true;
+      s.invincibleUntil = now + lm.emergencyShieldSec * 1000;
+      s.barricadeHp = Math.max(120, Math.round(s.maxBarricadeHp * (lm.emergencyHealPct || 0.25)));
+      s.screenShake = 12;
+      soundFX.playChestUnlock();
+      this._spawnParticles(s, s.vehicleX, VEHICLE_Y - 12, '#34d399', 26);
+      this._addFloatingText(s, WORLD_W / 2, VEHICLE_Y - 64, '秘银沙漏触发 · 绝境无敌！', '#34d399', 1.3);
+      return false;
+    }
+
+    if (s.barricadeHp <= 0) {
+      this._startPlayerDeathAnimation(s);
+      return true;
+    }
+    return false;
+  }
+
+  _spawnMapTrap(s, forcedKind) {
+    if (!s.traps) s.traps = [];
+    if (s.traps.length >= 3) return;
+    const mapId = this.stage.mapId;
+    if (mapId < 2) return;
+    const pools = {
+      2: ['geyser', 'urchin', 'whirlpool'],
+      3: ['quicksand', 'flame_vent', 'sun_obelisk'],
+      4: ['spore_fog', 'glow_flower', 'thorn_heart'],
+      5: ['deep_pressure', 'thermal_vent', 'sonar_pulse'],
+      6: ['sawblade', 'lightning_punish', 'sun_mirror'],
+    };
+    const pool = pools[mapId];
+    if (!pool) return;
+    const kind = forcedKind || pool[Math.floor(Math.random() * pool.length)];
+    const lane = Math.random() < 0.5 ? 0 : 1;
+    const laneX = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+    const x =
+      kind === 'lightning_punish'
+        ? Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, s.vehicleX))
+        : kind === 'sun_mirror' || kind === 'sun_obelisk' || kind === 'thorn_heart'
+          ? laneX
+          : Math.max(ROAD_LEFT + 36, Math.min(ROAD_RIGHT - 36, laneX + (Math.random() - 0.5) * 44));
+    const baseHp = Math.round((150 + mapId * 75) * Math.sqrt(Math.max(1, this.stage.mobHpMult)));
+
+    const trap = {
+      id: s.nextId++,
+      kind,
+      mapId,
+      lane,
+      x,
+      y:
+        kind === 'urchin'
+          ? -(s.topOverflow || 0) - 24
+          : kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'sun_mirror'
+            ? 240 + Math.random() * 110
+            : kind === 'sawblade'
+              ? 440 + Math.random() * 80
+              : kind === 'glow_flower' || kind === 'quicksand' || kind === 'whirlpool' || kind === 'thermal_vent'
+                ? 420 + Math.random() * 110
+                : 360,
+      radius: kind === 'whirlpool' || kind === 'spore_fog' || kind === 'quicksand' ? 46 : 26,
+      destructible: kind === 'urchin' || kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'sun_mirror',
+      hp: baseHp,
+      maxHp: baseHp,
+      phase: 'warn',
+      timer: kind === 'lightning_punish' || kind === 'flame_vent' || kind === 'geyser' || kind === 'deep_pressure' ? 1.65 : 7.5,
+      age: 0,
+      tickTimer: 0.4,
+      vx: kind === 'sawblade' ? (Math.random() < 0.5 ? 115 : -115) : 0,
+      speed: kind === 'urchin' ? 52 * Math.min(1.35, this.stage.mobSpeedMult) : 0,
+    };
+
+    s.traps.push(trap);
+    const labelMap = {
+      geyser: '水柱喷涌预警！',
+      urchin: '漂流海胆雷！击破炸伤怪潮',
+      whirlpool: '暗流漩涡出现！',
+      quicksand: '流沙陷坑！',
+      flame_vent: '烈焰喷口预警！',
+      sun_obelisk: '祝福石碑！击碎获全队狂暴',
+      spore_fog: '毒雾孢子蔓延！',
+      glow_flower: '荧光花！对齐可获攻速加成',
+      thorn_heart: '枯萎树心！击碎净化毒雾',
+      deep_pressure: '深渊水压锁定！快换路',
+      thermal_vent: '海底热泉！引重甲怪破甲',
+      sonar_pulse: '声呐脉冲！标记增伤',
+      sawblade: '机关飞刃启动！',
+      lightning_punish: '神罚落雷锁定 · 快闪开！',
+      sun_mirror: '太阳聚光镜！击打触发折射激光',
+    };
+    const colMap = {
+      sun_obelisk: '#fde047',
+      glow_flower: '#86efac',
+      sun_mirror: '#facc15',
+      sonar_pulse: '#38bdf8',
+      thermal_vent: '#fb923c',
+    };
+    this._addFloatingText(
+      s,
+      Math.max(ROAD_LEFT + 70, Math.min(ROAD_RIGHT - 70, x)),
+      Math.min(BARRICADE_Y - 50, Math.max(88, trap.y - 26)),
+      labelMap[kind] || '机关陷阱！',
+      colMap[kind] || '#fb7185',
+      1.05
+    );
+  }
+
+  _updateMapTraps(s, dt, now, applyEnemyHit) {
+    if (this.mode === 'mine' || this.stage.mapId < 2 || s.endingAnim || s.scriptedLossPhase >= 1) return;
+    if (!s.traps) s.traps = [];
+
+    s.trapSpawnTimer -= dt;
+    if (s.trapSpawnTimer <= 0) {
+      s.trapSpawnTimer = Math.max(4.4, 7.6 - this.stage.mapId * 0.45);
+      this._spawnMapTrap(s);
+    }
+
+    for (let ti = s.traps.length - 1; ti >= 0; ti--) {
+      const tr = s.traps[ti];
+      tr.age += dt;
+      if (tr.hitFlash > 0) tr.hitFlash = Math.max(0, tr.hitFlash - dt * 6);
+
+      if (tr.kind === 'urchin') {
+        tr.y += (tr.speed || 50) * dt;
+        tr.x += Math.sin(tr.age * 3.5) * 26 * dt;
+        tr.x = Math.max(ROAD_LEFT + 24, Math.min(ROAD_RIGHT - 24, tr.x));
+        if (tr.y >= BARRICADE_Y - 12) {
+          s.traps.splice(ti, 1);
+          if (this._damageBarricade(s, 115 + this.stage.mapId * 18, '海胆炸裂', true, '#22d3ee', 10)) return;
+          continue;
+        }
+      } else if (tr.kind === 'geyser' || tr.kind === 'flame_vent' || tr.kind === 'deep_pressure' || tr.kind === 'lightning_punish') {
+        tr.timer -= dt;
+        if (tr.phase === 'warn' && tr.timer <= 0) {
+          tr.phase = 'active';
+          tr.timer = 0.55;
+          const hitHalfW = tr.kind === 'deep_pressure' ? 58 : 42;
+          if (Math.abs(s.vehicleX - tr.x) <= hitHalfW) {
+            const raw = 125 + this.stage.mapId * 22;
+            const title =
+              tr.kind === 'geyser'
+                ? '水柱冲击'
+                : tr.kind === 'flame_vent'
+                  ? '烈焰灼烧'
+                  : tr.kind === 'deep_pressure'
+                    ? '深渊重压'
+                    : '神罚落雷';
+            if (this._damageBarricade(s, raw, title, true, '#ef4444', 13)) return;
+          } else {
+            this._addFloatingText(s, s.vehicleX, VEHICLE_Y - 48, '完美闪避！', '#86efac', 1.05);
+          }
+        } else if (tr.phase === 'active' && tr.timer <= 0) {
+          s.traps.splice(ti, 1);
+        }
+      } else if (tr.kind === 'whirlpool' || tr.kind === 'quicksand') {
+        tr.timer -= dt;
+        if (Math.abs(s.vehicleX - tr.x) < 42) {
+          s.heroSlowUntil = Math.max(s.heroSlowUntil || 0, now + 260);
+        }
+        if (tr.kind === 'whirlpool') {
+          s.bullets.forEach((b) => {
+            if (Math.hypot(b.x - tr.x, b.y - tr.y) < tr.radius + 14) {
+              b.vx += (tr.x - b.x) * 3.5 * dt;
+            }
+          });
+        } else {
+          const map3Research = (this.save && this.save.mistResearchLevels && this.save.mistResearchLevels.map3) || 0;
+          s.enemies.forEach((en) => {
+            if (en.kind !== 'boss' && en.kind !== 'miniboss' && Math.hypot(en.x - tr.x, en.y - tr.y) < tr.radius + 10) {
+              if (map3Research < 2 && !en.burrowUntil) {
+                en.burrowUntil = now + 900;
+              }
+            }
+          });
+        }
+        if (tr.timer <= 0) s.traps.splice(ti, 1);
+      } else if (tr.kind === 'spore_fog') {
+        tr.timer -= dt;
+        tr.tickTimer -= dt;
+        if (tr.tickTimer <= 0) {
+          tr.tickTimer = 1.6;
+          if (this._damageBarricade(s, 32 + this.stage.mapId * 8, '毒雾侵蚀', true, '#a855f7', 4)) return;
+        }
+        if (tr.timer <= 0) s.traps.splice(ti, 1);
+      } else if (tr.kind === 'glow_flower') {
+        tr.timer -= dt;
+        if (Math.abs(s.vehicleX - tr.x) < 38) {
+          s.overdriveUntil = Math.max(s.overdriveUntil, now + 3500);
+          this._spawnParticles(s, tr.x, tr.y, '#86efac', 16);
+          this._addFloatingText(s, tr.x, tr.y - 20, '荧光充能 · 攻速狂飙！', '#86efac', 1.2);
+          s.traps.splice(ti, 1);
+          continue;
+        }
+        if (tr.timer <= 0) s.traps.splice(ti, 1);
+      } else if (tr.kind === 'thermal_vent') {
+        tr.timer -= dt;
+        tr.tickTimer -= dt;
+        if (tr.tickTimer <= 0) {
+          tr.tickTimer = 0.5;
+          s.enemies.forEach((en) => {
+            if (Math.hypot(en.x - tr.x, en.y - tr.y) < tr.radius + en.radius) {
+              if ((en.shieldHp || 0) > 0 || (en.armorMult || 0) > 0) {
+                en.shieldHp = 0;
+                en.armorMult = 0;
+                this._addFloatingText(s, en.x, en.y - 22, '热泉破甲！', '#fb923c', 1.05);
+              }
+            }
+          });
+        }
+        if (tr.timer <= 0) s.traps.splice(ti, 1);
+      } else if (tr.kind === 'sonar_pulse') {
+        tr.timer -= dt;
+        tr.tickTimer -= dt;
+        if (tr.tickTimer <= 0) {
+          tr.tickTimer = 1.4;
+          this._spawnParticles(s, tr.x, tr.y, '#38bdf8', 10);
+          s.enemies.forEach((en) => {
+            if (Math.hypot(en.x - tr.x, en.y - tr.y) < 115) {
+              en.markedUntil = now + 4500;
+              en.cloaked = false;
+            }
+          });
+        }
+        if (tr.timer <= 0) s.traps.splice(ti, 1);
+      } else if (tr.kind === 'sawblade') {
+        tr.timer -= dt;
+        tr.x += tr.vx * dt;
+        if (tr.x < ROAD_LEFT + 28) {
+          tr.x = ROAD_LEFT + 28;
+          tr.vx = Math.abs(tr.vx);
+        } else if (tr.x > ROAD_RIGHT - 28) {
+          tr.x = ROAD_RIGHT - 28;
+          tr.vx = -Math.abs(tr.vx);
+        }
+        tr.tickTimer -= dt;
+        if (tr.tickTimer <= 0 && Math.abs(s.vehicleX - tr.x) < 34) {
+          tr.tickTimer = 1.1;
+          if (this._damageBarricade(s, 95 + this.stage.mapId * 14, '飞刃割伤', true, '#ef4444', 9)) return;
+        }
+        if (tr.timer <= 0) s.traps.splice(ti, 1);
+      } else if (tr.kind === 'sun_obelisk' || tr.kind === 'thorn_heart' || tr.kind === 'sun_mirror') {
+        tr.timer -= dt;
+        tr.tickTimer -= dt;
+        if (tr.tickTimer <= 0) {
+          tr.tickTimer = 2.2;
+          if (tr.kind === 'thorn_heart') {
+            s.enemies.forEach((en) => {
+              if (en.kind !== 'boss' && en.kind !== 'miniboss') {
+                en.hp = Math.min(en.maxHp, en.hp + en.maxHp * 0.08);
+              }
+            });
+          } else if (tr.kind === 'sun_obelisk') {
+            s.enemies.forEach((en) => {
+              if (en.kind !== 'boss') en.speedBoostUntil = now + 1800;
+            });
+          }
+        }
+        if (tr.timer <= -6) s.traps.splice(ti, 1);
+      }
+    }
+    void applyEnemyHit;
+  }
+
+  _updateBossChapterMechanics(s, boss, dt, now) {
+    const mapId = this.stage.mapId;
+    if (this.mode === 'mine' || mapId < 2 || boss.isPhantom || boss.bossArchetype === 'beetle') return;
+    if (s.scriptedLossPhase >= 1 || boss.y < 46) return;
+
+    const slot = boss.bossSlot || this.stage.bossSlot || 'A';
+    const slowFactor = boss.slowUntil && boss.slowUntil > now ? boss.slowMult || 0.62 : 1;
+
+    boss.bossShotTimer = (boss.bossShotTimer !== undefined ? boss.bossShotTimer : 2.6) - dt * slowFactor;
+    if (boss.bossShotTimer <= 0 && (boss.bossState || 'patrol') === 'patrol') {
+      boss.bossShotTimer = slot === 'C' ? 2.8 : 3.2;
+      const muzzleX = boss.x;
+      const muzzleY = boss.y + boss.radius * 0.52;
+      const aimAng = Math.atan2(VEHICLE_Y - 8 - muzzleY, s.vehicleX - muzzleX);
+      const speed = 220 + mapId * 14 + (slot === 'C' ? 20 : 0);
+      const dmg = Math.round(58 + mapId * 22 + (slot === 'C' ? 18 : 0));
+
+      let color = '#38bdf8';
+      let chillShot = false;
+      let offsets = [0];
+
+      if (mapId === 2) {
+        color = slot === 'B' ? '#c084fc' : '#38bdf8';
+        chillShot = slot === 'B';
+        offsets = slot === 'C' ? [-0.26, -0.13, 0, 0.13, 0.26] : slot === 'A' ? [-0.18, 0, 0.18] : [-0.12, 0.12];
+      } else if (mapId === 3) {
+        color = slot === 'A' ? '#a3e635' : slot === 'B' ? '#fb923c' : '#4ade80';
+        offsets = slot === 'A' ? [-0.1, 0.1] : slot === 'B' ? [-0.2, 0, 0.2] : [-0.24, -0.08, 0.08, 0.24];
+      } else if (mapId === 4) {
+        color = slot === 'A' ? '#f43f5e' : slot === 'B' ? '#a3e635' : '#c084fc';
+        chillShot = slot === 'C';
+        offsets = slot === 'B' ? [-0.22, 0, 0.22] : [-0.15, 0.15];
+      } else if (mapId === 5) {
+        color = slot === 'A' ? '#38bdf8' : '#22d3ee';
+        chillShot = slot === 'B' || slot === 'C';
+        offsets = slot === 'C' ? [-0.24, -0.1, 0.1, 0.24] : [-0.14, 0.14];
+      } else {
+        color = slot === 'A' ? '#fbbf24' : slot === 'B' ? '#e879f9' : '#facc15';
+        offsets = slot === 'C' ? [-0.28, -0.14, 0, 0.14, 0.28] : [-0.18, 0, 0.18];
+      }
+
+      for (const angOff of offsets) {
+        const ang = aimAng + angOff;
+        s.enemyBullets.push({
+          id: s.nextId++,
+          x: muzzleX,
+          y: muzzleY,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          radius: slot === 'C' ? 9.5 : 8,
+          damage: dmg,
+          color,
+          coreColor: '#fef08a',
+          chillShot,
+          age: 0,
+        });
+      }
+      this._spawnParticles(s, muzzleX, muzzleY, color, 10);
+    }
+
+    boss.bossSkillTimer = (boss.bossSkillTimer !== undefined ? boss.bossSkillTimer : 5.2) - dt;
+    if (boss.bossSkillTimer <= 0 && (boss.bossState || 'patrol') === 'patrol') {
+      boss.bossSkillTimer = slot === 'C' ? 7.2 : 8.8;
+      let forcedTrap = null;
+      if (mapId === 2) {
+        forcedTrap = slot === 'A' ? 'geyser' : slot === 'B' ? 'whirlpool' : 'urchin';
+      } else if (mapId === 3) {
+        forcedTrap = slot === 'A' ? 'quicksand' : slot === 'B' ? 'flame_vent' : 'sun_obelisk';
+      } else if (mapId === 4) {
+        forcedTrap = slot === 'A' ? 'spore_fog' : slot === 'B' ? 'spore_fog' : 'thorn_heart';
+      } else if (mapId === 5) {
+        forcedTrap = slot === 'A' ? 'thermal_vent' : slot === 'B' ? 'deep_pressure' : 'deep_pressure';
+      } else if (mapId === 6) {
+        forcedTrap = slot === 'A' ? 'sawblade' : slot === 'B' ? 'lightning_punish' : (Math.random() < 0.5 ? 'lightning_punish' : 'sun_mirror');
+      }
+      if (forcedTrap) {
+        this._spawnMapTrap(s, forcedTrap);
+      }
+      if (mapId === 4 && slot === 'A' && s.barricadeHp > 80) {
+        boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * 0.04);
+        this._addFloatingText(s, boss.x, boss.y - 42, '血蝠嗜血吸灵！', '#fb7185', 1.1);
+      }
+    }
+  }
+
+  _triggerDestroyedTrapEffect(s, tr, heroId, applyEnemyHit) {
+    const now = this.simNowMs;
+    soundFX.playCrateBreak();
+    this._spawnParticles(s, tr.x, tr.y, '#fde047', 18);
+    if (tr.kind === 'urchin') {
+      const blastDmg = Math.round(tr.maxHp * 0.75);
+      s.enemies.forEach((en, idx) => {
+        if (Math.hypot(en.x - tr.x, en.y - tr.y) <= 135) {
+          applyEnemyHit(idx, blastDmg, heroId, true, { knockback: 22 });
+        }
+      });
+      this._addFloatingText(s, tr.x, tr.y - 20, '海胆雷引爆！炸伤怪潮', '#38bdf8', 1.2);
+    } else if (tr.kind === 'sun_obelisk') {
+      s.overdriveUntil = Math.max(s.overdriveUntil, now + 4500);
+      this._addFloatingText(s, tr.x, tr.y - 22, '石碑赐福 · 全队狂暴！', '#fde047', 1.25);
+    } else if (tr.kind === 'thorn_heart') {
+      if (s.traps) {
+        s.traps = s.traps.filter((x) => x.kind !== 'spore_fog');
+      }
+      this._addFloatingText(s, tr.x, tr.y - 22, '枯萎树心破除 · 毒雾净化！', '#4ade80', 1.25);
+    } else if (tr.kind === 'sun_mirror') {
+      const sweepDmg = Math.round(tr.maxHp * 1.15);
+      s.beams.push({ kind: 'laser', x: LEFT_LANE_CENTER, y: tr.y + 80, range: 460, halfAngle: 0, width: 42, life: 0.35, maxLife: 0.35 });
+      s.beams.push({ kind: 'laser', x: RIGHT_LANE_CENTER, y: tr.y + 80, range: 460, halfAngle: 0, width: 42, life: 0.35, maxLife: 0.35 });
+      for (let ei = s.enemies.length - 1; ei >= 0; ei--) {
+        applyEnemyHit(ei, sweepDmg, heroId, true);
+      }
+      this._addFloatingText(s, WORLD_W / 2, tr.y - 24, '聚光镜折射 · 双路光束清屏！', '#facc15', 1.3);
+    }
   }
 
   _updateEndingAnimation(s, dt) {
@@ -1406,7 +1935,7 @@ class BattleArena {
       s.elapsed += dt;
     }
 
-    const moveSpeed = 350;
+    const moveSpeed = now < (s.heroSlowUntil || 0) ? 205 : 350;
     if (s.keys.left) s.targetX -= moveSpeed * dt;
     if (s.keys.right) s.targetX += moveSpeed * dt;
     s.targetX = Math.max(ROAD_LEFT + 16, Math.min(ROAD_RIGHT - 16, s.targetX));
@@ -1416,134 +1945,16 @@ class BattleArena {
     if (s.heroHitFlash > 0) s.heroHitFlash = Math.max(0, s.heroHitFlash - dt * 5);
     if (s.screenShake > 0) s.screenShake = Math.max(0, s.screenShake - dt * 28);
 
-    // ===== 第6关走位样板：三大"绑定战车 x"的威胁 =====
-    if (this.stage.globalStage === 6 && !s.scriptedLossPhase && !s.endingAnim) {
-      const m = s.mech;
-      const top = s.topOverflow || 0;
-
-      // ① 治疗图腾：Boss 登场后每 12s 召唤，须走位到那一路打掉
-      const totemEnemy = s.enemies.find((en) => en.isTotem && en.hp > 0);
-      if (s.bossSpawned && !totemEnemy) {
-        m.totemTimer -= dt;
-        if (m.totemTimer <= 0) {
-          m.totemTimer = 12;
-          const lane = Math.random() < 0.5 ? 0 : 1;
-          const cx = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
-          const hpVal = Math.round(420 * this.stage.mobHpMult);
-          s.enemies.push({
-            id: s.nextId++,
-            kind: 'puffer',
-            species: 'armored',
-            lane,
-            x: cx,
-            y: 300,
-            radius: 24,
-            hp: hpVal,
-            maxHp: hpVal,
-            speed: 0,
-            hitFlash: 0,
-            wobbleOffset: 0,
-            coinValue: 12,
-            age: 0,
-            nextActionAt: 0,
-            isTotem: true,
-          });
-          this._addFloatingText(s, cx, 268, '治疗图腾！对齐引导驱散', '#4ade80', 1.15);
-          this._spawnParticles(s, cx, 300, '#4ade80', 16);
-        }
-      }
-      if (totemEnemy && s.bossSpawned) {
-        const boss = s.enemies.find(
-          (en) => (en.kind === 'boss' || en.kind === 'miniboss') && !en.isPhantom
-        );
-        // 引导驱散：战车对齐图腾列停留 1.5s，远程打不掉。
-        if (Math.abs(s.vehicleX - totemEnemy.x) < 44) {
-          totemEnemy.channelProgress = Math.min(1, (totemEnemy.channelProgress ?? 0) + dt / 1.5);
-          if (Math.random() < 0.3) this._spawnParticles(s, totemEnemy.x, totemEnemy.y, '#86efac', 1);
-        } else {
-          totemEnemy.channelProgress = Math.max(0, (totemEnemy.channelProgress ?? 0) - dt / 2.2);
-        }
-        if ((totemEnemy.channelProgress ?? 0) >= 1) {
-          this._addFloatingText(s, totemEnemy.x, totemEnemy.y - 20, '图腾驱散！', '#86efac', 1.2);
-          this._spawnParticles(s, totemEnemy.x, totemEnemy.y, '#4ade80', 20);
-          const tidx = s.enemies.findIndex((en) => en.id === totemEnemy.id);
-          if (tidx >= 0) s.enemies.splice(tidx, 1);
-          m.totemTimer = 12;
-        } else if (boss && boss.hp < boss.maxHp) {
-          boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * 0.012 * dt);
-          totemEnemy.healPhase = (totemEnemy.healPhase ?? 0) + dt;
-        }
-      }
-
-      // ② 分路冲锋：左右两路同时刷高速冲锋怪
-      m.rushCycle -= dt;
-      if (m.rushCycle <= 0) {
-        m.rushCycle = 7.5;
-        [LEFT_LANE_CENTER, RIGHT_LANE_CENTER].forEach((cx) => {
-          const hpVal = Math.round(70 * this.stage.mobHpMult);
-          s.enemies.push({
-            id: s.nextId++,
-            kind: 'crab',
-            species: 'agile',
-            x: cx,
-            y: -top - 30,
-            radius: 15,
-            hp: hpVal,
-            maxHp: hpVal,
-            speed: 118 * this.stage.mobSpeedMult,
-            hitFlash: 0,
-            wobbleOffset: 0,
-            coinValue: 4,
-            age: 0,
-            nextActionAt: 0,
-            isRusher: true,
-          });
-        });
-        this._addFloatingText(s, WORLD_W / 2, 92, '两路冲锋 · 左右拦截！', '#fb923c', 1.1);
-      }
-
-      // ③ 激光锁定：预警 1.7s 锁定战车 x → 扫射，站着不动吃满 190 伤害
-      if (m.laserPhase === 'idle') {
-        m.laserCycle -= dt;
-        if (m.laserCycle <= 0) {
-          m.laserPhase = 'warn';
-          m.laserTimer = 1.7;
-          m.laserX = s.vehicleX;
-          this._addFloatingText(s, s.vehicleX, 236, '激光锁定 · 快闪开！', '#ef4444', 1.2);
-        }
-      } else if (m.laserPhase === 'warn') {
-        m.laserTimer -= dt;
-        if (m.laserTimer <= 0) {
-          m.laserPhase = 'fire';
-          m.laserTimer = 0.45;
-          if (Math.abs(s.vehicleX - m.laserX) < 46) {
-            const dmg = 190;
-            s.barricadeHp = Math.max(0, s.barricadeHp - dmg);
-            s.screenShake = 16;
-            soundFX.playDamage();
-            this._spawnParticles(s, m.laserX, BARRICADE_Y - 10, '#ef4444', 24);
-            this._addFloatingText(s, m.laserX, 470, `激光命中 -${dmg}`, '#fca5a5', 1.3);
-            if (s.barricadeHp <= 0) this._startPlayerDeathAnimation(s);
-          } else {
-            this._addFloatingText(s, s.vehicleX, 470, '完美闪避！', '#86efac', 1.15);
-          }
-        }
-      } else if (m.laserPhase === 'fire') {
-        m.laserTimer -= dt;
-        if (m.laserTimer <= 0) {
-          m.laserPhase = 'idle';
-          m.laserCycle = 7.0;
-        }
-      }
-    }
-
+    const lm = s.landmarkBonuses || {};
+    const isFrenzy = now < (s.frenzyUntil || 0);
     const isOverdrive = now < s.overdriveUntil;
-    const overdriveBonus = isOverdrive ? 1.45 : 1;
+    const overdriveBonus = (isOverdrive ? 1.45 : 1) * (isFrenzy ? 1 + (lm.frenzyOpeningRate || 0.28) : 1);
 
     const applyCrateHit = (crateIdx, rawDamage, heroId) => {
       const c = s.crates[crateIdx];
       if (!c) return;
-      const crateDmg = rawDamage * s.modifiers.crateDamageMult;
+      const frenzyCrateBonus = isFrenzy ? 1.35 : 1;
+      const crateDmg = rawDamage * s.modifiers.crateDamageMult * frenzyCrateBonus;
       c.hp -= crateDmg;
       c.hitFlash = 1;
       s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + crateDmg;
@@ -1552,6 +1963,22 @@ class BattleArena {
       if (c.hp <= 0) {
         s.crates.splice(crateIdx, 1);
         s.coins += c.isRescueCage ? 24 : c.isGolden ? 32 : c.isMineOre ? 18 : 16;
+        s.crateBreaksCount = (s.crateBreaksCount || 0) + 1;
+        // 藏品：蓄能七彩珊瑚（每击破2个木箱释放全屏冲击波）
+        if ((lm.crateShockwave || 0) > 0 && s.crateBreaksCount % 2 === 0) {
+          const waveDmg = Math.round(
+            (180 + this.stage.mobHpMult * 55) * lm.crateShockwave
+          );
+          s.slashes.push({ kind: 'battery', x: WORLD_W / 2, y: 340, radius: 220, life: 0.4, maxLife: 0.4 });
+          s.enemies.forEach((en) => {
+            if (en.kind !== 'boss' && en.kind !== 'miniboss') {
+              en.y = Math.max(36, en.y - 34);
+              en.hp -= waveDmg;
+              en.hitFlash = 0.8;
+            }
+          });
+          this._addFloatingText(s, c.x, c.y - 34, '七彩珊瑚 · 全屏震荡波！', '#fb7185', 1.2);
+        }
         const oreParticleColor =
           c.isMineOre && c.dropTier && MATERIAL_TIERS[c.dropTier]
             ? MATERIAL_TIERS[c.dropTier].color
@@ -1676,18 +2103,6 @@ class BattleArena {
       const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
       if (isBoss && e.y < 36) return { killed: false, bossDefeated: false };
 
-      // 第6关：冲锋铠甲 / 治疗图腾免伤（非数值，须走位应对）
-      if (e.isRusher && (e.y < 480 || Math.abs(s.vehicleX - e.x) > 44)) {
-        e.hitFlash = 0.35;
-        if (Math.random() < 0.12) this._addFloatingText(s, e.x, e.y - 20, '冲锋铠甲！', '#fb923c', 0.9);
-        return { killed: false, bossDefeated: false };
-      }
-      if (e.isTotem) {
-        e.hitFlash = 0.35;
-        if (Math.random() < 0.1) this._addFloatingText(s, e.x, e.y - 24, '需引导驱散！', '#4ade80', 0.9);
-        return { killed: false, bossDefeated: false };
-      }
-
       if (isBoss && s.scriptedLossPhase >= 1) {
         e.hitFlash = 0.65;
         this._spawnParticles(s, e.x + (Math.random() - 0.5) * 28, e.y + 12, '#fde047', 3);
@@ -1698,35 +2113,56 @@ class BattleArena {
         return { killed: false, bossDefeated: false };
       }
 
-      // ===== 七日新鲜感：机制免伤判定（与 H5 一致）=====
+      // ===== 章节机制、地标强化 & 小怪抗性判定 =====
       let actualDamage = damage;
+      if (isBoss && (lm.bossDamageBonus || 0) > 0) {
+        actualDamage *= 1 + lm.bossDamageBonus;
+      }
+      if (!isBoss && e.markedUntil && e.markedUntil > now) {
+        actualDamage *= 1.28;
+      }
+      if (!isBoss && e.cloaked) {
+        actualDamage *= 0.65;
+        e.cloaked = false;
+      }
       const mech = s.mech;
       if (isBoss && mech.bossShieldHp > 0) {
-        const absorb = Math.min(mech.bossShieldHp, damage * 0.85);
+        const shieldBreakMult = (lm.shieldDamageMult || 1) + (this.stage.mapId === 2 ? lm.chapterShieldBonus || 0 : 0);
+        const absorb = Math.min(mech.bossShieldHp, actualDamage * 0.85 * shieldBreakMult);
         mech.bossShieldHp -= absorb;
-        actualDamage = damage - absorb;
+        actualDamage = Math.max(actualDamage * 0.25, actualDamage - absorb / shieldBreakMult);
         if (mech.bossShieldHp <= 0 && now - mech.lastPhaseAnnouncedAt > 400) {
           mech.lastPhaseAnnouncedAt = now;
-          this._addFloatingText(s, e.x, e.y - 40, '\u62A4\u76FE\u51FB\u7834\uFF01', '#38bdf8', 1.2);
+          this._addFloatingText(s, e.x, e.y - 40, '护盾击破！', '#38bdf8', 1.2);
           this._spawnParticles(s, e.x, e.y, '#38bdf8', 16);
         }
       }
       if (isBoss && mech.reflectUntil > now && mech.bossShieldHp <= 0) {
-        actualDamage *= 0.18;
+        actualDamage *= 0.28;
         if (Math.random() < 0.22) {
-          this._addFloatingText(s, e.x, e.y - 30, '\u5F39\u53CD\uFF01', '#fde047', 1.05);
+          this._addFloatingText(s, e.x, e.y - 30, '晶壳弹反！', '#fde047', 1.05);
         }
       }
       if (isBoss && mech.phantomAlive && mech.bossShieldHp <= 0) {
-        actualDamage *= 0.4;
+        actualDamage *= 0.45;
       }
       if (!isBoss && e.burrowUntil && e.burrowUntil > now) {
-        actualDamage = 0;
+        actualDamage = this.stage.mapId === 3 && ((this.save.mistResearchLevels && this.save.mistResearchLevels.map3) || 0) >= 2 ? damage * 0.35 : 0;
       }
       if (!isBoss && (e.shieldHp || 0) > 0) {
-        const pierceBypass = Math.min(1, (s.modifiers.pierceCount || 0) * 0.34);
-        actualDamage *= 0.25 + pierceBypass * 0.75;
-        e.shieldHp = Math.max(0, e.shieldHp - damage * (0.3 + pierceBypass));
+        const shieldBreakMult = (lm.shieldDamageMult || 1) + (this.stage.mapId === 2 ? lm.chapterShieldBonus || 0 : 0);
+        const pierceBypass = Math.min(1, (s.modifiers.pierceCount || 0) * 0.28 + (lm.armorBypassBonus || 0));
+        actualDamage *= 0.32 + pierceBypass * 0.68;
+        e.shieldHp = Math.max(0, e.shieldHp - damage * (0.35 + pierceBypass) * shieldBreakMult);
+      }
+      if (!isBoss && (e.armorMult || 0) > 0) {
+        const effArmor = Math.max(0, e.armorMult * (1 - Math.min(0.9, lm.armorBypassBonus || 0)));
+        actualDamage *= 1 - effArmor;
+      }
+      if (this.stage.mapId >= 3 && this.mode !== 'mine') {
+        const chapterArmor = (this.stage.mapId - 2) * 0.08;
+        const mitigated = Math.max(0, chapterArmor * (1 - Math.min(0.85, (lm.armorBypassBonus || 0) + (lm.chapterDmgBonus || 0) * 0.5)));
+        actualDamage *= 1 - mitigated;
       }
       if (e.isPhantom) actualDamage = damage;
 
@@ -1737,22 +2173,42 @@ class BattleArena {
       soundFX.playHit();
 
       if (isCrit) {
-        this._addFloatingText(s, e.x, e.y - 14, `${Math.round(damage)}!`, '#fde047', 1.15);
+        this._addFloatingText(s, e.x, e.y - 14, `${Math.round(actualDamage)}!`, '#fde047', 1.15);
+        // 祭坛共鸣：红符文爆裂 / 金符文连锁闪电
+        if ((lm.blastSplashChance || 0) > 0 && Math.random() < lm.blastSplashChance) {
+          this._spawnParticles(s, e.x, e.y, '#fb7185', 8);
+          s.enemies.forEach((other) => {
+            if (other.id !== e.id && Math.hypot(other.x - e.x, other.y - e.y) <= 78) {
+              other.hp -= actualDamage * 0.35;
+              other.hitFlash = 0.6;
+            }
+          });
+        }
+        if ((lm.chainLightningChance || 0) > 0 && Math.random() < lm.chainLightningChance && s.enemies.length > 1) {
+          const arcTarget = s.enemies.find((other) => other.id !== e.id && Math.hypot(other.x - e.x, other.y - e.y) <= 130);
+          if (arcTarget) {
+            arcTarget.hp -= actualDamage * 0.42;
+            arcTarget.hitFlash = 0.7;
+            s.lightningArcs.push({ points: [{ x: e.x, y: e.y }, { x: arcTarget.x, y: arcTarget.y }], life: 0.2, maxLife: 0.2 });
+          }
+        }
       }
       if (opts && opts.knockback && !isBoss) {
-        e.y = Math.max(24, e.y - opts.knockback * ((s.affixFx && s.affixFx.knockbackMult) || 1));
+        const kbMult = ((s.affixFx && s.affixFx.knockbackMult) || 1) + (lm.knockbackMultBonus || 0);
+        e.y = Math.max(24, e.y - opts.knockback * kbMult);
       }
       const affixFx = s.affixFx || {};
+      const totalSlowPct = Math.max(affixFx.slowPct || 0, lm.slowPct || 0);
       if (opts && opts.slowSec) {
         e.slowUntil = Math.max(e.slowUntil || 0, now + opts.slowSec * 1000);
         e.slowMult = Math.min(e.slowMult || 1, opts.slowMult || 0.62);
-      } else if (affixFx.slowPct > 0) {
+      } else if (totalSlowPct > 0) {
         e.slowUntil = Math.max(e.slowUntil || 0, now + 2200);
-        e.slowMult = Math.min(e.slowMult || 1, 1 - affixFx.slowPct);
+        e.slowMult = Math.min(e.slowMult || 1, 1 - totalSlowPct);
       }
       if (affixFx.burnRatio > 0) {
         e.burnUntil = Math.max(e.burnUntil || 0, now + 2000);
-        e.burnDps = Math.max(e.burnDps || 0, damage * affixFx.burnRatio);
+        e.burnDps = Math.max(e.burnDps || 0, actualDamage * affixFx.burnRatio);
         e.burnHeroId = heroId;
       }
       if (opts && opts.burnDps && opts.burnSec) {
@@ -1762,11 +2218,30 @@ class BattleArena {
       }
 
       if (e.hp <= 0) {
+        // 第 3/6 章木乃伊：复活一次（被灼烧或研究 >= 3 可抑制）
+        const map3Research = (this.save && this.save.mistResearchLevels && this.save.mistResearchLevels.map3) || 0;
+        if (!isBoss && e.canRevive && !e.revived && !(e.burnUntil && e.burnUntil > now) && map3Research < 4) {
+          e.revived = true;
+          e.hp = Math.round(e.maxHp * (map3Research >= 2 ? 0.18 : 0.35));
+          this._spawnParticles(s, e.x, e.y, '#a3e635', 10);
+          this._addFloatingText(s, e.x, e.y - 18, '亡灵复苏！', '#a3e635', 1.0);
+          return { killed: false, bossDefeated: false };
+        }
+        // 第 3 章 Boss C 翡翠法老木乃伊：濒死半血复活 1 次
+        if (isBoss && this.stage.mapId === 3 && this.stage.bossSlot === 'C' && !e.pharaohRevived) {
+          e.pharaohRevived = true;
+          e.hp = Math.round(e.maxHp * 0.24);
+          this._spawnParticles(s, e.x, e.y, '#4ade80', 26);
+          this._addFloatingText(s, e.x, e.y - 44, '法老不朽复苏！', '#4ade80', 1.3);
+          return { killed: false, bossDefeated: false };
+        }
+
         s.kills += 1;
         s.heroKills[heroId] = (s.heroKills[heroId] || 0) + 1;
         s.coins += e.coinValue;
-        if (affixFx.killHeal > 0) {
-          s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + affixFx.killHeal);
+        const totalKillHeal = (affixFx.killHeal || 0) + (lm.killHealBonus || 0);
+        if (totalKillHeal > 0) {
+          s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + totalKillHeal);
         }
         soundFX.playPop();
         this._spawnParticles(
@@ -1781,17 +2256,26 @@ class BattleArena {
           this._startBossDeathAnimation(s, e);
           return { killed: true, bossDefeated: true };
         }
-        // 分身被击破：清除庇护
+        // 吞噬螺回血 / 章鱼喷墨
+        s.enemies.forEach((other) => {
+          if (other.devourer && Math.hypot(other.x - e.x, other.y - e.y) < 120) {
+            other.hp = Math.min(other.maxHp, other.hp + other.maxHp * 0.14);
+          }
+        });
+        if (e.inkSplash && this.stage.mapId >= 2) {
+          s.inkOverlayUntil = Math.max(s.inkOverlayUntil || 0, now + 2400);
+          this._addFloatingText(s, e.x, e.y - 14, '墨汁喷溅！', '#c084fc', 0.95);
+        }
+
         if (e.isPhantom) {
           const phantomsLeft = s.enemies.some((x) => x.isPhantom);
           if (!phantomsLeft) {
             s.mech.phantomAlive = false;
-            this._addFloatingText(s, e.x, e.y - 30, '\u5206\u8EAB\u6D88\u6563\uFF01\u771F\u8EAB\u66B4\u9732', '#c084fc', 1.15);
+            this._addFloatingText(s, e.x, e.y - 30, '分身消散！真身暴露', '#c084fc', 1.15);
           }
         } else if (e.trait === 'splitter' && !e.isSplit && s.enemies.length < 30) {
           for (let k = 0; k < 2; k++) {
             const childLane = k === 0 ? 0 : 1;
-            const childCenter = childLane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
             s.enemies.push({
               id: s.nextId++,
               kind: 'puffer',
@@ -1811,9 +2295,8 @@ class BattleArena {
               isSplit: true,
             });
           }
-          this._addFloatingText(s, e.x, e.y - 12, '\u5206\u88C2\uFF01', '#a3e635', 0.95);
+          this._addFloatingText(s, e.x, e.y - 12, '分裂！', '#a3e635', 0.95);
         } else if (e.trait === 'exploder' && !e.isSplit) {
-          // 击破自爆刺豚是自保行为，不扣防线；自爆伤害只在漏怪抵达防线时结算。
           this._spawnParticles(s, e.x, e.y, '#fb923c', 12);
           this._addFloatingText(s, e.x, e.y - 18, '刺豚击破！', '#fdba74', 0.95);
         }
@@ -1822,12 +2305,29 @@ class BattleArena {
       return { killed: false, bossDefeated: false };
     };
 
+    const applyTrapHit = (trapIdx, rawDmg, heroId) => {
+      const tr = s.traps && s.traps[trapIdx];
+      if (!tr || !tr.destructible) return;
+      tr.hp -= rawDmg;
+      tr.hitFlash = 1;
+      s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + rawDmg;
+      soundFX.playHit();
+      if (tr.hp <= 0) {
+        s.traps.splice(trapIdx, 1);
+        this._triggerDestroyedTrapEffect(s, tr, heroId, applyEnemyHit);
+      }
+    };
+
+    this._updateMapTraps(s, dt, now, applyEnemyHit);
+    if (s.ended || s.endingAnim) return;
+
     const weaponCtx = {
       s,
       save: this.save,
       now,
       applyEnemyHit,
       applyCrateHit,
+      applyTrapHit,
       addFloatingText: (sim, x, y, text, color, scale) => this._addFloatingText(sim, x, y, text, color, scale),
       spawnParticles: (sim, x, y, color, count) => this._spawnParticles(sim, x, y, color, count),
     };
@@ -1847,12 +2347,17 @@ class BattleArena {
       }
     }
 
-    // Live squad DPS adaptation
+    // Live squad DPS adaptation (第 1~5 关维持原规则；第 6~30 关大幅减弱反向膨胀，确保跨系统强化能明显拉开压制力)
     const estimatedDps = estimateSquadAdaptedDps(s.squad, this.save, s.modifiers);
     const baselineDps = Math.max(85, 130 * this.stage.mobHpMult);
     const dpsRatio = estimatedDps / baselineDps;
-    const dpsCountScale = Math.min(2.35, Math.max(0.75, 0.55 + Math.sqrt(dpsRatio) * 0.5));
-    const dpsHpScale = Math.min(1.75, Math.max(0.85, 0.72 + Math.sqrt(dpsRatio) * 0.32));
+    const isChapter2Plus = this.stage.mapId >= 2 && this.mode !== 'mine';
+    const dpsCountScale = isChapter2Plus
+      ? Math.min(1.55, Math.max(0.85, 0.72 + Math.sqrt(dpsRatio) * 0.28))
+      : Math.min(2.35, Math.max(0.75, 0.55 + Math.sqrt(dpsRatio) * 0.5));
+    const dpsHpScale = isChapter2Plus
+      ? Math.min(1.32, Math.max(0.88, 0.8 + Math.sqrt(dpsRatio) * 0.22))
+      : Math.min(1.75, Math.max(0.85, 0.72 + Math.sqrt(dpsRatio) * 0.32));
 
     // Spawn waves & Pre-Boss Warning (only after first half ends AND all small mobs are cleared) -> Boss
     const progress = s.elapsed / s.totalDuration;
@@ -1957,6 +2462,10 @@ class BattleArena {
         shotCount: 0,
         chargeTimer: isBeetleBoss ? (beetleVariant === 2 ? 6.0 : 6.5) : 0,
         stunTimer: 0,
+        bossSlot: this.stage.bossSlot || 'A',
+        mapId: this.stage.mapId,
+        bossShotTimer: 2.5,
+        bossSkillTimer: 4.8,
       });
       // ===== 七日新鲜感：Boss 登场初始化机制（与 H5 一致）=====
       if (this.stage.globalStage >= 4 && this.stage.mechanic) {
@@ -2032,7 +2541,11 @@ class BattleArena {
 
           for (let idx = 0; idx < summonCount; idx++) {
             const isArmored = idx % 3 === 1;
-            const species = isArmored ? 'armored' : 'agile';
+            const tpl = isChapter2Plus
+              ? pickChapterMobTemplate(this.stage.mapId, isArmored ? 'armored' : 'agile', s.mobSeq++)
+              : null;
+            const species = tpl ? tpl.species : isArmored ? 'armored' : 'agile';
+            const mobKind = tpl ? tpl.kind : isArmored ? 'crab' : 'puffer';
             const lane = idx % 2 === 0 ? 0 : 1;
             const laneCenter = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
             const colShift = (Math.floor(idx / 2) - 0.5) * 42;
@@ -2047,25 +2560,31 @@ class BattleArena {
             const originX = activeBoss.x + (Math.random() - 0.5) * 16;
             const originY = activeBoss.y + 10;
             const spawnDur = 0.44 + (idx % 3) * 0.06;
-            const hpVal = Math.round(summonBaseHp * (isArmored ? 1.85 : 0.92));
-            const summonTrait = this.stage.globalStage >= 4 ? pickMinionTrait(this.stage.mechanic) : undefined;
+            const hpVal = Math.round(
+              summonBaseHp * (tpl ? tpl.hpMult || 1 : isArmored ? 1.85 : 0.92)
+            );
+            const summonTrait = (tpl && tpl.trait) || (this.stage.globalStage >= 4 ? pickMinionTrait(this.stage.mechanic) : undefined);
+            const shieldVal = Math.max(
+              traitShieldHp(summonTrait, hpVal) || 0,
+              tpl && tpl.shieldMult ? Math.round(hpVal * 0.45 * tpl.shieldMult) : 0
+            );
 
             this._spawnParticles(s, originX, originY, '#fde047', 4);
 
             s.enemies.push({
               id: s.nextId++,
-              kind: isArmored ? 'crab' : 'puffer',
+              kind: mobKind,
               species,
               lane,
               x: originX,
               y: originY,
-              radius: isArmored ? 21 : 17,
+              radius: mobKind === 'crab' ? 21 : 17,
               hp: hpVal,
               maxHp: hpVal,
-              speed: (isArmored ? 33 : 48) * this.stage.mobSpeedMult,
+              speed: (mobKind === 'crab' ? 33 : 48) * (tpl ? tpl.speedMult || 1 : 1) * this.stage.mobSpeedMult,
               hitFlash: 0,
               wobbleOffset: idx * 0.75,
-              coinValue: isArmored ? 9 : 5,
+              coinValue: mobKind === 'crab' ? 9 : 5,
               age: 0,
               nextActionAt: 0,
               vx: 0,
@@ -2077,7 +2596,21 @@ class BattleArena {
               spawnLandX: landX,
               spawnLandY: landY,
               trait: summonTrait,
-              shieldHp: traitShieldHp(summonTrait, hpVal),
+              shieldHp: shieldVal > 0 ? shieldVal : undefined,
+              mobVariant: tpl ? tpl.variant : undefined,
+              variantLabel: tpl ? tpl.label : undefined,
+              armorMult: tpl ? tpl.armorMult : 0,
+              canRevive: tpl ? Boolean(tpl.canRevive) : false,
+              cloaked: tpl ? Boolean(tpl.cloaked) : false,
+              healer: tpl ? Boolean(tpl.healer) : false,
+              shooter: tpl ? Boolean(tpl.shooter) : false,
+              bulletColor: tpl ? tpl.bulletColor : undefined,
+              chillShot: tpl ? Boolean(tpl.chillShot) : false,
+              inkSplash: tpl ? Boolean(tpl.inkSplash) : false,
+              devourer: tpl ? Boolean(tpl.devourer) : false,
+              swooper: tpl ? Boolean(tpl.swooper) : false,
+              healTimer: 2.2,
+              shotTimer: 2.0 + Math.random() * 1.4,
             });
           }
         }
@@ -2113,34 +2646,63 @@ class BattleArena {
           const isArmored =
             (this.stage.globalStage >= 2 || progress > 0.35) && row === 0 && col === 1;
           const isAgile = !isArmored && (row > 0 || col !== 1) && (idx + row) % 3 === 0;
-          const species = isArmored ? 'armored' : isAgile ? 'agile' : 'primary';
-          const hpVal = isArmored
-            ? Math.round(mobHp * 1.95)
-            : isAgile
-              ? Math.round(mobHp * 0.85)
-              : mobHp;
-          const waveTrait = this.stage.globalStage >= 4 ? pickMinionTrait(this.stage.mechanic) : undefined;
+          const prefSpecies = isArmored ? 'armored' : isAgile ? 'agile' : 'primary';
+          const tpl = isChapter2Plus
+            ? pickChapterMobTemplate(this.stage.mapId, prefSpecies, s.mobSeq++)
+            : null;
+          const species = tpl ? tpl.species : prefSpecies;
+          const mobKind = tpl ? tpl.kind : isArmored ? 'crab' : 'puffer';
+          const hpVal = tpl
+            ? Math.round(mobHp * (tpl.hpMult || 1))
+            : isArmored
+              ? Math.round(mobHp * 1.95)
+              : isAgile
+                ? Math.round(mobHp * 0.85)
+                : mobHp;
+          const waveTrait = (tpl && tpl.trait) || (this.stage.globalStage >= 4 ? pickMinionTrait(this.stage.mechanic) : undefined);
+          const shieldVal = Math.max(
+            traitShieldHp(waveTrait, hpVal) || 0,
+            tpl && tpl.shieldMult ? Math.round(hpVal * 0.45 * tpl.shieldMult) : 0
+          );
 
           s.enemies.push({
             id: s.nextId++,
-            kind: isArmored ? 'crab' : 'puffer',
+            kind: mobKind,
             species,
             lane,
             x: center + (col - 1) * 42,
             y: -(s.topOverflow || 0) - 32 - row * 40,
-            radius: isArmored ? 21 : 17,
+            radius: mobKind === 'crab' ? 21 : 17,
             hp: hpVal,
             maxHp: hpVal,
-            speed: (isArmored ? 33 : isAgile ? 49 : 42) * this.stage.mobSpeedMult * wm.speed,
+            speed:
+              (species === 'armored' ? 33 : species === 'agile' ? 49 : 42) *
+              (tpl ? tpl.speedMult || 1 : 1) *
+              this.stage.mobSpeedMult *
+              wm.speed,
             hitFlash: 0,
             wobbleOffset: Math.random() * 4,
-            coinValue: isArmored ? 9 : 4,
+            coinValue: mobKind === 'crab' ? 9 : 4,
             age: 0,
             nextActionAt: 0,
             vx: 0,
             stepDustTimer: 0.25 + Math.random() * 0.35,
             trait: waveTrait,
-            shieldHp: traitShieldHp(waveTrait, hpVal),
+            shieldHp: shieldVal > 0 ? shieldVal : undefined,
+            mobVariant: tpl ? tpl.variant : undefined,
+            variantLabel: tpl ? tpl.label : undefined,
+            armorMult: tpl ? tpl.armorMult : 0,
+            canRevive: tpl ? Boolean(tpl.canRevive) : false,
+            cloaked: tpl ? Boolean(tpl.cloaked) : false,
+            healer: tpl ? Boolean(tpl.healer) : false,
+            shooter: tpl ? Boolean(tpl.shooter) : false,
+            bulletColor: tpl ? tpl.bulletColor : undefined,
+            chillShot: tpl ? Boolean(tpl.chillShot) : false,
+            inkSplash: tpl ? Boolean(tpl.inkSplash) : false,
+            devourer: tpl ? Boolean(tpl.devourer) : false,
+            swooper: tpl ? Boolean(tpl.swooper) : false,
+            healTimer: 2.2,
+            shotTimer: 2.0 + Math.random() * 1.4,
           });
         }
       }
@@ -2208,9 +2770,11 @@ class BattleArena {
             s.squad.length < 4 &&
             unequipped.length > 0 &&
             Math.random() < 0.48;
+          const crateHpMultByRelic = Math.max(0.55, 1 - Math.min(0.45, lm.crateHpReduction || 0));
           const hp = Math.round(
             (shouldDropHero ? 360 + progress * 340 : 210 + progress * 240) *
-              this.stage.crateHpMult
+              this.stage.crateHpMult *
+              crateHpMultByRelic
           );
           const rewardHero =
             unequipped[0] ||
@@ -2403,14 +2967,10 @@ class BattleArena {
         if (Math.hypot(eb.x - s.vehicleX, eb.y - (VEHICLE_Y - 6)) <= hitRadius) {
           s.enemyBullets.splice(bi, 1);
           const hitDmg = Math.max(1, Math.round(eb.damage || 65));
-          s.barricadeHp = Math.max(0, s.barricadeHp - hitDmg);
-          s.heroHitFlash = 1;
-          s.screenShake = Math.max(s.screenShake, 7.5);
-          soundFX.playDamage();
-          this._spawnParticles(s, s.vehicleX, VEHICLE_Y - 8, eb.color || '#ef4444', 10);
-          this._addFloatingText(s, s.vehicleX, VEHICLE_Y - 38, `英雄 -${hitDmg}`, '#fda4af', 1.15);
-          if (s.barricadeHp <= 0) {
-            this._startPlayerDeathAnimation(s);
+          if (eb.chillShot) {
+            s.heroSlowUntil = Math.max(s.heroSlowUntil || 0, now + 1800);
+          }
+          if (this._damageBarricade(s, hitDmg, '英雄', Boolean(eb.isTrap), eb.color || '#fda4af', 7.5)) {
             return;
           }
           continue;
@@ -2431,6 +2991,24 @@ class BattleArena {
       const e = s.enemies[i];
       e.age += dt;
       const isBossUnit = e.kind === 'boss' || e.kind === 'miniboss';
+
+      if (e.hp <= 0) {
+        s.kills += 1;
+        const creditHero = s.squad[0] || 'needle';
+        s.heroKills[creditHero] = (s.heroKills[creditHero] || 0) + 1;
+        s.coins += e.coinValue;
+        soundFX.playPop();
+        this._spawnParticles(s, e.x, e.y, isBossUnit ? '#f59e0b' : '#4ade80', isBossUnit ? 30 : 8);
+        s.enemies.splice(i, 1);
+        if (isBossUnit) {
+          this._startBossDeathAnimation(s, e);
+          return;
+        }
+        if (e.inkSplash && this.stage.mapId >= 2) {
+          s.inkOverlayUntil = Math.max(s.inkOverlayUntil || 0, now + 2400);
+        }
+        continue;
+      }
 
       if (e.burnUntil && e.burnUntil > now && e.burnDps && e.burnHeroId) {
         const burnDmg = e.burnDps * dt;
@@ -2461,6 +3039,7 @@ class BattleArena {
           if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
           continue;
         }
+        this._updateBossChapterMechanics(s, e, dt, now);
         // ===== 七日新鲜感：Boss 机制每帧 tick（仅真身，与 H5 一致）=====
         if (!e.isPhantom && this.stage.globalStage >= 4 && this.stage.mechanic) {
           const bm = this.stage.mechanic.bossMechanic;
@@ -2705,32 +3284,44 @@ class BattleArena {
           const entryY = e.returnStartY !== undefined ? e.returnStartY : anchorY;
           const baseAnchorY = entryY + (anchorY - entryY) * approachEase;
 
-          // 2 heavy strikes (+1/3 damage: 227 for major boss, 153 for mini-boss)
+          // 2 heavy strikes (第 1~5 关维持原规则；第 6~30 关按章节阶梯伤害并接入沙漏/荆棘减免)
           if (strikesDone === 0 && se >= 2.0) {
             e.siegeStrikesDone = 1;
-            const strikeDmg = e.kind === 'boss' ? 227 : 153;
-            s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
-            s.screenShake = 10.5;
-            soundFX.playDamage();
-            this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 18);
-            this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 10);
-            this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.25);
-            if (s.barricadeHp <= 0) {
-              this._startPlayerDeathAnimation(s);
-              return;
+            if (isChapter2Plus) {
+              const strikeDmg =
+                e.kind === 'boss' ? 190 + this.stage.mapId * 32 : 135 + this.stage.mapId * 22;
+              if (this._damageBarricade(s, strikeDmg, '防线', false, '#fca5a5', 10.5)) return;
+            } else {
+              const strikeDmg = e.kind === 'boss' ? 227 : 153;
+              s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
+              s.screenShake = 10.5;
+              soundFX.playDamage();
+              this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 18);
+              this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 10);
+              this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.25);
+              if (s.barricadeHp <= 0) {
+                this._startPlayerDeathAnimation(s);
+                return;
+              }
             }
           } else if (strikesDone === 1 && se >= 5.6) {
             e.siegeStrikesDone = 2;
-            const strikeDmg = e.kind === 'boss' ? 227 : 153;
-            s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
-            s.screenShake = 10.5;
-            soundFX.playDamage();
-            this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 18);
-            this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 10);
-            this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.25);
-            if (s.barricadeHp <= 0) {
-              this._startPlayerDeathAnimation(s);
-              return;
+            if (isChapter2Plus) {
+              const strikeDmg =
+                e.kind === 'boss' ? 190 + this.stage.mapId * 32 : 135 + this.stage.mapId * 22;
+              if (this._damageBarricade(s, strikeDmg, '防线', false, '#fca5a5', 10.5)) return;
+            } else {
+              const strikeDmg = e.kind === 'boss' ? 227 : 153;
+              s.barricadeHp = Math.max(0, s.barricadeHp - strikeDmg);
+              s.screenShake = 10.5;
+              soundFX.playDamage();
+              this._spawnParticles(s, e.x, BARRICADE_Y - 2, '#ef4444', 18);
+              this._spawnParticles(s, e.x, BARRICADE_Y - 4, '#fde047', 10);
+              this._addFloatingText(s, e.x, BARRICADE_Y - 28, `防线 -${strikeDmg}`, '#fca5a5', 1.25);
+              if (s.barricadeHp <= 0) {
+                this._startPlayerDeathAnimation(s);
+                return;
+              }
             }
           }
 
@@ -2931,11 +3522,58 @@ class BattleArena {
             }
             burrowSpeedMult = (e.burrowUntil || 0) > now ? 1.9 : 1;
           }
-          e.y += e.speed * slowFactor * burrowSpeedMult * dt;
-          if (e.kind === 'crab') {
+          const speedBoostMult = e.speedBoostUntil && e.speedBoostUntil > now ? 1.28 : 1;
+          e.y += e.speed * slowFactor * burrowSpeedMult * speedBoostMult * dt;
+          if (e.swooper) {
+            e.x += Math.sin(e.age * 4.8 + e.wobbleOffset) * 58 * slowFactor * dt;
+          } else if (e.kind === 'crab') {
             e.x += Math.sin(e.age * 3.4 + e.wobbleOffset) * 24 * slowFactor * dt;
           } else if (e.species === 'agile') {
             e.x += Math.sin(e.age * 4.4 + e.wobbleOffset) * 14 * slowFactor * dt;
+          }
+
+          if (e.healer && e.y > 40 && e.y < BARRICADE_Y - 60) {
+            e.healTimer = (e.healTimer !== undefined ? e.healTimer : 2.5) - dt;
+            if (e.healTimer <= 0) {
+              e.healTimer = 3.6;
+              let healedAny = false;
+              let healedCount = 0;
+              for (let hi = 0; hi < s.enemies.length && healedCount < 4; hi++) {
+                const ally = s.enemies[hi];
+                if (ally.id !== e.id && ally.hp > 0 && ally.hp < ally.maxHp && Math.hypot(ally.x - e.x, ally.y - e.y) <= 125) {
+                  ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * 0.12);
+                  this._spawnParticles(s, ally.x, ally.y, '#4ade80', 4);
+                  healedCount++;
+                  healedAny = true;
+                }
+              }
+              if (healedAny) {
+                this._addFloatingText(s, e.x, e.y - 18, '治愈！', '#86efac', 0.9);
+              }
+            }
+          }
+
+          if (e.shooter && e.y >= 110 && e.y <= BARRICADE_Y - 110) {
+            e.shotTimer = (e.shotTimer !== undefined ? e.shotTimer : 2.4) - dt * slowFactor;
+            if (e.shotTimer <= 0) {
+              e.shotTimer = 3.7;
+              const ang = Math.atan2(VEHICLE_Y - 8 - e.y, s.vehicleX - e.x);
+              const spd = 225;
+              s.enemyBullets.push({
+                id: s.nextId++,
+                x: e.x,
+                y: e.y + 10,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                radius: 6.5,
+                damage: Math.round(44 + this.stage.mapId * 14),
+                color: e.bulletColor || '#38bdf8',
+                coreColor: '#fef08a',
+                chillShot: Boolean(e.chillShot),
+                age: 0,
+              });
+              this._spawnParticles(s, e.x, e.y + 8, e.bulletColor || '#38bdf8', 5);
+            }
           }
 
           for (let ci = 0; ci < s.crates.length; ci++) {
@@ -3017,22 +3655,46 @@ class BattleArena {
 
       if (!isBossUnit && e.y + e.radius >= BARRICADE_Y) {
         const isExploder = e.trait === 'exploder' && !e.isSplit;
-        const dmg =
-          e.kind === 'crab'
-            ? Math.round(120 * this.stage.mobHpMult)
-            : isExploder
-              ? Math.round(120 * this.stage.mobHpMult)
-              : Math.round(60 * this.stage.mobHpMult);
-        s.barricadeHp = Math.max(0, s.barricadeHp - dmg);
-        s.screenShake = isExploder ? 12 : 8;
-        soundFX.playDamage();
-        this._spawnParticles(s, e.x, BARRICADE_Y, isExploder ? '#fb923c' : '#ef4444', isExploder ? 20 : 12);
-        this._addFloatingText(s, e.x, BARRICADE_Y - 22, isExploder ? `自爆 -${dmg}` : `防线 -${dmg}`, isExploder ? '#fdba74' : '#fca5a5', 1.15);
         s.enemies.splice(i, 1);
+        if (isChapter2Plus) {
+          const isHeavy = e.kind === 'crab' || isExploder;
+          const rawLeak = Math.min(
+            Math.round(s.maxBarricadeHp * (isHeavy ? 0.24 : 0.14)),
+            Math.round(
+              (isHeavy ? 120 : 60) *
+                Math.sqrt(Math.max(1, this.stage.mobHpMult)) *
+                (1 + this.stage.mapId * 0.18)
+            )
+          );
+          if (
+            this._damageBarricade(
+              s,
+              rawLeak,
+              isExploder ? '自爆' : '防线',
+              false,
+              isExploder ? '#fdba74' : '#fca5a5',
+              isExploder ? 12 : 8
+            )
+          ) {
+            return;
+          }
+        } else {
+          const dmg =
+            e.kind === 'crab'
+              ? Math.round(120 * this.stage.mobHpMult)
+              : isExploder
+                ? Math.round(120 * this.stage.mobHpMult)
+                : Math.round(60 * this.stage.mobHpMult);
+          s.barricadeHp = Math.max(0, s.barricadeHp - dmg);
+          s.screenShake = isExploder ? 12 : 8;
+          soundFX.playDamage();
+          this._spawnParticles(s, e.x, BARRICADE_Y, isExploder ? '#fb923c' : '#ef4444', isExploder ? 20 : 12);
+          this._addFloatingText(s, e.x, BARRICADE_Y - 22, isExploder ? `自爆 -${dmg}` : `防线 -${dmg}`, isExploder ? '#fdba74' : '#fca5a5', 1.15);
 
-        if (s.barricadeHp <= 0) {
-          this._startPlayerDeathAnimation(s);
-          return;
+          if (s.barricadeHp <= 0) {
+            this._startPlayerDeathAnimation(s);
+            return;
+          }
         }
       }
     }

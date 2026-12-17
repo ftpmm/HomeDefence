@@ -149,6 +149,232 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   }
   depthItems.sort((a, b) => a.sortY - b.sortY || a.id - b.id);
 
+  // Pass 0: Chapter 2-6 Traps (ground hazards, strike telegraphs, destructible shrines/nodes)
+  if (s.traps && s.traps.length > 0) {
+    for (let ti = 0; ti < s.traps.length; ti++) {
+      const tr = s.traps[ti];
+      const pulse = 0.5 + 0.5 * Math.sin(simNowMs * 0.012 + tr.id);
+      ctx.save();
+      if (tr.kind === 'geyser' || tr.kind === 'flame_vent' || tr.kind === 'deep_pressure' || tr.kind === 'lightning_punish') {
+        const halfW = tr.kind === 'deep_pressure' ? 54 : 38;
+        const strikeCol =
+          tr.kind === 'geyser'
+            ? '56, 189, 248'
+            : tr.kind === 'flame_vent'
+              ? '251, 146, 60'
+              : tr.kind === 'deep_pressure'
+                ? '168, 85, 247'
+                : '250, 204, 21';
+        if (tr.phase === 'warn') {
+          ctx.fillStyle = `rgba(${strikeCol}, ${(0.14 + pulse * 0.16).toFixed(2)})`;
+          ctx.fillRect(tr.x - halfW, 90, halfW * 2, BARRICADE_Y - 64);
+          ctx.strokeStyle = `rgba(${strikeCol}, ${(0.65 + pulse * 0.3).toFixed(2)})`;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([8, 6]);
+          ctx.strokeRect(tr.x - halfW, 90, halfW * 2, BARRICADE_Y - 64);
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.ellipse(tr.x, VEHICLE_Y, halfW, 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          const warnLabel =
+            tr.kind === 'geyser'
+              ? '水柱预警!'
+              : tr.kind === 'flame_vent'
+                ? '烈焰喷发!'
+                : tr.kind === 'deep_pressure'
+                  ? '深渊重压!'
+                  : '落雷锁定!';
+          drawOutlinedText(ctx, warnLabel, tr.x, VEHICLE_Y - 46, {
+            font: `800 11px ${FONT_STACK}`,
+            fill: '#fef08a',
+            stroke: '#0f172a',
+            lineWidth: 3.5,
+          });
+        } else {
+          const grad = ctx.createLinearGradient(tr.x - halfW, 0, tr.x + halfW, 0);
+          grad.addColorStop(0, `rgba(${strikeCol}, 0)`);
+          grad.addColorStop(0.5, `rgba(${strikeCol}, 0.9)`);
+          grad.addColorStop(1, `rgba(${strikeCol}, 0)`);
+          ctx.fillStyle = grad;
+          ctx.fillRect(tr.x - halfW, 60, halfW * 2, BARRICADE_Y - 30);
+          ctx.fillStyle = 'rgba(255,255,255,0.8)';
+          ctx.fillRect(tr.x - 4, 60, 8, BARRICADE_Y - 30);
+        }
+      } else if (tr.kind === 'whirlpool' || tr.kind === 'quicksand' || tr.kind === 'spore_fog' || tr.kind === 'thermal_vent' || tr.kind === 'sonar_pulse' || tr.kind === 'glow_flower') {
+        const r = tr.radius || 42;
+        ctx.translate(tr.x, tr.y);
+        const col =
+          tr.kind === 'whirlpool'
+            ? '#38bdf8'
+            : tr.kind === 'quicksand'
+              ? '#f59e0b'
+              : tr.kind === 'spore_fog'
+                ? '#c084fc'
+                : tr.kind === 'thermal_vent'
+                  ? '#fb923c'
+                  : tr.kind === 'sonar_pulse'
+                    ? '#22d3ee'
+                    : '#4ade80';
+        ctx.fillStyle = `${col}33`;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * 0.56, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(simNowMs * (tr.kind === 'whirlpool' ? 0.004 : -0.002));
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.65, r * 0.36, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        if (tr.kind === 'glow_flower') {
+          ctx.fillStyle = '#86efac';
+          ctx.strokeStyle = '#14532d';
+          ctx.lineWidth = 2;
+          for (let pi = 0; pi < 5; pi++) {
+            const ang = (Math.PI * 2 * pi) / 5 + simNowMs * 0.0015;
+            ctx.beginPath();
+            ctx.arc(Math.cos(ang) * 9, Math.sin(ang) * 6, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(0, 0, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tag =
+          tr.kind === 'whirlpool'
+            ? '暗流漩涡'
+            : tr.kind === 'quicksand'
+              ? '流沙陷坑'
+              : tr.kind === 'spore_fog'
+                ? '毒雾侵蚀'
+                : tr.kind === 'thermal_vent'
+                  ? '热泉破甲'
+                  : tr.kind === 'sonar_pulse'
+                    ? '声呐增伤'
+                    : '踩亮攻速+';
+        drawOutlinedText(ctx, tag, 0, -r * 0.65 - 6, {
+          font: `800 10px ${FONT_STACK}`,
+          fill: col,
+          stroke: '#0f172a',
+          lineWidth: 3,
+        });
+      } else if (tr.kind === 'sawblade') {
+        ctx.translate(tr.x, tr.y);
+        ctx.rotate(simNowMs * 0.015);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let si = 0; si < 12; si++) {
+          const ang = (Math.PI * 2 * si) / 12;
+          const rad = si % 2 === 0 ? 22 : 14;
+          if (si === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (tr.destructible) {
+        ctx.translate(tr.x, tr.y);
+        if (tr.kind === 'urchin') {
+          ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#0891b2';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let ui = 0; ui < 16; ui++) {
+            const ang = (Math.PI * 2 * ui) / 16 + tr.age * 1.4;
+            const rad = ui % 2 === 0 ? 23 : 14;
+            if (ui === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+            else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#22d3ee';
+          ctx.beginPath();
+          ctx.arc(0, 0, 8, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (tr.kind === 'sun_obelisk') {
+          ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#d97706';
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(0, -28);
+          ctx.lineTo(14, -10);
+          ctx.lineTo(16, 18);
+          ctx.lineTo(-16, 18);
+          ctx.lineTo(-14, -10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(0, -6, 6 + pulse * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (tr.kind === 'thorn_heart') {
+          ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#7e22ce';
+          ctx.strokeStyle = '#14532d';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, 18 + pulse * 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 23, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (tr.kind === 'sun_mirror') {
+          ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#38bdf8';
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, -24);
+          ctx.lineTo(19, 0);
+          ctx.lineTo(0, 24);
+          ctx.lineTo(-19, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        const hpRatio = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-18, 24, 36, 5);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-17, 25, 34 * hpRatio, 3);
+        const dLabel =
+          tr.kind === 'urchin'
+            ? '击破引爆'
+            : tr.kind === 'sun_obelisk'
+              ? '击碎狂暴'
+              : tr.kind === 'thorn_heart'
+                ? '击碎净雾'
+                : '击碎光束';
+        drawOutlinedText(ctx, dLabel, 0, -32, {
+          font: `800 10px ${FONT_STACK}`,
+          fill: '#fde047',
+          stroke: '#0f172a',
+          lineWidth: 3,
+        });
+      }
+      ctx.restore();
+    }
+  }
+
   // Pass 1: Shadows, Halos & Telegraphs
   for (let idx = 0; idx < depthItems.length; idx++) {
     const item = depthItems[idx];
@@ -900,6 +1126,8 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.save();
       if (isSpawning) {
         ctx.globalAlpha = Math.min(1, 0.25 + spawnP * 1.4);
+      } else if (e.cloaked) {
+        ctx.globalAlpha = 0.42;
       }
       ctx.rotate(walkTilt);
       ctx.scale(squashX, squashY);
@@ -912,7 +1140,32 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.fill();
         ctx.stroke();
       }
+      if ((e.armorMult || 0) > 0) {
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
+
+      if (e.variantLabel && (e.healer || e.shooter || e.cloaked || e.canRevive || e.devourer || (e.armorMult || 0) > 0)) {
+        const tagCol = e.healer
+          ? '#86efac'
+          : e.shooter
+            ? '#38bdf8'
+            : e.cloaked
+              ? '#c084fc'
+              : e.canRevive
+                ? '#fde047'
+                : '#cbd5e1';
+        drawOutlinedText(ctx, e.variantLabel, 0, -drawSize * 0.48 - 4, {
+          font: `800 9.5px ${FONT_STACK}`,
+          fill: tagCol,
+          stroke: '#0f172a',
+          lineWidth: 2.8,
+        });
+      }
 
       if (e.hp < e.maxHp) {
         const barW = isElite ? 34 : 30;
@@ -1994,6 +2247,42 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   }
   ctx.restore();
 
+  if (simNowMs < (s.invincibleUntil || 0)) {
+    const domePulse = 0.72 + 0.25 * Math.sin(simNowMs * 0.014);
+    ctx.save();
+    ctx.strokeStyle = `rgba(52, 211, 153, ${domePulse.toFixed(2)})`;
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -4, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawOutlinedText(ctx, '沙漏无敌', 0, -48, {
+      font: `800 10px ${FONT_STACK}`,
+      fill: '#6ee7b7',
+      stroke: '#064e3b',
+      lineWidth: 3,
+    });
+    ctx.restore();
+  } else if (simNowMs < (s.frenzyUntil || 0)) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, HERO_DRAW_SIZE * 0.36, 36, 12, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (simNowMs < (s.heroSlowUntil || 0)) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, HERO_DRAW_SIZE * 0.42, 28, 9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   if (isBurnedHero) {
     ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
     ctx.beginPath();
@@ -2364,6 +2653,35 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         }
         ctx.restore();
       }
+      if (!isBoss && e.markedUntil && e.markedUntil > nowMs) {
+        ctx.save();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius + 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (!isBoss && e.healer) {
+        const hpulse = 0.45 + 0.3 * Math.sin(nowMs * 0.008 + e.id);
+        ctx.save();
+        ctx.strokeStyle = `rgba(74, 222, 128, ${hpulse.toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius + 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (!isBoss && e.canRevive && !e.revived) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       // 第6关：冲锋怪——橙色速度拖尾
       if (e.isRusher) {
         ctx.save();
@@ -2413,6 +2731,22 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.fillStyle = 'rgba(255,255,255,0.9)';
         ctx.fillRect(m.laserX - 3, beamTop, 6, beamH);
       }
+      ctx.restore();
+    }
+    if (simNowMs < (s.inkOverlayUntil || 0)) {
+      const inkAlpha = Math.min(0.75, ((s.inkOverlayUntil - simNowMs) / 2400) * 0.78);
+      ctx.save();
+      ctx.fillStyle = `rgba(30, 27, 75, ${inkAlpha.toFixed(2)})`;
+      [
+        [44, 150, 56],
+        [WORLD_W - 44, 220, 62],
+        [52, 560, 50],
+        [WORLD_W - 52, 600, 58],
+      ].forEach(([ix, iy, ir]) => {
+        ctx.beginPath();
+        ctx.arc(ix, iy, ir, 0, Math.PI * 2);
+        ctx.fill();
+      });
       ctx.restore();
     }
   }

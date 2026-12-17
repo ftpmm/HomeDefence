@@ -223,6 +223,9 @@ export interface MapMechanic {
   minionTraitName: string;
 }
 
+export type BossSlot = 'A' | 'B' | 'C';
+export type StageDifficultyTier = 'intro' | 'pressure' | 'climax';
+
 export interface MapConfig {
   id: number;
   name: string;
@@ -232,6 +235,7 @@ export interface MapConfig {
   bgFilterClass: string;
   themeAccent: string;
   miniBossName: string;
+  bossPool?: [string, string, string];
   majorBossName: string;
   bossType: 'bee' | 'puffer' | 'pharaoh';
   description: string;
@@ -243,6 +247,8 @@ export interface StageConfig {
   mapId: number; // 1..6
   stageInMap: number; // 1..5
   isMajorBoss: boolean; // true on stage 5 of each map
+  bossSlot?: BossSlot;
+  difficultyTier?: StageDifficultyTier;
   bossName: string;
   durationSec: number;
   mobHpMult: number;
@@ -357,6 +363,44 @@ export interface NpcSurpriseBonus {
   createdAt: number;
 }
 
+export type AltarRuneColor = 'red' | 'blue' | 'gold';
+export type AltarRuneShape = 'dot' | 'h2' | 'v2' | 'l3' | 'sq4';
+export type AltarRuneAffixType =
+  | 'boss_dmg'
+  | 'fire_rate'
+  | 'crit_dmg'
+  | 'kill_heal'
+  | 'armor_bypass';
+
+export interface AltarRuneItem {
+  id: string;
+  name: string;
+  color: AltarRuneColor;
+  shape: AltarRuneShape;
+  rarity: WeaponRarity;
+  level: number;
+  stars?: number; // 1..5
+  dmgPct: number;
+  shieldDmgPct: number;
+  pierce: number;
+  maxHp: number;
+  critPct: number;
+  affixType?: AltarRuneAffixType;
+  affixValue?: number;
+}
+
+export interface AltarPlacedRune {
+  runeId: string;
+  x: number; // 0..3
+  y: number; // 0..3
+  rot?: 0 | 1 | 2 | 3; // 90° clockwise rotation steps
+}
+
+export type MistHerbTier = 'moonleaf' | 'sunspore' | 'abyssmoss';
+export type MistResearchMapKey = 'map2' | 'map3' | 'map4' | 'map5' | 'map6';
+export type ForestPotionId = 'thorns' | 'frenzy' | 'aegis' | 'acid';
+export type PierRelicId = 'trident' | 'compass' | 'coral' | 'scarab' | 'anchor' | 'hourglass';
+
 export interface PlayerSaveData {
   stamina: number;
   maxStamina: number;
@@ -423,6 +467,35 @@ export interface PlayerSaveData {
   minePickaxeTier?: 1 | 2 | 3;
   mineDailyRunsUsed?: number;
   mineBossCores?: Partial<Record<string, number>>;
+  // 古老祭坛：遗迹探索地图 + 守卫试炼 + 符文铸造淬炼 + 4x4 符文石板镶嵌
+  altarDust?: number;
+  altarDailyFreeUsed?: number;
+  altarExploreUsedToday?: number;
+  altarWellBlessedDate?: string;
+  altarPuzzlesCleared?: number;
+  altarShards?: Record<AltarRuneColor, number>;
+  altarCores?: number;
+  altarDeepestFloor?: number;
+  altarSelectedFloor?: number;
+  altarRunes?: AltarRuneItem[];
+  altarPlacements?: AltarPlacedRune[];
+  // 迷雾深林：迷雾战棋 + 怪物生态图鉴 + 炼金魔药
+  mistHerbs?: Record<MistHerbTier, number>;
+  mistSamples?: Record<MistResearchMapKey, number>;
+  mistResearchLevels?: Record<MistResearchMapKey, number>;
+  mistUnlockedPotions?: ForestPotionId[];
+  mistEquippedPotion?: ForestPotionId | null;
+  mistExpeditionsCleared?: number;
+  mistDailyFreeUsed?: number;
+  // 隐秘码头：节奏钓鱼 + 商船打捞 + 传家宝藏品柜
+  pierSeaCoins?: number;
+  pierBaitCount?: number;
+  pierDailyFishFreeUsed?: number;
+  pierFishCaught?: Record<string, { count: number; maxWeight: number }>;
+  pierRelics?: Partial<Record<PierRelicId, number>>;
+  pierEquippedRelics?: PierRelicId[];
+  pierVoyageEndAt?: number;
+  pierVoyageRouteId?: string | null;
 }
 
 export type BattleMode = 'normal' | 'dungeon' | 'mine';

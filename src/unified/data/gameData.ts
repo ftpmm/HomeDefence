@@ -27,6 +27,23 @@ export const GAME_IMAGES = {
   heroCannonAvatar: 'assets/hero_class/hero_cannon_avatar.jpg',
   armoryStageBackdrop: 'assets/hero_class/armory_stage_bg.jpg',
   uiWoodFramePanel: 'assets/hero_class/ui_wood_frame_panel.jpg',
+  ruinsBannerArt: 'assets/ruins/ruins_banner_art.jpg',
+  ruinsSlabBoard: 'assets/ruins/ruins_slab_board.jpg',
+  ruinsForgePedestal: 'assets/ruins/ruins_forge_pedestal.jpg',
+  ruinsGuardianEmblem: 'assets/ruins/ruins_guardian_emblem.jpg',
+  ruinsSanctumBackdrop: 'assets/ruins/ruins_sanctum_backdrop.jpg',
+  ruinsWorldMap: 'assets/ruins/ruins_world_map.jpg',
+  ruinsHudPlank: 'assets/ruins/ruins_hud_plank.jpg',
+  ruinsRuneTileRed: 'assets/ruins/ruins_rune_tile_red.jpg',
+  ruinsRuneTileBlue: 'assets/ruins/ruins_rune_tile_blue.jpg',
+  ruinsRuneTileGold: 'assets/ruins/ruins_rune_tile_gold.jpg',
+  ruinsCrystalNode: 'assets/ruins/ruins_crystal_node.jpg',
+  ruinsCofferNode: 'assets/ruins/ruins_coffer_node.jpg',
+  uiCarvedPlankBtn: 'assets/ruins/ui_carved_plank_btn.jpg',
+  uiStoneTrayPanel: 'assets/ruins/ui_stone_tray_panel.jpg',
+  mistWorldMap: 'assets/mist/mist_world_map.jpg',
+  pierWorldMap: 'assets/pier/pier_world_map.jpg',
+  mineVerticalMap: 'assets/mine/mine_vertical_map.jpg',
 };
 
 const COMIC_PAGE_IMAGE_MAP: Record<string, string> = {

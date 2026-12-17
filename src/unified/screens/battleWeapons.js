@@ -19,7 +19,7 @@ const SLOT_OFFSETS = [
 ];
 
 function fireHeroWeapon(ctxObj, heroId, slotIdx) {
-  const { s, save, now, applyEnemyHit, applyCrateHit, spawnParticles } = ctxObj;
+  const { s, save, now, applyEnemyHit, applyCrateHit, applyTrapHit, spawnParticles } = ctxObj;
   const cfg = HEROES[heroId];
   if (!cfg) return;
   const activeHeroClass = save.activeHeroClass || 'gun';
@@ -404,6 +404,15 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           applyCrateHit(ci, heroBaseDmg, heroId);
         }
       }
+      if (applyTrapHit && s.traps) {
+        for (let ti = s.traps.length - 1; ti >= 0; ti--) {
+          const tr = s.traps[ti];
+          if (!tr.destructible) continue;
+          if (Math.abs(tr.x - baseX) <= radius && Math.abs(tr.y - sweepY) <= 85) {
+            applyTrapHit(ti, heroBaseDmg, heroId);
+          }
+        }
+      }
       break;
     }
 
@@ -434,6 +443,15 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         const c = s.crates[ci];
         if (Math.abs(c.x - baseX) <= radius && Math.abs(c.y - sweepY) <= 105) {
           applyCrateHit(ci, heroBaseDmg, heroId);
+        }
+      }
+      if (applyTrapHit && s.traps) {
+        for (let ti = s.traps.length - 1; ti >= 0; ti--) {
+          const tr = s.traps[ti];
+          if (!tr.destructible) continue;
+          if (Math.abs(tr.x - baseX) <= radius && Math.abs(tr.y - sweepY) <= 105) {
+            applyTrapHit(ti, heroBaseDmg, heroId);
+          }
         }
       }
       break;
@@ -549,6 +567,15 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         const c = s.crates[ci];
         if (c.y < baseY && Math.abs(c.x - baseX) <= halfW + c.w * 0.45) {
           applyCrateHit(ci, heroBaseDmg, heroId);
+        }
+      }
+      if (applyTrapHit && s.traps) {
+        for (let ti = s.traps.length - 1; ti >= 0; ti--) {
+          const tr = s.traps[ti];
+          if (!tr.destructible) continue;
+          if (tr.y < baseY && Math.abs(tr.x - baseX) <= halfW + (tr.radius || 22)) {
+            applyTrapHit(ti, heroBaseDmg, heroId);
+          }
         }
       }
       break;
@@ -794,7 +821,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
 }
 
 function updateBulletsAndEffects(ctxObj, dt) {
-  const { s, save, applyEnemyHit, applyCrateHit, addFloatingText, spawnParticles } = ctxObj;
+  const { s, save, applyEnemyHit, applyCrateHit, applyTrapHit, addFloatingText, spawnParticles } = ctxObj;
   const survivingBullets = [];
   const spawnedSplitBullets = [];
 
@@ -1100,6 +1127,26 @@ function updateBulletsAndEffects(ctxObj, dt) {
       }
     }
 
+    if (!consumed && applyTrapHit && s.traps && s.traps.length > 0) {
+      for (let ti = s.traps.length - 1; ti >= 0; ti--) {
+        const tr = s.traps[ti];
+        if (!tr.destructible || b.hitIds.has(tr.id)) continue;
+        const trRad = (tr.radius || 22) + b.radius;
+        const dxT = b.x - tr.x;
+        const dyT = b.y - tr.y;
+        if (dxT * dxT + dyT * dyT <= trRad * trRad) {
+          b.hitIds.add(tr.id);
+          applyTrapHit(ti, b.damage, b.heroId);
+          if (b.pierceLeft > 0) {
+            b.pierceLeft -= 1;
+          } else {
+            consumed = true;
+            break;
+          }
+        }
+      }
+    }
+
     if (!consumed) {
       survivingBullets.push(b);
     }
@@ -1145,6 +1192,15 @@ function updateBulletsAndEffects(ctxObj, dt) {
             Math.abs(c.y - cud.y) <= cud.radius + c.h * 0.4
           ) {
             applyCrateHit(ci, cud.damage, cud.heroId);
+          }
+        }
+        if (applyTrapHit && s.traps) {
+          for (let ti = s.traps.length - 1; ti >= 0; ti--) {
+            const tr = s.traps[ti];
+            if (!tr.destructible) continue;
+            if ((tr.x - cud.x) ** 2 + (tr.y - cud.y) ** 2 <= (cud.radius + (tr.radius || 22)) ** 2) {
+              applyTrapHit(ti, cud.damage, cud.heroId);
+            }
           }
         }
       }
@@ -1196,6 +1252,15 @@ function updateBulletsAndEffects(ctxObj, dt) {
         const c = s.crates[ci];
         if (Math.abs(c.x - td.x) <= td.radius + c.w * 0.4 && Math.abs(c.y - td.y) <= td.radius + c.h * 0.4) {
           applyCrateHit(ci, td.damage, td.heroId);
+        }
+      }
+      if (applyTrapHit && s.traps) {
+        for (let ti = s.traps.length - 1; ti >= 0; ti--) {
+          const tr = s.traps[ti];
+          if (!tr.destructible) continue;
+          if ((tr.x - td.x) ** 2 + (tr.y - td.y) ** 2 <= (td.radius + (tr.radius || 22)) ** 2) {
+            applyTrapHit(ti, td.damage, td.heroId);
+          }
         }
       }
     }

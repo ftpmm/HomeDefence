@@ -430,6 +430,117 @@ export function normalizeCloudSaveData(
     },
     dailyShopBought: parsed.dailyShopBought || {},
     firstRechargeClaimed: parsed.firstRechargeClaimed || {},
+    altarDust:
+      typeof parsed.altarDust === 'number' && parsed.altarDust >= 0 ? Math.floor(parsed.altarDust) : 0,
+    altarDailyFreeUsed:
+      typeof parsed.altarDailyFreeUsed === 'number' && parsed.altarDailyFreeUsed >= 0
+        ? Math.floor(parsed.altarDailyFreeUsed)
+        : 0,
+    altarExploreUsedToday:
+      typeof parsed.altarExploreUsedToday === 'number' && parsed.altarExploreUsedToday >= 0
+        ? Math.floor(parsed.altarExploreUsedToday)
+        : 0,
+    altarWellBlessedDate:
+      typeof parsed.altarWellBlessedDate === 'string' ? parsed.altarWellBlessedDate : '',
+    altarPuzzlesCleared:
+      typeof parsed.altarPuzzlesCleared === 'number' && parsed.altarPuzzlesCleared >= 0
+        ? Math.floor(parsed.altarPuzzlesCleared)
+        : 0,
+    altarShards: {
+      red: Math.max(0, Math.floor((parsed.altarShards && parsed.altarShards.red) || 0)),
+      blue: Math.max(0, Math.floor((parsed.altarShards && parsed.altarShards.blue) || 0)),
+      gold: Math.max(0, Math.floor((parsed.altarShards && parsed.altarShards.gold) || 0)),
+    },
+    altarCores:
+      typeof parsed.altarCores === 'number' && parsed.altarCores >= 0
+        ? Math.floor(parsed.altarCores)
+        : 0,
+    altarDeepestFloor:
+      typeof parsed.altarDeepestFloor === 'number' && parsed.altarDeepestFloor >= 0
+        ? Math.min(20, Math.floor(parsed.altarDeepestFloor))
+        : 0,
+    altarSelectedFloor:
+      typeof parsed.altarSelectedFloor === 'number' && parsed.altarSelectedFloor >= 1
+        ? Math.min(20, Math.floor(parsed.altarSelectedFloor))
+        : 1,
+    altarRunes: Array.isArray(parsed.altarRunes)
+      ? parsed.altarRunes
+          .filter((r) => r && typeof r.id === 'string' && ['red', 'blue', 'gold'].includes(r.color))
+          .map((r) => ({
+            ...r,
+            level: Math.max(1, Math.min(8, Math.floor(r.level || 1))),
+            stars: Math.max(1, Math.min(5, Math.floor(r.stars || 1))),
+          }))
+      : [],
+    altarPlacements: Array.isArray(parsed.altarPlacements)
+      ? parsed.altarPlacements
+          .filter(
+            (p) =>
+              p &&
+              typeof p.runeId === 'string' &&
+              typeof p.x === 'number' &&
+              typeof p.y === 'number' &&
+              p.x >= 0 &&
+              p.x <= 3 &&
+              p.y >= 0 &&
+              p.y <= 3
+          )
+          .map((p) => ({
+            ...p,
+            rot: (Math.max(0, Math.min(3, Math.floor(p.rot || 0))) as 0 | 1 | 2 | 3),
+          }))
+      : [],
+    mistHerbs: {
+      moonleaf: Math.max(0, Math.floor(parsed.mistHerbs?.moonleaf || 0)),
+      sunspore: Math.max(0, Math.floor(parsed.mistHerbs?.sunspore || 0)),
+      abyssmoss: Math.max(0, Math.floor(parsed.mistHerbs?.abyssmoss || 0)),
+    },
+    mistSamples: {
+      map2: Math.max(0, Math.floor(parsed.mistSamples?.map2 || 0)),
+      map3: Math.max(0, Math.floor(parsed.mistSamples?.map3 || 0)),
+      map4: Math.max(0, Math.floor(parsed.mistSamples?.map4 || 0)),
+      map5: Math.max(0, Math.floor(parsed.mistSamples?.map5 || 0)),
+      map6: Math.max(0, Math.floor(parsed.mistSamples?.map6 || 0)),
+    },
+    mistResearchLevels: {
+      map2: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map2 || 0))),
+      map3: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map3 || 0))),
+      map4: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map4 || 0))),
+      map5: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map5 || 0))),
+      map6: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map6 || 0))),
+    },
+    mistUnlockedPotions: Array.isArray(parsed.mistUnlockedPotions)
+      ? Array.from(
+          new Set(
+            parsed.mistUnlockedPotions.filter((id) =>
+              ['thorns', 'frenzy', 'aegis', 'acid'].includes(String(id))
+            )
+          )
+        )
+      : [],
+    mistEquippedPotion:
+      parsed.mistEquippedPotion &&
+      ['thorns', 'frenzy', 'aegis', 'acid'].includes(String(parsed.mistEquippedPotion))
+        ? parsed.mistEquippedPotion
+        : null,
+    mistExpeditionsCleared: Math.max(0, Math.floor(parsed.mistExpeditionsCleared || 0)),
+    mistDailyFreeUsed: Math.max(0, Math.floor(parsed.mistDailyFreeUsed || 0)),
+    pierSeaCoins: Math.max(0, Math.floor(parsed.pierSeaCoins || 0)),
+    pierBaitCount:
+      typeof parsed.pierBaitCount === 'number' && parsed.pierBaitCount >= 0
+        ? Math.floor(parsed.pierBaitCount)
+        : 5,
+    pierDailyFishFreeUsed: Math.max(0, Math.floor(parsed.pierDailyFishFreeUsed || 0)),
+    pierFishCaught: parsed.pierFishCaught && typeof parsed.pierFishCaught === 'object' ? parsed.pierFishCaught : {},
+    pierRelics: parsed.pierRelics && typeof parsed.pierRelics === 'object' ? parsed.pierRelics : {},
+    pierEquippedRelics: Array.isArray(parsed.pierEquippedRelics)
+      ? Array.from(new Set(parsed.pierEquippedRelics)).slice(0, 4)
+      : [],
+    pierVoyageEndAt:
+      typeof parsed.pierVoyageEndAt === 'number' && parsed.pierVoyageEndAt > 0
+        ? parsed.pierVoyageEndAt
+        : 0,
+    pierVoyageRouteId: typeof parsed.pierVoyageRouteId === 'string' ? parsed.pierVoyageRouteId : null,
   });
 }
 

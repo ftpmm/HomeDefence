@@ -18,6 +18,10 @@ class LobbyScreen {
     this.onResetSave = onResetSave;
     this.onReplaceSave = onReplaceSave;
     this.onLaunchTutorialStage = options.onLaunchTutorialStage || null;
+    this.onEnterAltarMap = options.onEnterAltarMap || null;
+    this.onEnterMistMap = options.onEnterMistMap || null;
+    this.onEnterPierMap = options.onEnterPierMap || null;
+    this.onEnterMineMap = options.onEnterMineMap || null;
 
     const forcedTab = options.forcedTab;
     this.activeTab = forcedTab === 'UPGRADE' || forcedTab === 'SHOP' ? forcedTab : 'IDLE';
@@ -72,6 +76,19 @@ class LobbyScreen {
       inspectLandmark: null,
       showRosterModal: false,
       rosterScroll: { offset: 0, maxScroll: 0 },
+      altarModalTab: 'trial',
+      altarSelectedRuneId: null,
+      altarRotatePending: 0,
+      altarForgeColor: 'red',
+      altarTrialRun: null,
+      altarTrialScroll: { offset: 0, maxScroll: 0 },
+      altarBagScroll: { offset: 0, maxScroll: 0 },
+      mistModalTab: 'explore',
+      mistExpedition: null,
+      mistResearchScroll: { offset: 0, maxScroll: 0 },
+      pierModalTab: 'fish',
+      pierFishState: null,
+      pierRelicScroll: { offset: 0, maxScroll: 0 },
     };
   }
 
@@ -1371,12 +1388,17 @@ class LobbyScreen {
     });
     if (hs) {
       hs.mineIntroCutscene = null;
+      hs.mineGuideStep = null;
+      hs.inspectLandmark = null;
+    }
+    this.showToast(`收到铁锤的烤肉补给 +${MINE_STAMINA_COST} 体力！`);
+    if (this.onEnterMineMap) {
+      this.onEnterMineMap();
+    } else if (hs) {
       hs.inspectLandmark = mineLm;
       hs.mineSelectedTierId = this.save.mineActivitySelectedTier || 1;
       hs.mineModalTab = 'explore';
-      hs.mineGuideStep = 0;
     }
-    this.showToast(`收到铁锤的烤肉补给 +${MINE_STAMINA_COST} 体力！`);
   }
 
   handleSelectMineTier(tierId) {
