@@ -8,6 +8,7 @@ const SPRITE_FILES = {
   boss_beetle_emerald: 'assets/sprites/boss_beetle_emerald.jpg',
   boss_beetle_cobalt: 'assets/sprites/boss_beetle_cobalt.png',
   boss_ocean: 'assets/sprites/boss_ocean.png',
+  boss_ocean_siren: 'assets/sprites/boss_ocean_siren.jpg',
   boss_desert: 'assets/sprites/boss_desert.png',
   hero_battle: 'assets/sprites/hero_battle.png',
   chest_wood: 'assets/sprites/chest_wood.png',
@@ -32,6 +33,7 @@ const SPRITE_FILES = {
   mine_mob_golem: 'assets/sprites/mine_mob_golem.jpg',
   ruins_crystal_node: 'assets/ruins/ruins_crystal_node.jpg',
   ruins_coffer_node: 'assets/ruins/ruins_coffer_node.jpg',
+  ruins_forge_hammer: 'assets/ruins/ruins_forge_hammer.jpg',
 };
 
 const ICON_FILES = {
@@ -87,6 +89,7 @@ const TEXTURE_FILES = [
   'assets/ruins/ruins_rune_tile_gold.jpg',
   'assets/ruins/ui_carved_plank_btn.jpg',
   'assets/ruins/ui_stone_tray_panel.jpg',
+  'assets/ruins/ruins_well_spring.jpg',
   'assets/mist/mist_world_map.jpg',
   'assets/pier/pier_world_map.jpg',
   'assets/mine/mine_vertical_map.jpg',
@@ -109,6 +112,7 @@ const HERO_CLASS_EXTRA_FILES = [
 
 const WHITE_KEY_SPRITES = new Set([
   'boss_beetle_emerald',
+  'boss_ocean_siren',
   'rescue_cage',
   'wooden_trap_cage',
   'boss_warning_art',
@@ -120,6 +124,7 @@ const WHITE_KEY_SPRITES = new Set([
   'mine_mob_golem',
   'ruins_crystal_node',
   'ruins_coffer_node',
+  'ruins_forge_hammer',
 ]);
 
 const imageCache = new Map();
@@ -523,7 +528,7 @@ function processComicCtaButton(img) {
 function processSpriteKey(key, img) {
   let baseImg = img;
   if (WHITE_KEY_SPRITES.has(key)) {
-    const isBeetleBossSprite = key === 'boss_beetle_emerald';
+    const isBeetleBossSprite = key === 'boss_beetle_emerald' || key === 'boss_ocean_siren';
     const tw =
       key === 'reward_ribbon_header'
         ? 768
@@ -646,7 +651,7 @@ function getBiomeSpriteKeys(bossType) {
       ? ['boss_forest', 'boss_beetle_emerald', 'boss_beetle_cobalt', 'monster_forest', 'monster_forest_wasp', 'monster_forest_beetle']
       : bossType === 'pharaoh'
         ? ['boss_desert', 'monster_desert', 'monster_desert_scorpion', 'monster_desert_scarab']
-        : ['boss_ocean', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];
+        : ['boss_ocean', 'boss_ocean_siren', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];
   keys.push(
     'hero_battle',
     'chest_wood',
@@ -705,7 +710,8 @@ function getAllImageTaskEntries(options = {}) {
   addTask('assets/ruins/ruins_rune_tile_gold.jpg');
   addTask('assets/ruins/ui_carved_plank_btn.jpg');
   addTask('assets/ruins/ui_stone_tray_panel.jpg');
-  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'ruins_crystal_node', 'ruins_coffer_node'].forEach((key) => {
+  addTask('assets/ruins/ruins_well_spring.jpg');
+  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_forge_hammer'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }

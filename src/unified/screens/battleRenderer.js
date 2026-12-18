@@ -155,13 +155,11 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       const tr = s.traps[ti];
       const pulse = 0.5 + 0.5 * Math.sin(simNowMs * 0.012 + tr.id);
       ctx.save();
-      if (tr.kind === 'geyser' || tr.kind === 'flame_vent' || tr.kind === 'deep_pressure' || tr.kind === 'lightning_punish') {
+      if (tr.kind === 'flame_vent' || tr.kind === 'deep_pressure' || tr.kind === 'lightning_punish') {
         const halfW = tr.kind === 'deep_pressure' ? 54 : 38;
         const strikeCol =
-          tr.kind === 'geyser'
-            ? '56, 189, 248'
-            : tr.kind === 'flame_vent'
-              ? '251, 146, 60'
+          tr.kind === 'flame_vent'
+            ? '251, 146, 60'
               : tr.kind === 'deep_pressure'
                 ? '168, 85, 247'
                 : '250, 204, 21';
@@ -178,10 +176,8 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           ctx.fill();
           ctx.stroke();
           const warnLabel =
-            tr.kind === 'geyser'
-              ? '水柱预警!'
-              : tr.kind === 'flame_vent'
-                ? '烈焰喷发!'
+            tr.kind === 'flame_vent'
+              ? '烈焰喷发!'
                 : tr.kind === 'deep_pressure'
                   ? '深渊重压!'
                   : '落雷锁定!';
@@ -201,14 +197,12 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           ctx.fillStyle = 'rgba(255,255,255,0.8)';
           ctx.fillRect(tr.x - 4, 60, 8, BARRICADE_Y - 30);
         }
-      } else if (tr.kind === 'whirlpool' || tr.kind === 'quicksand' || tr.kind === 'spore_fog' || tr.kind === 'thermal_vent' || tr.kind === 'sonar_pulse' || tr.kind === 'glow_flower') {
+      } else if (tr.kind === 'quicksand' || tr.kind === 'spore_fog' || tr.kind === 'thermal_vent' || tr.kind === 'sonar_pulse' || tr.kind === 'glow_flower') {
         const r = tr.radius || 42;
         ctx.translate(tr.x, tr.y);
         const col =
-          tr.kind === 'whirlpool'
-            ? '#38bdf8'
-            : tr.kind === 'quicksand'
-              ? '#f59e0b'
+          tr.kind === 'quicksand'
+            ? '#f59e0b'
               : tr.kind === 'spore_fog'
                 ? '#c084fc'
                 : tr.kind === 'thermal_vent'
@@ -225,7 +219,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.stroke();
 
         ctx.save();
-        ctx.rotate(simNowMs * (tr.kind === 'whirlpool' ? 0.004 : -0.002));
+        ctx.rotate(simNowMs * -0.002);
         ctx.strokeStyle = col;
         ctx.lineWidth = 2;
         ctx.setLineDash([7, 6]);
@@ -251,10 +245,8 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           ctx.fill();
         }
         const tag =
-          tr.kind === 'whirlpool'
-            ? '暗流漩涡'
-            : tr.kind === 'quicksand'
-              ? '流沙陷坑'
+          tr.kind === 'quicksand'
+            ? '流沙陷坑'
               : tr.kind === 'spore_fog'
                 ? '毒雾侵蚀'
                 : tr.kind === 'thermal_vent'
@@ -290,25 +282,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.fill();
       } else if (tr.destructible) {
         ctx.translate(tr.x, tr.y);
-        if (tr.kind === 'urchin') {
-          ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#0891b2';
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          for (let ui = 0; ui < 16; ui++) {
-            const ang = (Math.PI * 2 * ui) / 16 + tr.age * 1.4;
-            const rad = ui % 2 === 0 ? 23 : 14;
-            if (ui === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-            else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-          }
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#22d3ee';
-          ctx.beginPath();
-          ctx.arc(0, 0, 8, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (tr.kind === 'sun_obelisk') {
+        if (tr.kind === 'sun_obelisk') {
           ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#d97706';
           ctx.strokeStyle = '#451a03';
           ctx.lineWidth = 2.6;
@@ -338,6 +312,42 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           ctx.beginPath();
           ctx.arc(0, 0, 23, 0, Math.PI * 2);
           ctx.stroke();
+        } else if (tr.kind === 'heal_bubble') {
+          const bossTarget = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
+          if (bossTarget) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([7, 7]);
+            ctx.lineDashOffset = -(simNowMs * 0.04);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(bossTarget.x - tr.x, bossTarget.y - tr.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+          const bob = Math.sin(simNowMs * 0.005 + tr.id) * 3;
+          ctx.translate(0, bob);
+          const bGrad = ctx.createRadialGradient(-7, -7, 3, 0, 0, 24);
+          bGrad.addColorStop(0, tr.hitFlash > 0 ? '#ffffff' : 'rgba(209, 250, 229, 0.95)');
+          bGrad.addColorStop(0.55, tr.hitFlash > 0 ? '#ffffff' : 'rgba(52, 211, 153, 0.72)');
+          bGrad.addColorStop(1, 'rgba(6, 182, 212, 0.86)');
+          ctx.fillStyle = bGrad;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, 22 + pulse * 1.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Gloss highlight
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+          ctx.beginPath();
+          ctx.ellipse(-7, -8, 6, 3.5, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+          // Healing cross inside bubble
+          ctx.fillStyle = '#ecfdf5';
+          ctx.fillRect(-2.5, -7, 5, 14);
+          ctx.fillRect(-7, -2.5, 14, 5);
         } else if (tr.kind === 'sun_mirror') {
           ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#38bdf8';
           ctx.strokeStyle = '#facc15';
@@ -354,11 +364,11 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         const hpRatio = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(-18, 24, 36, 5);
-        ctx.fillStyle = '#fde047';
+        ctx.fillStyle = tr.kind === 'heal_bubble' ? '#34d399' : '#fde047';
         ctx.fillRect(-17, 25, 34 * hpRatio, 3);
         const dLabel =
-          tr.kind === 'urchin'
-            ? '击破引爆'
+          tr.kind === 'heal_bubble'
+            ? '击破眩晕5秒'
             : tr.kind === 'sun_obelisk'
               ? '击碎狂暴'
               : tr.kind === 'thorn_heart'
@@ -987,6 +997,14 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           ctx.restore();
         }
         ctx.restore();
+        if (e.bubbleStun && (e.stunTimer || 0) > 0) {
+          drawOutlinedText(ctx, `眩晕 ${e.stunTimer.toFixed(1)}s`, 0, orbitY - 14, {
+            font: `800 11px ${FONT_STACK}`,
+            fill: '#fde047',
+            stroke: '#0f172a',
+            lineWidth: 3.5,
+          });
+        }
       }
 
       // 第 3 关脚本化失败：狂暴铁甲护盾光环
@@ -2275,11 +2293,19 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   }
   if (simNowMs < (s.heroSlowUntil || 0)) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.ellipse(0, HERO_DRAW_SIZE * 0.42, 28, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, HERO_DRAW_SIZE * 0.42, 30, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
+    drawOutlinedText(ctx, '减速中', 0, HERO_DRAW_SIZE * 0.42 + 16, {
+      font: `800 10px ${FONT_STACK}`,
+      fill: '#7dd3fc',
+      stroke: '#0f172a',
+      lineWidth: 3,
+    });
     ctx.restore();
   }
 
@@ -2731,22 +2757,6 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.fillStyle = 'rgba(255,255,255,0.9)';
         ctx.fillRect(m.laserX - 3, beamTop, 6, beamH);
       }
-      ctx.restore();
-    }
-    if (simNowMs < (s.inkOverlayUntil || 0)) {
-      const inkAlpha = Math.min(0.75, ((s.inkOverlayUntil - simNowMs) / 2400) * 0.78);
-      ctx.save();
-      ctx.fillStyle = `rgba(30, 27, 75, ${inkAlpha.toFixed(2)})`;
-      [
-        [44, 150, 56],
-        [WORLD_W - 44, 220, 62],
-        [52, 560, 50],
-        [WORLD_W - 52, 600, 58],
-      ].forEach(([ix, iy, ir]) => {
-        ctx.beginPath();
-        ctx.arc(ix, iy, ir, 0, Math.PI * 2);
-        ctx.fill();
-      });
       ctx.restore();
     }
   }
@@ -3601,6 +3611,7 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       (res.rescuedNpcs && res.rescuedNpcs.length > 0) ||
       (arena.save && arena.save.pendingNpcWelcomes && arena.save.pendingNpcWelcomes.length > 0) ||
       (arena.save && arena.save.pendingFeatureUnlocks && arena.save.pendingFeatureUnlocks.length > 0);
+    const isStage5FirstBossDefeat = Boolean(arena.stage5HpLock && !res.victory);
 
     if (isMineSettlement) {
       const mineCost = (arena.mineTier && arena.mineTier.staminaCost) || MINE_STAMINA_COST;
@@ -3671,7 +3682,7 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
           arena.onExitToLobby();
         });
       }
-    } else if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Win || hasEscort) {
+    } else if (isTutPost1 || isTutPost2 || isTutEarlyDefeat || isTutPost3Win || isStage5FirstBossDefeat || hasEscort) {
       const fullW = mw - 40;
       const singleLabel = isTutPost1
         ? '回到家园（继续剧情）'
@@ -3679,16 +3690,20 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
           ? '回到家园小镇'
           : isTutEarlyDefeat
             ? '回到家园'
-            : '护送新伙伴回镇';
+            : isStage5FirstBossDefeat
+              ? '返回家园'
+              : '护送新伙伴回镇';
       const guideArrowLabel = isTutPost1
         ? '胜利！点击按钮回到家园'
         : isTutPost2 || isTutPost3Win
           ? '胜利！点击按钮回到家园'
           : isTutEarlyDefeat
             ? '别灰心！点击按钮回到家园'
-            : null;
+            : isStage5FirstBossDefeat
+              ? '点击返回家园 · 提升战力再来挑战！'
+              : null;
       const useGreen =
-        isTutPost2 || isTutPost3Win || (!isTutPost1 && !isTutEarlyDefeat && hasEscort);
+        isTutPost2 || isTutPost3Win || (!isTutPost1 && !isTutEarlyDefeat && !isStage5FirstBossDefeat && hasEscort);
       if (guideArrowLabel) {
         ctx.save();
         ctx.strokeStyle = isTutPost2 || isTutPost3Win ? '#6ee7b7' : '#fcd34d';

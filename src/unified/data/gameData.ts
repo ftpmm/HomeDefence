@@ -41,6 +41,8 @@ export const GAME_IMAGES = {
   ruinsCofferNode: 'assets/ruins/ruins_coffer_node.jpg',
   uiCarvedPlankBtn: 'assets/ruins/ui_carved_plank_btn.jpg',
   uiStoneTrayPanel: 'assets/ruins/ui_stone_tray_panel.jpg',
+  ruinsWellSpring: 'assets/ruins/ruins_well_spring.jpg',
+  ruinsForgeHammer: 'assets/ruins/ruins_forge_hammer.jpg',
   mistWorldMap: 'assets/mist/mist_world_map.jpg',
   pierWorldMap: 'assets/pier/pier_world_map.jpg',
   mineVerticalMap: 'assets/mine/mine_vertical_map.jpg',

@@ -13,7 +13,7 @@ const CHAPTER_MOB_VARIANTS = {
     { variant: 'electric_eel', label: '电鳗', kind: 'puffer', species: 'agile', hpMult: 0.88, speedMult: 1.22, shooter: true, bulletColor: '#38bdf8' },
     { variant: 'split_jelly', label: '水母', kind: 'puffer', species: 'agile', hpMult: 0.92, speedMult: 1.05, trait: 'splitter' },
     { variant: 'puffer_bomb', label: '刺豚', kind: 'puffer', species: 'primary', hpMult: 1.0, speedMult: 1.08, trait: 'exploder' },
-    { variant: 'ink_octopus', label: '章鱼', kind: 'puffer', species: 'primary', hpMult: 1.15, speedMult: 0.96, inkSplash: true },
+    { variant: 'ink_octopus', label: '章鱼', kind: 'puffer', species: 'primary', hpMult: 1.15, speedMult: 0.96 },
   ],
   3: [
     { variant: 'dune_scarab', label: '甲虫', kind: 'crab', species: 'armored', hpMult: 1.55, speedMult: 0.88, armorMult: 0.32, shieldMult: 0.9 },
@@ -36,7 +36,7 @@ const CHAPTER_MOB_VARIANTS = {
     { variant: 'devour_conch', label: '吞噬螺', kind: 'crab', species: 'armored', hpMult: 1.65, speedMult: 0.85, devourer: true },
     { variant: 'stealth_ray', label: '潜行鳐', kind: 'puffer', species: 'agile', hpMult: 1.00, speedMult: 1.18, trait: 'burrower' },
     { variant: 'ice_jelly', label: '冰水母', kind: 'puffer', species: 'agile', hpMult: 0.95, speedMult: 1.10, shooter: true, bulletColor: '#7dd3fc', chillShot: true },
-    { variant: 'lantern_fish', label: '灯笼鱼', kind: 'puffer', species: 'primary', hpMult: 1.14, speedMult: 1.02, inkSplash: true },
+    { variant: 'lantern_fish', label: '灯笼鱼', kind: 'puffer', species: 'primary', hpMult: 1.14, speedMult: 1.02 },
     { variant: 'twin_coral', label: '双生珊瑚', kind: 'puffer', species: 'primary', hpMult: 1.12, speedMult: 0.96, trait: 'splitter' },
   ],
   6: [
@@ -521,7 +521,6 @@ class BattleArena {
       overdriveUntil: 0,
       frenzyUntil: lm.frenzyOpeningRate > 0 ? 22000 : 0,
       heroSlowUntil: 0,
-      inkOverlayUntil: 0,
       invincibleUntil: 0,
       hourglassUsed: false,
       thornsReflectCooldownUntil: 0,
@@ -624,7 +623,6 @@ class BattleArena {
           healer: Boolean(tpl && tpl.healer),
           shooter: Boolean(tpl && tpl.shooter),
           bulletColor: tpl && tpl.bulletColor ? tpl.bulletColor : undefined,
-          inkSplash: Boolean(tpl && tpl.inkSplash),
           devourer: Boolean(tpl && tpl.devourer),
           swooper: Boolean(tpl && tpl.swooper),
           lane: 0,
@@ -949,6 +947,7 @@ class BattleArena {
     s.enemies = [];
     s.bullets = [];
     s.enemyBullets = [];
+    s.traps = [];
 
     const debris = [];
     for (let i = 0; i < 10; i++) {
@@ -1128,28 +1127,38 @@ class BattleArena {
 
   _spawnMapTrap(s, forcedKind) {
     if (!s.traps) s.traps = [];
-    if (s.traps.length >= 3) return;
+    if (!forcedKind && s.traps.length >= 3) return;
     const mapId = this.stage.mapId;
     if (mapId < 2) return;
     const pools = {
-      2: ['geyser', 'urchin', 'whirlpool'],
       3: ['quicksand', 'flame_vent', 'sun_obelisk'],
       4: ['spore_fog', 'glow_flower', 'thorn_heart'],
       5: ['deep_pressure', 'thermal_vent', 'sonar_pulse'],
       6: ['sawblade', 'lightning_punish', 'sun_mirror'],
     };
     const pool = pools[mapId];
-    if (!pool) return;
+    if (!forcedKind && !pool) return;
     const kind = forcedKind || pool[Math.floor(Math.random() * pool.length)];
+    if (kind === 'heal_bubble' && s.traps.some((x) => x.kind === 'heal_bubble')) return;
     const lane = Math.random() < 0.5 ? 0 : 1;
     const laneX = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
     const x =
       kind === 'lightning_punish'
         ? Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, s.vehicleX))
-        : kind === 'sun_mirror' || kind === 'sun_obelisk' || kind === 'thorn_heart'
+        : kind === 'sun_mirror' || kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'heal_bubble'
           ? laneX
           : Math.max(ROAD_LEFT + 36, Math.min(ROAD_RIGHT - 36, laneX + (Math.random() - 0.5) * 44));
-    const baseHp = Math.round((150 + mapId * 75) * Math.sqrt(Math.max(1, this.stage.mobHpMult)));
+    const liveDps =
+      kind === 'heal_bubble'
+        ? estimateSquadAdaptedDps(s.squad, this.save, s.modifiers)
+        : 0;
+    const baseHp =
+      kind === 'heal_bubble'
+        ? Math.max(
+            Math.round((this.stage.bossHp || 200000) * 0.35),
+            Math.round(liveDps * 8.0)
+          )
+        : Math.round((150 + mapId * 75) * Math.sqrt(Math.max(1, this.stage.mobHpMult)));
 
     const trap = {
       id: s.nextId++,
@@ -1158,32 +1167,30 @@ class BattleArena {
       lane,
       x,
       y:
-        kind === 'urchin'
-          ? -(s.topOverflow || 0) - 24
+        kind === 'heal_bubble'
+          ? 240 + Math.random() * 80
           : kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'sun_mirror'
             ? 240 + Math.random() * 110
             : kind === 'sawblade'
               ? 440 + Math.random() * 80
-              : kind === 'glow_flower' || kind === 'quicksand' || kind === 'whirlpool' || kind === 'thermal_vent'
+              : kind === 'glow_flower' || kind === 'quicksand' || kind === 'thermal_vent'
                 ? 420 + Math.random() * 110
                 : 360,
-      radius: kind === 'whirlpool' || kind === 'spore_fog' || kind === 'quicksand' ? 46 : 26,
-      destructible: kind === 'urchin' || kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'sun_mirror',
+      radius: kind === 'spore_fog' || kind === 'quicksand' ? 46 : kind === 'heal_bubble' ? 28 : 26,
+      destructible: kind === 'heal_bubble' || kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'sun_mirror',
       hp: baseHp,
       maxHp: baseHp,
       phase: 'warn',
-      timer: kind === 'lightning_punish' || kind === 'flame_vent' || kind === 'geyser' || kind === 'deep_pressure' ? 1.65 : 7.5,
+      timer: kind === 'heal_bubble' ? 999 : kind === 'lightning_punish' || kind === 'flame_vent' || kind === 'deep_pressure' ? 1.65 : 7.5,
       age: 0,
-      tickTimer: 0.4,
+      tickTimer: kind === 'heal_bubble' ? 1.8 : 0.4,
       vx: kind === 'sawblade' ? (Math.random() < 0.5 ? 115 : -115) : 0,
-      speed: kind === 'urchin' ? 52 * Math.min(1.35, this.stage.mobSpeedMult) : 0,
+      speed: 0,
     };
 
     s.traps.push(trap);
     const labelMap = {
-      geyser: '水柱喷涌预警！',
-      urchin: '漂流海胆雷！击破炸伤怪潮',
-      whirlpool: '暗流漩涡出现！',
+      heal_bubble: '海妖治愈气泡 · 击破眩晕首领5秒！',
       quicksand: '流沙陷坑！',
       flame_vent: '烈焰喷口预警！',
       sun_obelisk: '祝福石碑！击碎获全队狂暴',
@@ -1198,6 +1205,7 @@ class BattleArena {
       sun_mirror: '太阳聚光镜！击打触发折射激光',
     };
     const colMap = {
+      heal_bubble: '#34d399',
       sun_obelisk: '#fde047',
       glow_flower: '#86efac',
       sun_mirror: '#facc15',
@@ -1229,16 +1237,7 @@ class BattleArena {
       tr.age += dt;
       if (tr.hitFlash > 0) tr.hitFlash = Math.max(0, tr.hitFlash - dt * 6);
 
-      if (tr.kind === 'urchin') {
-        tr.y += (tr.speed || 50) * dt;
-        tr.x += Math.sin(tr.age * 3.5) * 26 * dt;
-        tr.x = Math.max(ROAD_LEFT + 24, Math.min(ROAD_RIGHT - 24, tr.x));
-        if (tr.y >= BARRICADE_Y - 12) {
-          s.traps.splice(ti, 1);
-          if (this._damageBarricade(s, 115 + this.stage.mapId * 18, '海胆炸裂', true, '#22d3ee', 10)) return;
-          continue;
-        }
-      } else if (tr.kind === 'geyser' || tr.kind === 'flame_vent' || tr.kind === 'deep_pressure' || tr.kind === 'lightning_punish') {
+      if (tr.kind === 'flame_vent' || tr.kind === 'deep_pressure' || tr.kind === 'lightning_punish') {
         tr.timer -= dt;
         if (tr.phase === 'warn' && tr.timer <= 0) {
           tr.phase = 'active';
@@ -1247,13 +1246,11 @@ class BattleArena {
           if (Math.abs(s.vehicleX - tr.x) <= hitHalfW) {
             const raw = 125 + this.stage.mapId * 22;
             const title =
-              tr.kind === 'geyser'
-                ? '水柱冲击'
-                : tr.kind === 'flame_vent'
-                  ? '烈焰灼烧'
-                  : tr.kind === 'deep_pressure'
-                    ? '深渊重压'
-                    : '神罚落雷';
+              tr.kind === 'flame_vent'
+                ? '烈焰灼烧'
+                : tr.kind === 'deep_pressure'
+                  ? '深渊重压'
+                  : '神罚落雷';
             if (this._damageBarricade(s, raw, title, true, '#ef4444', 13)) return;
           } else {
             this._addFloatingText(s, s.vehicleX, VEHICLE_Y - 48, '完美闪避！', '#86efac', 1.05);
@@ -1261,27 +1258,19 @@ class BattleArena {
         } else if (tr.phase === 'active' && tr.timer <= 0) {
           s.traps.splice(ti, 1);
         }
-      } else if (tr.kind === 'whirlpool' || tr.kind === 'quicksand') {
+      } else if (tr.kind === 'quicksand') {
         tr.timer -= dt;
         if (Math.abs(s.vehicleX - tr.x) < 42) {
           s.heroSlowUntil = Math.max(s.heroSlowUntil || 0, now + 260);
         }
-        if (tr.kind === 'whirlpool') {
-          s.bullets.forEach((b) => {
-            if (Math.hypot(b.x - tr.x, b.y - tr.y) < tr.radius + 14) {
-              b.vx += (tr.x - b.x) * 3.5 * dt;
+        const map3Research = (this.save && this.save.mistResearchLevels && this.save.mistResearchLevels.map3) || 0;
+        s.enemies.forEach((en) => {
+          if (en.kind !== 'boss' && en.kind !== 'miniboss' && Math.hypot(en.x - tr.x, en.y - tr.y) < tr.radius + 10) {
+            if (map3Research < 2 && !en.burrowUntil) {
+              en.burrowUntil = now + 900;
             }
-          });
-        } else {
-          const map3Research = (this.save && this.save.mistResearchLevels && this.save.mistResearchLevels.map3) || 0;
-          s.enemies.forEach((en) => {
-            if (en.kind !== 'boss' && en.kind !== 'miniboss' && Math.hypot(en.x - tr.x, en.y - tr.y) < tr.radius + 10) {
-              if (map3Research < 2 && !en.burrowUntil) {
-                en.burrowUntil = now + 900;
-              }
-            }
-          });
-        }
+          }
+        });
         if (tr.timer <= 0) s.traps.splice(ti, 1);
       } else if (tr.kind === 'spore_fog') {
         tr.timer -= dt;
@@ -1365,6 +1354,23 @@ class BattleArena {
           }
         }
         if (tr.timer <= -6) s.traps.splice(ti, 1);
+      } else if (tr.kind === 'heal_bubble') {
+        const activeBoss = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
+        if (!activeBoss || activeBoss.hp <= 0) {
+          s.traps.splice(ti, 1);
+          continue;
+        }
+        tr.tickTimer -= dt;
+        if (tr.tickTimer <= 0) {
+          tr.tickTimer = 1.8;
+          if ((activeBoss.bossState || 'patrol') !== 'stunned' && activeBoss.hp < activeBoss.maxHp) {
+            const healAmt = Math.max(120, Math.round(activeBoss.maxHp * 0.025));
+            activeBoss.hp = Math.min(activeBoss.maxHp, activeBoss.hp + healAmt);
+            this._spawnParticles(s, tr.x, tr.y, '#34d399', 8);
+            this._spawnParticles(s, activeBoss.x, activeBoss.y, '#4ade80', 10);
+            this._addFloatingText(s, activeBoss.x, activeBoss.y - 36, `+${healAmt}`, '#4ade80', 1.15);
+          }
+        }
       }
     }
     void applyEnemyHit;
@@ -1374,6 +1380,7 @@ class BattleArena {
     const mapId = this.stage.mapId;
     if (this.mode === 'mine' || mapId < 2 || boss.isPhantom || boss.bossArchetype === 'beetle') return;
     if (s.scriptedLossPhase >= 1 || boss.y < 46) return;
+    if ((boss.bossState || 'patrol') === 'stunned') return;
 
     const slot = boss.bossSlot || this.stage.bossSlot || 'A';
     const slowFactor = boss.slowUntil && boss.slowUntil > now ? boss.slowMult || 0.62 : 1;
@@ -1430,12 +1437,15 @@ class BattleArena {
       this._spawnParticles(s, muzzleX, muzzleY, color, 10);
     }
 
-    boss.bossSkillTimer = (boss.bossSkillTimer !== undefined ? boss.bossSkillTimer : 5.2) - dt;
-    if (boss.bossSkillTimer <= 0 && (boss.bossState || 'patrol') === 'patrol') {
+    const hasHealBubble = mapId === 2 && slot === 'B' && (s.traps || []).some((x) => x.kind === 'heal_bubble');
+    if (!hasHealBubble) {
+      boss.bossSkillTimer = (boss.bossSkillTimer !== undefined ? boss.bossSkillTimer : 5.2) - dt;
+    }
+    if (!hasHealBubble && boss.bossSkillTimer <= 0 && (boss.bossState || 'patrol') === 'patrol') {
       boss.bossSkillTimer = slot === 'C' ? 7.2 : 8.8;
       let forcedTrap = null;
-      if (mapId === 2) {
-        forcedTrap = slot === 'A' ? 'geyser' : slot === 'B' ? 'whirlpool' : 'urchin';
+      if (mapId === 2 && slot === 'B') {
+        forcedTrap = 'heal_bubble';
       } else if (mapId === 3) {
         forcedTrap = slot === 'A' ? 'quicksand' : slot === 'B' ? 'flame_vent' : 'sun_obelisk';
       } else if (mapId === 4) {
@@ -1459,14 +1469,20 @@ class BattleArena {
     const now = this.simNowMs;
     soundFX.playCrateBreak();
     this._spawnParticles(s, tr.x, tr.y, '#fde047', 18);
-    if (tr.kind === 'urchin') {
-      const blastDmg = Math.round(tr.maxHp * 0.75);
-      s.enemies.forEach((en, idx) => {
-        if (Math.hypot(en.x - tr.x, en.y - tr.y) <= 135) {
-          applyEnemyHit(idx, blastDmg, heroId, true, { knockback: 22 });
+    if (tr.kind === 'heal_bubble') {
+      const activeBoss = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
+      if (activeBoss) {
+        if ((activeBoss.bossState || 'patrol') !== 'stunned') {
+          activeBoss.preStunState = activeBoss.bossState || 'patrol';
         }
-      });
-      this._addFloatingText(s, tr.x, tr.y - 20, '海胆雷引爆！炸伤怪潮', '#38bdf8', 1.2);
+        activeBoss.bossState = 'stunned';
+        activeBoss.bubbleStun = true;
+        activeBoss.stunTimer = 5.0;
+        activeBoss.vx = 0;
+        this._spawnParticles(s, activeBoss.x, activeBoss.y, '#fde047', 22);
+        this._spawnParticles(s, activeBoss.x, activeBoss.y, '#38bdf8', 16);
+        this._addFloatingText(s, activeBoss.x, activeBoss.y - 46, '气泡击破 · 首领眩晕 5秒！', '#fde047', 1.28);
+      }
     } else if (tr.kind === 'sun_obelisk') {
       s.overdriveUntil = Math.max(s.overdriveUntil, now + 4500);
       this._addFloatingText(s, tr.x, tr.y - 22, '石碑赐福 · 全队狂暴！', '#fde047', 1.25);
@@ -1935,11 +1951,18 @@ class BattleArena {
       s.elapsed += dt;
     }
 
-    const moveSpeed = now < (s.heroSlowUntil || 0) ? 205 : 350;
+    const isHeroSlowed = now < (s.heroSlowUntil || 0);
+    const moveSpeed = isHeroSlowed ? 140 : 350;
     if (s.keys.left) s.targetX -= moveSpeed * dt;
     if (s.keys.right) s.targetX += moveSpeed * dt;
     s.targetX = Math.max(ROAD_LEFT + 16, Math.min(ROAD_RIGHT - 16, s.targetX));
-    s.vehicleX += (s.targetX - s.vehicleX) * Math.min(1, dt * 16);
+    const desiredStep = (s.targetX - s.vehicleX) * Math.min(1, dt * (isHeroSlowed ? 5.5 : 16));
+    if (isHeroSlowed) {
+      const maxStep = 140 * dt;
+      s.vehicleX += Math.max(-maxStep, Math.min(maxStep, desiredStep));
+    } else {
+      s.vehicleX += desiredStep;
+    }
 
     if (s.muzzleFlash > 0) s.muzzleFlash = Math.max(0, s.muzzleFlash - dt * 8);
     if (s.heroHitFlash > 0) s.heroHitFlash = Math.max(0, s.heroHitFlash - dt * 5);
@@ -1948,7 +1971,8 @@ class BattleArena {
     const lm = s.landmarkBonuses || {};
     const isFrenzy = now < (s.frenzyUntil || 0);
     const isOverdrive = now < s.overdriveUntil;
-    const overdriveBonus = (isOverdrive ? 1.45 : 1) * (isFrenzy ? 1 + (lm.frenzyOpeningRate || 0.28) : 1);
+    const slowFirePenalty = isHeroSlowed ? 0.72 : 1;
+    const overdriveBonus = (isOverdrive ? 1.45 : 1) * (isFrenzy ? 1 + (lm.frenzyOpeningRate || 0.28) : 1) * slowFirePenalty;
 
     const applyCrateHit = (crateIdx, rawDamage, heroId) => {
       const c = s.crates[crateIdx];
@@ -2256,16 +2280,12 @@ class BattleArena {
           this._startBossDeathAnimation(s, e);
           return { killed: true, bossDefeated: true };
         }
-        // 吞噬螺回血 / 章鱼喷墨
+        // 吞噬螺回血
         s.enemies.forEach((other) => {
           if (other.devourer && Math.hypot(other.x - e.x, other.y - e.y) < 120) {
             other.hp = Math.min(other.maxHp, other.hp + other.maxHp * 0.14);
           }
         });
-        if (e.inkSplash && this.stage.mapId >= 2) {
-          s.inkOverlayUntil = Math.max(s.inkOverlayUntil || 0, now + 2400);
-          this._addFloatingText(s, e.x, e.y - 14, '墨汁喷溅！', '#c084fc', 0.95);
-        }
 
         if (e.isPhantom) {
           const phantomsLeft = s.enemies.some((x) => x.isPhantom);
@@ -2422,6 +2442,8 @@ class BattleArena {
       const initLane = Math.random() < 0.5 ? 0 : 1;
       const isBeetleBoss =
         this.stage.globalStage === 1 || this.stage.globalStage === 2;
+      const isOceanSirenBoss =
+        this.stage.mapId === 2 && this.stage.bossSlot === 'B';
       const beetleVariant = this.stage.globalStage === 2 ? 2 : 1;
       const startLaneX =
         isBeetleBoss || this.mapCfg.bossType === 'bee'
@@ -2454,7 +2476,9 @@ class BattleArena {
           ? beetleVariant === 2
             ? 'boss_beetle_cobalt'
             : 'boss_beetle_emerald'
-          : undefined,
+          : isOceanSirenBoss
+            ? 'boss_ocean_siren'
+            : undefined,
         beetleVariant: isBeetleBoss ? beetleVariant : 0,
         enteredArena: false,
         patrolPhase: 0,
@@ -2518,6 +2542,7 @@ class BattleArena {
       const bossCanSummon = Boolean(
         activeBoss &&
           activeBoss.bossArchetype !== 'beetle' &&
+          this.stage.globalStage <= 5 &&
           s.scriptedLossPhase === 0 &&
           (activeBoss.bossState || 'patrol') === 'patrol'
       );
@@ -2606,7 +2631,6 @@ class BattleArena {
               shooter: tpl ? Boolean(tpl.shooter) : false,
               bulletColor: tpl ? tpl.bulletColor : undefined,
               chillShot: tpl ? Boolean(tpl.chillShot) : false,
-              inkSplash: tpl ? Boolean(tpl.inkSplash) : false,
               devourer: tpl ? Boolean(tpl.devourer) : false,
               swooper: tpl ? Boolean(tpl.swooper) : false,
               healTimer: 2.2,
@@ -2698,7 +2722,6 @@ class BattleArena {
             shooter: tpl ? Boolean(tpl.shooter) : false,
             bulletColor: tpl ? tpl.bulletColor : undefined,
             chillShot: tpl ? Boolean(tpl.chillShot) : false,
-            inkSplash: tpl ? Boolean(tpl.inkSplash) : false,
             devourer: tpl ? Boolean(tpl.devourer) : false,
             swooper: tpl ? Boolean(tpl.swooper) : false,
             healTimer: 2.2,
@@ -2968,7 +2991,9 @@ class BattleArena {
           s.enemyBullets.splice(bi, 1);
           const hitDmg = Math.max(1, Math.round(eb.damage || 65));
           if (eb.chillShot) {
-            s.heroSlowUntil = Math.max(s.heroSlowUntil || 0, now + 1800);
+            s.heroSlowUntil = Math.max(s.heroSlowUntil || 0, now + 2200);
+            this._spawnParticles(s, s.vehicleX, VEHICLE_Y - 12, '#7dd3fc', 10);
+            this._addFloatingText(s, s.vehicleX, VEHICLE_Y - 46, '寒冰减速！', '#7dd3fc', 1.1);
           }
           if (this._damageBarricade(s, hitDmg, '英雄', Boolean(eb.isTrap), eb.color || '#fda4af', 7.5)) {
             return;
@@ -3003,9 +3028,6 @@ class BattleArena {
         if (isBossUnit) {
           this._startBossDeathAnimation(s, e);
           return;
-        }
-        if (e.inkSplash && this.stage.mapId >= 2) {
-          s.inkOverlayUntil = Math.max(s.inkOverlayUntil || 0, now + 2400);
         }
         continue;
       }
@@ -3046,18 +3068,18 @@ class BattleArena {
           const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 1;
           let activeSkill = bm;
           if (bm === 'gauntlet') {
-            const phase = hpRatio > 0.66 ? 0 : hpRatio > 0.33 ? 1 : 2;
+            const phase = hpRatio > 0.5 ? 0 : 1;
             if (phase !== s.mech.gauntletPhase && now - s.mech.lastPhaseAnnouncedAt > 600) {
               s.mech.gauntletPhase = phase;
               s.mech.lastPhaseAnnouncedAt = now;
               s.mech.bossShieldHp = 0;
               s.mech.reflectUntil = 0;
-              const phaseName = phase === 0 ? '\u6F6E\u6C50\u62A4\u76FE' : phase === 1 ? '\u4EA1\u7075\u590D\u751F' : '\u6676\u58F3\u5F39\u53CD';
+              const phaseName = phase === 0 ? '\u6F6E\u6C50\u62A4\u76FE' : '\u6676\u58F3\u5F39\u53CD';
               this._addFloatingText(s, e.x, e.y - 46, `\u8F6E\u8F66\u6218 \u00B7 ${phaseName}\uFF01`, '#fbbf24', 1.2);
             }
-            activeSkill = phase === 0 ? 'shield' : phase === 1 ? 'revive' : 'reflect';
+            activeSkill = phase === 0 ? 'shield' : 'reflect';
           }
-          if (activeSkill === 'shield') {
+          if (activeSkill === 'shield' && (e.bossState || 'patrol') !== 'stunned') {
             if (s.mech.bossShieldHp <= 0) {
               s.mech.shieldSkillTimer -= dt;
               if (s.mech.shieldSkillTimer <= 0) {
@@ -3271,6 +3293,14 @@ class BattleArena {
                 this._spawnParticles(s, e.x, e.y + 10, '#fb923c', 14);
               }
             }
+          }
+        } else if (bossState === 'stunned') {
+          e.stunTimer = Math.max(0, (e.stunTimer || 0) - dt);
+          e.vx = 0;
+          if (e.stunTimer <= 0) {
+            e.bossState = e.preStunState && e.preStunState !== 'stunned' ? e.preStunState : 'patrol';
+            e.bubbleStun = false;
+            this._addFloatingText(s, e.x, e.y - 44, '海妖苏醒！', '#f472b6', 1.15);
           }
         } else if (bossState === 'sieging') {
           e.siegeElapsed = (e.siegeElapsed || 0) + dt;

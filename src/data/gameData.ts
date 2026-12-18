@@ -74,6 +74,8 @@ const ruinsCrystalNode = 'assets/ruins/ruins_crystal_node.jpg';
 const ruinsCofferNode = 'assets/ruins/ruins_coffer_node.jpg';
 const uiCarvedPlankBtn = 'assets/ruins/ui_carved_plank_btn.jpg';
 const uiStoneTrayPanel = 'assets/ruins/ui_stone_tray_panel.jpg';
+const ruinsWellSpring = 'assets/ruins/ruins_well_spring.jpg';
+const ruinsForgeHammer = 'assets/ruins/ruins_forge_hammer.jpg';
 const mistWorldMap = 'assets/mist/mist_world_map.jpg';
 const pierWorldMap = 'assets/pier/pier_world_map.jpg';
 const mineVerticalMap = 'assets/mine/mine_vertical_map.jpg';
@@ -199,6 +201,8 @@ export const GAME_IMAGES = {
   ruinsCofferNode,
   uiCarvedPlankBtn,
   uiStoneTrayPanel,
+  ruinsWellSpring,
+  ruinsForgeHammer,
   mistWorldMap,
   pierWorldMap,
   mineVerticalMap,
@@ -1786,8 +1790,8 @@ export const MAP_MECHANICS: Record<number, MapMechanic> = {
   },
   2: {
     bossMechanic: 'shield', minionMechanic: 'exploder', stageModifier: 'swift',
-    bossSkillName: '深海潮汐 · 水柱海胆',
-    bossSkillDesc: '水柱喷泉与漂流海胆雷封路，3大首领轮番镇守；注意打爆海胆雷炸伤怪潮',
+    bossSkillName: '深海潮汐 · 护盾气泡',
+    bossSkillDesc: '海底首领自带潮汐护盾；8~9关海妖会召唤治愈气泡回血，击破气泡可使其眩晕5秒',
     minionTraitName: '刺豚·寄居蟹·电鳗·水母·章鱼·巨蟹',
   },
   3: {
@@ -1843,7 +1847,7 @@ const MAPS_BASE: MapConfig[] = [
     bossPool: ['涡流剑旗鱼', '珊瑚双生海妖', '深海刺豚皇'],
     majorBossName: '深海刺豚皇',
     bossType: 'puffer',
-    description: '第 6~10 关：水柱喷泉、海胆雷与暗流漩涡交织，涡流剑旗鱼、双生海妖与深海刺豚皇三大首领把守！',
+    description: '第 6~10 关：深海怪潮疾速突进，双生海妖还会召唤治愈气泡回血（击破眩晕5秒），三大首领把守！',
   },
   {
     id: 3,
@@ -1920,8 +1924,8 @@ const STAGE_BALANCE_PRESETS: Record<
   4: { bossHp: 28000, mobHpMult: 1.15, crateHpMult: 1.05, durationSec: 58 },
   5: { bossHp: 153321, mobHpMult: 2.74, crateHpMult: 1.55, durationSec: 68 },
   // 第 2 章：海底世界（6-10）
-  6: { bossHp: 148000, mobHpMult: 2.55, crateHpMult: 1.65, mobSpeedMult: 1.06, durationSec: 52 },
-  7: { bossHp: 176000, mobHpMult: 2.90, crateHpMult: 1.90, mobSpeedMult: 1.10, durationSec: 55 },
+  6: { bossHp: 112000, mobHpMult: 2.55, crateHpMult: 1.65, mobSpeedMult: 1.06, durationSec: 52 },
+  7: { bossHp: 136000, mobHpMult: 2.90, crateHpMult: 1.90, mobSpeedMult: 1.10, durationSec: 55 },
   8: { bossHp: 230000, mobHpMult: 3.45, crateHpMult: 2.25, mobSpeedMult: 1.14, durationSec: 58 },
   9: { bossHp: 278000, mobHpMult: 3.95, crateHpMult: 2.60, mobSpeedMult: 1.18, durationSec: 62 },
   10: { bossHp: 365000, mobHpMult: 4.65, crateHpMult: 3.05, mobSpeedMult: 1.22, durationSec: 72 },
@@ -2854,7 +2858,7 @@ export const EXPLORATION_LANDMARKS: CampLandmarkConfig[] = [
     futureGameplay: '20层守卫试炼 + 碎片定向锻造 + 升星洗炼',
     previewRewards: '三色符文碎片、星刻古石、4×4 共鸣矩阵战力',
     description:
-      '第 5 关通关后开放！挑战 20 层遗迹守卫收集符文碎片与星刻古石，在圣殿锻造炉铸造并升星洗炼专属异形符文，解锁石板灵脉旋转拼盘，激活强力三色共鸣特效！',
+      '第 7 关通关后开放！挑战 20 层遗迹守卫收集符文碎片与星刻古石，在圣殿锻造炉铸造并升星洗炼专属异形符文，解锁石板灵脉旋转拼盘，激活强力三色共鸣特效！',
     xPct: 21,
     yPct: 80,
     accentColor: '#d97706',
@@ -4081,9 +4085,8 @@ export function getBarricadeMaxHp(
   const hid = heroClass || save?.activeHeroClass || 'gun';
   const lv = heroLv ?? save?.heroCharacterLevels?.[hid] ?? 1;
   const bt = heroBt ?? save?.heroCharacterBreakthroughs?.[hid] ?? 0;
-  const stageScaleHp = Math.max(0, (save?.maxUnlockedStage || 1) - 5) * 115;
   const affixHp = getHeroAffixEffects(hid, lv, bt).maxHpBonus;
   const landmarkHp = computeLandmarkCombatBonuses(save, 1).maxHpBonus;
-  return Math.round(1000 + stageScaleHp + affixHp + landmarkHp);
+  return Math.round(1000 + affixHp + landmarkHp);
 }
 

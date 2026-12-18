@@ -23,11 +23,11 @@ function getLandmarkUnlockInfo(lmId, save) {
   }
   if (lmId === 'ruins') {
     return {
-      unlocked: cleared.includes(5) || maxSt >= 6,
-      reqStage: 5,
+      unlocked: cleared.includes(7) || maxSt >= 8,
+      reqStage: 7,
       actionTag: '符文',
       icon: 'sparkles',
-      lockHint: '通关第5关解锁',
+      lockHint: '通关第7关解锁',
     };
   }
   if (lmId === 'mist_forest') {
