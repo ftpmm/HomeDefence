@@ -48,6 +48,9 @@ const ORE_COLOR_MAP = {
   blue: '#38bdf8',
   purple: '#c084fc',
   gold: '#fbbf24',
+  coin: '#facc15',
+  energy: '#22d3ee',
+  gem: '#a5f3fc',
 };
 
 function pickWeightedTier(tierCfg, floorNum, radarLv, pickaxeCfg) {
@@ -137,9 +140,11 @@ class MineExpeditionScreen {
     this.floaters = [];
     this.beams = [];
     this.slashes = [];
+    this.shockRings = [];
     this.flyLoot = [];
-    this.lootPulse = { green: 0, blue: 0, purple: 0, gold: 0, coin: 0 };
+    this.lootPulse = { green: 0, blue: 0, purple: 0, gold: 0, coin: 0, energy: 0 };
     this.lootSlots = {};
+    this._tilePatternCache = new Map();
     this.floorFlash = 0;
     this.floorBannerTimer = 2.4;
     this.floorBannerText = '';
@@ -159,6 +164,10 @@ class MineExpeditionScreen {
       GAME_IMAGES.mineRelicAltar,
       GAME_IMAGES.mineToolBomb,
       GAME_IMAGES.mineCrystalCluster,
+      GAME_IMAGES.mineTileSoil,
+      GAME_IMAGES.mineTileStone,
+      GAME_IMAGES.mineTileBedrock,
+      GAME_IMAGES.mineCrackOverlay,
       GAME_IMAGES.mineMobMole,
       GAME_IMAGES.mineMobSpore,
       GAME_IMAGES.mineMobCrystal,
@@ -202,8 +211,9 @@ class MineExpeditionScreen {
     this.floaters = [];
     this.beams = [];
     this.slashes = [];
+    this.shockRings = [];
     this.flyLoot = [];
-    this.lootPulse = { green: 0, blue: 0, purple: 0, gold: 0, coin: 0 };
+    this.lootPulse = { green: 0, blue: 0, purple: 0, gold: 0, coin: 0, energy: 0 };
     this.floorFlash = 0;
 
     this._generateFloor(this.floor);
@@ -504,6 +514,10 @@ class MineExpeditionScreen {
       life: 0.18,
       dur: 0.18,
     });
+  }
+
+  _spawnShockRing(x, y, color = '#22d3ee', maxR = 44) {
+    this.shockRings.push({ x, y, color, maxR, life: 0.45, dur: 0.45 });
   }
 
   _spawnFlyLoot(fromX, fromY, tier) {
@@ -895,8 +909,12 @@ class MineExpeditionScreen {
       const gain = 4;
       this.energy = Math.min(this.maxEnergy + 6, this.energy + gain);
       this._bumpCombo(pt);
+      this._spawnShockRing(pt.x, pt.y, '#22d3ee', 46);
       this._spawnParticles(pt.x, pt.y, '#22d3ee', 18);
-      this._addFloater(pt.x, pt.y - 6, `钻探能量 +${gain}`, '#67e8f9', 1.15);
+      this._spawnParticles(pt.x, pt.y, '#4ade80', 8);
+      this._addFloater(pt.x, pt.y - 6, `钻探能量 +${gain}!`, '#67e8f9', 1.2);
+      this._spawnFlyLoot(pt.x - 5, pt.y, 'energy');
+      this._spawnFlyLoot(pt.x + 5, pt.y - 4, 'energy');
     } else if (origKind === 'chest') {
       soundFX.playChestUnlock();
       const coinGain = 35 + this.tier.id * 18;
@@ -995,6 +1013,8 @@ class MineExpeditionScreen {
     const remaining = MINE_RELICS.filter((r) => !this.relics.includes(r.id));
     if (remaining.length === 0) {
       this.energy = Math.min(this.maxEnergy + 6, this.energy + 4);
+      this._spawnShockRing(210, 260, '#22d3ee', 48);
+      this._spawnFlyLoot(210, 260, 'energy');
       this._addFloater(210, 260, '圣物已集齐 · 转化能量 +4', '#fde68a', 1.1);
       return;
     }
@@ -1033,6 +1053,7 @@ class MineExpeditionScreen {
     this.coinsEarned += 24 + this.tier.id * 10;
     this._gainResonance(1);
     this._generateFloor(this.floor);
+    this._spawnFlyLoot(210, 210, 'energy');
     this._addFloater(210, 210, `下潜 B${this.floor}F · 能量 +${energyRecover}`, '#4ade80', 1.15);
   }
 
@@ -1229,6 +1250,10 @@ class MineExpeditionScreen {
     for (let i = this.beams.length - 1; i >= 0; i--) {
       this.beams[i].life -= dt;
       if (this.beams[i].life <= 0) this.beams.splice(i, 1);
+    }
+    for (let i = this.shockRings.length - 1; i >= 0; i--) {
+      this.shockRings[i].life -= dt;
+      if (this.shockRings[i].life <= 0) this.shockRings.splice(i, 1);
     }
 
     if (this.encounterReveal && !this.paused && !this.endResult) {
@@ -1540,14 +1565,96 @@ class MineExpeditionScreen {
     ctx.roundRect(x, y + 2, cellSize, cellSize - 2, 9);
     ctx.fill();
 
-    // Main block face
-    ctx.fillStyle = makeLinearGradient(ctx, x, y, x, y + faceH, [
-      [0, topCol],
-      [1, botCol],
-    ]);
-    ctx.beginPath();
-    ctx.roundRect(x, y, cellSize, faceH, 9);
-    ctx.fill();
+    // Main block face with seamless geological texture
+    const texSoil = getMineArt(GAME_IMAGES.mineTileSoil);
+    const texStone = getMineArt(GAME_IMAGES.mineTileStone);
+    const texBedrock = getMineArt(GAME_IMAGES.mineTileBedrock);
+    let texImg = texSoil;
+    if (!cell.revealed) {
+      texImg = texBedrock || texStone || texSoil;
+    } else if (cell.kind === 'granite') {
+      texImg = texBedrock || texStone || texSoil;
+    } else if (cell.kind === 'ore' || cell.kind === 'cracked') {
+      texImg = texStone || texSoil;
+    }
+    let drewTex = false;
+    if (texImg && (texImg.naturalWidth || texImg.width)) {
+      const iw = texImg.naturalWidth || texImg.width;
+      const scale = Math.max(96, cellSize * 2.5) / iw;
+      let pat = this._tilePatternCache.get(texImg);
+      if (!pat) {
+        try {
+          pat = ctx.createPattern(texImg, 'repeat');
+          if (pat) this._tilePatternCache.set(texImg, pat);
+        } catch (e) {
+          pat = null;
+        }
+      }
+      if (pat) {
+        const origin = this._gridRect || { gx: x, gy: y };
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x, y, cellSize, faceH, 9);
+        ctx.clip();
+        ctx.translate(origin.gx, origin.gy);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = pat;
+        ctx.fillRect((x - origin.gx) / scale - 2, (y - origin.gy) / scale - 2, cellSize / scale + 4, faceH / scale + 4);
+        ctx.restore();
+        drewTex = true;
+      }
+    }
+
+    if (drewTex) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x, y, cellSize, faceH, 9);
+      ctx.clip();
+      const tint = !cell.revealed
+        ? 'rgba(14, 18, 30, 0.56)'
+        : cell.kind === 'granite'
+          ? 'rgba(30, 41, 59, 0.34)'
+          : cell.kind === 'crystal' || cell.kind === 'shrine'
+            ? 'rgba(88, 28, 135, 0.36)'
+            : cell.kind === 'barrel'
+              ? 'rgba(127, 29, 29, 0.34)'
+              : cell.kind === 'battery'
+                ? 'rgba(14, 116, 144, 0.34)'
+                : cell.kind === 'chest'
+                  ? 'rgba(133, 77, 14, 0.30)'
+                  : cell.kind === 'ore'
+                    ? 'rgba(20, 16, 28, 0.28)'
+                    : 'rgba(28, 16, 8, 0.14)';
+      ctx.fillStyle = tint;
+      ctx.fillRect(x, y, cellSize, faceH);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = makeLinearGradient(ctx, x, y, x, y + faceH, [
+        [0, topCol],
+        [1, botCol],
+      ]);
+      ctx.beginPath();
+      ctx.roundRect(x, y, cellSize, faceH, 9);
+      ctx.fill();
+    }
+
+    // Progressive Crack Texture on damaged multi-hit blocks!
+    if (cell.revealed && cell.hp < cell.maxHp) {
+      const crackImg = getSprite('mine_crack_overlay') || getMineArt(GAME_IMAGES.mineCrackOverlay);
+      if (crackImg) {
+        const dmgRatio = Math.max(0.35, Math.min(1, (cell.maxHp - cell.hp) / Math.max(1, cell.maxHp)));
+        const rot = ((cell.r * 5 + cell.c * 11) % 4) * (Math.PI / 2);
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x, y, cellSize, faceH, 9);
+        ctx.clip();
+        ctx.translate(cx, y + faceH / 2);
+        ctx.rotate(rot);
+        ctx.globalAlpha = 0.6 + dmgRatio * 0.38;
+        ctx.drawImage(crackImg, -cellSize * 0.54, -faceH * 0.54, cellSize * 1.08, faceH * 1.08);
+        ctx.restore();
+      }
+    }
 
     // Subtle top edge highlight
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
@@ -1629,15 +1736,6 @@ class MineExpeditionScreen {
           ctx.fill();
         });
         drawVectorIcon(ctx, 'shield', cx, faceCy - 4, 17, '#cbd5e1', 2);
-        if (cell.hp < cell.maxHp) {
-          ctx.strokeStyle = '#fde68a';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(x + 8, y + 10);
-          ctx.lineTo(cx, faceCy);
-          ctx.lineTo(x + cellSize - 9, y + faceH - 12);
-          ctx.stroke();
-        }
         ctx.font = `900 9px ${FONT_NUM}`;
         ctx.fillStyle = '#e2e8f0';
         ctx.textAlign = 'center';
@@ -1875,9 +1973,18 @@ class MineExpeditionScreen {
     const eX = 22;
     const eY = barY + 10;
     const eBarW = Math.round((barW - 20) * 0.54);
+    const ePulse = this.lootPulse.energy || 0;
+    this.lootSlots.energy = { x: eX + 14, y: eY + 8 };
+    ctx.save();
+    if (ePulse > 0) {
+      const sc = 1 + ePulse * 0.06;
+      ctx.translate(eX + eBarW / 2, eY + 8);
+      ctx.scale(sc, sc);
+      ctx.translate(-(eX + eBarW / 2), -(eY + 8));
+    }
     ctx.fillStyle = '#090d16';
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = ePulse > 0 ? '#67e8f9' : '#1e293b';
+    ctx.lineWidth = ePulse > 0 ? 1.8 : 1;
     ctx.beginPath();
     ctx.roundRect(eX, eY, eBarW, 16, 8);
     ctx.fill();
@@ -1885,8 +1992,8 @@ class MineExpeditionScreen {
     const eRatio = Math.max(0, Math.min(1, this.energy / Math.max(1, this.maxEnergy)));
     if (eRatio > 0) {
       ctx.fillStyle = makeLinearGradient(ctx, eX, eY, eX + eBarW, eY, [
-        [0, this.energy <= 4 ? '#f43f5e' : '#0ea5e9'],
-        [1, this.energy <= 4 ? '#fb7185' : '#38bdf8'],
+        [0, this.energy <= 4 ? '#f43f5e' : ePulse > 0 ? '#22d3ee' : '#0ea5e9'],
+        [1, this.energy <= 4 ? '#fb7185' : ePulse > 0 ? '#4ade80' : '#38bdf8'],
       ]);
       ctx.beginPath();
       ctx.roundRect(eX + 1.5, eY + 1.5, Math.max(8, (eBarW - 3) * eRatio), 13, 6.5);
@@ -1906,6 +2013,7 @@ class MineExpeditionScreen {
         lineWidth: 2.6,
       }
     );
+    ctx.restore();
 
     // Resonance Crystals + Relic Bag Trigger
     const resX = eX + eBarW + 10;
@@ -2071,6 +2179,19 @@ class MineExpeditionScreen {
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(0, 0, 20, -Math.PI * 0.38, Math.PI * 0.25);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Shockwave rings
+    this.shockRings.forEach((sr) => {
+      const p = 1 - Math.max(0, sr.life / sr.dur);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p);
+      ctx.strokeStyle = sr.color;
+      ctx.lineWidth = 3.2 * (1 - p * 0.55);
+      ctx.beginPath();
+      ctx.arc(sr.x, sr.y, 10 + p * sr.maxR, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     });

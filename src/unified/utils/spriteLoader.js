@@ -34,6 +34,7 @@ const SPRITE_FILES = {
   ruins_crystal_node: 'assets/ruins/ruins_crystal_node.jpg',
   ruins_coffer_node: 'assets/ruins/ruins_coffer_node.jpg',
   ruins_forge_hammer: 'assets/ruins/ruins_forge_hammer.jpg',
+  mine_crack_overlay: 'assets/sprites/mine_crack_overlay.jpg',
 };
 
 const ICON_FILES = {
@@ -93,6 +94,9 @@ const TEXTURE_FILES = [
   'assets/mist/mist_world_map.jpg',
   'assets/pier/pier_world_map.jpg',
   'assets/mine/mine_vertical_map.jpg',
+  'assets/mine/mine_tile_soil.jpg',
+  'assets/mine/mine_tile_stone.jpg',
+  'assets/mine/mine_tile_bedrock.jpg',
 ];
 
 const COMIC_FILES = [
@@ -125,6 +129,7 @@ const WHITE_KEY_SPRITES = new Set([
   'ruins_crystal_node',
   'ruins_coffer_node',
   'ruins_forge_hammer',
+  'mine_crack_overlay',
 ]);
 
 const imageCache = new Map();
@@ -545,7 +550,7 @@ function processSpriteKey(key, img) {
           : isBeetleBossSprite
             ? 384
             : 256;
-    const removeInterior = key === 'wooden_trap_cage';
+    const removeInterior = key === 'wooden_trap_cage' || key === 'mine_crack_overlay';
     const processed = buildWhiteKeyCanvas(img, tw, th, removeInterior);
     processedSpriteCache.set(key, processed);
     baseImg = processed;
@@ -698,6 +703,9 @@ function getAllImageTaskEntries(options = {}) {
   addTask('assets/mine/mine_relic_altar.jpg');
   addTask('assets/mine/mine_tool_bomb.jpg');
   addTask('assets/mine/mine_crystal_cluster.jpg');
+  addTask('assets/mine/mine_tile_soil.jpg');
+  addTask('assets/mine/mine_tile_stone.jpg');
+  addTask('assets/mine/mine_tile_bedrock.jpg');
   addTask('assets/ruins/ruins_banner_art.jpg');
   addTask('assets/ruins/ruins_slab_board.jpg');
   addTask('assets/ruins/ruins_forge_pedestal.jpg');
@@ -711,7 +719,7 @@ function getAllImageTaskEntries(options = {}) {
   addTask('assets/ruins/ui_carved_plank_btn.jpg');
   addTask('assets/ruins/ui_stone_tray_panel.jpg');
   addTask('assets/ruins/ruins_well_spring.jpg');
-  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_forge_hammer'].forEach((key) => {
+  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'mine_crack_overlay', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_forge_hammer'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }

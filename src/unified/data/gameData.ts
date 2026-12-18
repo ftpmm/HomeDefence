@@ -46,6 +46,10 @@ export const GAME_IMAGES = {
   mistWorldMap: 'assets/mist/mist_world_map.jpg',
   pierWorldMap: 'assets/pier/pier_world_map.jpg',
   mineVerticalMap: 'assets/mine/mine_vertical_map.jpg',
+  mineTileSoil: 'assets/mine/mine_tile_soil.jpg',
+  mineTileStone: 'assets/mine/mine_tile_stone.jpg',
+  mineTileBedrock: 'assets/mine/mine_tile_bedrock.jpg',
+  mineCrackOverlay: 'assets/sprites/mine_crack_overlay.jpg',
 };
 
 const COMIC_PAGE_IMAGE_MAP: Record<string, string> = {
