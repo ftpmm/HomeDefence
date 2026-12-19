@@ -675,6 +675,7 @@ class AltarSanctuaryScreen {
       if (node.cleared || node.kind !== 'golem') return;
       if (this.activeEncounter && this.activeEncounter.nodeId === node.id) return;
       node.phase += step * 0.75;
+      node.facing = -Math.sin(node.phase) >= 0 ? 1 : -1;
       node.xPct = node.anchorX + Math.cos(node.phase) * node.rX;
       node.yPct = node.anchorY + Math.sin(node.phase) * node.rY;
     });
@@ -829,6 +830,12 @@ class AltarSanctuaryScreen {
     } else if (enc.kind === 'coffer') {
       if (enc.revealTimer > 0) {
         enc.revealTimer = Math.max(0, enc.revealTimer - step);
+      }
+      if (enc.lastTapTimer > 0) {
+        enc.lastTapTimer = Math.max(0, enc.lastTapTimer - step);
+      }
+      if (enc.wrongTimer > 0) {
+        enc.wrongTimer = Math.max(0, enc.wrongTimer - step);
       }
     }
   }
@@ -1076,7 +1083,7 @@ class AltarSanctuaryScreen {
     this._renderVisitors(ctx, ox, oy, mapW, mapH, zoom);
 
     // 6. Dynamic Exploration Nodes (Patrolling Golems, Crystals, Coffers) + On-Map Guardian Boss
-    this._renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits);
+    this._renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, W, H, safeTop);
     if (this.trialBoss) {
       this._renderTrialBossOnMap(ctx, ox, oy, mapW, mapH, zoom);
     }
@@ -2838,10 +2845,12 @@ class AltarSanctuaryScreen {
     });
   }
 
-  _renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits) {
+  _renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, viewW, viewH, safeTop = 0) {
     const golemImg = getArt(GAME_IMAGES.ruinsGuardianEmblem);
     const crystalSprite = getSprite('ruins_crystal_node');
     const cofferSprite = getSprite('ruins_coffer_node');
+    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
+    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
     const enc = this.activeEncounter;
     const isEditing = this.activeStation === 'matrix';
 
@@ -2862,38 +2871,75 @@ class AltarSanctuaryScreen {
       ctx.fill();
 
       if (node.kind === 'golem') {
-        const sz = 23 * zoom;
-        if (golemImg) {
+        const golemSpriteKey =
+          node.color === 'red'
+            ? 'ruins_golem_red'
+            : node.color === 'blue'
+              ? 'ruins_golem_blue'
+              : 'ruins_golem_gold';
+        const golemSprite = getSprite(golemSpriteKey);
+        const bodySz = 56 * zoom;
+        const footY = ny + 21 * zoom;
+        const walkBob = isEngaged
+          ? Math.sin(this.animTime * 10 + node.xPct) * 2.2 * zoom
+          : Math.abs(Math.sin(this.animTime * 4.5 + node.xPct)) * 3.2 * zoom;
+        const tilt = isEngaged
+          ? Math.sin(this.animTime * 12) * 0.04
+          : Math.sin(this.animTime * 4.5 + node.xPct) * 0.05;
+        const facing = node.facing || 1;
+        const sz = bodySz * 0.56;
+
+        if (isEngaged) {
+          ctx.save();
+          ctx.strokeStyle = meta.color;
+          ctx.lineWidth = 2.4;
+          ctx.globalAlpha = 0.72 + Math.sin(this.animTime * 8) * 0.2;
+          ctx.beginPath();
+          ctx.ellipse(nx, footY - 1 * zoom, 22 * zoom, 7.5 * zoom, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (golemSprite) {
+          ctx.save();
+          ctx.translate(nx, footY - walkBob);
+          ctx.rotate(tilt);
+          ctx.scale(facing, 1);
+          ctx.drawImage(golemSprite, -bodySz / 2, -bodySz, bodySz, bodySz);
+          ctx.restore();
+        } else if (golemImg) {
+          const fallbackR = 23 * zoom;
           ctx.save();
           ctx.beginPath();
-          ctx.arc(nx, ny - bob, sz, 0, Math.PI * 2);
+          ctx.arc(nx, ny - bob, fallbackR, 0, Math.PI * 2);
           ctx.clip();
-          drawCoverImage(ctx, golemImg, nx - sz, ny - bob - sz, sz * 2, sz * 2, 1.15);
+          drawCoverImage(ctx, golemImg, nx - fallbackR, ny - bob - fallbackR, fallbackR * 2, fallbackR * 2, 1.15);
           ctx.restore();
+          ctx.strokeStyle = meta.color;
+          ctx.lineWidth = isEngaged ? 3 : 2.2;
+          ctx.beginPath();
+          ctx.arc(nx, ny - bob, fallbackR, 0, Math.PI * 2);
+          ctx.stroke();
         } else {
           ctx.fillStyle = '#78716c';
           ctx.beginPath();
-          ctx.arc(nx, ny - bob, sz, 0, Math.PI * 2);
+          ctx.arc(nx, ny - bob, 22 * zoom, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.strokeStyle = meta.color;
-        ctx.lineWidth = isEngaged ? 3 : 2.2;
-        ctx.beginPath();
-        ctx.arc(nx, ny - bob, sz, 0, Math.PI * 2);
-        ctx.stroke();
 
+        const headTopY = footY - bodySz;
         if (isEngaged) {
           const bw = 64;
           ctx.fillStyle = 'rgba(20,10,4,0.85)';
           ctx.beginPath();
-          ctx.roundRect(nx - bw / 2, ny - sz - 18, bw, 9, 4);
+          ctx.roundRect(nx - bw / 2, headTopY - 14, bw, 9, 4);
           ctx.fill();
           ctx.fillStyle = '#ef4444';
           ctx.beginPath();
-          ctx.roundRect(nx - bw / 2 + 1, ny - sz - 17, (bw - 2) * (enc.hp / enc.maxHp), 7, 3);
+          ctx.roundRect(nx - bw / 2 + 1, headTopY - 13, (bw - 2) * (enc.hp / enc.maxHp), 7, 3);
           ctx.fill();
 
-          drawOutlinedText(ctx, '快点亮破绽符印!', nx, ny - sz - 26, {
+          drawOutlinedText(ctx, '快点亮破绽符印!', nx, headTopY - 22, {
             font: `900 11px ${FONT_STACK}`,
             fill: '#fde047',
             stroke: '#291708',
@@ -3047,37 +3093,165 @@ class AltarSanctuaryScreen {
             ? Math.min(2, Math.floor(((2.1 - enc.revealTimer) / 2.1) * 3))
             : -1;
           const activeLitColor = revealing ? enc.pattern[activeStepIdx] : null;
+          const wrongShake = enc.wrongTimer > 0 ? Math.sin(this.animTime * 55) * 4.5 : 0;
 
+          const trayW = 218;
+          const trayH = 128;
+          const screenW = viewW || 390;
+          const screenH = viewH || 780;
+          let trayX = Math.round(nx - trayW / 2);
+          let trayY = Math.round(ny - trayH - 26 * zoom);
+          trayX = Math.max(8, Math.min(screenW - trayW - 8, trayX));
+          trayY = Math.max(safeTop + 62, Math.min(screenH - trayH - 18, trayY));
+          trayX += wrongShake;
+
+          // Subtle drop shadow + carved timber/bronze AI panel backdrop
+          ctx.save();
+          ctx.fillStyle = 'rgba(22, 11, 4, 0.42)';
+          ctx.beginPath();
+          ctx.roundRect(trayX + 2, trayY + 5, trayW, trayH, 14);
+          ctx.fill();
+          drawImagePanel(ctx, trayImg, trayX, trayY, trayW, trayH, {
+            radius: 14,
+            borderColor: enc.wrongTimer > 0 ? '#f87171' : '#f59e0b',
+            borderWidth: enc.wrongTimer > 0 ? 2.4 : 1.8,
+            tintColor: enc.wrongTimer > 0 ? '#991b1b' : '#451a03',
+            tintAlpha: enc.wrongTimer > 0 ? 0.24 : 0.08,
+          });
+
+          // Carved wood ribbon header plaque
+          const headW = trayW - 30;
+          const headH = 26;
+          const headX = trayX + (trayW - headW) / 2;
+          const headY = trayY - 12;
+          drawImagePlankButton(ctx, plankImg, headX, headY, headW, headH, {
+            radius: 8,
+            tintColor: revealing ? '#0369a1' : '#92400e',
+            tintAlpha: revealing ? 0.26 : 0.2,
+            active: revealing,
+          });
           drawOutlinedText(
             ctx,
-            revealing ? `记住顺序(${activeStepIdx + 1}/3)...` : `按记忆点亮 (${enc.inputIdx}/3)`,
-            nx,
-            ny - 62,
-            { font: `900 11px ${FONT_STACK}`, fill: '#fde047', stroke: '#291708', lineWidth: 2.6 }
-          );
-
-          btns.forEach((cid, bi) => {
-            const gx = nx + (bi - 1) * 40;
-            const gy = ny - 34;
-            const isLit = revealing ? activeLitColor === cid : false;
-            ctx.fillStyle = isLit ? '#ffffff' : ALTAR_COLOR_META[cid].color;
-            ctx.strokeStyle = isLit ? '#fde047' : '#291708';
-            ctx.lineWidth = isLit ? 3 : 2;
-            ctx.beginPath();
-            ctx.arc(gx, gy, isLit ? 16 : 14, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            drawOutlinedText(ctx, cid === 'red' ? '炎' : cid === 'blue' ? '霜' : '雷', gx, gy, {
+            revealing ? `记住符印顺序 · ${activeStepIdx + 1}/3` : `按记忆点亮符印 (${enc.inputIdx}/3)`,
+            trayX + trayW / 2,
+            headY + headH / 2 + 0.5,
+            {
               font: `900 11px ${FONT_STACK}`,
               fill: '#fffbeb',
               stroke: '#291708',
-              lineWidth: 2.2,
+              lineWidth: 2.6,
+            }
+          );
+
+          // 3 recessed sequence progress sockets showing unlocked order
+          const sockSz = 16;
+          const sockGap = 10;
+          const sockTotalW = sockSz * 3 + sockGap * 2;
+          const sockStartX = trayX + (trayW - sockTotalW) / 2;
+          const sockY = trayY + 21;
+          for (let si = 0; si < 3; si++) {
+            const sx = sockStartX + si * (sockSz + sockGap);
+            const unlocked = si < enc.inputIdx;
+            const revealNow = revealing && si === activeStepIdx;
+            ctx.fillStyle = 'rgba(41, 23, 8, 0.72)';
+            ctx.strokeStyle = revealNow ? '#fde047' : unlocked ? '#4ade80' : 'rgba(180, 130, 74, 0.65)';
+            ctx.lineWidth = revealNow || unlocked ? 1.8 : 1.1;
+            ctx.beginPath();
+            ctx.roundRect(sx, sockY, sockSz, sockSz, 4);
+            ctx.fill();
+            ctx.stroke();
+            if (unlocked || revealNow) {
+              drawRuneTileSquare(ctx, enc.pattern[si], sx + 1.5, sockY + 1.5, sockSz - 3, 3, 1);
+            } else {
+              drawOutlinedText(ctx, `${si + 1}`, sx + sockSz / 2, sockY + sockSz / 2 + 0.5, {
+                font: `800 8.5px ${FONT_NUM}`,
+                fill: 'rgba(254, 243, 199, 0.55)',
+                stroke: 'rgba(41, 23, 8, 0.9)',
+                lineWidth: 1.4,
+              });
+            }
+          }
+
+          // 3 hand-painted carved stone rune tablet buttons (炎 / 霜 / 雷)
+          const tileSz = 52;
+          const tileGap = 14;
+          const rowTotalW = tileSz * 3 + tileGap * 2;
+          const rowStartX = trayX + (trayW - rowTotalW) / 2;
+          const rowY = trayY + 46;
+
+          btns.forEach((cid, bi) => {
+            const bx = rowStartX + bi * (tileSz + tileGap);
+            const cxTile = bx + tileSz / 2;
+            const cyTile = rowY + tileSz / 2;
+            const isLit = revealing && activeLitColor === cid;
+            const isTapped = !revealing && enc.lastTapTimer > 0 && enc.lastTapColor === cid;
+            const tileAlpha = revealing ? (isLit ? 1 : 0.48) : 1;
+            const scale = isLit ? 1.12 : isTapped ? 1.1 : 1;
+            const liftY = isLit ? -5 : isTapped ? -3 : 0;
+            const cMeta = ALTAR_COLOR_META[cid];
+
+            ctx.save();
+            ctx.translate(cxTile, cyTile + liftY);
+            ctx.scale(scale, scale);
+
+            // Elemental aura glow behind active stone tablet
+            if (isLit || isTapped) {
+              const gRad = ctx.createRadialGradient(0, 0, 10, 0, 0, tileSz * 0.85);
+              gRad.addColorStop(0, cMeta.color);
+              gRad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+              ctx.fillStyle = gRad;
+              ctx.beginPath();
+              ctx.arc(0, 0, tileSz * 0.85, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Recessed shadow seat
+            ctx.fillStyle = 'rgba(28, 15, 6, 0.52)';
+            ctx.beginPath();
+            ctx.roundRect(-tileSz / 2 - 1, -tileSz / 2 + 2, tileSz + 2, tileSz + 2, 10);
+            ctx.fill();
+
+            // Hand-painted AI stone rune tile artwork
+            drawRuneTileSquare(ctx, cid, -tileSz / 2, -tileSz / 2, tileSz, 9, tileAlpha);
+
+            // Crisp bevel border highlight
+            ctx.strokeStyle = isLit || isTapped ? '#fef08a' : cMeta.color;
+            ctx.lineWidth = isLit || isTapped ? 3 : 1.9;
+            ctx.beginPath();
+            ctx.roundRect(-tileSz / 2, -tileSz / 2, tileSz, tileSz, 9);
+            ctx.stroke();
+
+            if (isLit) {
+              ctx.fillStyle = '#78350f';
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.arc(tileSz / 2 - 4, -tileSz / 2 + 4, 9, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              drawOutlinedText(ctx, `${activeStepIdx + 1}`, tileSz / 2 - 4, -tileSz / 2 + 4.5, {
+                font: `900 10px ${FONT_NUM}`,
+                fill: '#fef08a',
+                stroke: '#291708',
+                lineWidth: 2,
+              });
+            }
+            ctx.restore();
+
+            // Crisp stone rune label beneath each tablet
+            drawOutlinedText(ctx, cid === 'red' ? '炎符' : cid === 'blue' ? '霜符' : '雷符', cxTile, rowY + tileSz + 15, {
+              font: `900 10.5px ${FONT_STACK}`,
+              fill: isLit ? '#fef08a' : '#fffbeb',
+              stroke: '#291708',
+              lineWidth: 2.5,
             });
 
             if (!revealing) {
-              hits.add(gx - 22, gy - 22, 44, 44, () => {
+              hits.add(bx - 6, rowY - 6, tileSz + 12, tileSz + 26, () => {
                 if (cid === enc.pattern[enc.inputIdx]) {
                   soundFX.playClick();
+                  enc.lastTapColor = cid;
+                  enc.lastTapTimer = 0.28;
                   enc.inputIdx += 1;
                   if (enc.inputIdx >= 3) {
                     const dropColor = enc.pattern[2];
@@ -3091,6 +3265,7 @@ class AltarSanctuaryScreen {
                   }
                 } else {
                   soundFX.playDamage?.() || soundFX.playClick();
+                  enc.wrongTimer = 0.45;
                   enc.inputIdx = 0;
                   enc.revealTimer = 2.1;
                   this.showToast('符印顺序不对，再记一遍！');
@@ -3098,6 +3273,7 @@ class AltarSanctuaryScreen {
               });
             }
           });
+          ctx.restore();
         } else {
           drawOutlinedText(ctx, node.title, nx, ny - 24 * zoom, {
             font: `900 10.5px ${FONT_STACK}`,

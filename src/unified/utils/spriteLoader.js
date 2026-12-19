@@ -35,6 +35,9 @@ const SPRITE_FILES = {
   mine_mob_golem: 'assets/sprites/mine_mob_golem.jpg',
   ruins_crystal_node: 'assets/ruins/ruins_crystal_node.jpg',
   ruins_coffer_node: 'assets/ruins/ruins_coffer_node.jpg',
+  ruins_golem_red: 'assets/ruins/ruins_golem_red.jpg',
+  ruins_golem_gold: 'assets/ruins/ruins_golem_gold.jpg',
+  ruins_golem_blue: 'assets/ruins/ruins_golem_blue.jpg',
   ruins_forge_hammer: 'assets/ruins/ruins_forge_hammer.jpg',
   mine_crack_overlay: 'assets/sprites/mine_crack_overlay.jpg',
 };
@@ -134,6 +137,9 @@ const WHITE_KEY_SPRITES = new Set([
   'mine_mob_golem',
   'ruins_crystal_node',
   'ruins_coffer_node',
+  'ruins_golem_red',
+  'ruins_golem_gold',
+  'ruins_golem_blue',
   'ruins_forge_hammer',
   'mine_crack_overlay',
 ]);
@@ -750,7 +756,7 @@ function getAllImageTaskEntries(options = {}) {
   addTask('assets/ruins/ui_carved_plank_btn.jpg');
   addTask('assets/ruins/ui_stone_tray_panel.jpg');
   addTask('assets/ruins/ruins_well_spring.jpg');
-  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'mine_crack_overlay', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_forge_hammer'].forEach((key) => {
+  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'mine_crack_overlay', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_golem_red', 'ruins_golem_gold', 'ruins_golem_blue', 'ruins_forge_hammer'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }
