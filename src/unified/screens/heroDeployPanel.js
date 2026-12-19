@@ -1258,13 +1258,15 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
       ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.roundRect(bx - 1, by - 1, colW + 2, cellH + 2, 11); ctx.stroke();
     }
-    // 稀有度徽章（右上）
+    const canUp = canWeaponUpgradeOrBreakthrough(save, id);
+    // 稀有度徽章（右上，有红点时左移少许避免遮挡文字）
     ctx.font = `900 7px ${FONT_STACK}`;
     const rw = ctx.measureText(wm.label).width + 6;
+    const badgeX = bx + colW - rw - (canUp ? 7 : 2);
     ctx.fillStyle = wm.badgeBg;
-    ctx.beginPath(); ctx.roundRect(bx + colW - rw - 2, by + 2, rw, 11, 2); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(badgeX, by + 2, rw, 11, 2); ctx.fill();
     ctx.fillStyle = wm.badgeText; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(wm.label, bx + colW - rw / 2 - 2, by + 8);
+    ctx.fillText(wm.label, badgeX + rw / 2, by + 8);
     if (slotIdx >= 0) {
       ctx.fillStyle = '#059669';
       ctx.beginPath(); ctx.roundRect(bx + 2, by + 2, 12, 11, 2); ctx.fill();
@@ -1277,9 +1279,9 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
     ctx.font = `900 8px ${FONT_NUM}`; ctx.fillStyle = '#7c4d25';
     const wl = save.heroLevels[id] || 1, wb = save.weaponBreakthroughs?.[id] || 0;
     ctx.fillText(isUnl ? `Lv.${wl}${wb > 0 ? `·破${wb}` : ''}` : '未解锁', bx + colW / 2, by + 57);
-    if (canWeaponUpgradeOrBreakthrough(save, id)) {
-      ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(bx + colW - 5, by + cellH - 5, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (canUp) {
+      ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(bx + colW - 4.5, by + 4.5, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     const tapTop = Math.max(gridInnerTop, by), tapBot = Math.min(gridInnerBot, by + cellH);
     if (tapBot > tapTop) {

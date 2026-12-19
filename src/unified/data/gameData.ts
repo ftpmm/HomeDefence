@@ -25,6 +25,10 @@ export const GAME_IMAGES = {
   heroMageAvatar: 'assets/hero_class/hero_mage_avatar.jpg',
   heroArcherAvatar: 'assets/hero_class/hero_archer_avatar.jpg',
   heroCannonAvatar: 'assets/hero_class/hero_cannon_avatar.jpg',
+  heroChibiGun: 'assets/hero_class/hero_chibi_gun.jpg',
+  heroChibiMagic: 'assets/hero_class/hero_chibi_magic.jpg',
+  heroChibiBow: 'assets/hero_class/hero_chibi_bow.jpg',
+  heroChibiCannon: 'assets/hero_class/hero_chibi_cannon.jpg',
   armoryStageBackdrop: 'assets/hero_class/armory_stage_bg.jpg',
   uiWoodFramePanel: 'assets/hero_class/ui_wood_frame_panel.jpg',
   ruinsBannerArt: 'assets/ruins/ruins_banner_art.jpg',
@@ -46,8 +50,10 @@ export const GAME_IMAGES = {
   mistWorldMap: 'assets/mist/mist_world_map.jpg',
   pierWorldMap: 'assets/pier/pier_world_map.jpg',
   mineVerticalMap: 'assets/mine/mine_vertical_map.jpg',
-  mineTileSoil: 'assets/mine/mine_tile_soil.jpg',
+  mineTileSoil: 'assets/mine/mine_tile_soil_cel.jpg',
   mineTileStone: 'assets/mine/mine_tile_stone.jpg',
+  mineTileIronstone: 'assets/mine/mine_tile_ironstone.jpg',
+  mineTileObsidian: 'assets/mine/mine_tile_obsidian.jpg',
   mineTileBedrock: 'assets/mine/mine_tile_bedrock.jpg',
   mineCrackOverlay: 'assets/sprites/mine_crack_overlay.jpg',
 };
@@ -122,6 +128,13 @@ export const HERO_CLASS_AVATAR_IMAGES = {
   magic: GAME_IMAGES.heroMageAvatar,
   bow: GAME_IMAGES.heroArcherAvatar,
   cannon: GAME_IMAGES.heroCannonAvatar,
+};
+
+export const HERO_CLASS_CHIBI_IMAGES = {
+  gun: GAME_IMAGES.heroChibiGun,
+  magic: GAME_IMAGES.heroChibiMagic,
+  bow: GAME_IMAGES.heroChibiBow,
+  cannon: GAME_IMAGES.heroChibiCannon,
 };
 
 const MAP_BG: Record<number, string> = {

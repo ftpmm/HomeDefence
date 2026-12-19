@@ -1016,7 +1016,6 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
             GAME_IMAGES.mineCavernBackdrop,
             GAME_IMAGES.mineModalBanner,
             GAME_IMAGES.mineRelicAltar,
-            GAME_IMAGES.mineToolBomb,
             GAME_IMAGES.mineCrystalCluster,
             GAME_IMAGES.mineMobMole,
             GAME_IMAGES.mineMobSpore,

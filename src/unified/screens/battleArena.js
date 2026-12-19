@@ -528,6 +528,7 @@ class BattleArena {
       landmarkBonuses: lm,
       mobSeq: 0,
       traps: [],
+      bubbleVfx: [],
       trapSpawnTimer: this.mode !== 'mine' && this.stage.mapId >= 2 ? 3.2 : 999,
       muzzleFlash: 0,
       heroHitFlash: 0,
@@ -1148,16 +1149,16 @@ class BattleArena {
         : kind === 'sun_mirror' || kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'heal_bubble'
           ? laneX
           : Math.max(ROAD_LEFT + 36, Math.min(ROAD_RIGHT - 36, laneX + (Math.random() - 0.5) * 44));
-    const liveDps =
+    const bossEntity =
       kind === 'heal_bubble'
-        ? estimateSquadAdaptedDps(s.squad, this.save, s.modifiers)
-        : 0;
+        ? s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss')
+        : null;
+    const bossRefHp = bossEntity
+      ? Math.max(1, Math.round(bossEntity.maxHp || bossEntity.hp || this.stage.bossHp || 200000))
+      : Math.max(1, Math.round(this.stage.bossHp || 200000));
     const baseHp =
       kind === 'heal_bubble'
-        ? Math.max(
-            Math.round((this.stage.bossHp || 200000) * 0.35),
-            Math.round(liveDps * 8.0)
-          )
+        ? Math.max(1, Math.round(bossRefHp * 0.1))
         : Math.round((150 + mapId * 75) * Math.sqrt(Math.max(1, this.stage.mobHpMult)));
 
     const trap = {
@@ -1176,7 +1177,7 @@ class BattleArena {
               : kind === 'glow_flower' || kind === 'quicksand' || kind === 'thermal_vent'
                 ? 420 + Math.random() * 110
                 : 360,
-      radius: kind === 'spore_fog' || kind === 'quicksand' ? 46 : kind === 'heal_bubble' ? 28 : 26,
+      radius: kind === 'spore_fog' || kind === 'quicksand' ? 46 : kind === 'heal_bubble' ? 34 : 26,
       destructible: kind === 'heal_bubble' || kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'sun_mirror',
       hp: baseHp,
       maxHp: baseHp,
@@ -1189,6 +1190,13 @@ class BattleArena {
     };
 
     s.traps.push(trap);
+    if (kind === 'heal_bubble') {
+      if (!s.bubbleVfx) s.bubbleVfx = [];
+      s.bubbleVfx.push({ kind: 'ring', x: trap.x, y: trap.y, r: 12, maxR: 62, color: '#5eead4', lw: 4, life: 0.55, maxLife: 0.55 });
+      s.bubbleVfx.push({ kind: 'ring', x: trap.x, y: trap.y, r: 8, maxR: 46, color: '#fef08a', lw: 2.5, life: 0.42, maxLife: 0.42 });
+      this._spawnParticles(s, trap.x, trap.y, '#99f6e4', 14);
+      this._spawnParticles(s, trap.x, trap.y, '#e9d5ff', 8);
+    }
     const labelMap = {
       heal_bubble: '海妖治愈气泡 · 击破眩晕首领5秒！',
       quicksand: '流沙陷坑！',
@@ -1366,8 +1374,11 @@ class BattleArena {
           if ((activeBoss.bossState || 'patrol') !== 'stunned' && activeBoss.hp < activeBoss.maxHp) {
             const healAmt = Math.max(120, Math.round(activeBoss.maxHp * 0.025));
             activeBoss.hp = Math.min(activeBoss.maxHp, activeBoss.hp + healAmt);
-            this._spawnParticles(s, tr.x, tr.y, '#34d399', 8);
-            this._spawnParticles(s, activeBoss.x, activeBoss.y, '#4ade80', 10);
+            if (!s.bubbleVfx) s.bubbleVfx = [];
+            s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 18, maxR: 58, color: '#34d399', lw: 3, life: 0.5, maxLife: 0.5 });
+            s.bubbleVfx.push({ kind: 'ring', x: activeBoss.x, y: activeBoss.y, r: 16, maxR: 54, color: '#6ee7b7', lw: 3.2, life: 0.52, maxLife: 0.52 });
+            this._spawnParticles(s, tr.x, tr.y, '#5eead4', 10);
+            this._spawnParticles(s, activeBoss.x, activeBoss.y, '#4ade80', 12);
             this._addFloatingText(s, activeBoss.x, activeBoss.y - 36, `+${healAmt}`, '#4ade80', 1.15);
           }
         }
@@ -1470,6 +1481,29 @@ class BattleArena {
     soundFX.playCrateBreak();
     this._spawnParticles(s, tr.x, tr.y, '#fde047', 18);
     if (tr.kind === 'heal_bubble') {
+      if (!s.bubbleVfx) s.bubbleVfx = [];
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 18, maxR: 92, color: '#5eead4', lw: 5, life: 0.56, maxLife: 0.56 });
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 10, maxR: 68, color: '#fef08a', lw: 3.2, life: 0.44, maxLife: 0.44 });
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 22, maxR: 112, color: '#d8b4fe', lw: 2.2, life: 0.65, maxLife: 0.65 });
+      this._spawnParticles(s, tr.x, tr.y, '#5eead4', 18);
+      this._spawnParticles(s, tr.x, tr.y, '#e9d5ff', 12);
+      this._spawnParticles(s, tr.x, tr.y, '#facc15', 10);
+      for (let bi = 0; bi < 10; bi++) {
+        const ang = (Math.PI * 2 * bi) / 10 + (Math.random() - 0.5) * 0.35;
+        const spd = 65 + Math.random() * 115;
+        s.bubbleVfx.push({
+          kind: 'droplet',
+          x: tr.x + Math.cos(ang) * 14,
+          y: tr.y + Math.sin(ang) * 14,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 4.5 + Math.random() * 5,
+          color: bi % 3 === 0 ? '#99f6e4' : bi % 3 === 1 ? '#fde68a' : '#e9d5ff',
+          life: 0.48 + Math.random() * 0.28,
+          maxLife: 0.76,
+        });
+      }
+      s.screenShake = Math.max(s.screenShake || 0, 7);
       const activeBoss = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
       if (activeBoss) {
         if ((activeBoss.bossState || 'patrol') !== 'stunned') {
@@ -1479,6 +1513,7 @@ class BattleArena {
         activeBoss.bubbleStun = true;
         activeBoss.stunTimer = 5.0;
         activeBoss.vx = 0;
+        s.bubbleVfx.push({ kind: 'ring', x: activeBoss.x, y: activeBoss.y, r: 16, maxR: 78, color: '#fde047', lw: 4.5, life: 0.55, maxLife: 0.55 });
         this._spawnParticles(s, activeBoss.x, activeBoss.y, '#fde047', 22);
         this._spawnParticles(s, activeBoss.x, activeBoss.y, '#38bdf8', 16);
         this._addFloatingText(s, activeBoss.x, activeBoss.y - 46, '气泡击破 · 首领眩晕 5秒！', '#fde047', 1.28);
@@ -2330,6 +2365,22 @@ class BattleArena {
       if (!tr || !tr.destructible) return;
       tr.hp -= rawDmg;
       tr.hitFlash = 1;
+      if (tr.kind === 'heal_bubble') {
+        if (!s.bubbleVfx) s.bubbleVfx = [];
+        if (s.bubbleVfx.length < 36) {
+          s.bubbleVfx.push({
+            kind: 'droplet',
+            x: tr.x + (Math.random() - 0.5) * 32,
+            y: tr.y + (Math.random() - 0.5) * 32,
+            vx: (Math.random() - 0.5) * 90,
+            vy: -30 - Math.random() * 55,
+            r: 3 + Math.random() * 3.2,
+            color: Math.random() < 0.6 ? '#99f6e4' : '#f5d0fe',
+            life: 0.38,
+            maxLife: 0.38,
+          });
+        }
+      }
       s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + rawDmg;
       soundFX.playHit();
       if (tr.hp <= 0) {
@@ -3804,6 +3855,18 @@ class BattleArena {
       p.life -= dt;
       return p.life > 0;
     });
+    if (Array.isArray(s.bubbleVfx) && s.bubbleVfx.length > 0) {
+      s.bubbleVfx = s.bubbleVfx.filter((fx) => {
+        fx.life -= dt;
+        if (fx.kind === 'droplet') {
+          fx.x += fx.vx * dt;
+          fx.y += fx.vy * dt;
+          fx.vx *= 0.94;
+          fx.vy *= 0.94;
+        }
+        return fx.life > 0;
+      });
+    }
     s.floaters = s.floaters.filter((f) => {
       f.y -= 38 * dt;
       f.life -= dt;

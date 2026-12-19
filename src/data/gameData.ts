@@ -54,7 +54,6 @@ const uiWoodFramePanel = 'assets/hero_class/ui_wood_frame_panel.jpg';
 const mineCavernBackdrop = 'assets/mine/mine_cavern_backdrop.jpg';
 const mineModalBanner = 'assets/mine/mine_modal_banner.jpg';
 const mineRelicAltar = 'assets/mine/mine_relic_altar.jpg';
-const mineToolBomb = 'assets/mine/mine_tool_bomb.jpg';
 const mineCrystalCluster = 'assets/mine/mine_crystal_cluster.jpg';
 const mineMobMole = 'assets/sprites/mine_mob_mole.jpg';
 const mineMobSpore = 'assets/sprites/mine_mob_spore.jpg';
@@ -181,7 +180,6 @@ export const GAME_IMAGES = {
   mineCavernBackdrop,
   mineModalBanner,
   mineRelicAltar,
-  mineToolBomb,
   mineCrystalCluster,
   mineMobMole,
   mineMobSpore,
@@ -2403,12 +2401,6 @@ export const MINE_RELICS: MineRelicConfig[] = [
     accentColor: '#38bdf8',
   },
   {
-    id: 'chain_boom',
-    name: '连锁爆破',
-    desc: '矿井脉冲爆破桶爆炸范围扩大且震开周围岩层',
-    accentColor: '#fb7185',
-  },
-  {
     id: 'warm_stove',
     name: '热能烤炉',
     desc: '每次沿矿梯下潜新楼层，额外恢复 +4 点能量',
@@ -2425,12 +2417,6 @@ export const MINE_RELICS: MineRelicConfig[] = [
     name: '穿甲重锤',
     desc: '矿镐对坚硬花岗岩与晶核岩壁的破岩伤害翻倍',
     accentColor: '#f97316',
-  },
-  {
-    id: 'lucky_sonar',
-    name: '幸运探眼',
-    desc: '进入新楼层额外自动显露 2 处矿脉或宝箱位置',
-    accentColor: '#22d3ee',
   },
 ];
 

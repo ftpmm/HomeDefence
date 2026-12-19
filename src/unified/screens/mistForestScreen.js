@@ -9,8 +9,10 @@ import { soundFX } from '../utils/sound';
 import { spendBattleStamina } from '../utils/staminaSystem';
 import {
   getHeroClassAvatarImage,
+  getHeroClassChibiImage,
   getImage,
   getNpcHeadIcon,
+  getNpcIcon,
   preloadAsset,
 } from '../utils/spriteLoader';
 import {
@@ -23,6 +25,11 @@ import {
   drawOutlinedText,
   drawVectorIcon,
 } from '../utils/canvasUi';
+import {
+  clampToWalkablePolygons,
+  drawClampedChatterBubble,
+  pickRandomWalkablePoint,
+} from '../utils/walkableArea';
 
 const DAILY_MIST_LIMIT = 4;
 const DAILY_MIST_FREE = 3;
@@ -36,7 +43,7 @@ const LANDMARKS = [
     xPct: 24,
     yPct: 25,
     standXPct: 35,
-    standYPct: 36,
+    standYPct: 34,
     accent: '#fb923c',
     icon: 'flame',
   },
@@ -46,8 +53,8 @@ const LANDMARKS = [
     tag: '解析图鉴',
     xPct: 68,
     yPct: 33,
-    standXPct: 60,
-    standYPct: 43,
+    standXPct: 59,
+    standYPct: 38,
     accent: '#38bdf8',
     icon: 'book',
   },
@@ -57,11 +64,46 @@ const LANDMARKS = [
     tag: '调配灵液',
     xPct: 26,
     yPct: 77,
-    standXPct: 36,
-    standYPct: 67,
+    standXPct: 41,
+    standYPct: 62,
     accent: '#4ade80',
     icon: 'flask',
   },
+];
+
+// Walkable polygons aligned to dirt paths, bridge & meadow in mist_world_map.jpg (shifted up ~2% for footY)
+const MIST_NORTH_ROAD = [
+  [27, 34], [43, 30], [70, 31], [75, 41], [24, 41],
+];
+const MIST_WEST_ROAD = [
+  [18, 38], [29, 38], [31, 57], [19, 57],
+];
+const MIST_CAULDRON_ROAD = [
+  [21, 54], [52, 56], [52, 65], [34, 65], [22, 60],
+];
+const MIST_EAST_ROAD_BRIDGE = [
+  [63, 38], [81, 38], [83, 55], [73, 62], [61, 61], [60, 53], [72, 48],
+];
+const MIST_SOUTH_ROAD = [
+  [48, 58], [62, 58], [76, 72], [68, 79], [51, 78], [46, 67],
+];
+const MIST_MEADOW = [
+  [33, 40], [62, 40], [60, 51], [34, 51],
+];
+const MIST_WALK_ZONES = [
+  MIST_NORTH_ROAD,
+  MIST_WEST_ROAD,
+  MIST_CAULDRON_ROAD,
+  MIST_EAST_ROAD_BRIDGE,
+  MIST_SOUTH_ROAD,
+  MIST_MEADOW,
+];
+const MIST_NPC_ZONES = [
+  MIST_NORTH_ROAD,
+  MIST_WEST_ROAD,
+  MIST_CAULDRON_ROAD,
+  MIST_SOUTH_ROAD,
+  MIST_MEADOW,
 ];
 
 // Coordinates aligned onto clearings, dirt paths, meadow & stream bridge of mist_world_map.jpg
@@ -193,12 +235,12 @@ class MistForestScreen {
     const pool = unlocked.filter((id) => id in NPCS).slice(0, 2);
     return pool.map((id, i) => ({
       id,
-      xPct: i === 0 ? 52 : 41,
-      yPct: i === 0 ? 45 : 64,
-      tx: i === 0 ? 56 : 46,
-      ty: i === 0 ? 50 : 60,
+      xPct: i === 0 ? 50 : 41,
+      yPct: i === 0 ? 44 : 61,
+      tx: i === 0 ? 56 : 49,
+      ty: i === 0 ? 47 : 62,
       wait: 1.5 + i * 2,
-      chatterTimer: 3 + i * 2.5,
+      chatterTimer: 3 + i * 4.5,
       chatter: '',
     }));
   }
@@ -240,8 +282,13 @@ class MistForestScreen {
 
   _walkHeroTo(xPct, yPct, pendingAction = null) {
     if (pendingAction) this.activeSpot = null;
-    this.heroPos.targetX = Math.max(10, Math.min(90, xPct));
-    this.heroPos.targetY = Math.max(14, Math.min(89, yPct));
+    const clamped = clampToWalkablePolygons(
+      Math.max(10, Math.min(90, xPct)),
+      Math.max(14, Math.min(89, yPct)),
+      MIST_WALK_ZONES
+    );
+    this.heroPos.targetX = clamped.x;
+    this.heroPos.targetY = clamped.y;
     this.heroPos.walking = true;
     this.heroPos.pendingAction = pendingAction;
     this.heroPos.rippleX = this.heroPos.targetX;
@@ -482,8 +529,9 @@ class MistForestScreen {
       if (v.wait > 0) {
         v.wait -= step;
         if (v.wait <= 0) {
-          v.tx = 25 + Math.random() * 50;
-          v.ty = 34 + Math.random() * 40;
+          const nextPt = pickRandomWalkablePoint(MIST_NPC_ZONES, { x: v.xPct, y: v.yPct });
+          v.tx = nextPt.x;
+          v.ty = nextPt.y;
         }
       } else {
         const dx = v.tx - v.xPct;
@@ -491,7 +539,8 @@ class MistForestScreen {
         const d = Math.hypot(dx, dy);
         if (d < 1.2) {
           v.wait = 2.2 + Math.random() * 3;
-          if (v.chatterTimer <= 0) {
+          const someoneTalking = this.visitors.some((o) => o !== v && o.chatter && o.chatterTimer > 1.8);
+          if (v.chatterTimer <= 0 && !someoneTalking) {
             const tips = [
               '生态古树解析样本能大增对应章节伤害！',
               '别忘了去西南坩埚熬炼战前灵液！',
@@ -502,8 +551,8 @@ class MistForestScreen {
             v.chatterTimer = 5.5;
           }
         } else {
-          v.xPct += (dx / d) * step * 6;
-          v.yPct += (dy / d) * step * 6;
+          v.xPct += (dx / d) * step * 5.4;
+          v.yPct += (dy / d) * step * 5.4;
         }
       }
     });
@@ -1250,15 +1299,27 @@ class MistForestScreen {
   }
 
   _renderVisitors(ctx, ox, oy, mapW, mapH, zoom) {
-    this.visitors.forEach((v) => {
+    this.visitors.forEach((v, idx) => {
       const vx = ox + (v.xPct / 100) * mapW;
-      const vy = oy + (v.yPct / 100) * mapH;
-      const head = getNpcHeadIcon(v.id);
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      const footY = oy + (v.yPct / 100) * mapH + 14 * zoom;
+      const bodySz = 52 * zoom;
+      const bob = Math.sin(this.animTime * 4 + idx * 1.3) * 1.6 * zoom;
+      const body = getNpcIcon(v.id);
+      const head = !body ? getNpcHeadIcon(v.id) : null;
+
+      ctx.fillStyle = 'rgba(10, 25, 15, 0.36)';
       ctx.beginPath();
-      ctx.ellipse(vx, vy + 14 * zoom, 10 * zoom, 4 * zoom, 0, 0, Math.PI * 2);
+      ctx.ellipse(vx, footY, 15 * zoom, 4.5 * zoom, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (head) {
+
+      if (body) {
+        ctx.save();
+        ctx.translate(vx, footY - bob);
+        ctx.rotate(Math.sin(this.animTime * 2.5 + idx) * 0.03);
+        ctx.drawImage(body, -bodySz / 2, -bodySz, bodySz, bodySz);
+        ctx.restore();
+      } else if (head) {
+        const vy = footY - 14 * zoom - bob;
         ctx.save();
         ctx.beginPath();
         ctx.arc(vx, vy, 13 * zoom, 0, Math.PI * 2);
@@ -1272,57 +1333,86 @@ class MistForestScreen {
         ctx.stroke();
       }
       if (v.chatter && v.chatterTimer > 1.8) {
-        ctx.font = `700 9px ${FONT_STACK}`;
-        const bw = Math.min(160, ctx.measureText(v.chatter).width + 14);
-        ctx.fillStyle = 'rgba(236, 253, 245, 0.94)';
-        ctx.strokeStyle = '#15803d';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(vx - bw / 2, vy - 34 * zoom, bw, 18, 6);
-        ctx.fill();
-        ctx.stroke();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#064e3b';
-        ctx.fillText(v.chatter, vx, vy - 34 * zoom + 9, bw - 8);
+        const viewW = this.pan.viewW || this.viewportW || mapW;
+        drawClampedChatterBubble(
+          ctx,
+          v.chatter,
+          vx,
+          footY - bodySz - 20,
+          Math.max(ox, 0),
+          Math.min(ox + mapW, viewW),
+          {
+            font: `700 9px ${FONT_STACK}`,
+            fill: 'rgba(236, 253, 245, 0.94)',
+            stroke: '#15803d',
+            textColor: '#064e3b',
+            maxWidth: 160,
+          }
+        );
       }
     });
   }
 
   _renderHeroOnMap(ctx, ox, oy, mapW, mapH, zoom) {
     const hx = ox + (this.heroPos.xPct / 100) * mapW;
-    const bob = this.heroPos.walking
-      ? Math.abs(Math.sin(this.animTime * 14)) * 4
-      : Math.sin(this.animTime * 3) * 1.5;
-    const hy = oy + (this.heroPos.yPct / 100) * mapH - bob;
-    const avatar = getHeroClassAvatarImage(this.save.activeHeroClass || 'gun');
-    const r = 18 * zoom;
+    const footY = oy + (this.heroPos.yPct / 100) * mapH + 16 * zoom;
+    const walking = this.heroPos.walking;
+    const bob = walking
+      ? Math.abs(Math.sin(this.animTime * 14)) * 5 * zoom
+      : Math.sin(this.animTime * 3.2) * 1.8 * zoom;
+    const tilt = walking ? Math.sin(this.animTime * 14) * 0.08 : 0;
+    const classId = this.save.activeHeroClass || 'gun';
+    const chibi = getHeroClassChibiImage(classId);
+    const bodySz = 52 * zoom;
+    const faceDir = this.heroPos.facing < 0 ? -1 : 1;
 
-    ctx.fillStyle = 'rgba(10, 25, 15, 0.42)';
+    // Ground highlight ring + soft shadow (homeland style)
+    ctx.save();
+    ctx.fillStyle = this.expedition ? 'rgba(251, 146, 60, 0.24)' : 'rgba(250, 204, 21, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(hx, oy + (this.heroPos.yPct / 100) * mapH + r * 0.9, r * 0.85, r * 0.34, 0, 0, Math.PI * 2);
+    ctx.ellipse(hx, footY, 19 * zoom, 6.2 * zoom, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = this.expedition ? '#fb923c' : '#fde047';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(10, 25, 15, 0.44)';
+    ctx.beginPath();
+    ctx.ellipse(hx, footY, 15 * zoom * (walking ? 0.88 : 1), 4.6 * zoom, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    if (avatar) {
+    if (chibi) {
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(hx, hy, r, 0, Math.PI * 2);
-      ctx.clip();
-      drawCoverImage(ctx, avatar, hx - r, hy - r, r * 2, r * 2, 1.06);
+      ctx.translate(hx, footY - bob);
+      ctx.rotate(tilt);
+      ctx.scale(faceDir, 1);
+      ctx.drawImage(chibi, -bodySz / 2, -bodySz, bodySz, bodySz);
       ctx.restore();
     } else {
-      ctx.fillStyle = '#4ade80';
+      const avatar = getHeroClassAvatarImage(classId);
+      const r = 18 * zoom;
+      const hy = footY - r - bob;
+      if (avatar) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(hx, hy, r, 0, Math.PI * 2);
+        ctx.clip();
+        drawCoverImage(ctx, avatar, hx - r, hy - r, r * 2, r * 2, 1.06);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(hx, hy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = this.expedition ? '#fb923c' : '#fde047';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(hx, hy, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.stroke();
     }
-    ctx.strokeStyle = this.expedition ? '#fb923c' : '#fde047';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(hx, hy, r, 0, Math.PI * 2);
-    ctx.stroke();
 
-    drawOutlinedText(ctx, this.expedition ? '持灯中' : '我', hx, hy - r - 6, {
+    drawOutlinedText(ctx, this.expedition ? '持灯中' : '我', hx, footY - bodySz - bob - 6, {
       font: `900 10px ${FONT_STACK}`,
       fill: this.expedition ? '#fb923c' : '#fde047',
       stroke: '#064e3b',

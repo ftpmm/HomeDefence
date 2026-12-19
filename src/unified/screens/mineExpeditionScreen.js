@@ -17,6 +17,7 @@ import {
   getDarkSprite,
   getFlashSprite,
   getHeroClassAvatarImage,
+  getHeroClassChibiImage,
   getHeroIcon,
   getImage,
   getSprite,
@@ -162,10 +163,11 @@ class MineExpeditionScreen {
     [
       GAME_IMAGES.mineCavernBackdrop,
       GAME_IMAGES.mineRelicAltar,
-      GAME_IMAGES.mineToolBomb,
       GAME_IMAGES.mineCrystalCluster,
       GAME_IMAGES.mineTileSoil,
       GAME_IMAGES.mineTileStone,
+      GAME_IMAGES.mineTileIronstone,
+      GAME_IMAGES.mineTileObsidian,
       GAME_IMAGES.mineTileBedrock,
       GAME_IMAGES.mineCrackOverlay,
       GAME_IMAGES.mineMobMole,
@@ -182,8 +184,6 @@ class MineExpeditionScreen {
     // 层数拉长 3 倍后，初始能量同步放大，保证前期玩家能挖到第 6 层再耗尽。
     this.maxEnergy = (24 + (this.lampLv - 1) * 3 + tierExtraEnergy) * 3;
     this.energy = this.maxEnergy;
-    this.bombs = 0;
-    this.sonars = 0;
 
     this.floor = this.tier.startFloor || 1;
     this.maxFloorReached = this.floor;
@@ -349,12 +349,6 @@ class MineExpeditionScreen {
       crystalCell.hp = 1;
       crystalCell.maxHp = 1;
     }
-    const barrelCell = takeSlot((r) => r >= 1);
-    if (barrelCell) {
-      barrelCell.kind = 'barrel';
-      barrelCell.hp = 1;
-      barrelCell.maxHp = 1;
-    }
     const batteryCell = takeSlot((r) => r >= 1);
     if (batteryCell) {
       batteryCell.kind = 'battery';
@@ -401,7 +395,7 @@ class MineExpeditionScreen {
     this.grid = grid;
     this._updateVisibilityFromDug();
 
-    const autoRevealCount = Math.min(6, this.radarLv + (this.hasRelic('lucky_sonar') ? 2 : 0));
+    const autoRevealCount = Math.min(6, this.radarLv);
     this._autoRevealValuables(autoRevealCount);
 
     this.floorFlash = 0.7;
@@ -959,8 +953,6 @@ class MineExpeditionScreen {
           }
         }
       });
-    } else if (origKind === 'barrel') {
-      this._detonateAt(cell.r, cell.c, this.hasRelic('chain_boom') ? 2 : 1, visited);
     } else if (origKind === 'hazard') {
       if (fromExplosion) {
         soundFX.playPop();
@@ -986,27 +978,6 @@ class MineExpeditionScreen {
     }
 
     this._updateVisibilityFromDug();
-  }
-
-  _detonateAt(centerR, centerC, radius = 1, visited = new Set()) {
-    soundFX.playExplosion(true);
-    this.screenShake = Math.max(this.screenShake, 10);
-    const pt = this._cellCenter(centerR, centerC);
-    this._spawnParticles(pt.x, pt.y, '#fb923c', 24);
-    this._addFloater(pt.x, pt.y - 10, '脉冲爆破清场！', '#fb923c', 1.2);
-    for (let dr = -radius; dr <= radius; dr++) {
-      for (let dc = -radius; dc <= radius; dc++) {
-        if (radius >= 2 && Math.abs(dr) + Math.abs(dc) > 2) continue;
-        const nr = centerR + dr;
-        const nc = centerC + dc;
-        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
-          const target = this.grid[nr][nc];
-          if (!target.dug) {
-            this._breakCell(target, { fromExplosion: true, visited });
-          }
-        }
-      }
-    }
   }
 
   _openRelicDraft() {
@@ -1037,9 +1008,6 @@ class MineExpeditionScreen {
     this.relicDraftChoices = null;
     this.pointsEarned += 8;
     this._addFloater(210, 260, `获得圣物：${relic.name}`, relic.accentColor || '#fde047', 1.15);
-    if (relic.id === 'lucky_sonar') {
-      this._autoRevealValuables(2);
-    }
   }
 
   _descendNextFloor() {
@@ -1437,7 +1405,7 @@ class MineExpeditionScreen {
     ctx.globalAlpha = 1;
   }
 
-  _renderCell(ctx, cell, x, y, cellSize, reachable, isBombAim, pulse) {
+  _renderCell(ctx, cell, x, y, cellSize, reachable, pulse) {
     const cx = x + cellSize / 2;
     const cy = y + cellSize / 2;
 
@@ -1528,11 +1496,6 @@ class MineExpeditionScreen {
         botCol = '#2e1065';
         lipCol = '#19063a';
         borderCol = '#e879f9';
-      } else if (cell.kind === 'barrel') {
-        topCol = '#991b1b';
-        botCol = '#450a0a';
-        lipCol = '#260505';
-        borderCol = '#fb923c';
       } else if (cell.kind === 'battery') {
         topCol = '#0e7490';
         botCol = '#155e75';
@@ -1568,14 +1531,17 @@ class MineExpeditionScreen {
     // Main block face with seamless geological texture
     const texSoil = getMineArt(GAME_IMAGES.mineTileSoil);
     const texStone = getMineArt(GAME_IMAGES.mineTileStone);
+    const texIronstone = getMineArt(GAME_IMAGES.mineTileIronstone);
+    const texObsidian = getMineArt(GAME_IMAGES.mineTileObsidian);
     const texBedrock = getMineArt(GAME_IMAGES.mineTileBedrock);
+    const effHp = Math.max(1, cell.maxHp || 1);
     let texImg = texSoil;
-    if (!cell.revealed) {
-      texImg = texBedrock || texStone || texSoil;
-    } else if (cell.kind === 'granite') {
-      texImg = texBedrock || texStone || texSoil;
-    } else if (cell.kind === 'ore' || cell.kind === 'cracked') {
-      texImg = texStone || texSoil;
+    if (effHp >= 4) {
+      texImg = texObsidian || texIronstone || texStone || texBedrock || texSoil;
+    } else if (effHp === 3) {
+      texImg = texIronstone || texStone || texBedrock || texSoil;
+    } else if (effHp === 2 || cell.kind === 'cracked' || cell.kind === 'chest') {
+      texImg = texStone || texBedrock || texSoil;
     }
     let drewTex = false;
     if (texImg && (texImg.naturalWidth || texImg.width)) {
@@ -1611,20 +1577,28 @@ class MineExpeditionScreen {
       ctx.roundRect(x, y, cellSize, faceH, 9);
       ctx.clip();
       const tint = !cell.revealed
-        ? 'rgba(14, 18, 30, 0.56)'
-        : cell.kind === 'granite'
-          ? 'rgba(30, 41, 59, 0.34)'
-          : cell.kind === 'crystal' || cell.kind === 'shrine'
-            ? 'rgba(88, 28, 135, 0.36)'
-            : cell.kind === 'barrel'
-              ? 'rgba(127, 29, 29, 0.34)'
-              : cell.kind === 'battery'
-                ? 'rgba(14, 116, 144, 0.34)'
-                : cell.kind === 'chest'
-                  ? 'rgba(133, 77, 14, 0.30)'
-                  : cell.kind === 'ore'
-                    ? 'rgba(20, 16, 28, 0.28)'
-                    : 'rgba(28, 16, 8, 0.14)';
+        ? texImg === texSoil
+          ? 'rgba(20, 10, 5, 0.56)'
+          : effHp >= 4
+            ? 'rgba(6, 18, 20, 0.56)'
+            : effHp === 3
+              ? 'rgba(14, 10, 24, 0.56)'
+              : 'rgba(12, 16, 24, 0.56)'
+        : effHp >= 4
+          ? 'rgba(13, 42, 46, 0.14)'
+          : effHp === 3
+            ? 'rgba(56, 36, 92, 0.14)'
+            : cell.kind === 'granite'
+              ? 'rgba(51, 65, 85, 0.16)'
+              : cell.kind === 'crystal' || cell.kind === 'shrine'
+                ? 'rgba(88, 28, 135, 0.36)'
+                : cell.kind === 'battery'
+                  ? 'rgba(14, 116, 144, 0.34)'
+                  : cell.kind === 'chest'
+                    ? 'rgba(133, 77, 14, 0.30)'
+                    : cell.kind === 'ore'
+                      ? 'rgba(20, 16, 28, 0.22)'
+                      : 'rgba(60, 28, 10, 0.06)';
       ctx.fillStyle = tint;
       ctx.fillRect(x, y, cellSize, faceH);
       ctx.restore();
@@ -1665,18 +1639,14 @@ class MineExpeditionScreen {
     ctx.stroke();
 
     // Border & reachable indicator
-    ctx.strokeStyle = isBombAim
-      ? `rgba(251, 146, 60, ${0.65 + pulse * 0.35})`
-      : reachable
-        ? `rgba(253, 224, 71, ${0.7 + pulse * 0.3})`
-        : borderCol;
-    ctx.lineWidth = reachable || isBombAim ? 2.1 : 1.3;
+    ctx.strokeStyle = reachable ? `rgba(253, 224, 71, ${0.7 + pulse * 0.3})` : borderCol;
+    ctx.lineWidth = reachable ? 2.1 : 1.3;
     ctx.beginPath();
     ctx.roundRect(x, y, cellSize, faceH, 9);
     ctx.stroke();
 
     // Reachable golden corner ticks so valid dig moves pop immediately
-    if (reachable && !isBombAim) {
+    if (reachable) {
       const tk = 6;
       ctx.strokeStyle = '#fef08a';
       ctx.lineWidth = 2;
@@ -1784,24 +1754,6 @@ class MineExpeditionScreen {
           font: `800 8.5px ${FONT_STACK}`,
           fill: '#f5d0fe',
           stroke: '#2e1065',
-          lineWidth: 2.3,
-        });
-      } else if (cell.kind === 'barrel') {
-        const bombImg = getMineArt(GAME_IMAGES.mineToolBomb);
-        if (bombImg) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.roundRect(x + 5, y + 4, cellSize - 10, faceH - 14, 6);
-          ctx.clip();
-          drawCoverImage(ctx, bombImg, x + 5, y + 4, cellSize - 10, faceH - 14, 1.08);
-          ctx.restore();
-        } else {
-          drawVectorIcon(ctx, 'flame', cx, faceCy - 4, 19, '#fb923c', 2.2);
-        }
-        drawOutlinedText(ctx, '爆破', cx, y + faceH - 7, {
-          font: `800 8.5px ${FONT_STACK}`,
-          fill: '#fed7aa',
-          stroke: '#450a0a',
           lineWidth: 2.3,
         });
       } else if (cell.kind === 'battery') {
@@ -2138,7 +2090,7 @@ class MineExpeditionScreen {
         const y = gy + r * (cellSize + gap);
         const reachable = this._isReachable(r, c);
 
-        this._renderCell(ctx, cell, x, y, cellSize, reachable, false, pulse);
+        this._renderCell(ctx, cell, x, y, cellSize, reachable, pulse);
 
         if (
           !this.paused &&
@@ -2823,37 +2775,43 @@ class MineExpeditionScreen {
       lineWidth: 3,
     });
 
-    // Left: Deployed Hero + orbiting weapons
+    // Left: Deployed Hero Chibi + orbiting weapons
     const heroBob = Math.sin(this.animTime * 6) * 2.5;
-    const heroAvatar = getHeroClassAvatarImage(this.activeHeroClass);
+    const heroChibi = getHeroClassChibiImage(this.activeHeroClass);
+    const heroAvatar = !heroChibi ? getHeroClassAvatarImage(this.activeHeroClass) : null;
     const heroR = 31;
     ctx.save();
     if (b.resolved && !b.victory) ctx.globalAlpha = 0.48;
-    ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = b.heroFlash > 0.2 ? '#fda4af' : '#38bdf8';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(heroX, actorY + heroBob, heroR, 0, Math.PI * 2);
-    ctx.fill();
-    if (heroAvatar) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(heroX, actorY + heroBob, heroR - 2, 0, Math.PI * 2);
-      ctx.clip();
-      drawCoverImage(
-        ctx,
-        heroAvatar,
-        heroX - heroR,
-        actorY + heroBob - heroR,
-        heroR * 2,
-        heroR * 2,
-        1.05
-      );
-      ctx.restore();
+    if (heroChibi) {
+      const hSize = 84;
+      ctx.drawImage(heroChibi, heroX - hSize / 2, actorY + 38 - hSize + heroBob, hSize, hSize);
     } else {
-      drawVectorIcon(ctx, 'shield', heroX, actorY + heroBob, 28, '#38bdf8', 2.4);
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = b.heroFlash > 0.2 ? '#fda4af' : '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(heroX, actorY + heroBob, heroR, 0, Math.PI * 2);
+      ctx.fill();
+      if (heroAvatar) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(heroX, actorY + heroBob, heroR - 2, 0, Math.PI * 2);
+        ctx.clip();
+        drawCoverImage(
+          ctx,
+          heroAvatar,
+          heroX - heroR,
+          actorY + heroBob - heroR,
+          heroR * 2,
+          heroR * 2,
+          1.05
+        );
+        ctx.restore();
+      } else {
+        drawVectorIcon(ctx, 'shield', heroX, actorY + heroBob, 28, '#38bdf8', 2.4);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
 
     // Deployed weapon icons orbiting gently around hero
     this.activeLoadout.slice(0, 3).forEach((wid, wi) => {

@@ -1,5 +1,5 @@
 import { isMiniGameRuntime } from "../platform";
-import { GAME_IMAGES, HERO_ORDER, HERO_CLASS_POSE_IMAGES, HERO_CLASS_AVATAR_IMAGES, MAPS, NPC_AVATAR_SHEETS, NPC_HEAD_AVATAR_SHEETS, NPC_ORDER, STAGES } from "../data/gameData";
+import { GAME_IMAGES, HERO_ORDER, HERO_CLASS_POSE_IMAGES, HERO_CLASS_AVATAR_IMAGES, HERO_CLASS_CHIBI_IMAGES, MAPS, NPC_AVATAR_SHEETS, NPC_HEAD_AVATAR_SHEETS, NPC_ORDER, STAGES } from "../data/gameData";
 import { createCanvasElement, createImageElement } from "./adapter";
 import { cdnConfig, ensureAsset, getOutdatedAssetPaths, isCdnEnabled, normalizeRelPath } from "./cdnAssetManager";
 
@@ -9,6 +9,8 @@ const SPRITE_FILES = {
   boss_beetle_cobalt: 'assets/sprites/boss_beetle_cobalt.png',
   boss_ocean: 'assets/sprites/boss_ocean.png',
   boss_ocean_siren: 'assets/sprites/boss_ocean_siren.jpg',
+  siren_heal_bubble: 'assets/sprites/siren_heal_bubble.jpg',
+  siren_heal_bubble_cracked: 'assets/sprites/siren_heal_bubble_cracked.jpg',
   boss_desert: 'assets/sprites/boss_desert.png',
   hero_battle: 'assets/sprites/hero_battle.png',
   chest_wood: 'assets/sprites/chest_wood.png',
@@ -76,7 +78,6 @@ const TEXTURE_FILES = [
   'assets/mine/mine_cavern_backdrop.jpg',
   'assets/mine/mine_modal_banner.jpg',
   'assets/mine/mine_relic_altar.jpg',
-  'assets/mine/mine_tool_bomb.jpg',
   'assets/mine/mine_crystal_cluster.jpg',
   'assets/ruins/ruins_banner_art.jpg',
   'assets/ruins/ruins_slab_board.jpg',
@@ -94,8 +95,10 @@ const TEXTURE_FILES = [
   'assets/mist/mist_world_map.jpg',
   'assets/pier/pier_world_map.jpg',
   'assets/mine/mine_vertical_map.jpg',
-  'assets/mine/mine_tile_soil.jpg',
+  'assets/mine/mine_tile_soil_cel.jpg',
   'assets/mine/mine_tile_stone.jpg',
+  'assets/mine/mine_tile_ironstone.jpg',
+  'assets/mine/mine_tile_obsidian.jpg',
   'assets/mine/mine_tile_bedrock.jpg',
 ];
 
@@ -109,6 +112,7 @@ const COMIC_FILES = [
 // H5 职业立绘 / 头像 / 舞台背景及补充素材（fc9d7c0 新增）
 const HERO_CLASS_POSE_FILES = Object.values(HERO_CLASS_POSE_IMAGES);
 const HERO_CLASS_AVATAR_FILES = Object.values(HERO_CLASS_AVATAR_IMAGES);
+const HERO_CLASS_CHIBI_FILES = Object.values(HERO_CLASS_CHIBI_IMAGES);
 const HERO_CLASS_EXTRA_FILES = [
   GAME_IMAGES.armoryStageBackdrop,
   GAME_IMAGES.uiWoodFramePanel,
@@ -117,6 +121,8 @@ const HERO_CLASS_EXTRA_FILES = [
 const WHITE_KEY_SPRITES = new Set([
   'boss_beetle_emerald',
   'boss_ocean_siren',
+  'siren_heal_bubble',
+  'siren_heal_bubble_cracked',
   'rescue_cage',
   'wooden_trap_cage',
   'boss_warning_art',
@@ -525,6 +531,29 @@ function getHeroClassAvatarImage(classId) {
   return processedSpriteCache.get(key) || raw || null;
 }
 
+function processHeroClassChibi(src, img) {
+  const key = normalizeRelPath(src);
+  if (!key || !img || processedSpriteCache.has(key)) return;
+  const cut = cropAndCenterNpcCell(img, 1, 1, 0, 0, 256, 1);
+  if (cut) {
+    processedSpriteCache.set(key, cut);
+  }
+}
+
+function getHeroClassChibiImage(classId) {
+  const src = HERO_CLASS_CHIBI_IMAGES[classId];
+  if (!src) return null;
+  const key = normalizeRelPath(src);
+  if (processedSpriteCache.has(key)) return processedSpriteCache.get(key) || null;
+  const raw = getImage(src);
+  if (raw) {
+    processHeroClassChibi(src, raw);
+    return processedSpriteCache.get(key) || null;
+  }
+  loadImage(src, (img) => processHeroClassChibi(src, img));
+  return null;
+}
+
 function processComicCtaButton(img) {
   if (!img || processedSpriteCache.has('comic_cta_button')) return;
   processedSpriteCache.set('comic_cta_button', buildWhiteKeyCanvas(img, 768, 432));
@@ -656,7 +685,7 @@ function getBiomeSpriteKeys(bossType) {
       ? ['boss_forest', 'boss_beetle_emerald', 'boss_beetle_cobalt', 'monster_forest', 'monster_forest_wasp', 'monster_forest_beetle']
       : bossType === 'pharaoh'
         ? ['boss_desert', 'monster_desert', 'monster_desert_scorpion', 'monster_desert_scarab']
-        : ['boss_ocean', 'boss_ocean_siren', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];
+        : ['boss_ocean', 'boss_ocean_siren', 'siren_heal_bubble', 'siren_heal_bubble_cracked', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];
   keys.push(
     'hero_battle',
     'chest_wood',
@@ -695,16 +724,18 @@ function getAllImageTaskEntries(options = {}) {
   // 职业立绘 / 头像 / 舞台背景常驻预载（大厅职业弹窗随时可打开）
   HERO_CLASS_POSE_FILES.forEach((src) => addTask(src, () => loadImage(src, (img) => processHeroClassPose(src, img))));
   HERO_CLASS_AVATAR_FILES.forEach((src) => addTask(src, () => loadImage(src, (img) => processHeroClassAvatar(src, img))));
+  HERO_CLASS_CHIBI_FILES.forEach((src) => addTask(src, () => loadImage(src, (img) => processHeroClassChibi(src, img))));
   HERO_CLASS_EXTRA_FILES.forEach((src) => addTask(src));
   addTask('assets/textures/loading_forest_bee.jpg');
   addTask('assets/textures/homeland_village_map.jpg');
   addTask('assets/mine/mine_modal_banner.jpg');
   addTask('assets/mine/mine_cavern_backdrop.jpg');
   addTask('assets/mine/mine_relic_altar.jpg');
-  addTask('assets/mine/mine_tool_bomb.jpg');
   addTask('assets/mine/mine_crystal_cluster.jpg');
-  addTask('assets/mine/mine_tile_soil.jpg');
+  addTask('assets/mine/mine_tile_soil_cel.jpg');
   addTask('assets/mine/mine_tile_stone.jpg');
+  addTask('assets/mine/mine_tile_ironstone.jpg');
+  addTask('assets/mine/mine_tile_obsidian.jpg');
   addTask('assets/mine/mine_tile_bedrock.jpg');
   addTask('assets/ruins/ruins_banner_art.jpg');
   addTask('assets/ruins/ruins_slab_board.jpg');
@@ -901,6 +932,7 @@ export {
   getComicCtaButton,
   getHeroClassPoseImage,
   getHeroClassAvatarImage,
+  getHeroClassChibiImage,
   preloadAsset,
   preloadCoreAssets,
   preloadBiomeSprites,

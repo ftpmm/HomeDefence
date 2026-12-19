@@ -313,41 +313,162 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           ctx.arc(0, 0, 23, 0, Math.PI * 2);
           ctx.stroke();
         } else if (tr.kind === 'heal_bubble') {
+          const hpRatioNow = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
+          const isCracked = hpRatioNow <= 0.5;
+          const t = simNowMs * 0.001;
+          const bob = Math.sin(t * 3.8 + tr.id) * 4.2;
+          const shakeX = isCracked ? Math.sin(t * 38 + tr.id) * (1.8 * (1 - hpRatioNow)) : 0;
+          const shakeY = isCracked ? Math.cos(t * 31 + tr.id) * (1.2 * (1 - hpRatioNow)) : 0;
+
+          // 1. Lush healing energy tether ribbon connecting bubble to Siren boss
           const bossTarget = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
           if (bossTarget) {
+            const tx = bossTarget.x - tr.x;
+            const ty = bossTarget.y - tr.y;
+            const dist = Math.hypot(tx, ty) || 1;
+            const nx = -ty / dist;
+            const ny = tx / dist;
+            const wave = Math.sin(t * 4.5 + tr.id) * 14;
+            const cpx = tx * 0.5 + nx * wave;
+            const cpy = ty * 0.5 + ny * wave;
+
             ctx.save();
-            ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
-            ctx.lineWidth = 3;
-            ctx.setLineDash([7, 7]);
-            ctx.lineDashOffset = -(simNowMs * 0.04);
+            // Outer soft emerald aura beam
+            ctx.strokeStyle = 'rgba(45, 212, 191, 0.28)';
+            ctx.lineWidth = 13;
+            ctx.lineCap = 'round';
             ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(bossTarget.x - tr.x, bossTarget.y - tr.y);
+            ctx.moveTo(0, bob);
+            ctx.quadraticCurveTo(cpx, cpy, tx, ty);
             ctx.stroke();
+
+            // Inner glowing aqua stream
+            ctx.strokeStyle = 'rgba(153, 246, 228, 0.72)';
+            ctx.lineWidth = 4.2;
+            ctx.setLineDash([12, 8]);
+            ctx.lineDashOffset = -(simNowMs * 0.065);
+            ctx.beginPath();
+            ctx.moveTo(0, bob);
+            ctx.quadraticCurveTo(cpx, cpy, tx, ty);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 3 traveling pearl-energy orbs gliding along the tether into the boss
+            for (let oi = 0; oi < 3; oi++) {
+              const u = (t * 0.72 + oi / 3) % 1;
+              const inv = 1 - u;
+              const ox = inv * inv * 0 + 2 * inv * u * cpx + u * u * tx;
+              const oy = inv * inv * bob + 2 * inv * u * cpy + u * u * ty;
+              const orbGlow = ctx.createRadialGradient(ox, oy, 0, ox, oy, 10);
+              orbGlow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+              orbGlow.addColorStop(0.45, 'rgba(94, 234, 212, 0.75)');
+              orbGlow.addColorStop(1, 'rgba(52, 211, 153, 0)');
+              ctx.fillStyle = orbGlow;
+              ctx.beginPath();
+              ctx.arc(ox, oy, 10, 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.restore();
           }
-          const bob = Math.sin(simNowMs * 0.005 + tr.id) * 3;
-          ctx.translate(0, bob);
-          const bGrad = ctx.createRadialGradient(-7, -7, 3, 0, 0, 24);
-          bGrad.addColorStop(0, tr.hitFlash > 0 ? '#ffffff' : 'rgba(209, 250, 229, 0.95)');
-          bGrad.addColorStop(0.55, tr.hitFlash > 0 ? '#ffffff' : 'rgba(52, 211, 153, 0.72)');
-          bGrad.addColorStop(1, 'rgba(6, 182, 212, 0.86)');
-          ctx.fillStyle = bGrad;
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 2.6;
+
+          ctx.translate(shakeX, bob + shakeY);
+
+          // 2. Soft breathing iridescent radial aura behind bubble
+          const auraR = 52 + Math.sin(t * 4.2 + tr.id) * 6;
+          const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, auraR);
+          aura.addColorStop(0, isCracked ? 'rgba(110, 231, 183, 0.56)' : 'rgba(94, 234, 212, 0.48)');
+          aura.addColorStop(0.55, isCracked ? 'rgba(216, 180, 254, 0.28)' : 'rgba(56, 189, 248, 0.22)');
+          aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = aura;
           ctx.beginPath();
-          ctx.arc(0, 0, 22 + pulse * 1.6, 0, Math.PI * 2);
+          ctx.arc(0, 0, auraR, 0, Math.PI * 2);
           ctx.fill();
+
+          // 3. Rotating back-half tilted water-current halo ring
+          ctx.save();
+          ctx.rotate(-0.34 + Math.sin(t * 1.1 + tr.id) * 0.08);
+          ctx.strokeStyle = 'rgba(153, 246, 228, 0.46)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 44, 15, 0, Math.PI, Math.PI * 2);
           ctx.stroke();
-          // Gloss highlight
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+          ctx.restore();
+
+          // 4. AI-generated Siren Healing Bubble sprite (swaps to cracked variant at <= 50% HP)
+          const bubbleKey = isCracked ? 'siren_heal_bubble_cracked' : 'siren_heal_bubble';
+          const bubbleImg = getSprite(bubbleKey) || getSprite('siren_heal_bubble');
+          const hitScale = tr.hitFlash > 0 ? 1.1 : 1;
+          const sqX = (1 + Math.sin(t * 4.8 + tr.id) * 0.038) * hitScale;
+          const sqY = (1 - Math.sin(t * 4.8 + tr.id) * 0.038) * hitScale;
+          const drawSz = 78;
+
+          if (bubbleImg) {
+            ctx.save();
+            ctx.scale(sqX, sqY);
+            ctx.shadowColor = isCracked ? 'rgba(110, 231, 183, 0.72)' : 'rgba(56, 189, 248, 0.55)';
+            ctx.shadowBlur = 14;
+            ctx.drawImage(bubbleImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+            if (tr.hitFlash > 0) {
+              const flashImg = getFlashSprite(bubbleKey);
+              if (flashImg) {
+                ctx.globalAlpha = Math.min(0.85, tr.hitFlash * 0.85);
+                ctx.drawImage(flashImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+              }
+            }
+            ctx.restore();
+          } else {
+            ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : 'rgba(52, 211, 153, 0.78)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 26, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 5. Front-half shimmering tilted halo arc & 4 orbiting pearl micro-bubbles
+          ctx.save();
+          ctx.rotate(-0.34 + Math.sin(t * 1.1 + tr.id) * 0.08);
+          ctx.strokeStyle = isCracked ? 'rgba(254, 240, 138, 0.65)' : 'rgba(204, 251, 241, 0.75)';
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.ellipse(-7, -8, 6, 3.5, -0.5, 0, Math.PI * 2);
-          ctx.fill();
-          // Healing cross inside bubble
-          ctx.fillStyle = '#ecfdf5';
-          ctx.fillRect(-2.5, -7, 5, 14);
-          ctx.fillRect(-7, -2.5, 14, 5);
+          ctx.ellipse(0, 0, 44, 15, 0, 0, Math.PI);
+          ctx.stroke();
+
+          for (let pi = 0; pi < 4; pi++) {
+            const ang = t * (isCracked ? 3.2 : 2.1) + (pi * Math.PI) / 2 + tr.id;
+            const px = Math.cos(ang) * 44;
+            const py = Math.sin(ang) * 15;
+            const front = Math.sin(ang) >= 0;
+            const pr = front ? 4.2 : 2.8;
+            ctx.globalAlpha = front ? 0.96 : 0.45;
+            ctx.fillStyle = pi % 2 === 0 ? '#ecfeff' : '#fde68a';
+            ctx.beginPath();
+            ctx.arc(px, py, pr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // 6. Twinkling 4-point star sparkles around the bubble
+          for (let si = 0; si < 3; si++) {
+            const spPhase = (t * 2.2 + si * 2.1 + tr.id) % (Math.PI * 2);
+            const alpha = Math.max(0, Math.sin(spPhase));
+            if (alpha < 0.08) continue;
+            const sAng = si * 2.1 + 0.45;
+            const sr = 34 + (si % 2) * 8;
+            const sx = Math.cos(sAng) * sr;
+            const sy = Math.sin(sAng) * sr - 4;
+            const sSz = 3.5 + alpha * 5;
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.globalAlpha = alpha * 0.95;
+            ctx.fillStyle = si === 1 ? '#fef08a' : '#e0f2fe';
+            ctx.beginPath();
+            ctx.moveTo(0, -sSz);
+            ctx.quadraticCurveTo(0, 0, sSz, 0);
+            ctx.quadraticCurveTo(0, 0, 0, sSz);
+            ctx.quadraticCurveTo(0, 0, -sSz, 0);
+            ctx.quadraticCurveTo(0, 0, 0, -sSz);
+            ctx.fill();
+            ctx.restore();
+          }
         } else if (tr.kind === 'sun_mirror') {
           ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#38bdf8';
           ctx.strokeStyle = '#facc15';
@@ -362,24 +483,57 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           ctx.stroke();
         }
         const hpRatio = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(-18, 24, 36, 5);
-        ctx.fillStyle = tr.kind === 'heal_bubble' ? '#34d399' : '#fde047';
-        ctx.fillRect(-17, 25, 34 * hpRatio, 3);
-        const dLabel =
-          tr.kind === 'heal_bubble'
-            ? '击破眩晕5秒'
-            : tr.kind === 'sun_obelisk'
+        if (tr.kind === 'heal_bubble') {
+          // Polished rounded capsule HP bar below bubble
+          const bw = 54;
+          const bh = 8;
+          const by = 33;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.beginPath();
+          ctx.roundRect(-bw / 2, by, bw, bh, 4);
+          ctx.fill();
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+          if (hpRatio > 0) {
+            const fillW = Math.max(4, (bw - 2.4) * hpRatio);
+            const hGrad = ctx.createLinearGradient(-bw / 2, by, bw / 2, by);
+            if (hpRatio <= 0.5) {
+              hGrad.addColorStop(0, '#facc15');
+              hGrad.addColorStop(1, '#fb7185');
+            } else {
+              hGrad.addColorStop(0, '#2dd4bf');
+              hGrad.addColorStop(1, '#4ade80');
+            }
+            ctx.fillStyle = hGrad;
+            ctx.beginPath();
+            ctx.roundRect(-bw / 2 + 1.2, by + 1.2, fillW, bh - 2.4, 3);
+            ctx.fill();
+          }
+          drawOutlinedText(ctx, '击破眩晕5秒', 0, -45, {
+            font: `900 11px ${FONT_STACK}`,
+            fill: '#fef08a',
+            stroke: '#1e1b4b',
+            lineWidth: 3.4,
+          });
+        } else {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-18, 24, 36, 5);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(-17, 25, 34 * hpRatio, 3);
+          const dLabel =
+            tr.kind === 'sun_obelisk'
               ? '击碎狂暴'
               : tr.kind === 'thorn_heart'
                 ? '击碎净雾'
                 : '击碎光束';
-        drawOutlinedText(ctx, dLabel, 0, -32, {
-          font: `800 10px ${FONT_STACK}`,
-          fill: '#fde047',
-          stroke: '#0f172a',
-          lineWidth: 3,
-        });
+          drawOutlinedText(ctx, dLabel, 0, -32, {
+            font: `800 10px ${FONT_STACK}`,
+            fill: '#fde047',
+            stroke: '#0f172a',
+            lineWidth: 3,
+          });
+        }
       }
       ctx.restore();
     }
@@ -2336,6 +2490,36 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  // Siren Healing Bubble Burst & Water-Ripple VFX
+  if (Array.isArray(s.bubbleVfx) && s.bubbleVfx.length > 0) {
+    for (let i = 0; i < s.bubbleVfx.length; i++) {
+      const fx = s.bubbleVfx[i];
+      const p = 1 - Math.max(0, fx.life / Math.max(0.01, fx.maxLife));
+      const alpha = Math.max(0, 1 - p);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (fx.kind === 'ring') {
+        const curR = fx.r + (fx.maxR - fx.r) * (1 - Math.pow(1 - p, 2.2));
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = Math.max(1, fx.lw * (1 - p * 0.65));
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, curR, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (fx.kind === 'droplet') {
+        const dr = Math.max(1.2, fx.r * (1 - p * 0.35));
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, dr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(fx.x - dr * 0.32, fx.y - dr * 0.32, dr * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   // Floaters

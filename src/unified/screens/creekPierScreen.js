@@ -8,8 +8,10 @@ import {
 import { soundFX } from '../utils/sound';
 import {
   getHeroClassAvatarImage,
+  getHeroClassChibiImage,
   getImage,
   getNpcHeadIcon,
+  getNpcIcon,
   preloadAsset,
 } from '../utils/spriteLoader';
 import {
@@ -23,6 +25,11 @@ import {
   drawVectorIcon,
   getRarityColors,
 } from '../utils/canvasUi';
+import {
+  clampToWalkablePolygons,
+  drawClampedChatterBubble,
+  pickRandomWalkablePoint,
+} from '../utils/walkableArea';
 
 const DAILY_FISH_LIMIT = 8;
 const DAILY_FISH_FREE = 3;
@@ -36,8 +43,8 @@ const LANDMARKS = [
     tag: '水纹抛竿',
     xPct: 53,
     yPct: 55,
-    standXPct: 53,
-    standYPct: 54,
+    standXPct: 52,
+    standYPct: 51,
     accent: '#38bdf8',
     icon: 'compass',
   },
@@ -47,8 +54,8 @@ const LANDMARKS = [
     tag: '出海寻宝',
     xPct: 77,
     yPct: 50,
-    standXPct: 61,
-    standYPct: 54,
+    standXPct: 60,
+    standYPct: 51,
     accent: '#f59e0b',
     icon: 'ship',
   },
@@ -58,12 +65,42 @@ const LANDMARKS = [
     tag: '打磨佩戴',
     xPct: 26,
     yPct: 25,
-    standXPct: 34,
-    standYPct: 41,
+    standXPct: 37,
+    standYPct: 34,
     accent: '#a855f7',
     icon: 'gem',
   },
 ];
+
+// Walkable polygons matching pier_world_map.jpg (offset slightly up for hero footY = yPct + 2.2%)
+const PIER_CLIFF_TERRACE = [
+  [16, 30], [38, 29], [44, 34], [46, 40], [24, 39], [16, 35],
+];
+const PIER_WOOD_STAIRS = [
+  [39, 35], [46, 35], [51, 46], [43, 46],
+];
+const PIER_MAIN_DECK = [
+  [41, 44], [63, 44], [65, 55], [41, 55],
+];
+const PIER_LEFT_BOARDWALK = [
+  [21, 64], [43, 51], [47, 55], [25, 68],
+];
+const PIER_RIGHT_BOARDWALK = [
+  [57, 52], [63, 50], [84, 63], [79, 66],
+];
+const PIER_SANDY_BEACH = [
+  [10, 61], [23, 61], [30, 68], [46, 82], [60, 90], [11, 90], [9, 74],
+];
+const PIER_WALK_ZONES = [
+  PIER_CLIFF_TERRACE,
+  PIER_WOOD_STAIRS,
+  PIER_MAIN_DECK,
+  PIER_LEFT_BOARDWALK,
+  PIER_RIGHT_BOARDWALK,
+  PIER_SANDY_BEACH,
+];
+const PIER_NPC_DECK_ZONES = [PIER_MAIN_DECK, PIER_LEFT_BOARDWALK, PIER_RIGHT_BOARDWALK];
+const PIER_NPC_BEACH_ZONES = [PIER_SANDY_BEACH];
 
 // Turquoise water ripple spots aligned directly onto pier_world_map.jpg bay water + nearest wooden jetty edge
 const FISH_RIPPLES = [
@@ -150,16 +187,16 @@ class CreekPierScreen {
     };
 
     this.heroPos = {
-      xPct: 53,
-      yPct: 54,
-      targetX: 53,
-      targetY: 54,
+      xPct: 52,
+      yPct: 51,
+      targetX: 52,
+      targetY: 51,
       facing: 1,
       walking: false,
       pendingAction: null,
       rippleTimer: 0,
-      rippleX: 53,
-      rippleY: 54,
+      rippleX: 52,
+      rippleY: 51,
     };
 
     this.visitors = this._buildVisitors();
@@ -207,12 +244,13 @@ class CreekPierScreen {
     const pool = unlocked.filter((id) => id in NPCS).slice(0, 2);
     return pool.map((id, i) => ({
       id,
-      xPct: i === 0 ? 48 : 26,
-      yPct: i === 0 ? 55 : 79,
-      tx: i === 0 ? 54 : 30,
-      ty: i === 0 ? 52 : 76,
+      zone: i === 0 ? 'pier' : 'beach',
+      xPct: i === 0 ? 48 : 22,
+      yPct: i === 0 ? 50 : 77,
+      tx: i === 0 ? 56 : 30,
+      ty: i === 0 ? 49 : 79,
       wait: 1.5 + i * 2,
-      chatterTimer: 3 + i * 2.5,
+      chatterTimer: 3 + i * 4.5,
       chatter: '',
     }));
   }
@@ -249,8 +287,13 @@ class CreekPierScreen {
     if (pendingAction && this.fishState) {
       this.fishState = null;
     }
-    this.heroPos.targetX = Math.max(8, Math.min(92, xPct));
-    this.heroPos.targetY = Math.max(12, Math.min(91, yPct));
+    const clamped = clampToWalkablePolygons(
+      Math.max(9, Math.min(91, xPct)),
+      Math.max(12, Math.min(91, yPct)),
+      PIER_WALK_ZONES
+    );
+    this.heroPos.targetX = clamped.x;
+    this.heroPos.targetY = clamped.y;
     this.heroPos.walking = true;
     this.heroPos.pendingAction = pendingAction;
     this.heroPos.rippleX = this.heroPos.targetX;
@@ -352,8 +395,10 @@ class CreekPierScreen {
       if (v.wait > 0) {
         v.wait -= step;
         if (v.wait <= 0) {
-          v.tx = 16 + Math.random() * 44;
-          v.ty = 52 + Math.random() * 34;
+          const zones = v.zone === 'beach' ? PIER_NPC_BEACH_ZONES : PIER_NPC_DECK_ZONES;
+          const nextPt = pickRandomWalkablePoint(zones, { x: v.xPct, y: v.yPct });
+          v.tx = nextPt.x;
+          v.ty = nextPt.y;
         }
       } else {
         const dx = v.tx - v.xPct;
@@ -361,7 +406,8 @@ class CreekPierScreen {
         const d = Math.hypot(dx, dy);
         if (d < 1.2) {
           v.wait = 2.4 + Math.random() * 3;
-          if (v.chatterTimer <= 0) {
+          const someoneTalking = this.visitors.some((o) => o !== v && o.chatter && o.chatterTimer > 1.8);
+          if (v.chatterTimer <= 0 && !someoneTalking) {
             const tips = [
               '点击海面水花直接下竿钓鱼！',
               '灯塔旁边的石台就是传说藏品架！',
@@ -372,8 +418,8 @@ class CreekPierScreen {
             v.chatterTimer = 5.5;
           }
         } else {
-          v.xPct += (dx / d) * step * 5.8;
-          v.yPct += (dy / d) * step * 5.8;
+          v.xPct += (dx / d) * step * 5.2;
+          v.yPct += (dy / d) * step * 5.2;
         }
       }
     });
@@ -1072,15 +1118,27 @@ class CreekPierScreen {
   }
 
   _renderVisitors(ctx, ox, oy, mapW, mapH, zoom) {
-    this.visitors.forEach((v) => {
+    this.visitors.forEach((v, idx) => {
       const vx = ox + (v.xPct / 100) * mapW;
-      const vy = oy + (v.yPct / 100) * mapH;
-      const head = getNpcHeadIcon(v.id);
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      const footY = oy + (v.yPct / 100) * mapH + 14 * zoom;
+      const bodySz = 52 * zoom;
+      const bob = Math.sin(this.animTime * 4 + idx * 1.3) * 1.6 * zoom;
+      const body = getNpcIcon(v.id);
+      const head = !body ? getNpcHeadIcon(v.id) : null;
+
+      ctx.fillStyle = 'rgba(12, 39, 59, 0.36)';
       ctx.beginPath();
-      ctx.ellipse(vx, vy + 14 * zoom, 10 * zoom, 4 * zoom, 0, 0, Math.PI * 2);
+      ctx.ellipse(vx, footY, 15 * zoom, 4.5 * zoom, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (head) {
+
+      if (body) {
+        ctx.save();
+        ctx.translate(vx, footY - bob);
+        ctx.rotate(Math.sin(this.animTime * 2.5 + idx) * 0.03);
+        ctx.drawImage(body, -bodySz / 2, -bodySz, bodySz, bodySz);
+        ctx.restore();
+      } else if (head) {
+        const vy = footY - 14 * zoom - bob;
         ctx.save();
         ctx.beginPath();
         ctx.arc(vx, vy, 13 * zoom, 0, Math.PI * 2);
@@ -1094,57 +1152,86 @@ class CreekPierScreen {
         ctx.stroke();
       }
       if (v.chatter && v.chatterTimer > 1.8) {
-        ctx.font = `700 9px ${FONT_STACK}`;
-        const bw = Math.min(160, ctx.measureText(v.chatter).width + 14);
-        ctx.fillStyle = 'rgba(240, 249, 255, 0.94)';
-        ctx.strokeStyle = '#0284c7';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(vx - bw / 2, vy - 34 * zoom, bw, 18, 6);
-        ctx.fill();
-        ctx.stroke();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#0c4a6e';
-        ctx.fillText(v.chatter, vx, vy - 34 * zoom + 9, bw - 8);
+        const viewW = this.pan.viewW || this.viewportW || mapW;
+        drawClampedChatterBubble(
+          ctx,
+          v.chatter,
+          vx,
+          footY - bodySz - 20,
+          Math.max(ox, 0),
+          Math.min(ox + mapW, viewW),
+          {
+            font: `700 9px ${FONT_STACK}`,
+            fill: 'rgba(240, 249, 255, 0.94)',
+            stroke: '#0284c7',
+            textColor: '#0c4a6e',
+            maxWidth: 160,
+          }
+        );
       }
     });
   }
 
   _renderHeroOnMap(ctx, ox, oy, mapW, mapH, zoom) {
     const hx = ox + (this.heroPos.xPct / 100) * mapW;
-    const bob = this.heroPos.walking
-      ? Math.abs(Math.sin(this.animTime * 14)) * 4
-      : Math.sin(this.animTime * 3) * 1.5;
-    const hy = oy + (this.heroPos.yPct / 100) * mapH - bob;
-    const avatar = getHeroClassAvatarImage(this.save.activeHeroClass || 'gun');
-    const r = 18 * zoom;
+    const footY = oy + (this.heroPos.yPct / 100) * mapH + 16 * zoom;
+    const walking = this.heroPos.walking;
+    const bob = walking
+      ? Math.abs(Math.sin(this.animTime * 14)) * 5 * zoom
+      : Math.sin(this.animTime * 3.2) * 1.8 * zoom;
+    const tilt = walking ? Math.sin(this.animTime * 14) * 0.08 : 0;
+    const classId = this.save.activeHeroClass || 'gun';
+    const chibi = getHeroClassChibiImage(classId);
+    const bodySz = 52 * zoom;
+    const faceDir = this.heroPos.facing < 0 ? -1 : 1;
 
-    ctx.fillStyle = 'rgba(12, 39, 59, 0.42)';
+    // Ground highlight ring + soft shadow (homeland style)
+    ctx.save();
+    ctx.fillStyle = this.fishState ? 'rgba(250, 204, 21, 0.24)' : 'rgba(56, 189, 248, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(hx, oy + (this.heroPos.yPct / 100) * mapH + r * 0.9, r * 0.85, r * 0.34, 0, 0, Math.PI * 2);
+    ctx.ellipse(hx, footY, 19 * zoom, 6.2 * zoom, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = this.fishState ? '#fde047' : '#7dd3fc';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(12, 39, 59, 0.44)';
+    ctx.beginPath();
+    ctx.ellipse(hx, footY, 15 * zoom * (walking ? 0.88 : 1), 4.6 * zoom, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    if (avatar) {
+    if (chibi) {
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(hx, hy, r, 0, Math.PI * 2);
-      ctx.clip();
-      drawCoverImage(ctx, avatar, hx - r, hy - r, r * 2, r * 2, 1.06);
+      ctx.translate(hx, footY - bob);
+      ctx.rotate(tilt);
+      ctx.scale(faceDir, 1);
+      ctx.drawImage(chibi, -bodySz / 2, -bodySz, bodySz, bodySz);
       ctx.restore();
     } else {
-      ctx.fillStyle = '#38bdf8';
+      const avatar = getHeroClassAvatarImage(classId);
+      const r = 18 * zoom;
+      const hy = footY - r - bob;
+      if (avatar) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(hx, hy, r, 0, Math.PI * 2);
+        ctx.clip();
+        drawCoverImage(ctx, avatar, hx - r, hy - r, r * 2, r * 2, 1.06);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(hx, hy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = this.fishState ? '#fde047' : '#38bdf8';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(hx, hy, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.stroke();
     }
-    ctx.strokeStyle = this.fishState ? '#fde047' : '#38bdf8';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(hx, hy, r, 0, Math.PI * 2);
-    ctx.stroke();
 
-    drawOutlinedText(ctx, this.fishState ? '垂钓中' : '我', hx, hy - r - 6, {
+    drawOutlinedText(ctx, this.fishState ? '垂钓中' : '我', hx, footY - bodySz - bob - 6, {
       font: `900 10px ${FONT_STACK}`,
       fill: '#fde047',
       stroke: '#0c273b',

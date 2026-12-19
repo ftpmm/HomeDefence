@@ -21,8 +21,10 @@ import { getTodayKey } from '../utils/adapter';
 import { spendBattleStamina } from '../utils/staminaSystem';
 import {
   getHeroClassAvatarImage,
+  getHeroClassChibiImage,
   getImage,
   getNpcHeadIcon,
+  getNpcIcon,
   getSprite,
   preloadAsset,
 } from '../utils/spriteLoader';
@@ -37,6 +39,12 @@ import {
   drawVectorIcon,
   getRarityColors,
 } from '../utils/canvasUi';
+import {
+  clampToWalkablePolygons,
+  drawClampedChatterBubble,
+  makeEllipsePolygon,
+  pickRandomWalkablePoint,
+} from '../utils/walkableArea';
 
 const DAILY_TRIAL_LIMIT = 4;
 const DAILY_FREE_LIMIT = 3;
@@ -50,7 +58,7 @@ const LANDMARKS = [
     xPct: 49.5,
     yPct: 51.8,
     standXPct: 49.5,
-    standYPct: 66.5,
+    standYPct: 62.5,
     accent: '#f59e0b',
     icon: 'sparkles',
   },
@@ -60,8 +68,8 @@ const LANDMARKS = [
     tag: '敲击锻造',
     xPct: 28,
     yPct: 25,
-    standXPct: 31,
-    standYPct: 33,
+    standXPct: 33,
+    standYPct: 32,
     accent: '#fb923c',
     icon: 'anvil',
   },
@@ -71,8 +79,8 @@ const LANDMARKS = [
     tag: '召唤首领',
     xPct: 75,
     yPct: 27,
-    standXPct: 65,
-    standYPct: 36,
+    standXPct: 67,
+    standYPct: 34,
     accent: '#38bdf8',
     icon: 'swords',
   },
@@ -82,12 +90,43 @@ const LANDMARKS = [
     tag: '涌泉炼化',
     xPct: 81,
     yPct: 73,
-    standXPct: 71,
-    standYPct: 75,
+    standXPct: 51,
+    standYPct: 70,
     accent: '#2dd4bf',
     icon: 'gem',
   },
 ];
+
+// Walkable polygons matching ruins_world_map.jpg (shifted up ~2% for footY)
+const ALTAR_PLAZA_AND_RING = makeEllipsePolygon(50, 47.5, 24.5, 16.5, 18);
+const ALTAR_FORGE_STEPS = [
+  [26, 26], [42, 26], [44, 34], [26, 34],
+];
+const ALTAR_ARCH_PATH = [
+  [60, 26], [76, 26], [77, 38], [59, 38],
+];
+const ALTAR_WEST_PATH = [
+  [10, 43], [28, 43], [28, 51], [10, 51],
+];
+const ALTAR_SW_STONES = [
+  [26, 54], [40, 54], [39, 65], [25, 65],
+];
+const ALTAR_SOUTH_ROAD = [
+  [41, 61], [54, 61], [50, 77], [38, 86], [24, 86], [34, 74],
+];
+const ALTAR_EAST_PATH = [
+  [72, 42], [90, 42], [90, 49], [72, 50],
+];
+const ALTAR_WALK_ZONES = [
+  ALTAR_PLAZA_AND_RING,
+  ALTAR_FORGE_STEPS,
+  ALTAR_ARCH_PATH,
+  ALTAR_WEST_PATH,
+  ALTAR_SW_STONES,
+  ALTAR_SOUTH_ROAD,
+  ALTAR_EAST_PATH,
+];
+const ALTAR_NPC_ZONES = [ALTAR_PLAZA_AND_RING, ALTAR_SOUTH_ROAD];
 
 const GOLEM_PATROL_ANCHORS = [
   { xPct: 33, yPct: 44, rX: 5.5, rY: 4, color: 'red', title: '巡逻炎傀' },
@@ -226,15 +265,15 @@ class AltarSanctuaryScreen {
 
     this.heroPos = {
       xPct: 49.5,
-      yPct: 68.5,
+      yPct: 62.5,
       targetX: 49.5,
-      targetY: 68.5,
+      targetY: 62.5,
       facing: 1,
       walking: false,
       pendingAction: null,
       rippleTimer: 0,
       rippleX: 49.5,
-      rippleY: 68.5,
+      rippleY: 62.5,
     };
 
     this.visitors = this._buildVisitors();
@@ -308,11 +347,11 @@ class AltarSanctuaryScreen {
     return pool.map((id, i) => ({
       id,
       xPct: i === 0 ? 41 : 58,
-      yPct: i === 0 ? 42 : 63,
-      tx: i === 0 ? 45 : 54,
-      ty: i === 0 ? 47 : 59,
+      yPct: i === 0 ? 40 : 57,
+      tx: i === 0 ? 46 : 53,
+      ty: i === 0 ? 45 : 54,
       wait: 1.5 + i * 1.8,
-      chatterTimer: 4 + i * 3,
+      chatterTimer: 3 + i * 4.5,
       chatter: '',
     }));
   }
@@ -397,8 +436,13 @@ class AltarSanctuaryScreen {
 
   _walkHeroTo(xPct, yPct, pendingAction = null) {
     if (pendingAction) this.activeEncounter = null;
-    this.heroPos.targetX = Math.max(9, Math.min(91, xPct));
-    this.heroPos.targetY = Math.max(12, Math.min(90, yPct));
+    const clamped = clampToWalkablePolygons(
+      Math.max(10, Math.min(90, xPct)),
+      Math.max(14, Math.min(88, yPct)),
+      ALTAR_WALK_ZONES
+    );
+    this.heroPos.targetX = clamped.x;
+    this.heroPos.targetY = clamped.y;
     this.heroPos.walking = true;
     this.heroPos.pendingAction = pendingAction;
     this.heroPos.rippleX = this.heroPos.targetX;
@@ -635,14 +679,15 @@ class AltarSanctuaryScreen {
       node.yPct = node.anchorY + Math.sin(node.phase) * node.rY;
     });
 
-    // Ambient scholar NPCs strolling
+    // Ambient scholar NPCs strolling strictly on walkable plaza & south path
     this.visitors.forEach((v) => {
       if (v.chatterTimer > 0) v.chatterTimer -= step;
       if (v.wait > 0) {
         v.wait -= step;
         if (v.wait <= 0) {
-          v.tx = 22 + Math.random() * 56;
-          v.ty = 26 + Math.random() * 48;
+          const nextPt = pickRandomWalkablePoint(ALTAR_NPC_ZONES, { x: v.xPct, y: v.yPct });
+          v.tx = nextPt.x;
+          v.ty = nextPt.y;
         }
       } else {
         const dx = v.tx - v.xPct;
@@ -650,7 +695,8 @@ class AltarSanctuaryScreen {
         const d = Math.hypot(dx, dy);
         if (d < 1.2) {
           v.wait = 2 + Math.random() * 3;
-          if (v.chatterTimer <= 0) {
+          const someoneTalking = this.visitors.some((o) => o !== v && o.chatter && o.chatterTimer > 1.8);
+          if (v.chatterTimer <= 0 && !someoneTalking) {
             const tips = [
               '石坛四角灵脉可增幅+20%！',
               '直接点击广场石砖就能嵌符文！',
@@ -661,8 +707,8 @@ class AltarSanctuaryScreen {
             v.chatterTimer = 5.5;
           }
         } else {
-          v.xPct += (dx / d) * step * 6;
-          v.yPct += (dy / d) * step * 6;
+          v.xPct += (dx / d) * step * 5.4;
+          v.yPct += (dy / d) * step * 5.4;
         }
       }
     });
@@ -2668,16 +2714,28 @@ class AltarSanctuaryScreen {
 
   _renderVisitors(ctx, ox, oy, mapW, mapH, zoom) {
     const isEditing = this.activeStation === 'matrix';
-    this.visitors.forEach((v) => {
+    this.visitors.forEach((v, idx) => {
       if (isEditing && Math.hypot(v.xPct - 49.5, v.yPct - 51.8) < 26) return;
       const vx = ox + (v.xPct / 100) * mapW;
-      const vy = oy + (v.yPct / 100) * mapH;
-      const head = getNpcHeadIcon(v.id);
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      const footY = oy + (v.yPct / 100) * mapH + 14 * zoom;
+      const bodySz = 54 * zoom;
+      const bob = Math.sin(this.animTime * 4 + idx * 1.3) * 1.6 * zoom;
+      const body = getNpcIcon(v.id);
+      const head = !body ? getNpcHeadIcon(v.id) : null;
+
+      ctx.fillStyle = 'rgba(20, 11, 5, 0.36)';
       ctx.beginPath();
-      ctx.ellipse(vx, vy + 14 * zoom, 10 * zoom, 4 * zoom, 0, 0, Math.PI * 2);
+      ctx.ellipse(vx, footY, 15 * zoom, 4.5 * zoom, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (head) {
+
+      if (body) {
+        ctx.save();
+        ctx.translate(vx, footY - bob);
+        ctx.rotate(Math.sin(this.animTime * 2.5 + idx) * 0.03);
+        ctx.drawImage(body, -bodySz / 2, -bodySz, bodySz, bodySz);
+        ctx.restore();
+      } else if (head) {
+        const vy = footY - 14 * zoom - bob;
         ctx.save();
         ctx.beginPath();
         ctx.arc(vx, vy, 14 * zoom, 0, Math.PI * 2);
@@ -2691,57 +2749,88 @@ class AltarSanctuaryScreen {
         ctx.stroke();
       }
       if (v.chatter && v.chatterTimer > 1.8) {
-        ctx.font = `700 9.5px ${FONT_STACK}`;
-        const bw = Math.min(168, ctx.measureText(v.chatter).width + 16);
-        ctx.fillStyle = 'rgba(255, 248, 234, 0.95)';
-        ctx.strokeStyle = '#8b5a2b';
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.roundRect(vx - bw / 2, vy - 36 * zoom, bw, 20, 6);
-        ctx.fill();
-        ctx.stroke();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#43240e';
-        ctx.fillText(v.chatter, vx, vy - 36 * zoom + 10, bw - 8);
+        const viewW = this.pan.viewW || this.viewportW || mapW;
+        drawClampedChatterBubble(
+          ctx,
+          v.chatter,
+          vx,
+          footY - bodySz - 22,
+          Math.max(ox, 0),
+          Math.min(ox + mapW, viewW),
+          {
+            font: `700 9.5px ${FONT_STACK}`,
+            fill: 'rgba(255, 248, 234, 0.95)',
+            stroke: '#8b5a2b',
+            textColor: '#43240e',
+            maxWidth: 168,
+            height: 20,
+            lineWidth: 1.3,
+          }
+        );
       }
     });
   }
 
   _renderHeroOnMap(ctx, ox, oy, mapW, mapH, zoom) {
     const hx = ox + (this.heroPos.xPct / 100) * mapW;
-    const bob = this.heroPos.walking
-      ? Math.abs(Math.sin(this.animTime * 14)) * 4
-      : Math.sin(this.animTime * 3) * 1.5;
-    const hy = oy + (this.heroPos.yPct / 100) * mapH - bob;
-    const avatar = getHeroClassAvatarImage(this.save.activeHeroClass || 'gun');
-    const r = 19 * zoom;
+    const footY = oy + (this.heroPos.yPct / 100) * mapH + 17 * zoom;
+    const walking = this.heroPos.walking;
+    const bob = walking
+      ? Math.abs(Math.sin(this.animTime * 14)) * 5 * zoom
+      : Math.sin(this.animTime * 3.2) * 1.8 * zoom;
+    const tilt = walking ? Math.sin(this.animTime * 14) * 0.08 : 0;
+    const classId = this.save.activeHeroClass || 'gun';
+    const chibi = getHeroClassChibiImage(classId);
+    const bodySz = 54 * zoom;
+    const faceDir = this.heroPos.facing < 0 ? -1 : 1;
 
-    ctx.fillStyle = 'rgba(20, 11, 5, 0.42)';
+    // Ground highlight ring + soft shadow (homeland style)
+    ctx.save();
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
     ctx.beginPath();
-    ctx.ellipse(hx, oy + (this.heroPos.yPct / 100) * mapH + r * 0.9, r * 0.85, r * 0.34, 0, 0, Math.PI * 2);
+    ctx.ellipse(hx, footY, 20 * zoom, 6.4 * zoom, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(20, 11, 5, 0.44)';
+    ctx.beginPath();
+    ctx.ellipse(hx, footY, 15.5 * zoom * (walking ? 0.88 : 1), 4.6 * zoom, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    if (avatar) {
+    if (chibi) {
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(hx, hy, r, 0, Math.PI * 2);
-      ctx.clip();
-      drawCoverImage(ctx, avatar, hx - r, hy - r, r * 2, r * 2, 1.06);
+      ctx.translate(hx, footY - bob);
+      ctx.rotate(tilt);
+      ctx.scale(faceDir, 1);
+      ctx.drawImage(chibi, -bodySz / 2, -bodySz, bodySz, bodySz);
       ctx.restore();
     } else {
-      ctx.fillStyle = '#f59e0b';
+      const avatar = getHeroClassAvatarImage(classId);
+      const r = 19 * zoom;
+      const hy = footY - r - bob;
+      if (avatar) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(hx, hy, r, 0, Math.PI * 2);
+        ctx.clip();
+        drawCoverImage(ctx, avatar, hx - r, hy - r, r * 2, r * 2, 1.06);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(hx, hy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(hx, hy, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.stroke();
     }
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(hx, hy, r, 0, Math.PI * 2);
-    ctx.stroke();
 
-    drawOutlinedText(ctx, '我', hx, hy - r - 6, {
+    drawOutlinedText(ctx, '我', hx, footY - bodySz - bob - 6, {
       font: `900 11px ${FONT_STACK}`,
       fill: '#fde047',
       stroke: '#291708',
