@@ -698,6 +698,26 @@ function updateHomelandState(lobby, dt) {
     };
   }
 
+  const hasPendingAltarGuide =
+    save.tutorialStep === 'DONE' &&
+    !pendingHead &&
+    !pendingWelcome &&
+    !hasOtherOverlay &&
+    !hs.featureCutscene &&
+    !hs.unlockAnim &&
+    !hs.npcWelcomeCutscene &&
+    !hs.mineIntroCutscene &&
+    !hs.ruinsIntroCutscene &&
+    Boolean(getLandmarkUnlockInfo('ruins', save).unlocked && save.altarGuidePending);
+  if (hasPendingAltarGuide) {
+    soundFX.playPop();
+    hs.ruinsIntroCutscene = {
+      phase: 'PAN_TO_RUINS',
+      elapsed: 0,
+      dialogueIdx: 0,
+    };
+  }
+
   // Hands-free unlock animation: POPUP (1.05s) -> FLYING (0.54s) -> EMERGING (0.82s) -> POST_BUBBLE
   if (hs.unlockAnim) {
     hs.unlockAnim.elapsed += dt;
@@ -851,6 +871,48 @@ function updateHomelandState(lobby, dt) {
         mc.arrived = true;
         mc.phase = 'DIALOGUE';
         mc.dialogueIdx = 0;
+        soundFX.playPop();
+      }
+    }
+  }
+
+  // Advance Ruins Altar Intro Cutscene: camera pan/zoom to southwest ancient altar
+  if (hs.ruinsIntroCutscene) {
+    const rc = hs.ruinsIntroCutscene;
+    rc.elapsed = (rc.elapsed || 0) + dt;
+    if (rc.phase === 'PAN_TO_RUINS') {
+      const viewW = hs.pan.viewW || 390;
+      const viewH = hs.pan.viewH || 844;
+      const baseW =
+        hs.pan.baseMapW || Math.max(Math.round(viewW * 1.85), Math.round(viewH * 1.55 * 0.75));
+      const baseH = hs.pan.baseMapH || Math.round((baseW * 4) / 3);
+      const floorZ = hs.pan.zoomFloor || Math.min(1, Math.max(viewW / baseW, viewH / baseH));
+      const targetZoom = Math.min(1, Math.max(floorZ, 0.9));
+      if (!hs.pan.initialized) {
+        const curZoom = hs.pan.zoom || floorZ;
+        const curMapW = Math.round(baseW * curZoom);
+        const curMapH = Math.round(baseH * curZoom);
+        hs.pan.x = Math.round((viewW - curMapW) / 2);
+        hs.pan.y = Math.round((viewH - curMapH) / 2);
+        hs.pan.zoomDefaulted = true;
+        hs.pan.initialized = true;
+      }
+      const lerpK = Math.min(1, dt * 4.5);
+      const curZoom = typeof hs.pan.zoom === 'number' ? hs.pan.zoom : targetZoom;
+      hs.pan.zoom = curZoom + (targetZoom - curZoom) * lerpK;
+      const mapW = Math.round(baseW * hs.pan.zoom);
+      const mapH = Math.round(baseH * hs.pan.zoom);
+      const targetX = Math.max(viewW - mapW, Math.min(0, Math.round(viewW * 0.36 - 0.21 * mapW)));
+      const targetY = Math.max(viewH - mapH, Math.min(0, Math.round(viewH * 0.38 - 0.80 * mapH)));
+      hs.pan.x += (targetX - hs.pan.x) * lerpK;
+      hs.pan.y += (targetY - hs.pan.y) * lerpK;
+
+      const camSettled = Math.hypot(hs.pan.x - targetX, hs.pan.y - targetY) < 8;
+      if (camSettled || rc.elapsed >= 2.1) {
+        hs.pan.x = targetX;
+        hs.pan.y = targetY;
+        rc.phase = 'DIALOGUE';
+        rc.dialogueIdx = 0;
         soundFX.playPop();
       }
     }
@@ -1211,7 +1273,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
     isEarlyStageHeroEncourage ||
     Boolean(hs.featureCutscene) ||
     Boolean(hs.npcWelcomeCutscene) ||
-    Boolean(hs.mineIntroCutscene);
+    Boolean(hs.mineIntroCutscene) ||
+    Boolean(hs.ruinsIntroCutscene);
 
   const isHomelandUpgradeRevealed =
     (save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3) ||
@@ -1219,6 +1282,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
   const showTopHudBar =
     (!inTutorialOverlay || isHomelandUpgradeUnlocking || isHomelandUpgradeRevealed) &&
     !hs.mineIntroCutscene &&
+    !hs.ruinsIntroCutscene &&
     (!hs.featureCutscene ||
       hs.featureCutscene.stage === 'POST_BUBBLE' ||
       (hs.featureCutscene.stage === 'UNLOCK_ANIM' &&
@@ -1239,7 +1303,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
     !isAnyCutsceneActive &&
     !hs.unlockAnim &&
     !hs.npcWelcomeCutscene &&
-    !hs.mineIntroCutscene
+    !hs.mineIntroCutscene &&
+    !hs.ruinsIntroCutscene
       ? battleGuideLabel
         ? 'battle'
         : save.guidedFeature
@@ -1257,10 +1322,11 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
     hits.add(hx, hy, hw, hh, fn);
   };
 
-  if (showMapLabelsAndWell || hs.mineIntroCutscene) {
-    // Exploration Landmarks in Outer Corners (only mine beacon stays highlighted during mine intro cutscene)
+  if (showMapLabelsAndWell || hs.mineIntroCutscene || hs.ruinsIntroCutscene) {
+    // Exploration Landmarks in Outer Corners (only active beacon stays highlighted during intro cutscenes)
     EXPLORATION_LANDMARKS.forEach((lm) => {
       if (hs.mineIntroCutscene && lm.id !== 'mine') return;
+      if (hs.ruinsIntroCutscene && lm.id !== 'ruins') return;
       const lx = ox + (lm.xPct / 100) * mapW;
       const ly = oy + (lm.yPct / 100) * mapH;
       if (lx < -90 || lx > W + 90 || ly < -60 || ly > H + 60) return;
@@ -1337,7 +1403,20 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
 
       ctx.restore();
 
-      if (!hs.mineIntroCutscene) {
+      if (
+        lm.id === 'ruins' &&
+        isLmUnlocked &&
+        !save.altarGuideCompleted &&
+        !hs.ruinsIntroCutscene &&
+        !hs.mineIntroCutscene &&
+        !activeSpotlightTarget
+      ) {
+        drawTutorialGuideArrow(ctx, lx, py - 4, '新解锁 · 符文指引', lobby.animTime || 0, {
+          maxW: W,
+        });
+      }
+
+      if (!hs.mineIntroCutscene && !hs.ruinsIntroCutscene) {
         addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
           soundFX.playClick();
           if (lm.id === 'mine' && isLmUnlocked && lobby.onEnterMineMap) {
@@ -2360,6 +2439,38 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
       ctx.restore();
     } else if (hs.mineIntroCutscene.phase === 'DIALOGUE') {
       renderMineIntroDialogueBubble(ctx, W, H, hits, lobby);
+    }
+  }
+  if (
+    hs.ruinsIntroCutscene &&
+    !hs.featureCutscene &&
+    !hs.unlockAnim &&
+    !hs.npcWelcomeCutscene &&
+    !hs.mineIntroCutscene
+  ) {
+    if (hs.ruinsIntroCutscene.phase === 'PAN_TO_RUINS') {
+      hits.pans.length = 0;
+      hits.add(0, 0, W, H, () => {});
+      const bannerTxt = '镜头聚焦中 · 古老祭坛封印正在苏醒...';
+      ctx.save();
+      ctx.font = `800 12px ${FONT_STACK}`;
+      const bw = Math.min(W - 28, Math.round(ctx.measureText(bannerTxt).width + 32));
+      const bx = Math.round((W - bw) / 2);
+      const by = Math.round(H * 0.12);
+      ctx.fillStyle = 'rgba(59, 30, 10, 0.92)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, 32, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bannerTxt, W / 2, by + 16.5, bw - 16);
+      ctx.restore();
+    } else if (hs.ruinsIntroCutscene.phase === 'DIALOGUE') {
+      renderRuinsIntroDialogueBubble(ctx, W, H, hits, lobby);
     }
   }
 }
@@ -4593,6 +4704,72 @@ function renderMineIntroDialogueBubble(ctx, W, H, hits, lobby) {
     isActionBtnGreen: isLast,
     safeBottom,
     scrimAlpha: 0.32,
+    onAdvance: handleAdvance,
+  });
+}
+
+function renderRuinsIntroDialogueBubble(ctx, W, H, hits, lobby) {
+  const { save } = lobby;
+  const hs = lobby.homelandState;
+  const rc = hs.ruinsIntroCutscene;
+  if (!rc) return;
+
+  const unlocked = Array.isArray(save.unlockedNpcs) ? save.unlockedNpcs : [];
+  const npcId = unlocked.includes('npc_archaeologist')
+    ? 'npc_archaeologist'
+    : unlocked.includes('npc_scout')
+      ? 'npc_scout'
+      : unlocked[0] || 'npc_scout';
+  const npcCfg = NPCS[npcId] || NPCS.npc_scout;
+  const activeHeroClassId = save.activeHeroClass || 'gun';
+  const heroCfg = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
+  const playerStarterId =
+    (save.equippedSlots && save.equippedSlots[0]) || getHeroDefaultWeapon(activeHeroClassId);
+  const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
+
+  const storyBeats = [
+    {
+      speaker: 'npc',
+      text: '太好了指挥官！随着第 7 关告捷，营地西南方的「古老祭坛」感应到胜势，封印已经正式苏醒！',
+    },
+    {
+      speaker: 'player',
+      text: '那就是传说中的符文遗迹吗？听起来能大幅强化我们全队的战斗力！',
+    },
+    {
+      speaker: 'npc',
+      text: '没错！祭坛里能「铸造符文」、在 4×4 石板「连线共鸣」，还能挑战守卫刷碎片。先送您一枚【微光炎印】和锻造材料，快进去体验战力飙升吧！',
+    },
+  ];
+
+  const idx = Math.min(rc.dialogueIdx || 0, storyBeats.length - 1);
+  const beat = storyBeats[idx];
+  const isLast = idx >= storyBeats.length - 1;
+  const isPlayerBeat = beat.speaker === 'player';
+
+  const handleAdvance = () => {
+    if (!isLast) {
+      soundFX.playClick();
+      rc.dialogueIdx = idx + 1;
+      return;
+    }
+    lobby.handleCompleteAltarIntroDialogue();
+  };
+
+  renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    hs,
+    topPillText: '第 7 关解锁 · 古老祭坛开启',
+    isPlayerBeat,
+    speakerName: isPlayerBeat ? heroCfg.name : `${npcCfg.name}（${npcCfg.title}）`,
+    playerStarterId,
+    heroClassId: activeHeroClassId,
+    npcId,
+    text: beat.text,
+    progressLabel: `祭坛启蒙 · ${idx + 1}/${storyBeats.length}`,
+    btnLabel: isLast ? '前往古老祭坛' : '点击继续',
+    isActionBtnGreen: isLast,
+    safeBottom,
+    scrimAlpha: 0.3,
     onAdvance: handleAdvance,
   });
 }

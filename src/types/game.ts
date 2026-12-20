@@ -479,6 +479,11 @@ export interface PlayerSaveData {
   altarSelectedFloor?: number;
   altarRunes?: AltarRuneItem[];
   altarPlacements?: AltarPlacedRune[];
+  altarGuidePending?: boolean;
+  altarGuideCompleted?: boolean;
+  altarGuideStep?: number;
+  altarStarterGranted?: boolean;
+  altarGuideBasePower?: number;
   // 迷雾深林：迷雾战棋 + 怪物生态图鉴 + 炼金魔药
   mistHerbs?: Record<MistHerbTier, number>;
   mistSamples?: Record<MistResearchMapKey, number>;

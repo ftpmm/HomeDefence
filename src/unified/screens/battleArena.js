@@ -1126,7 +1126,7 @@ class BattleArena {
     return false;
   }
 
-  _spawnMapTrap(s, forcedKind) {
+  _spawnMapTrap(s, forcedKind, opts = null) {
     if (!s.traps) s.traps = [];
     if (!forcedKind && s.traps.length >= 3) return;
     const mapId = this.stage.mapId;
@@ -1140,8 +1140,15 @@ class BattleArena {
     const pool = pools[mapId];
     if (!forcedKind && !pool) return;
     const kind = forcedKind || pool[Math.floor(Math.random() * pool.length)];
-    if (kind === 'heal_bubble' && s.traps.some((x) => x.kind === 'heal_bubble')) return;
-    const lane = Math.random() < 0.5 ? 0 : 1;
+    const maxBubbles = (opts && opts.maxBubbles) || 1;
+    if (
+      kind === 'heal_bubble' &&
+      s.traps.filter((x) => x.kind === 'heal_bubble').length >= maxBubbles
+    ) {
+      return;
+    }
+    const lane =
+      opts && typeof opts.lane === 'number' ? opts.lane : Math.random() < 0.5 ? 0 : 1;
     const laneX = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
     const x =
       kind === 'lightning_punish'
@@ -1158,7 +1165,7 @@ class BattleArena {
       : Math.max(1, Math.round(this.stage.bossHp || 200000));
     const baseHp =
       kind === 'heal_bubble'
-        ? Math.max(1, Math.round(bossRefHp * 0.1))
+        ? Math.max(1, Math.round(bossRefHp * 0.2))
         : Math.round((150 + mapId * 75) * Math.sqrt(Math.max(1, this.stage.mobHpMult)));
 
     const trap = {
@@ -1169,7 +1176,7 @@ class BattleArena {
       x,
       y:
         kind === 'heal_bubble'
-          ? 240 + Math.random() * 80
+          ? 244 + Math.random() * 44 + ((opts && opts.yOffset) || 0)
           : kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'sun_mirror'
             ? 240 + Math.random() * 110
             : kind === 'sawblade'
@@ -1185,6 +1192,7 @@ class BattleArena {
       timer: kind === 'heal_bubble' ? 999 : kind === 'lightning_punish' || kind === 'flame_vent' || kind === 'deep_pressure' ? 1.65 : 7.5,
       age: 0,
       tickTimer: kind === 'heal_bubble' ? 1.8 : 0.4,
+      stunSec: kind === 'heal_bubble' ? ((opts && opts.stunSec) || 5.0) : 0,
       vx: kind === 'sawblade' ? (Math.random() < 0.5 ? 115 : -115) : 0,
       speed: 0,
     };
@@ -1220,14 +1228,16 @@ class BattleArena {
       sonar_pulse: '#38bdf8',
       thermal_vent: '#fb923c',
     };
-    this._addFloatingText(
-      s,
-      Math.max(ROAD_LEFT + 70, Math.min(ROAD_RIGHT - 70, x)),
-      Math.min(BARRICADE_Y - 50, Math.max(88, trap.y - 26)),
-      labelMap[kind] || '机关陷阱！',
-      colMap[kind] || '#fb7185',
-      1.05
-    );
+    if (!(opts && opts.quiet)) {
+      this._addFloatingText(
+        s,
+        Math.max(ROAD_LEFT + 70, Math.min(ROAD_RIGHT - 70, x)),
+        Math.min(BARRICADE_Y - 50, Math.max(88, trap.y - 26)),
+        (opts && opts.label) || labelMap[kind] || '机关陷阱！',
+        colMap[kind] || '#fb7185',
+        1.05
+      );
+    }
   }
 
   _updateMapTraps(s, dt, now, applyEnemyHit) {
@@ -1448,14 +1458,33 @@ class BattleArena {
       this._spawnParticles(s, muzzleX, muzzleY, color, 10);
     }
 
-    const hasHealBubble = mapId === 2 && slot === 'B' && (s.traps || []).some((x) => x.kind === 'heal_bubble');
+    const isStage10Boss = this.stage.globalStage === 10;
+    const hasHealBubble =
+      mapId === 2 &&
+      (slot === 'B' || isStage10Boss) &&
+      (s.traps || []).some((x) => x.kind === 'heal_bubble');
     if (!hasHealBubble) {
       boss.bossSkillTimer = (boss.bossSkillTimer !== undefined ? boss.bossSkillTimer : 5.2) - dt;
     }
     if (!hasHealBubble && boss.bossSkillTimer <= 0 && (boss.bossState || 'patrol') === 'patrol') {
       boss.bossSkillTimer = slot === 'C' ? 7.2 : 8.8;
       let forcedTrap = null;
-      if (mapId === 2 && slot === 'B') {
+      if (isStage10Boss) {
+        this._spawnMapTrap(s, 'heal_bubble', {
+          maxBubbles: 2,
+          lane: 0,
+          yOffset: -6,
+          stunSec: 3.0,
+          label: '治愈双气泡 · 击破眩晕首领3秒！',
+        });
+        this._spawnMapTrap(s, 'heal_bubble', {
+          maxBubbles: 2,
+          lane: 1,
+          yOffset: 28,
+          stunSec: 3.0,
+          quiet: true,
+        });
+      } else if (mapId === 2 && slot === 'B') {
         forcedTrap = 'heal_bubble';
       } else if (mapId === 3) {
         forcedTrap = slot === 'A' ? 'quicksand' : slot === 'B' ? 'flame_vent' : 'sun_obelisk';
@@ -1509,14 +1538,22 @@ class BattleArena {
         if ((activeBoss.bossState || 'patrol') !== 'stunned') {
           activeBoss.preStunState = activeBoss.bossState || 'patrol';
         }
+        const stunSec = tr.stunSec || 5.0;
         activeBoss.bossState = 'stunned';
         activeBoss.bubbleStun = true;
-        activeBoss.stunTimer = 5.0;
+        activeBoss.stunTimer = stunSec;
         activeBoss.vx = 0;
         s.bubbleVfx.push({ kind: 'ring', x: activeBoss.x, y: activeBoss.y, r: 16, maxR: 78, color: '#fde047', lw: 4.5, life: 0.55, maxLife: 0.55 });
         this._spawnParticles(s, activeBoss.x, activeBoss.y, '#fde047', 22);
         this._spawnParticles(s, activeBoss.x, activeBoss.y, '#38bdf8', 16);
-        this._addFloatingText(s, activeBoss.x, activeBoss.y - 46, '气泡击破 · 首领眩晕 5秒！', '#fde047', 1.28);
+        this._addFloatingText(
+          s,
+          activeBoss.x,
+          activeBoss.y - 46,
+          `气泡击破 · 首领眩晕 ${stunSec}秒！`,
+          '#fde047',
+          1.28
+        );
       }
     } else if (tr.kind === 'sun_obelisk') {
       s.overdriveUntil = Math.max(s.overdriveUntil, now + 4500);
@@ -3351,7 +3388,14 @@ class BattleArena {
           if (e.stunTimer <= 0) {
             e.bossState = e.preStunState && e.preStunState !== 'stunned' ? e.preStunState : 'patrol';
             e.bubbleStun = false;
-            this._addFloatingText(s, e.x, e.y - 44, '海妖苏醒！', '#f472b6', 1.15);
+            this._addFloatingText(
+              s,
+              e.x,
+              e.y - 44,
+              this.stage.globalStage === 10 ? '首领苏醒！' : '海妖苏醒！',
+              '#f472b6',
+              1.15
+            );
           }
         } else if (bossState === 'sieging') {
           e.siegeElapsed = (e.siegeElapsed || 0) + dt;

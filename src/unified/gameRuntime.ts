@@ -738,6 +738,11 @@ function sanitizeSaveObject(parsed: any): any {
                 rot: Math.max(0, Math.min(3, Math.floor(p.rot || 0))),
               }))
           : [],
+        altarGuidePending: Boolean(parsed.altarGuidePending),
+        altarGuideCompleted: Boolean(parsed.altarGuideCompleted),
+        altarGuideStep: Math.max(0, Math.floor(parsed.altarGuideStep || 0)),
+        altarStarterGranted: Boolean(parsed.altarStarterGranted),
+        altarGuideBasePower: Math.max(0, Math.floor(parsed.altarGuideBasePower || 0)),
         mistHerbs: {
           moonleaf: Math.max(0, Math.floor(parsed.mistHerbs?.moonleaf || 0)),
           sunspore: Math.max(0, Math.floor(parsed.mistHerbs?.sunspore || 0)),
@@ -1413,6 +1418,18 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
                   })
                 : nextBaseSave;
 
+            const isFirstStage7Victory =
+              !isMineMode &&
+              battleMode === 'normal' &&
+              result.globalStage === 7 &&
+              result.victory &&
+              !prev.altarGuideCompleted &&
+              !prev.altarStarterGranted &&
+              !prev.altarGuidePending;
+            const nextAltarGuidePending = isFirstStage7Victory
+              ? true
+              : Boolean(prev.altarGuidePending);
+
             return {
               ...refundedBaseSave,
               stage5LostPending: nextStage5LostPending,
@@ -1421,6 +1438,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
               mineActivityGuidePending: nextMineGuidePending,
               mineActivityClears: nextMineClears,
               mineBossCores: nextMineBossCores,
+              altarGuidePending: nextAltarGuidePending,
             };
           });
         },

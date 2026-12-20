@@ -36,6 +36,7 @@ import {
   drawImagePanel,
   drawImagePlankButton,
   drawOutlinedText,
+  drawTutorialGuideArrow,
   drawVectorIcon,
   getRarityColors,
 } from '../utils/canvasUi';
@@ -45,6 +46,14 @@ import {
   makeEllipsePolygon,
   pickRandomWalkablePoint,
 } from '../utils/walkableArea';
+import {
+  ALTAR_STARTER_FLAME_RUNE_ID,
+  ALTAR_TUTORIAL_FORGED_RUNE_ID,
+  applyAltarStarterGift,
+  createTutorialFlameH2Rune,
+  getTeamCombatFromSave,
+  isAltarStageUnlocked,
+} from '../utils/altarGuide';
 
 const DAILY_TRIAL_LIMIT = 4;
 const DAILY_FREE_LIMIT = 3;
@@ -383,6 +392,19 @@ class AltarSanctuaryScreen {
     this.viewportW = 390;
     this.viewportH = 780;
 
+    // Live combat power tracking & interactive Stage-7 altar guide
+    const initialCombat = getTeamCombatFromSave(save);
+    this._lastCombatPower = initialCombat.combatPower;
+    this._displayPower = initialCombat.combatPower;
+    this._powerPulse = 0;
+    this.powerGainBanner = null;
+    this._guideTargets = {};
+    this._didAutoGift = false;
+    this._pendingCompleteTimer = 0;
+    this._pendingCompleteData = null;
+    this.showGuideCompleteCard = false;
+    this.guideCompleteData = null;
+
     this._spawnMapNodes();
 
     [
@@ -406,7 +428,176 @@ class AltarSanctuaryScreen {
   }
 
   setSave(nextSave) {
+    const prevPower = this._lastCombatPower;
     this.save = nextSave;
+    const nextPower = getTeamCombatFromSave(nextSave).combatPower;
+    if (prevPower !== null && nextPower > prevPower) {
+      const delta = nextPower - prevPower;
+      this._powerPulse = 1.0;
+      this.powerGainBanner = {
+        from: prevPower,
+        to: nextPower,
+        delta,
+        timer: 2.8,
+        maxTimer: 2.8,
+      };
+      this.floaters.push({
+        text: `战力 +${delta} ▲`,
+        color: '#86efac',
+        xPct: 49.5,
+        yPct: 46,
+        life: 1.7,
+      });
+      this._emitSparks(49.5, 51.8, '#fde047', 12);
+    }
+    this._lastCombatPower = nextPower;
+    if (this._displayPower === null || nextPower < this._displayPower) {
+      this._displayPower = nextPower;
+    }
+    // Check live resonance/placement step transitions
+    this._checkGuideProgress();
+  }
+
+  _getGuideStep() {
+    if (!this.save || this.save.altarGuideCompleted || this.showGuideCompleteCard) return 0;
+    const step = this.save.altarGuideStep || 0;
+    if (step >= 99) return 0;
+    if (step > 0) return step;
+    if (
+      isAltarStageUnlocked(this.save) &&
+      (!this.save.altarStarterGranted || (this.save.altarRunes || []).length === 0)
+    ) {
+      return 1;
+    }
+    return 0;
+  }
+
+  _setGuideStep(step) {
+    if (!this.save || this.save.altarGuideCompleted) return;
+    const cur = this.save.altarGuideStep || 0;
+    if (cur >= 99 || step <= cur) return;
+    this.onUpdateSave((prev) => {
+      if (prev.altarGuideCompleted || (prev.altarGuideStep || 0) >= 99) return prev;
+      if ((prev.altarGuideStep || 0) >= step) return prev;
+      return { ...prev, altarGuideStep: step };
+    });
+  }
+
+  _finishAltarGuide(withSummary = true) {
+    const afterCombat = getTeamCombatFromSave(this.save);
+    const beforePower =
+      this.save.altarGuideBasePower && this.save.altarGuideBasePower > 0
+        ? this.save.altarGuideBasePower
+        : Math.max(0, afterCombat.combatPower - 100);
+    const matrix = computeAltarMatrixBonuses(
+      this.save.altarRunes || [],
+      this.save.altarPlacements || [],
+      this.save.altarDeepestFloor || 0
+    );
+    this.onUpdateSave((prev) => ({
+      ...prev,
+      altarGuidePending: false,
+      altarGuideCompleted: true,
+      altarGuideStep: 99,
+    }));
+    if (withSummary) {
+      const delta = Math.max(0, afterCombat.combatPower - beforePower);
+      const pct = beforePower > 0 ? Math.round((delta / beforePower) * 1000) / 10 : 0;
+      this.guideCompleteData = {
+        before: beforePower,
+        after: afterCombat.combatPower,
+        delta,
+        pct,
+        matrix,
+      };
+      this.showGuideCompleteCard = true;
+      soundFX.playChestUnlock?.() || soundFX.playUpgrade?.() || soundFX.playClick();
+    }
+  }
+
+  _checkGuideProgress() {
+    const step = this._getGuideStep();
+    if (!step) return;
+    const runes = Array.isArray(this.save.altarRunes) ? this.save.altarRunes : [];
+    const placements = Array.isArray(this.save.altarPlacements) ? this.save.altarPlacements : [];
+    const matrix = computeAltarMatrixBonuses(runes, placements, this.save.altarDeepestFloor || 0);
+    const hasResonance =
+      matrix.resonanceCounts.red + matrix.resonanceCounts.blue + matrix.resonanceCounts.gold > 0;
+    if (step === 4 && (hasResonance || placements.length >= 2)) {
+      const targetRune =
+        runes.find((r) => r.id === ALTAR_TUTORIAL_FORGED_RUNE_ID) ||
+        runes.find((r) => placements.some((p) => p.runeId === r.id)) ||
+        runes[0];
+      if (targetRune) this.selectedRuneId = targetRune.id;
+      this._setGuideStep(5);
+      if (hasResonance) {
+        this.floaters.push({
+          text: '🔥 炽炎共鸣激活！全队伤害+14%',
+          color: '#fca5a5',
+          xPct: 49.5,
+          yPct: 41,
+          life: 2.3,
+        });
+        this.showToast('成功拼成 3 连线！「炽炎破甲连线」已激活！');
+      }
+    }
+  }
+
+  _autoPlaceGuideResonance() {
+    const runes = Array.isArray(this.save.altarRunes) ? this.save.altarRunes : [];
+    const starter = runes.find((r) => r.id === ALTAR_STARTER_FLAME_RUNE_ID);
+    const h2 = runes.find((r) => r.id === ALTAR_TUTORIAL_FORGED_RUNE_ID);
+    const deepest = this.save.altarDeepestFloor || 0;
+    if (starter && h2) {
+      soundFX.playChestUnlock?.() || soundFX.playUpgrade?.() || soundFX.playClick();
+      this._emitSparks(49.5, 51.8, '#f87171', 18);
+      this.onUpdateSave((prev) => {
+        const curPlacements = (prev.altarPlacements || []).filter(
+          (p) => p.runeId !== starter.id && p.runeId !== h2.id
+        );
+        const nextPlacements = [...curPlacements];
+        if (canPlaceAltarRune(prev.altarRunes || [], nextPlacements, starter.id, 0, 1, 0, deepest)) {
+          nextPlacements.push({ runeId: starter.id, x: 0, y: 1, rot: 0 });
+        }
+        if (canPlaceAltarRune(prev.altarRunes || [], nextPlacements, h2.id, 1, 1, 0, deepest)) {
+          nextPlacements.push({ runeId: h2.id, x: 1, y: 1, rot: 0 });
+        }
+        return {
+          ...prev,
+          altarPlacements: nextPlacements,
+        };
+      });
+      this.selectedRuneId = h2.id;
+      this.rotatePending = 0;
+      this.activeStation = 'matrix';
+      return;
+    }
+    // Fallback: auto-place up to 2 unplaced runes into any open unlocked cells
+    const unplaced = runes.filter(
+      (r) => !(this.save.altarPlacements || []).some((p) => p.runeId === r.id)
+    );
+    if (unplaced.length === 0) return;
+    soundFX.playChestUnlock?.() || soundFX.playClick();
+    this.onUpdateSave((prev) => {
+      const nextPlacements = [...(prev.altarPlacements || [])];
+      const allRunes = prev.altarRunes || [];
+      unplaced.slice(0, 2).forEach((rune) => {
+        let placed = false;
+        for (let y = 0; y < 4 && !placed; y++) {
+          for (let x = 0; x < 4 && !placed; x++) {
+            for (let rot = 0; rot < 4 && !placed; rot++) {
+              if (canPlaceAltarRune(allRunes, nextPlacements, rune.id, x, y, rot, deepest)) {
+                nextPlacements.push({ runeId: rune.id, x, y, rot });
+                placed = true;
+              }
+            }
+          }
+        }
+      });
+      return { ...prev, altarPlacements: nextPlacements };
+    });
+    this.selectedRuneId = unplaced[0].id;
+    this.activeStation = 'matrix';
   }
 
   setViewport(w, h) {
@@ -420,10 +611,14 @@ class AltarSanctuaryScreen {
   }
 
   hasBlockingModal() {
-    return false;
+    return Boolean(this.showGuideCompleteCard);
   }
 
   handleBack() {
+    if (this.showGuideCompleteCard) {
+      this.showGuideCompleteCard = false;
+      return true;
+    }
     if (this.trialBoss) {
       this.trialBoss = null;
       this.showToast('已撤退，未消耗今日试炼次数');
@@ -745,6 +940,37 @@ class AltarSanctuaryScreen {
     }
     if (this.wellRipple > 0) this.wellRipple = Math.max(0, this.wellRipple - step);
     if (this.forgeHammerAnim > 0) this.forgeHammerAnim = Math.max(0, this.forgeHammerAnim - step);
+    if (this._powerPulse > 0) this._powerPulse = Math.max(0, this._powerPulse - step * 1.15);
+    if (this.powerGainBanner) {
+      this.powerGainBanner.timer -= step;
+      if (this.powerGainBanner.timer <= 0) this.powerGainBanner = null;
+    }
+    if (this._lastCombatPower !== null && this._displayPower !== null) {
+      const diff = this._lastCombatPower - this._displayPower;
+      if (Math.abs(diff) < 1) {
+        this._displayPower = this._lastCombatPower;
+      } else {
+        this._displayPower += diff * Math.min(1, step * 8.5);
+      }
+    }
+    if (this._pendingCompleteTimer > 0) {
+      this._pendingCompleteTimer -= step;
+      if (this._pendingCompleteTimer <= 0) {
+        this._finishAltarGuide(true);
+      }
+    }
+    if (!this._didAutoGift) {
+      this._didAutoGift = true;
+      if (
+        isAltarStageUnlocked(this.save) &&
+        !this.save.altarGuideCompleted &&
+        !this.save.altarStarterGranted &&
+        (this.save.altarRunes || []).length === 0
+      ) {
+        this.onUpdateSave((prev) => applyAltarStarterGift(prev));
+        this.showToast('获赠「微光炎印」+ 火焰碎片×16 + 粉尘×50！');
+      }
+    }
 
     // Hero movement toward target
     const hp = this.heroPos;
@@ -1068,6 +1294,7 @@ class AltarSanctuaryScreen {
 
   render(ctx, W, H, hits, safeTop = 0, safeBottom = 0) {
     hits.clear();
+    this._guideTargets = {};
     this.setViewport(W, H);
 
     // 3:4 pannable/zoomable Ruins World Map geometry
@@ -1232,15 +1459,26 @@ class AltarSanctuaryScreen {
       this._renderDraggedRuneGhost(ctx);
     }
 
-    // 10. Pan / Pinch-Zoom across whole map (taps on buttons/tiles resolve via hits.hitTest cleanly!)
+    // 11. Pan / Pinch-Zoom across whole map (taps on buttons/tiles resolve via hits.hitTest cleanly!)
     hits.addPan(0, 0, W, H, this.pan, minX, maxX, minY, maxY);
+
+    // 12. Interactive Stage-7 Guide Overlay (Banner + Bouncing Target Arrow)
+    if (!this.trialBoss && !this.activeEncounter) {
+      this._renderAltarGuideOverlay(ctx, W, H, safeTop, safeBottom, hits);
+    }
+
+    // 13. Celebratory Live Combat Power Gain Banner
+    if (this.powerGainBanner) {
+      this._renderPowerGainBanner(ctx, W, safeTop);
+    }
 
     if (this.toastMsg) {
       ctx.save();
       ctx.font = `800 12px ${FONT_STACK}`;
       const tw = Math.min(W - 32, Math.max(180, ctx.measureText(this.toastMsg).width + 36));
       const tx = (W - tw) / 2;
-      const ty = safeTop + 72;
+      const guideOpen = this._getGuideStep() > 0 && !this.trialBoss && !this.activeEncounter;
+      const ty = safeTop + (guideOpen ? 120 : 72) + (this.powerGainBanner ? 38 : 0);
       drawImageHeaderPlank(ctx, getArt(GAME_IMAGES.ruinsHudPlank), tx, ty, tw, 34, { radius: 10 });
       ctx.fillStyle = 'rgba(28, 15, 6, 0.55)';
       ctx.beginPath();
@@ -1254,6 +1492,11 @@ class AltarSanctuaryScreen {
         maxWidth: tw - 24,
       });
       ctx.restore();
+    }
+
+    // 14. Guide Complete Power Comparison Summary Card
+    if (this.showGuideCompleteCard && this.guideCompleteData) {
+      this._renderGuideCompleteModal(ctx, W, H, safeTop, safeBottom, hits);
     }
   }
 
@@ -1513,10 +1756,12 @@ class AltarSanctuaryScreen {
         soundFX.playClick();
         const lm = LANDMARKS[0];
         this.activeStation = 'matrix';
+        if (this._getGuideStep() === 3) this._setGuideStep(4);
         this._focusCameraOn(lm.xPct, 54, 0.92);
         this._walkHeroTo(lm.standXPct, lm.standYPct, null);
       });
     }
+    this._guideTargets.slab_header = { x: hX, y: hY, w: hW, h: hH };
 
     // Build cell owner map & drag hover preview set
     const dragHoverSet = new Set();
@@ -1602,6 +1847,25 @@ class AltarSanctuaryScreen {
           ctx.lineWidth = 2.6;
           ctx.beginPath();
           ctx.roundRect(cx, cy, cellSz, cellSz, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else if (
+          this._getGuideStep() === 4 &&
+          isEditing &&
+          !owner &&
+          unlocked &&
+          ry === 1 &&
+          rx >= 0 &&
+          rx <= 2
+        ) {
+          const gp = 0.5 + 0.5 * Math.sin(this.animTime * 6 + rx);
+          ctx.save();
+          ctx.fillStyle = `rgba(251, 146, 60, ${0.2 + gp * 0.25})`;
+          ctx.strokeStyle = `rgba(254, 240, 138, ${0.7 + gp * 0.3})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.roundRect(cx + 1, cy + 1, cellSz - 2, cellSz - 2, 6);
           ctx.fill();
           ctx.stroke();
           ctx.restore();
@@ -1795,6 +2059,9 @@ class AltarSanctuaryScreen {
               ),
             }));
             this.showToast(`「${sel.name}」升至 L${lv + 1}`);
+            if (this._getGuideStep() === 5 && this._pendingCompleteTimer <= 0) {
+              this._pendingCompleteTimer = 0.55;
+            }
           },
         },
         {
@@ -1889,6 +2156,9 @@ class AltarSanctuaryScreen {
           });
         }
         hits.add(bxBtn, byBtn, btnW, btnH, b.fn);
+        if (bi === 1) {
+          this._guideTargets.matrix_upgrade = { x: bxBtn, y: byBtn, w: btnW, h: btnH };
+        }
       });
     }
   }
@@ -2248,7 +2518,12 @@ class AltarSanctuaryScreen {
         soundFX.playUpgrade?.() || soundFX.playClick();
         this._emitSparks(28, 25, colMeta.color, 12);
         if (fh.strikes >= fh.maxStrikes) {
-          const newRune = forgeAltarRune(fh.color, fh.tier);
+          const isGuideForge =
+            this._getGuideStep() === 2 &&
+            !(this.save.altarRunes || []).some((r) => r.id === ALTAR_TUTORIAL_FORGED_RUNE_ID);
+          const newRune = isGuideForge
+            ? createTutorialFlameH2Rune()
+            : forgeAltarRune(fh.color, fh.tier);
           this.onUpdateSave((prev) => {
             const ps = prev.altarShards || { red: 0, blue: 0, gold: 0 };
             return {
@@ -2262,11 +2537,15 @@ class AltarSanctuaryScreen {
           this.selectedRuneId = newRune.id;
           this.lastForgedRune = newRune;
           this.forgeHammering = null;
+          if (isGuideForge) {
+            this._setGuideStep(3);
+          }
           this.floaters.push({ text: `锻成「${newRune.name}」!`, color: '#fde047', xPct: 28, yPct: 22, life: 1.8 });
-          this.showToast(`锻造成功！「${newRune.name}」已入匣，可前往石坛镶嵌`);
+          this.showToast(`锻造成功！「${newRune.name}」已入匣，点击「去镶嵌」`);
           soundFX.playChestUnlock?.() || soundFX.playClick();
         }
       };
+      this._guideTargets.forge_strike = { x: strikeBtnX, y: strikeBtnY, w: strikeBtnW, h: 48 };
       hits.add(stageX, stageY, innerW, stageH, doStrike);
       hits.add(strikeBtnX, strikeBtnY, strikeBtnW, 48, doStrike);
       return;
@@ -2312,10 +2591,12 @@ class AltarSanctuaryScreen {
         stroke: '#291708',
         lineWidth: 2.2,
       });
+      this._guideTargets.forge_go_matrix = { x: bx + bw - 68, y: by + 6, w: 62, h: 28 };
       hits.add(bx + bw - 68, by + 4, 64, 32, () => {
         soundFX.playClick();
         const lm = LANDMARKS[0];
         this.activeStation = 'matrix';
+        if (this._getGuideStep() === 3) this._setGuideStep(4);
         this._focusCameraOn(lm.xPct, 54, 0.92);
         this._walkHeroTo(lm.standXPct, lm.standYPct, null);
       });
@@ -2396,6 +2677,10 @@ class AltarSanctuaryScreen {
         stroke: '#291708',
         lineWidth: 2.5,
       });
+
+      if (i === 0) {
+        this._guideTargets.forge_tier1 = { x: rx + 6, y: bY, w: cW - 12, h: bH };
+      }
 
       hits.add(rx, ry, cW, deckH, () => {
         if (!ok) {
@@ -3596,21 +3881,49 @@ class AltarSanctuaryScreen {
       if (this.onExitToHomeland) this.onExitToHomeland();
     });
 
-    // Top HUD: Title + Explore Counter + Compact Icon Resource Strip
-    drawOutlinedText(ctx, '古老祭坛', 102, barY + 18, {
-      font: `900 12.5px ${FONT_STACK}`,
+    // Top HUD: Title + Live Combat Power Pill + Explore Counter
+    const curPow = Math.round(
+      this._displayPower !== null ? this._displayPower : getTeamCombatFromSave(this.save).combatPower
+    );
+    const powTxt = `${curPow.toLocaleString()}`;
+    const powGlow = this._powerPulse > 0;
+    drawOutlinedText(ctx, '古老祭坛', 100, barY + 18, {
+      font: `900 12px ${FONT_STACK}`,
       fill: '#fde68a',
       stroke: '#291708',
       lineWidth: 2.5,
       align: 'left',
     });
-    const expX = 160;
+
+    const expW = 46;
+    const expX = 10 + barW - 8 - expW;
+    const powX = 152;
+    const powW = Math.max(66, expX - powX - 6);
+    ctx.save();
+    ctx.fillStyle = powGlow ? 'rgba(20, 83, 45, 0.92)' : 'rgba(28, 16, 7, 0.72)';
+    ctx.strokeStyle = powGlow ? '#4ade80' : 'rgba(251, 191, 36, 0.78)';
+    ctx.lineWidth = powGlow ? 2.0 : 1.2;
+    ctx.beginPath();
+    ctx.roundRect(powX, barY + 8, powW, 20, 10);
+    ctx.fill();
+    ctx.stroke();
+    drawVectorIcon(ctx, 'swords', powX + 12, barY + 18, 11.5, powGlow ? '#86efac' : '#fde047', 2.1);
+    drawOutlinedText(ctx, powGlow ? `${powTxt}▲` : powTxt, powX + 22, barY + 18.5, {
+      font: `900 10px ${FONT_NUM}`,
+      fill: powGlow ? '#86efac' : '#fef08a',
+      stroke: '#1c1008',
+      lineWidth: 2.1,
+      align: 'left',
+      maxWidth: Math.max(24, powW - 26),
+    });
+    ctx.restore();
+
     ctx.save();
     ctx.fillStyle = 'rgba(28, 16, 7, 0.65)';
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.roundRect(expX, barY + 9, 46, 18, 9);
+    ctx.roundRect(expX, barY + 9, expW, 18, 9);
     ctx.fill();
     ctx.stroke();
     drawVectorIcon(ctx, 'compass', expX + 10, barY + 18, 11, '#7dd3fc', 2);
@@ -3882,6 +4195,9 @@ class AltarSanctuaryScreen {
           cardW - 42
         );
 
+        if (!placed && !this._guideTargets.belt_rune) {
+          this._guideTargets.belt_rune = { x: rx, y: ry, w: cardW, h: cardH };
+        }
         hits.addDrag(rx, ry, cardW, cardH, {
           onStart: (pt) => this._beginRuneDrag(rune, 'tray', rot, pt),
           onMove: (pt, dist) => this._moveRuneDrag(pt, dist),
@@ -3920,11 +4236,26 @@ class AltarSanctuaryScreen {
         maxWidth: slotW - 30,
       });
 
+      if (lm.id === 'forge') this._guideTargets.dock_forge = { x: sx, y: sy, w: slotW, h: 38 };
+      if (lm.id === 'matrix') this._guideTargets.dock_matrix = { x: sx, y: sy, w: slotW, h: 38 };
+
       hits.add(sx, sy, slotW, 40, () => {
         soundFX.playClick();
+        if (lm.id === 'forge' && this._getGuideStep() === 1) {
+          this.forgeColor = 'red';
+          this._setGuideStep(2);
+        } else if (lm.id === 'matrix' && this._getGuideStep() === 3) {
+          this._setGuideStep(4);
+        }
         this._focusCameraOn(lm.xPct, lm.id === 'matrix' ? 54 : lm.yPct, lm.id === 'matrix' ? 0.92 : 0.88);
         this._walkHeroTo(lm.standXPct, lm.standYPct, () => {
           this.activeStation = lm.id;
+          if (lm.id === 'forge' && this._getGuideStep() <= 2 && this._getGuideStep() > 0) {
+            this.forgeColor = 'red';
+            this._setGuideStep(2);
+          } else if (lm.id === 'matrix' && this._getGuideStep() === 3) {
+            this._setGuideStep(4);
+          }
         });
       });
     });
@@ -3943,6 +4274,385 @@ class AltarSanctuaryScreen {
         }
       );
     }
+  }
+
+  _renderPowerGainBanner(ctx, W, safeTop) {
+    const pg = this.powerGainBanner;
+    if (!pg) return;
+    const progress = 1 - pg.timer / pg.maxTimer;
+    const alpha = progress < 0.14 ? progress / 0.14 : progress > 0.78 ? (1 - progress) / 0.22 : 1;
+    const guideOpen = this._getGuideStep() > 0 && !this.trialBoss && !this.activeEncounter;
+    const y = safeTop + (guideOpen ? 118 : 70) - Math.min(1, progress * 6) * 2;
+    const txt = `战力飙升！ ${pg.from.toLocaleString()} → ${pg.to.toLocaleString()}  (+${pg.delta} ▲)`;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.font = `900 12px ${FONT_NUM}`;
+    const bw = Math.min(W - 24, Math.max(210, Math.round(ctx.measureText(txt).width + 36)));
+    const bx = Math.round((W - bw) / 2);
+    ctx.fillStyle = 'rgba(20, 83, 45, 0.94)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(bx, y, bw, 32, 16);
+    ctx.fill();
+    ctx.stroke();
+    drawOutlinedText(ctx, txt, W / 2, y + 16.5, {
+      font: `900 11.5px ${FONT_NUM}`,
+      fill: '#fef08a',
+      stroke: '#052e16',
+      lineWidth: 2.6,
+      maxWidth: bw - 18,
+    });
+    ctx.restore();
+  }
+
+  _renderAltarGuideOverlay(ctx, W, H, safeTop, safeBottom, hits) {
+    const step = this._getGuideStep();
+    if (!step) return;
+
+    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const runes = Array.isArray(this.save.altarRunes) ? this.save.altarRunes : [];
+    const placements = Array.isArray(this.save.altarPlacements) ? this.save.altarPlacements : [];
+    const dust = this.save.altarDust || 0;
+    const sel = runes.find((r) => r.id === this.selectedRuneId) || runes[0] || null;
+    const upCost = 18 * (sel ? Math.max(1, sel.level || 1) : 1);
+
+    let msg = '';
+    let arrowTarget = null;
+    let arrowLabel = '';
+    let arrowDir = 'down';
+    let helperBtn = null;
+
+    if (step === 1) {
+      msg = '1/5 · 先点下方「符文铸炉」，亲手打造炎印符文！';
+      if (this.activeStation === 'forge') {
+        this.forgeColor = 'red';
+        this._setGuideStep(2);
+      } else {
+        arrowTarget = this._guideTargets.dock_forge;
+        arrowLabel = '点这里打开铸炉';
+      }
+    } else if (step === 2) {
+      if (this.activeStation !== 'forge') {
+        msg = '2/5 · 点下方「符文铸炉」，锻造第一枚炎印！';
+        arrowTarget = this._guideTargets.dock_forge;
+        arrowLabel = '打开符文铸炉';
+      } else if (this.forgeHammering) {
+        msg = `2/5 · 挥锤锻打 (${this.forgeHammering.strikes}/${this.forgeHammering.maxStrikes}) 完成锻造！`;
+        arrowTarget = this._guideTargets.forge_strike;
+        arrowLabel = '点击挥锤！';
+      } else if (this.lastForgedRune) {
+        this._setGuideStep(3);
+      } else {
+        msg = '2/5 · 已备齐火焰碎片！点击「铸造」初阶石刻';
+        arrowTarget = this._guideTargets.forge_tier1;
+        arrowLabel = '点此铸造！';
+      }
+    } else if (step === 3) {
+      msg = '3/5 · 锻造完成！前往「共鸣石坛」镶嵌符文';
+      if (this.activeStation === 'forge' && this._guideTargets.forge_go_matrix) {
+        arrowTarget = this._guideTargets.forge_go_matrix;
+        arrowLabel = '点击去镶嵌！';
+      } else {
+        arrowTarget = this._guideTargets.dock_matrix || this._guideTargets.slab_header;
+        arrowLabel = '打开共鸣石坛';
+      }
+    } else if (step === 4) {
+      if (this.activeStation !== 'matrix') {
+        msg = '4/5 · 点开「共鸣石坛」，把符文拖进石板连成 3 格！';
+        arrowTarget = this._guideTargets.dock_matrix || this._guideTargets.slab_header;
+        arrowLabel = '打开共鸣石坛';
+      } else {
+        msg = '4/5 · 把 2 枚炎印拖入高亮格，激爆 3 连线共鸣！';
+        helperBtn = {
+          label: '一键连线',
+          tint: '#16a34a',
+          fn: () => this._autoPlaceGuideResonance(),
+        };
+        arrowTarget = this._guideTargets.belt_rune;
+        arrowLabel = '拖入高亮石格';
+      }
+    } else if (step === 5) {
+      if (this.activeStation !== 'matrix') {
+        msg = '5/5 · 打开「共鸣石坛」，升级符文让战力再飙升！';
+        arrowTarget = this._guideTargets.dock_matrix || this._guideTargets.slab_header;
+        arrowLabel = '打开共鸣石坛';
+      } else if (dust >= upCost && sel && (sel.level || 1) < 8) {
+        msg = '5/5 · 点击「升级」提升符文等级，见证战力飞跃！';
+        arrowTarget = this._guideTargets.matrix_upgrade;
+        arrowLabel = '点击升级！';
+      } else {
+        msg = '5/5 · 符文已就绪！点击「完成」查看战力蜕变！';
+        helperBtn = {
+          label: '完成指引',
+          tint: '#16a34a',
+          fn: () => this._finishAltarGuide(true),
+        };
+      }
+    }
+
+    // Compact carved Guide Banner cleanly below Top HUD
+    const bx = 12;
+    const by = safeTop + 69;
+    const bw = W - 24;
+    const bh = 42;
+    ctx.save();
+    ctx.fillStyle = 'rgba(41, 23, 8, 0.94)';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    const rightReserve = helperBtn ? 114 : 48;
+    drawOutlinedText(ctx, msg, bx + 12, by + bh / 2, {
+      font: `900 10.5px ${FONT_STACK}`,
+      fill: '#fef3c7',
+      stroke: '#1c1008',
+      lineWidth: 2.2,
+      align: 'left',
+      maxWidth: bw - rightReserve - 12,
+    });
+
+    if (helperBtn) {
+      const hw = 64;
+      const hx = bx + bw - hw - 44;
+      const hy = by + 7;
+      drawImagePlankButton(ctx, plankImg, hx, hy, hw, 28, {
+        radius: 7,
+        tintColor: helperBtn.tint,
+        tintAlpha: 0.36,
+      });
+      drawOutlinedText(ctx, helperBtn.label, hx + hw / 2, hy + 14, {
+        font: `900 10px ${FONT_STACK}`,
+        fill: '#fffbeb',
+        stroke: '#1c1008',
+        lineWidth: 2.2,
+      });
+      hits.add(hx, hy, hw, 30, () => {
+        soundFX.playClick();
+        helperBtn.fn();
+      });
+    }
+
+    const skipX = bx + bw - 38;
+    const skipY = by + 8;
+    ctx.fillStyle = 'rgba(120, 53, 15, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(skipX, skipY, 32, 26, 7);
+    ctx.fill();
+    drawOutlinedText(ctx, '跳过', skipX + 16, skipY + 13, {
+      font: `800 9.5px ${FONT_STACK}`,
+      fill: '#fed7aa',
+      stroke: '#1c1008',
+      lineWidth: 1.8,
+    });
+    hits.add(skipX - 2, skipY - 2, 36, 30, () => {
+      soundFX.playClick();
+      this._finishAltarGuide(placements.length > 0);
+    });
+    ctx.restore();
+
+    if (arrowTarget) {
+      const cx = arrowTarget.x + arrowTarget.w / 2;
+      const isTooHigh = arrowTarget.y < by + bh + 34;
+      const tipY = isTooHigh ? arrowTarget.y + arrowTarget.h + 4 : arrowTarget.y - 4;
+      arrowDir = isTooHigh ? 'up' : 'down';
+      drawTutorialGuideArrow(ctx, cx, tipY, arrowLabel, this.animTime, {
+        maxW: W,
+        direction: arrowDir,
+      });
+    }
+  }
+
+  _renderGuideCompleteModal(ctx, W, H, safeTop, safeBottom, hits) {
+    hits.clearGestures?.();
+    const data = this.guideCompleteData;
+    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
+    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const hudPlankImg = getArt(GAME_IMAGES.ruinsHudPlank);
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 10, 4, 0.72)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    hits.add(0, 0, W, H, () => {});
+
+    const mw = Math.min(W - 28, 344);
+    const mh = 330;
+    const mx = Math.round((W - mw) / 2);
+    const my = Math.round(
+      Math.max(safeTop + 26, Math.min(H - safeBottom - mh - 20, (H - mh) / 2))
+    );
+
+    drawImagePanel(ctx, trayImg, mx, my, mw, mh, {
+      radius: 16,
+      tintColor: '#43240e',
+      tintAlpha: 0.16,
+      borderColor: '#fde047',
+      borderWidth: 2.4,
+    });
+
+    const hw = Math.min(mw - 36, 236);
+    const hh = 36;
+    const hx = mx + Math.round((mw - hw) / 2);
+    const hy = my - 13;
+    drawImageHeaderPlank(ctx, hudPlankImg, hx, hy, hw, hh, {
+      radius: 10,
+      borderColor: '#fde047',
+      borderWidth: 1.8,
+    });
+    drawOutlinedText(ctx, '祭坛掌握 · 战力蜕变！', W / 2, hy + hh / 2, {
+      font: `900 13px ${FONT_STACK}`,
+      fill: '#fef08a',
+      stroke: '#291708',
+      lineWidth: 2.8,
+    });
+
+    // Combat Power Before → After Showcase Card
+    const pcX = mx + 14;
+    const pcY = my + 38;
+    const pcW = mw - 28;
+    const pcH = 82;
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 83, 45, 0.88)';
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(pcX, pcY, pcW, pcH, 12);
+    ctx.fill();
+    ctx.stroke();
+    drawOutlinedText(ctx, '全队战力对比', W / 2, pcY + 17, {
+      font: `800 10.5px ${FONT_STACK}`,
+      fill: '#bbf7d0',
+      stroke: '#052e16',
+      lineWidth: 2.2,
+    });
+    drawOutlinedText(ctx, `${data.before.toLocaleString()}`, pcX + pcW * 0.24, pcY + 46, {
+      font: `900 17px ${FONT_NUM}`,
+      fill: '#e2e8f0',
+      stroke: '#052e16',
+      lineWidth: 2.6,
+    });
+    drawOutlinedText(ctx, '➔', W / 2, pcY + 46, {
+      font: `900 18px ${FONT_STACK}`,
+      fill: '#fde047',
+      stroke: '#052e16',
+      lineWidth: 2.6,
+    });
+    drawOutlinedText(ctx, `${data.after.toLocaleString()}`, pcX + pcW * 0.76, pcY + 46, {
+      font: `900 20px ${FONT_NUM}`,
+      fill: '#fde047',
+      stroke: '#052e16',
+      lineWidth: 2.8,
+    });
+    drawOutlinedText(
+      ctx,
+      `战力提升 +${data.delta.toLocaleString()} ▲ (+${data.pct}%)`,
+      W / 2,
+      pcY + 69,
+      {
+        font: `900 11.5px ${FONT_NUM}`,
+        fill: '#86efac',
+        stroke: '#052e16',
+        lineWidth: 2.3,
+      }
+    );
+    ctx.restore();
+
+    // Active Matrix Bonuses Summary
+    const m = data.matrix;
+    const redLines = m.resonanceCounts?.red || 0;
+    const statItems = [
+      `伤害 +${m.dmgPct}%`,
+      `破盾 +${m.shieldDmgPct}%`,
+      `防线 +${m.maxHp}`,
+      `暴击 +${m.critPct || 0}%`,
+    ];
+    drawOutlinedText(ctx, statItems.join('  ·  '), W / 2, pcY + pcH + 22, {
+      font: `900 11px ${FONT_NUM}`,
+      fill: '#43240e',
+      stroke: '#fffbeb',
+      lineWidth: 2.2,
+      maxWidth: mw - 24,
+    });
+    if (redLines > 0) {
+      drawOutlinedText(ctx, `已激活「炽炎破甲连线」×${redLines} · 附带爆炎溅射！`, W / 2, pcY + pcH + 41, {
+        font: `900 10.5px ${FONT_STACK}`,
+        fill: '#b91c1c',
+        stroke: '#fffbeb',
+        lineWidth: 2.2,
+        maxWidth: mw - 24,
+      });
+    }
+
+    // Concise 3-line Daily Loop Recap
+    const loopY = pcY + pcH + 58;
+    const loops = [
+      { icon: 'swords', color: '#38bdf8', text: '守卫圣门：刷碎片与古石，解锁四角灵脉槽' },
+      { icon: 'gem', color: '#2dd4bf', text: '祈愿圣泉：每日领粉尘，可将多余碎片炼化转换' },
+      { icon: 'compass', color: '#f59e0b', text: '遗迹探索：击退巡逻傀儡、晶脉与铭文匣拿材料' },
+    ];
+    loops.forEach((lp, i) => {
+      const ly = loopY + i * 26;
+      ctx.save();
+      ctx.fillStyle = 'rgba(41, 23, 8, 0.14)';
+      ctx.beginPath();
+      ctx.roundRect(mx + 14, ly, mw - 28, 22, 7);
+      ctx.fill();
+      drawVectorIcon(ctx, lp.icon, mx + 26, ly + 11, 12, lp.color, 2.2);
+      drawOutlinedText(ctx, lp.text, mx + 38, ly + 11.5, {
+        font: `800 10px ${FONT_STACK}`,
+        fill: '#43240e',
+        stroke: '#fffbeb',
+        lineWidth: 2,
+        align: 'left',
+        maxWidth: mw - 56,
+      });
+      ctx.restore();
+    });
+
+    // Bottom Actions
+    const btnY = my + mh - 50;
+    const bGap = 10;
+    const bW = (mw - 28 - bGap) / 2;
+    drawImagePlankButton(ctx, plankImg, mx + 14, btnY, bW, 38, {
+      radius: 9,
+      tintColor: '#0284c7',
+      tintAlpha: 0.34,
+    });
+    drawOutlinedText(ctx, '挑战守卫', mx + 14 + bW / 2, btnY + 19, {
+      font: `900 12px ${FONT_STACK}`,
+      fill: '#fffbeb',
+      stroke: '#291708',
+      lineWidth: 2.5,
+    });
+    hits.add(mx + 14, btnY, bW, 40, () => {
+      soundFX.playClick();
+      this.showGuideCompleteCard = false;
+      const lm = LANDMARKS[2];
+      this.activeStation = 'trial';
+      this._focusCameraOn(lm.xPct, lm.yPct, 0.9);
+      this._walkHeroTo(lm.standXPct, lm.standYPct, null);
+    });
+
+    drawImagePlankButton(ctx, plankImg, mx + 14 + bW + bGap, btnY, bW, 38, {
+      radius: 9,
+      tintColor: '#16a34a',
+      tintAlpha: 0.36,
+    });
+    drawOutlinedText(ctx, '回村出战', mx + 14 + bW + bGap + bW / 2, btnY + 19, {
+      font: `900 12px ${FONT_STACK}`,
+      fill: '#fffbeb',
+      stroke: '#291708',
+      lineWidth: 2.5,
+    });
+    hits.add(mx + 14 + bW + bGap, btnY, bW, 40, () => {
+      soundFX.playClick();
+      this.showGuideCompleteCard = false;
+      if (this.onExitToHomeland) this.onExitToHomeland();
+    });
   }
 }
 

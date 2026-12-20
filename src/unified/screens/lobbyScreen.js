@@ -9,6 +9,7 @@ import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawHeroIcon, drawL
 import { renderLobbyModals } from "./lobbyModals";
 import { renderHomelandTab, updateHomelandState } from "./idleModal";
 import { renderHeroDeployPanel } from "./heroDeployPanel";
+import { applyAltarStarterGift } from "../utils/altarGuide";
 
 class LobbyScreen {
   constructor(save, onUpdateSave, onStartBattle, onResetSave, onReplaceSave, options = {}) {
@@ -62,6 +63,7 @@ class LobbyScreen {
       featureCutscene: null,
       npcWelcomeCutscene: null,
       mineIntroCutscene: null,
+      ruinsIntroCutscene: null,
       mineGuideStep: null,
       mineSelectedTierId: null,
       mineModalTab: 'explore',
@@ -108,6 +110,7 @@ class LobbyScreen {
             hs.featureCutscene ||
             hs.npcWelcomeCutscene ||
             hs.mineIntroCutscene ||
+            hs.ruinsIntroCutscene ||
             (hs.unlockAnim &&
               (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING'))))
     );
@@ -1398,6 +1401,23 @@ class LobbyScreen {
       hs.inspectLandmark = mineLm;
       hs.mineSelectedTierId = this.save.mineActivitySelectedTier || 1;
       hs.mineModalTab = 'explore';
+    }
+  }
+
+  handleCompleteAltarIntroDialogue() {
+    const hs = this.homelandState;
+    const wasPendingGift = !this.save.altarStarterGranted;
+    soundFX.playChestUnlock();
+    this.onUpdateSave((prev) => applyAltarStarterGift(prev));
+    if (hs) {
+      hs.ruinsIntroCutscene = null;
+      hs.inspectLandmark = null;
+    }
+    if (wasPendingGift) {
+      this.showToast('获赠「微光炎印」+ 火焰碎片×16 + 粉尘×50！');
+    }
+    if (this.onEnterAltarMap) {
+      this.onEnterAltarMap();
     }
   }
 
