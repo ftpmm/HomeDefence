@@ -176,6 +176,103 @@ function getRuneTileArt(color) {
   return getArt(GAME_IMAGES.ruinsRuneTileGold);
 }
 
+function getAltarItemIcon(kind) {
+  if (kind === 'red') return getSprite('altar_shard_red');
+  if (kind === 'blue') return getSprite('altar_shard_blue');
+  if (kind === 'gold') return getSprite('altar_shard_gold');
+  if (kind === 'dust') return getSprite('altar_dust');
+  if (kind === 'core') return getSprite('altar_core');
+  return null;
+}
+
+function drawAltarIcon(ctx, kind, cx, cy, size) {
+  const spr = getAltarItemIcon(kind);
+  if (spr) {
+    ctx.drawImage(spr, cx - size / 2, cy - size / 2, size, size);
+  } else {
+    ctx.fillStyle =
+      kind === 'dust'
+        ? '#a855f7'
+        : kind === 'core'
+          ? '#14b8a6'
+          : (ALTAR_COLOR_META[kind]?.color || '#facc15');
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawAltarItemPill(ctx, kind, text, x, y, w, h, opts = {}) {
+  const bg = opts.bg || 'rgba(32, 17, 7, 0.72)';
+  const border = opts.border || 'rgba(217, 169, 108, 0.65)';
+  const textColor = opts.textColor || '#fffbeb';
+  const strokeColor = opts.strokeColor || '#1c1008';
+  const iconSz = opts.iconSz || Math.min(h - 6, 20);
+  const fontSize = opts.fontSize || 10.5;
+  ctx.save();
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = border;
+  ctx.lineWidth = opts.borderWidth || 1.3;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, opts.radius || Math.round(h / 2));
+  ctx.fill();
+  ctx.stroke();
+
+  const iconX = x + 6 + iconSz / 2;
+  const cy = y + h / 2;
+  drawAltarIcon(ctx, kind, iconX, cy, iconSz);
+  drawOutlinedText(ctx, text, iconX + iconSz / 2 + 5, cy + 0.5, {
+    font: `900 ${fontSize}px ${FONT_NUM}`,
+    fill: textColor,
+    stroke: strokeColor,
+    lineWidth: 2.3,
+    align: 'left',
+    maxWidth: Math.max(20, w - iconSz - 16),
+  });
+  ctx.restore();
+}
+
+function drawIconValueRow(ctx, items, cx, cy, opts = {}) {
+  const iconSz = opts.iconSz || 15;
+  const gap = opts.gap || 8;
+  const fontSize = opts.fontSize || 10;
+  const font = `900 ${fontSize}px ${FONT_NUM}`;
+  ctx.save();
+  ctx.font = font;
+  const widths = items.map((it) => {
+    if (it.prefix) {
+      return ctx.measureText(it.prefix).width + 3 + iconSz + 2 + ctx.measureText(it.text).width;
+    }
+    return iconSz + 2 + ctx.measureText(it.text).width;
+  });
+  const totalW = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, items.length - 1);
+  let curX = cx - totalW / 2;
+  items.forEach((it, idx) => {
+    if (it.prefix) {
+      drawOutlinedText(ctx, it.prefix, curX, cy + 0.5, {
+        font,
+        fill: it.color || '#fffbeb',
+        stroke: it.stroke || '#291708',
+        lineWidth: 2.2,
+        align: 'left',
+      });
+      curX += ctx.measureText(it.prefix).width + 3;
+    }
+    drawAltarIcon(ctx, it.kind, curX + iconSz / 2, cy, iconSz);
+    curX += iconSz + 2;
+    drawOutlinedText(ctx, it.text, curX, cy + 0.5, {
+      font,
+      fill: it.color || '#fffbeb',
+      stroke: it.stroke || '#291708',
+      lineWidth: 2.2,
+      align: 'left',
+    });
+    curX += ctx.measureText(it.text).width + gap;
+    void idx;
+  });
+  ctx.restore();
+}
+
 function drawRuneTileSquare(ctx, color, x, y, size, radius = 6, alpha = 1) {
   const tileImg = getRuneTileArt(color);
   const crop = RUNE_TILE_CROP[color] || RUNE_TILE_CROP.gold;
@@ -1651,6 +1748,7 @@ class AltarSanctuaryScreen {
       const gridBtns = [
         {
           label: `旋转90° (${(selPlacement ? selPlacement.rot || 0 : this.rotatePending) * 90}°)`,
+          iconItems: null,
           tint: '#0ea5e9',
           ok: Boolean(sel),
           fn: () => {
@@ -1674,7 +1772,11 @@ class AltarSanctuaryScreen {
           },
         },
         {
-          label: lv >= 8 ? '已满级' : `升级 (${upCost}尘)`,
+          label: lv >= 8 ? '已满级' : null,
+          iconItems:
+            lv >= 8
+              ? null
+              : [{ prefix: '升级', kind: 'dust', text: `${upCost}`, color: dust >= upCost ? '#fffbeb' : '#fecaca' }],
           tint: '#9333ea',
           ok: Boolean(sel) && lv < 8 && dust >= upCost,
           fn: () => {
@@ -1696,13 +1798,22 @@ class AltarSanctuaryScreen {
           },
         },
         {
-          label: stars >= 5 ? '满星 5★' : dupeFodder ? `升星 (同色+${starDustCost}尘)` : `升星 (${starCoreCost}核+${starDustCost}尘)`,
+          label: stars >= 5 ? '满星 5★' : null,
+          iconItems:
+            stars >= 5
+              ? null
+              : dupeFodder
+                ? [{ prefix: '升星 同色+', kind: 'dust', text: `${starDustCost}`, color: canStarUp ? '#fffbeb' : '#fecaca' }]
+                : [
+                    { prefix: '升星', kind: 'core', text: `${starCoreCost}`, color: cores >= starCoreCost ? '#fffbeb' : '#fecaca' },
+                    { kind: 'dust', text: `${starDustCost}`, color: dust >= starDustCost ? '#fffbeb' : '#fecaca' },
+                  ],
           tint: '#d97706',
           ok: Boolean(canStarUp),
           fn: () => {
             if (!sel || stars >= 5) return;
             if (!canStarUp) {
-              this.showToast(`升星需闲置同色符文或${starCoreCost}核 + ${starDustCost}尘`);
+              this.showToast(`升星需闲置同色符文或${starCoreCost}古石 + ${starDustCost}粉尘`);
               return;
             }
             soundFX.playChestUnlock?.() || soundFX.playClick();
@@ -1719,7 +1830,13 @@ class AltarSanctuaryScreen {
           },
         },
         {
-          label: '洗炼 (8碎+20尘)',
+          label: null,
+          iconItems: sel
+            ? [
+                { prefix: '洗炼', kind: sel.color, text: '8', color: (shards[sel.color] || 0) >= 8 ? '#fffbeb' : '#fecaca' },
+                { kind: 'dust', text: '20', color: dust >= 20 ? '#fffbeb' : '#fecaca' },
+              ]
+            : [{ prefix: '洗炼', kind: 'dust', text: '20', color: '#cbd5e1' }],
           tint: '#0d9488',
           ok: Boolean(canReforge),
           fn: () => {
@@ -1756,13 +1873,21 @@ class AltarSanctuaryScreen {
           tintAlpha: b.ok ? 0.28 : 0.1,
           disabled: !b.ok,
         });
-        drawOutlinedText(ctx, b.label, bxBtn + btnW / 2, byBtn + btnH / 2, {
-          font: `900 11px ${FONT_STACK}`,
-          fill: b.ok ? '#fffbeb' : '#cbd5e1',
-          stroke: '#291708',
-          lineWidth: 2.6,
-          maxWidth: btnW - 10,
-        });
+        if (b.iconItems) {
+          drawIconValueRow(ctx, b.iconItems, bxBtn + btnW / 2, byBtn + btnH / 2, {
+            iconSz: 15,
+            gap: 6,
+            fontSize: 10.2,
+          });
+        } else {
+          drawOutlinedText(ctx, b.label || '', bxBtn + btnW / 2, byBtn + btnH / 2, {
+            font: `900 11px ${FONT_STACK}`,
+            fill: b.ok ? '#fffbeb' : '#cbd5e1',
+            stroke: '#291708',
+            lineWidth: 2.6,
+            maxWidth: btnW - 10,
+          });
+        }
         hits.add(bxBtn, byBtn, btnW, btnH, b.fn);
       });
     }
@@ -1989,13 +2114,20 @@ class AltarSanctuaryScreen {
       ctx.fill();
       ctx.stroke();
 
-      drawRuneTileSquare(ctx, cid, tx + 4, ty + 4, 20, 5, 1);
-      drawOutlinedText(ctx, `${meta.name.slice(0, 2)} ${shards[cid] || 0}`, tx + 29, ty + tabH / 2, {
-        font: `900 10.5px ${FONT_STACK}`,
+      drawAltarIcon(ctx, cid, tx + 15, ty + tabH / 2, 20);
+      drawOutlinedText(ctx, `${shards[cid] || 0}`, tx + 30, ty + tabH / 2 + 0.5, {
+        font: `900 12px ${FONT_NUM}`,
         fill: act ? '#fef08a' : '#e2e8f0',
         stroke: '#1c1008',
-        lineWidth: 2.3,
+        lineWidth: 2.4,
         align: 'left',
+      });
+      drawOutlinedText(ctx, meta.name.slice(0, 2), tx + tabW - 8, ty + tabH / 2 + 0.5, {
+        font: `800 9.5px ${FONT_STACK}`,
+        fill: act ? '#fde68a' : 'rgba(226, 232, 240, 0.78)',
+        stroke: '#1c1008',
+        lineWidth: 2,
+        align: 'right',
       });
       hits.add(tx, ty, tabW, tabH + 2, () => {
         soundFX.playClick();
@@ -2004,19 +2136,25 @@ class AltarSanctuaryScreen {
       });
     });
 
-    // Forge Material Balance Strip along bottom of stage
-    drawOutlinedText(
-      ctx,
-      `${activeColMeta.name.slice(0, 2)}碎 ${curShards}  ·  星纹粉尘 ${dust}  ·  星刻古石 ${cores}`,
-      stageX + innerW / 2,
-      stageY + stageH - 14,
-      {
-        font: `900 11px ${FONT_NUM}`,
-        fill: '#fef3c7',
-        stroke: '#1c1008',
-        lineWidth: 2.5,
-      }
-    );
+    // Forge Material Balance Icon Pills along bottom of stage
+    const pillH = 24;
+    const pillW = Math.min(82, Math.floor((innerW - 28) / 3));
+    const pillGap = 8;
+    const pillTotalW = pillW * 3 + pillGap * 2;
+    const pillStartX = stageX + Math.round((innerW - pillTotalW) / 2);
+    const pillY = stageY + stageH - pillH - 6;
+    drawAltarItemPill(ctx, this.forgeColor, `${curShards}`, pillStartX, pillY, pillW, pillH, {
+      iconSz: 17,
+      border: activeColMeta.color,
+    });
+    drawAltarItemPill(ctx, 'dust', `${dust}`, pillStartX + pillW + pillGap, pillY, pillW, pillH, {
+      iconSz: 17,
+      border: '#c084fc',
+    });
+    drawAltarItemPill(ctx, 'core', `${cores}`, pillStartX + (pillW + pillGap) * 2, pillY, pillW, pillH, {
+      iconSz: 17,
+      border: '#2dd4bf',
+    });
 
     // 2. Interactive Hammering Mode (or Forged Result Banner + 3 Recipe Cards)
     const deckY = stageY + stageH + 10;
@@ -2220,25 +2358,28 @@ class AltarSanctuaryScreen {
       const tileSz = 34;
       drawRuneTileSquare(ctx, this.forgeColor, rx + (cW - tileSz) / 2, ry + 41, tileSz, 7, 1);
 
-      // Clean Cost Rows
+      // Clean Icon-Based Cost Chips
       const shOk = curShards >= rec.shardCost;
       const duOk = dust >= rec.dustCost;
       const coOk = cores >= rec.coreCost;
-      drawOutlinedText(ctx, `${rec.shardCost}碎 · ${rec.dustCost}尘`, rx + cW / 2, ry + 89, {
-        font: `800 9.5px ${FONT_NUM}`,
-        fill: shOk && duOk ? '#43240e' : '#b91c1c',
-        stroke: '#fffbeb',
-        lineWidth: 2,
-        maxWidth: cW - 8,
-      });
+      drawIconValueRow(
+        ctx,
+        [
+          { kind: this.forgeColor, text: `${rec.shardCost}`, color: shOk ? '#43240e' : '#b91c1c', stroke: '#fffbeb' },
+          { kind: 'dust', text: `${rec.dustCost}`, color: duOk ? '#43240e' : '#b91c1c', stroke: '#fffbeb' },
+        ],
+        rx + cW / 2,
+        ry + 89,
+        { iconSz: 15, gap: 6, fontSize: 10 }
+      );
       if (rec.coreCost > 0) {
-        drawOutlinedText(ctx, `星刻古石 ${rec.coreCost}`, rx + cW / 2, ry + 104, {
-          font: `800 9.5px ${FONT_NUM}`,
-          fill: coOk ? '#92400e' : '#b91c1c',
-          stroke: '#fffbeb',
-          lineWidth: 2,
-          maxWidth: cW - 8,
-        });
+        drawIconValueRow(
+          ctx,
+          [{ kind: 'core', text: `${rec.coreCost}`, color: coOk ? '#0f766e' : '#b91c1c', stroke: '#fffbeb' }],
+          rx + cW / 2,
+          ry + 106,
+          { iconSz: 15, gap: 4, fontSize: 10 }
+        );
       }
 
       const bH = 34;
@@ -2293,7 +2434,7 @@ class AltarSanctuaryScreen {
     const innerW = cardW - padX * 2;
     const stageX = cardX + padX;
     const stageY = cardY + 34;
-    const stageH = Math.min(204, Math.round(cardH * 0.5));
+    const stageH = Math.min(192, Math.round(cardH * 0.46));
 
     // Scenic Guardian Arch Artwork Backdrop
     this._renderWorkbenchScenicBackdrop(ctx, guardianImg, stageX, stageY, innerW, stageH, colMeta.color);
@@ -2337,22 +2478,55 @@ class AltarSanctuaryScreen {
       this.onUpdateSave((prev) => ({ ...prev, altarSelectedFloor: Math.min(maxReach, selFloorNum + 1) }));
     });
 
-    // Guardian Weak-Attribute Tag + Stats Strip on bottom scrim of stage
-    drawOutlinedText(
-      ctx,
-      `弱点共鸣: ${colMeta.name}  ·  守卫战力 ${floorCfg.hp}  ·  今日余 ${dailyLeft}/${DAILY_TRIAL_LIMIT}`,
-      stageX + innerW / 2,
-      stageY + stageH - 15,
-      {
-        font: `900 10.5px ${FONT_NUM}`,
-        fill: '#fef3c7',
-        stroke: '#1c1008',
-        lineWidth: 2.5,
-        maxWidth: innerW - 16,
-      }
-    );
+    // Guardian Weak-Attribute + Stats Icon Pill Strip along bottom scrim of stage
+    const stPillH = 24;
+    const stPillY = stageY + stageH - stPillH - 6;
+    const stGap = 6;
+    const stW1 = Math.round((innerW - 20 - stGap * 2) * 0.36);
+    const stW2 = Math.round((innerW - 20 - stGap * 2) * 0.35);
+    const stW3 = innerW - 20 - stGap * 2 - stW1 - stW2;
+    const stX = stageX + 10;
 
-    // Bottom Reward Preview & Challenge Actions
+    drawAltarItemPill(ctx, floorCfg.guardianColor, `弱点·${colMeta.name.slice(0, 2)}`, stX, stPillY, stW1, stPillH, {
+      iconSz: 16,
+      fontSize: 9.8,
+      border: colMeta.color,
+    });
+    ctx.save();
+    ctx.fillStyle = 'rgba(32, 17, 7, 0.72)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(stX + stW1 + stGap, stPillY, stW2, stPillH, 12);
+    ctx.fill();
+    ctx.stroke();
+    drawVectorIcon(ctx, 'sword', stX + stW1 + stGap + 13, stPillY + stPillH / 2, 12, '#fde047', 2.2);
+    drawOutlinedText(ctx, `${floorCfg.hp}`, stX + stW1 + stGap + 24, stPillY + stPillH / 2 + 0.5, {
+      font: `900 10.5px ${FONT_NUM}`,
+      fill: '#fef3c7',
+      stroke: '#1c1008',
+      lineWidth: 2.3,
+      align: 'left',
+    });
+
+    ctx.fillStyle = 'rgba(32, 17, 7, 0.72)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(stX + stW1 + stW2 + stGap * 2, stPillY, stW3, stPillH, 12);
+    ctx.fill();
+    ctx.stroke();
+    drawVectorIcon(ctx, 'compass', stX + stW1 + stW2 + stGap * 2 + 12, stPillY + stPillH / 2, 12, '#7dd3fc', 2.1);
+    drawOutlinedText(ctx, `${dailyLeft}/${DAILY_TRIAL_LIMIT}`, stX + stW1 + stW2 + stGap * 2 + 23, stPillY + stPillH / 2 + 0.5, {
+      font: `900 10.5px ${FONT_NUM}`,
+      fill: '#e0f2fe',
+      stroke: '#1c1008',
+      lineWidth: 2.3,
+      align: 'left',
+    });
+    ctx.restore();
+
+    // Bottom Reward Preview Icon Cards & Challenge Actions
     const deckY = stageY + stageH + 10;
     const deckH = cardY + cardH - deckY - 12;
     drawImagePanel(ctx, trayImg, stageX, deckY, innerW, deckH, {
@@ -2362,22 +2536,79 @@ class AltarSanctuaryScreen {
       shadow: false,
     });
 
-    drawOutlinedText(
-      ctx,
-      `掉落预览: ${colMeta.name.slice(0, 2)}碎+${floorCfg.rewardShards[0]}~${floorCfg.rewardShards[1]} · 粉尘+${floorCfg.rewardDust[0]}~${floorCfg.rewardDust[1]}${isCleared ? ' · 可直接扫荡' : ' · 首通送古石'}`,
-      stageX + innerW / 2,
-      deckY + 24,
+    drawOutlinedText(ctx, '掉落预览', stageX + 14, deckY + 17, {
+      font: `900 10.5px ${FONT_STACK}`,
+      fill: '#43240e',
+      stroke: '#fffbeb',
+      lineWidth: 2.1,
+      align: 'left',
+    });
+    if (isCleared) {
+      drawOutlinedText(ctx, '已通关 · 可扫荡', stageX + innerW - 14, deckY + 17, {
+        font: `900 9.5px ${FONT_STACK}`,
+        fill: '#0369a1',
+        stroke: '#fffbeb',
+        lineWidth: 2,
+        align: 'right',
+      });
+    }
+
+    const rGap = 8;
+    const rCardW = Math.floor((innerW - 24 - rGap * 2) / 3);
+    const rCardH = 44;
+    const rCardY = deckY + 28;
+    const rCards = [
       {
-        font: `800 10.5px ${FONT_STACK}`,
+        kind: floorCfg.guardianColor,
+        label: `+${floorCfg.rewardShards[0]}~${floorCfg.rewardShards[1]}`,
+        sub: colMeta.name.slice(0, 2),
+        border: colMeta.color,
+      },
+      {
+        kind: 'dust',
+        label: `+${floorCfg.rewardDust[0]}~${floorCfg.rewardDust[1]}`,
+        sub: '星纹粉尘',
+        border: '#c084fc',
+      },
+      {
+        kind: 'core',
+        label: isCleared ? '概率+1' : '首通+1',
+        sub: '星刻古石',
+        border: '#2dd4bf',
+      },
+    ];
+    rCards.forEach((rc, idx) => {
+      const rx = stageX + 12 + idx * (rCardW + rGap);
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 248, 234, 0.88)';
+      ctx.strokeStyle = rc.border;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(rx, rCardY, rCardW, rCardH, 9);
+      ctx.fill();
+      ctx.stroke();
+      drawAltarIcon(ctx, rc.kind, rx + 20, rCardY + rCardH / 2, 28);
+      drawOutlinedText(ctx, rc.label, rx + 39, rCardY + 16, {
+        font: `900 11px ${FONT_NUM}`,
         fill: '#43240e',
         stroke: '#fffbeb',
-        lineWidth: 2.1,
-        maxWidth: innerW - 18,
-      }
-    );
+        lineWidth: 2,
+        align: 'left',
+        maxWidth: rCardW - 43,
+      });
+      drawOutlinedText(ctx, rc.sub, rx + 39, rCardY + 31, {
+        font: `800 8.5px ${FONT_STACK}`,
+        fill: '#785028',
+        stroke: '#fffbeb',
+        lineWidth: 1.6,
+        align: 'left',
+        maxWidth: rCardW - 43,
+      });
+      ctx.restore();
+    });
 
-    const btnY = deckY + Math.max(46, deckH - 56);
     const btnH = 44;
+    const btnY = Math.max(rCardY + rCardH + 8, Math.min(deckY + deckH - btnH - 8, deckY + deckH - 52));
     const sumOk = isUnlocked && dailyLeft > 0;
     if (isCleared) {
       const gap = 10;
@@ -2508,13 +2739,26 @@ class AltarSanctuaryScreen {
       disabled: blessedToday,
       active: !blessedToday,
     });
-    drawOutlinedText(ctx, blessedToday ? '今日已祈福 · 明日重置' : '投泉祈福 (+18尘 · +3随机碎)', stageX + innerW / 2, blessY + 18, {
-      font: `900 11px ${FONT_STACK}`,
-      fill: '#fffbeb',
-      stroke: '#291708',
-      lineWidth: 2.5,
-      maxWidth: blessW - 14,
-    });
+    if (blessedToday) {
+      drawOutlinedText(ctx, '今日已祈福 · 明日重置', stageX + innerW / 2, blessY + 18, {
+        font: `900 11px ${FONT_STACK}`,
+        fill: '#fffbeb',
+        stroke: '#291708',
+        lineWidth: 2.5,
+        maxWidth: blessW - 14,
+      });
+    } else {
+      drawIconValueRow(
+        ctx,
+        [
+          { prefix: '投泉祈福', kind: 'dust', text: '+18', color: '#fef08a' },
+          { kind: 'gold', text: '+3随机', color: '#fffbeb' },
+        ],
+        stageX + innerW / 2,
+        blessY + 18,
+        { iconSz: 16, gap: 6, fontSize: 10.5 }
+      );
+    }
     hits.add(blessX, blessY, blessW, 38, () => {
       if (blessedToday) {
         this.showToast('今日已祈福，明日再来！');
@@ -2568,13 +2812,20 @@ class AltarSanctuaryScreen {
         tintAlpha: act ? 0.42 : 0.14,
         active: act,
       });
-      drawRuneTileSquare(ctx, cid, px + 5, py + 5, 20, 4, 1);
-      drawOutlinedText(ctx, `换${meta.name.slice(0, 1)}(${shards[cid] || 0})`, px + 30, py + 15, {
-        font: `900 10px ${FONT_STACK}`,
+      drawAltarIcon(ctx, cid, px + 16, py + 15, 20);
+      drawOutlinedText(ctx, `${shards[cid] || 0}`, px + 31, py + 15.5, {
+        font: `900 11.5px ${FONT_NUM}`,
         fill: '#fffbeb',
         stroke: '#291708',
-        lineWidth: 2.2,
+        lineWidth: 2.3,
         align: 'left',
+      });
+      drawOutlinedText(ctx, meta.name.slice(0, 2), px + tgtW - 8, py + 15.5, {
+        font: `800 9.5px ${FONT_STACK}`,
+        fill: act ? '#fef08a' : '#e2e8f0',
+        stroke: '#291708',
+        lineWidth: 2,
+        align: 'right',
       });
       hits.add(px, py, tgtW, 32, () => {
         soundFX.playClick();
@@ -2604,14 +2855,26 @@ class AltarSanctuaryScreen {
       });
 
       const midY = cvY + Math.round(cvH * 0.36);
-      drawRuneTileSquare(ctx, src, cx + cvW / 2 - 42, midY - 12, 24, 5, 1);
-      drawOutlinedText(ctx, '6 → 4', cx + cvW / 2, midY, {
-        font: `900 10.5px ${FONT_NUM}`,
+      drawAltarIcon(ctx, src, cx + cvW / 2 - 34, midY, 24);
+      drawOutlinedText(ctx, '6', cx + cvW / 2 - 17, midY + 0.5, {
+        font: `900 11px ${FONT_NUM}`,
         fill: ok ? '#43240e' : '#b91c1c',
         stroke: '#fffbeb',
         lineWidth: 2,
       });
-      drawRuneTileSquare(ctx, this.wellConvertTarget, cx + cvW / 2 + 18, midY - 12, 24, 5, 1);
+      drawOutlinedText(ctx, '→', cx + cvW / 2, midY + 0.5, {
+        font: `900 12px ${FONT_STACK}`,
+        fill: ok ? '#92400e' : '#b91c1c',
+        stroke: '#fffbeb',
+        lineWidth: 2,
+      });
+      drawAltarIcon(ctx, this.wellConvertTarget, cx + cvW / 2 + 19, midY, 24);
+      drawOutlinedText(ctx, '4', cx + cvW / 2 + 36, midY + 0.5, {
+        font: `900 11px ${FONT_NUM}`,
+        fill: '#15803d',
+        stroke: '#fffbeb',
+        lineWidth: 2,
+      });
 
       const btnH = 26;
       const btnY = cvY + cvH - btnH - 6;
@@ -3333,28 +3596,61 @@ class AltarSanctuaryScreen {
       if (this.onExitToHomeland) this.onExitToHomeland();
     });
 
-    drawOutlinedText(ctx, '古老祭坛 · 实景遗迹', 102, barY + 20, {
+    // Top HUD: Title + Explore Counter + Compact Icon Resource Strip
+    drawOutlinedText(ctx, '古老祭坛', 102, barY + 18, {
       font: `900 12.5px ${FONT_STACK}`,
       fill: '#fde68a',
       stroke: '#291708',
       lineWidth: 2.5,
       align: 'left',
-      maxWidth: barW - 154,
     });
-    drawOutlinedText(
-      ctx,
-      `探索${expLeft}/${ALTAR_DAILY_EXPLORE_LIMIT} · 尘${dust} · 核${cores} · 红${shards.red || 0}/蓝${shards.blue || 0}/金${shards.gold || 0}`,
-      102,
-      barY + 39,
-      {
-        font: `800 10.5px ${FONT_NUM}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.3,
-        align: 'left',
-        maxWidth: barW - 108,
-      }
-    );
+    const expX = 160;
+    ctx.save();
+    ctx.fillStyle = 'rgba(28, 16, 7, 0.65)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.roundRect(expX, barY + 9, 46, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+    drawVectorIcon(ctx, 'compass', expX + 10, barY + 18, 11, '#7dd3fc', 2);
+    drawOutlinedText(ctx, `${expLeft}/${ALTAR_DAILY_EXPLORE_LIMIT}`, expX + 20, barY + 18.5, {
+      font: `900 9.5px ${FONT_NUM}`,
+      fill: '#e0f2fe',
+      stroke: '#1c1008',
+      lineWidth: 2,
+      align: 'left',
+    });
+    ctx.restore();
+
+    // 5 crisp glossy item icons with numeric counts along bottom row of HUD bar
+    const hudItems = [
+      { kind: 'dust', val: dust },
+      { kind: 'core', val: cores },
+      { kind: 'red', val: shards.red || 0 },
+      { kind: 'blue', val: shards.blue || 0 },
+      { kind: 'gold', val: shards.gold || 0 },
+    ];
+    const availW = barW - 96;
+    const hGap = 4;
+    const hPillW = Math.floor((availW - hGap * 4) / 5);
+    hudItems.forEach((hi, idx) => {
+      drawAltarItemPill(
+        ctx,
+        hi.kind,
+        `${hi.val}`,
+        100 + idx * (hPillW + hGap),
+        barY + 31,
+        hPillW,
+        19,
+        {
+          iconSz: 14,
+          fontSize: 9.5,
+          bg: 'rgba(28, 16, 7, 0.66)',
+          borderWidth: 1.0,
+        }
+      );
+    });
 
     const aliveCount = this.mapNodes.filter((n) => !n.cleared).length;
     if (aliveCount < 3 && expLeft > 0 && !this.activeEncounter && !this.trialBoss) {

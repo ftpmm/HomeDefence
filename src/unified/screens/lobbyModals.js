@@ -18,16 +18,19 @@ function renderLobbyModals(ctx, W, H, hits, lobby) {
 
   // 1. Selected Hero Inspect Modal
   if (lobby.selectedHeroInspect) {
+    hits.clearGestures?.();
     renderHeroInspectModal(ctx, W, H, hits, lobby);
   }
 
   // 2. Utility Modal (SETTINGS / CHECKIN / CHAPTER_INFO / CODEX / PROFILE / SHOP_HELP / WEAPON_HELP)
   if (lobby.modal && lobby.modal !== 'NONE' && lobby.modal !== 'HERO_CLASS') {
+    hits.clearGestures?.();
     renderUtilityModal(ctx, W, H, hits, lobby);
   }
 
   // 2a. Hero class / loadout modal (H5 parity)
   if (lobby.modal === 'HERO_CLASS') {
+    hits.clearGestures?.();
     renderHeroClassModal(ctx, W, H, hits, lobby);
   }
 
@@ -38,16 +41,19 @@ function renderLobbyModals(ctx, W, H, hits, lobby) {
 
   // 3. Diamond Pack Confirm Modal
   if (lobby.pendingDiamondPack) {
+    hits.clearGestures?.();
     renderDiamondConfirmModal(ctx, W, H, hits, lobby);
   }
 
   // 4. Rewarded Ad Modal
   if (ADS_ENABLED && lobby.pendingAdAction) {
+    hits.clearGestures?.();
     renderAdModal(ctx, W, H, hits, lobby);
   }
 
   // 5. Reward Showcase Modal
   if (lobby.rewardShowcase) {
+    hits.clearGestures?.();
     renderRewardShowcaseModal(ctx, W, H, hits, lobby);
   }
 

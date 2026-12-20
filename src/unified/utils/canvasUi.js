@@ -17,6 +17,12 @@ function makeHitRegistry() {
       this.pans.length = 0;
       this.drags.length = 0;
     },
+    clearGestures() {
+      this.scrolls.length = 0;
+      this.sliders.length = 0;
+      this.pans.length = 0;
+      this.drags.length = 0;
+    },
     add(x, y, w, h, onTap, z = 0) {
       this.items.push({ x, y, w, h, onTap, z });
     },
