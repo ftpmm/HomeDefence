@@ -1165,7 +1165,7 @@ class BattleArena {
       : Math.max(1, Math.round(this.stage.bossHp || 200000));
     const baseHp =
       kind === 'heal_bubble'
-        ? Math.max(1, Math.round(bossRefHp * 0.2))
+        ? Math.max(1, Math.round(bossRefHp * 0.15))
         : Math.round((150 + mapId * 75) * Math.sqrt(Math.max(1, this.stage.mobHpMult)));
 
     const trap = {
@@ -2532,6 +2532,8 @@ class BattleArena {
         this.stage.globalStage === 1 || this.stage.globalStage === 2;
       const isOceanSirenBoss =
         this.stage.mapId === 2 && this.stage.bossSlot === 'B';
+      const isOceanEmperorBoss =
+        this.stage.mapId === 2 && this.stage.bossSlot === 'C';
       const beetleVariant = this.stage.globalStage === 2 ? 2 : 1;
       const startLaneX =
         isBeetleBoss || this.mapCfg.bossType === 'bee'
@@ -2566,7 +2568,9 @@ class BattleArena {
             : 'boss_beetle_emerald'
           : isOceanSirenBoss
             ? 'boss_ocean_siren'
-            : undefined,
+            : isOceanEmperorBoss
+              ? 'boss_ocean_emperor'
+              : undefined,
         beetleVariant: isBeetleBoss ? beetleVariant : 0,
         enteredArena: false,
         patrolPhase: 0,

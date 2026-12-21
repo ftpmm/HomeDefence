@@ -484,7 +484,7 @@ export interface PlayerSaveData {
   altarGuideStep?: number;
   altarStarterGranted?: boolean;
   altarGuideBasePower?: number;
-  // 迷雾深林：迷雾战棋 + 怪物生态图鉴 + 炼金魔药
+  // 迷雾深林：分层迷雾远征 + 生态图鉴(L10) + 林灵共鸣 + 炼金精炼 + NPC驻守与随行
   mistHerbs?: Record<MistHerbTier, number>;
   mistSamples?: Record<MistResearchMapKey, number>;
   mistResearchLevels?: Record<MistResearchMapKey, number>;
@@ -492,6 +492,23 @@ export interface PlayerSaveData {
   mistEquippedPotion?: ForestPotionId | null;
   mistExpeditionsCleared?: number;
   mistDailyFreeUsed?: number;
+  mistEssence?: number;
+  mistDepthUnlocked?: number;
+  mistDepthSelected?: number;
+  mistPotionLevels?: Partial<Record<ForestPotionId, number>>;
+  mistTreePerks?: { root: number; leaf: number; spore: number; bloom: number };
+  mistNpcAssign?: {
+    camp?: NpcId | null;
+    tree?: NpcId | null;
+    cauldron?: NpcId | null;
+    buddy?: NpcId | null;
+  };
+  mistNpcExp?: Partial<Record<NpcId, number>>;
+  mistStationCollectedAt?: {
+    camp?: number;
+    tree?: number;
+    cauldron?: number;
+  };
   // 隐秘码头：节奏钓鱼 + 商船打捞 + 传家宝藏品柜
   pierSeaCoins?: number;
   pierBaitCount?: number;

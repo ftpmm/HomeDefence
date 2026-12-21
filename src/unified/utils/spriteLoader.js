@@ -9,6 +9,7 @@ const SPRITE_FILES = {
   boss_beetle_cobalt: 'assets/sprites/boss_beetle_cobalt.png',
   boss_ocean: 'assets/sprites/boss_ocean.png',
   boss_ocean_siren: 'assets/sprites/boss_ocean_siren.jpg',
+  boss_ocean_emperor: 'assets/sprites/boss_ocean_emperor.jpg',
   siren_heal_bubble: 'assets/sprites/siren_heal_bubble.jpg',
   siren_heal_bubble_cracked: 'assets/sprites/siren_heal_bubble_cracked.jpg',
   boss_desert: 'assets/sprites/boss_desert.png',
@@ -45,6 +46,8 @@ const SPRITE_FILES = {
   altar_core: 'assets/icons/altar_core.jpg',
   ruins_forge_hammer: 'assets/ruins/ruins_forge_hammer.jpg',
   mine_crack_overlay: 'assets/sprites/mine_crack_overlay.jpg',
+  mist_fog_node: 'assets/mist/mist_fog_node.jpg',
+  mist_boss_wisp: 'assets/mist/mist_boss_wisp.jpg',
 };
 
 const ICON_FILES = {
@@ -101,6 +104,20 @@ const TEXTURE_FILES = [
   'assets/ruins/ui_stone_tray_panel.jpg',
   'assets/ruins/ruins_well_spring.jpg',
   'assets/mist/mist_world_map.jpg',
+  'assets/mist/mist_ui_panel.jpg',
+  'assets/mist/mist_ui_banner.jpg',
+  'assets/mist/mist_item_icons_sheet.jpg',
+  'assets/mist/mist_potion_icons_sheet.jpg',
+  'assets/mist/mist_fog_node.jpg',
+  'assets/mist/mist_boss_wisp.jpg',
+  'assets/mist/mist_road_forest_v4.jpg',
+  'assets/mist/mist_parallax_far.jpg',
+  'assets/mist/mist_parallax_fg_bot.jpg',
+  'assets/mist/mist_parallax_fg_top.jpg',
+  'assets/mist/mist_camp_cauldron.jpg',
+  'assets/mist/mist_camp_tree.jpg',
+  'assets/mist/mist_road_events_sheet.jpg',
+  'assets/mist/mist_road_hazards_sheet.jpg',
   'assets/pier/pier_world_map.jpg',
   'assets/mine/mine_vertical_map.jpg',
   'assets/mine/mine_tile_soil_cel.jpg',
@@ -129,6 +146,7 @@ const HERO_CLASS_EXTRA_FILES = [
 const WHITE_KEY_SPRITES = new Set([
   'boss_beetle_emerald',
   'boss_ocean_siren',
+  'boss_ocean_emperor',
   'siren_heal_bubble',
   'siren_heal_bubble_cracked',
   'rescue_cage',
@@ -152,6 +170,8 @@ const WHITE_KEY_SPRITES = new Set([
   'altar_core',
   'ruins_forge_hammer',
   'mine_crack_overlay',
+  'mist_fog_node',
+  'mist_boss_wisp',
 ]);
 
 const imageCache = new Map();
@@ -295,7 +315,7 @@ function buildWhiteKeyCanvas(img, targetW, targetH, removeInteriorWhite = false)
   }
 }
 
-function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256, headCropRatio = 1) {
+function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256, headCropRatio = 1, bottomAlign = false) {
   try {
     const srcW = sheetImg.naturalWidth || sheetImg.width;
     const srcH = sheetImg.naturalHeight || sheetImg.height;
@@ -365,7 +385,7 @@ function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256, hea
     const dw = bw * scale;
     const dh = bh * scale;
     const dx = (outSize - dw) / 2;
-    const dy = (outSize - dh) / 2;
+    const dy = bottomAlign ? (outSize - dh - 4) : (outSize - dh) / 2;
 
     octx.drawImage(workCanvas, minX, minY, bw, bh, dx, dy, dw, dh);
     return outCanvas;
@@ -578,7 +598,11 @@ function processComicCtaButton(img) {
 function processSpriteKey(key, img) {
   let baseImg = img;
   if (WHITE_KEY_SPRITES.has(key)) {
-    const isBeetleBossSprite = key === 'boss_beetle_emerald' || key === 'boss_ocean_siren';
+    const isBeetleBossSprite =
+      key === 'boss_beetle_emerald' ||
+      key === 'boss_ocean_siren' ||
+      key === 'boss_ocean_emperor' ||
+      key === 'mist_boss_wisp';
     const tw =
       key === 'reward_ribbon_header'
         ? 768
@@ -663,6 +687,216 @@ function getUiIcon(key) {
   return src ? getImage(src) : null;
 }
 
+const MIST_ITEM_CELLS = {
+  moonleaf: { col: 0, row: 0 },
+  sunspore: { col: 1, row: 0 },
+  abyssmoss: { col: 0, row: 1 },
+  essence: { col: 1, row: 1 },
+};
+
+const MIST_POTION_CELLS = {
+  thorns: { col: 0, row: 0 },
+  frenzy: { col: 1, row: 0 },
+  aegis: { col: 0, row: 1 },
+  acid: { col: 1, row: 1 },
+};
+
+function getMistSheetIcon(sheetPath, cachePrefix, cells, id, bottomAlign = false) {
+  const spec = cells[id];
+  if (!spec) return null;
+  const cacheKey = `${cachePrefix}:${id}`;
+  if (processedSpriteCache.has(cacheKey)) return processedSpriteCache.get(cacheKey) || null;
+  const raw = getImage(sheetPath);
+  if (!raw) {
+    loadImage(sheetPath);
+    return null;
+  }
+  const cut = cropAndCenterNpcCell(raw, 2, 2, spec.col, spec.row, 160, 1, bottomAlign);
+  if (cut) {
+    processedSpriteCache.set(cacheKey, cut);
+    return cut;
+  }
+  return null;
+}
+
+function getMistItemIcon(itemKey) {
+  return getMistSheetIcon('assets/mist/mist_item_icons_sheet.jpg', 'mist_item', MIST_ITEM_CELLS, itemKey);
+}
+
+function getMistPotionIcon(potionId) {
+  return getMistSheetIcon('assets/mist/mist_potion_icons_sheet.jpg', 'mist_pot', MIST_POTION_CELLS, potionId);
+}
+
+const MIST_ROAD_EVENT_CELLS = {
+  chest: { col: 0, row: 0 },
+  merchant: { col: 1, row: 0 },
+  shrine: { col: 0, row: 1 },
+  campfire: { col: 1, row: 1 },
+};
+
+const MIST_ROAD_HAZARD_CELLS = {
+  rescue: { col: 0, row: 0 },
+  mushroom: { col: 1, row: 0 },
+  well: { col: 0, row: 1 },
+  signpost: { col: 1, row: 1 },
+};
+
+function getMistRoadPropIcon(propKey) {
+  if (propKey in MIST_ROAD_EVENT_CELLS) {
+    return getMistSheetIcon('assets/mist/mist_road_events_sheet.jpg', 'mist_rev_b', MIST_ROAD_EVENT_CELLS, propKey, true);
+  }
+  return getMistSheetIcon('assets/mist/mist_road_hazards_sheet.jpg', 'mist_rhz_b', MIST_ROAD_HAZARD_CELLS, propKey, true);
+}
+
+// Cached white-background cutout for Mist Forest seamless foreground parallax strips
+function getMistParallaxFgCutout(path) {
+  const cacheKey = `mist_pfg_${path}`;
+  if (processedSpriteCache.has(cacheKey)) {
+    return processedSpriteCache.get(cacheKey);
+  }
+  const raw = getImage(path);
+  if (!raw || !raw.width || !raw.height) return null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = raw.width;
+    c.height = raw.height;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(raw, 0, 0);
+    const id = g.getImageData(0, 0, c.width, c.height);
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const gr = d[i + 1];
+      const b = d[i + 2];
+      const maxC = Math.max(r, gr, b);
+      const minC = Math.min(r, gr, b);
+      const sat = maxC - minC;
+      const lum = (r + gr + b) / 3;
+      if (minC > 228 && sat < 26) {
+        d[i + 3] = 0;
+      } else if (minC > 195 && sat < 32) {
+        const keep = Math.max(0, Math.min(1, (228 - lum) / 33));
+        d[i + 3] = Math.round(keep * keep * 255);
+      }
+    }
+    g.putImageData(id, 0, 0);
+    processedSpriteCache.set(cacheKey, c);
+    return c;
+  } catch (e) {
+    processedSpriteCache.set(cacheKey, null);
+    return null;
+  }
+}
+
+// Cached white-sky cutout for the deep-forest oak tree + road midground strip (keeps oak trees, canopy, lanterns & road 100% solid while opening every sky gap to slow far parallax!)
+function getMistRoadArchCutout() {
+  const cacheKey = 'mist_road_forest_cut_v4';
+  if (processedSpriteCache.has(cacheKey)) {
+    return processedSpriteCache.get(cacheKey);
+  }
+  const raw = getImage('assets/mist/mist_road_forest_v4.jpg');
+  if (!raw || !raw.width || !raw.height) return null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = raw.width;
+    c.height = raw.height;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(raw, 0, 0);
+    const id = g.getImageData(0, 0, c.width, c.height);
+    const d = id.data;
+    const w = c.width;
+    const h = c.height;
+    // Strictly cut pure white sky ONLY above the dirt road edge (leaves road, wildflowers, boulders & glowing mushrooms 100% solid!)
+    const cutBottom = Math.floor(h * 0.60);
+    for (let y = 0; y < cutBottom; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const r = d[i];
+        const gr = d[i + 1];
+        const b = d[i + 2];
+        const wd = Math.hypot(255 - r, 255 - gr, 255 - b);
+        const isAmberGlow = r >= gr && gr >= b && r - b > 14 && b > 135;
+        if (wd < 24) {
+          d[i + 3] = 0;
+        } else if (isAmberGlow) {
+          // Softly blend the outer warm amber lantern glow transparently over the misty teal forest!
+          const a = Math.max(0, Math.min(1, (wd - 24) / 115));
+          d[i + 3] = Math.round(a * 0.72 * 255);
+        } else if (wd < 58 && Math.max(r, gr, b) - Math.min(r, gr, b) < 32) {
+          // Crisp anti-aliased edge feathering on wood, grass & dark ink outlines
+          const a = Math.max(0, Math.min(1, (wd - 24) / 34));
+          d[i + 3] = Math.round(a * 255);
+        }
+      }
+    }
+    g.putImageData(id, 0, 0);
+    processedSpriteCache.set(cacheKey, c);
+    return c;
+  } catch (e) {
+    processedSpriteCache.set(cacheKey, raw);
+    return raw;
+  }
+}
+
+// Cached white-background cutout & tight auto-crop for Mist Forest interactive camp props (cauldron, tent, ancient tree)
+function getMistCampPropCutout(path, removeInteriorWhite = false) {
+  const cacheKey = `mist_camp_${path}_${removeInteriorWhite ? '1' : '0'}`;
+  if (processedSpriteCache.has(cacheKey)) {
+    return processedSpriteCache.get(cacheKey);
+  }
+  const raw = getImage(path);
+  if (!raw || !raw.width || !raw.height) return null;
+  try {
+    const c = createCanvasElement();
+    if (!c) return raw;
+    c.width = raw.width;
+    c.height = raw.height;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return raw;
+    g.drawImage(raw, 0, 0);
+    removeOuterWhiteBackgroundFromCanvas(c, removeInteriorWhite);
+    // Tightly trim outer transparent margin so props sit solidly on groundY
+    const id = g.getImageData(0, 0, c.width, c.height);
+    const d = id.data;
+    const w = c.width;
+    const h = c.height;
+    let minX = w;
+    let minY = h;
+    let maxX = -1;
+    let maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 20) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    let out = c;
+    if (maxX >= minX && maxY >= minY) {
+      const cw = maxX - minX + 1;
+      const ch = maxY - minY + 1;
+      const crop = createCanvasElement();
+      if (crop) {
+        crop.width = cw;
+        crop.height = ch;
+        const cg = crop.getContext('2d');
+        if (cg) {
+          cg.drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
+          out = crop;
+        }
+      }
+    }
+    processedSpriteCache.set(cacheKey, out);
+    return out;
+  } catch (e) {
+    processedSpriteCache.set(cacheKey, raw);
+    return raw;
+  }
+}
+
 function getShopGraphic(key) {
   const src = SHOP_FILES[key];
   return src ? getImage(src) : null;
@@ -701,7 +935,7 @@ function getBiomeSpriteKeys(bossType) {
       ? ['boss_forest', 'boss_beetle_emerald', 'boss_beetle_cobalt', 'monster_forest', 'monster_forest_wasp', 'monster_forest_beetle']
       : bossType === 'pharaoh'
         ? ['boss_desert', 'monster_desert', 'monster_desert_scorpion', 'monster_desert_scarab']
-        : ['boss_ocean', 'boss_ocean_siren', 'siren_heal_bubble', 'siren_heal_bubble_cracked', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];
+        : ['boss_ocean', 'boss_ocean_siren', 'boss_ocean_emperor', 'siren_heal_bubble', 'siren_heal_bubble_cracked', 'monster_ocean', 'monster_ocean_jelly', 'monster_ocean_crab'];
   keys.push(
     'hero_battle',
     'chest_wood',
@@ -944,6 +1178,12 @@ export {
   getNpcIcon,
   getNpcHeadIcon,
   getUiIcon,
+  getMistItemIcon,
+  getMistPotionIcon,
+  getMistRoadPropIcon,
+  getMistParallaxFgCutout,
+  getMistRoadArchCutout,
+  getMistCampPropCutout,
   getShopGraphic,
   getComicCtaButton,
   getHeroClassPoseImage,

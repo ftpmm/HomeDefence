@@ -1,140 +1,229 @@
 import {
   FOREST_POTIONS,
   GAME_IMAGES,
-  MIST_HERB_META,
+  MIST_POTION_MAX_LEVEL,
   MIST_RESEARCH_CONFIGS,
+  MIST_RESEARCH_MAX_LEVEL,
+  MIST_TREE_PERKS,
   NPCS,
+  getMistNpcLevel,
+  getMistPotionRefineCost,
+  getMistPotionStats,
+  getMistResearchUpgradeCost,
+  getNpcMistAffinity,
 } from '../data/gameData';
 import { soundFX } from '../utils/sound';
 import { spendBattleStamina } from '../utils/staminaSystem';
 import {
-  getHeroClassAvatarImage,
   getHeroClassChibiImage,
   getImage,
+  getMistCampPropCutout,
+  getMistItemIcon,
+  getMistParallaxFgCutout,
+  getMistPotionIcon,
+  getMistRoadArchCutout,
+  getMistRoadPropIcon,
   getNpcHeadIcon,
   getNpcIcon,
+  getSprite,
+  getUiIcon,
   preloadAsset,
 } from '../utils/spriteLoader';
 import {
   FONT_NUM,
   FONT_STACK,
-  draw3DButton,
   drawCoverImage,
   drawImagePanel,
   drawImagePlankButton,
   drawOutlinedText,
   drawVectorIcon,
 } from '../utils/canvasUi';
-import {
-  clampToWalkablePolygons,
-  drawClampedChatterBubble,
-  pickRandomWalkablePoint,
-} from '../utils/walkableArea';
 
-const DAILY_MIST_LIMIT = 4;
-const DAILY_MIST_FREE = 3;
+const DAILY_MIST_LIMIT = 100;
+const DAILY_MIST_FREE = 100;
 const MIST_STAMINA_COST = 3;
+const MAX_OFFLINE_SEC = 8 * 3600;
+const ROAD_LENGTH = 800; // Total horizontal journey length in meters
+const PX_PER_METER = 2.65; // Single source of truth locking road background, props, monsters & dust puffs
 
-const LANDMARKS = [
-  {
-    id: 'camp',
-    name: '雾境营火',
-    tag: '探索迷雾',
-    xPct: 24,
-    yPct: 25,
-    standXPct: 35,
-    standYPct: 34,
-    accent: '#fb923c',
-    icon: 'flame',
+// Road squad maps directly onto existing persistent save.mistNpcAssign fields (no schema break)
+const ROAD_SQUAD_SLOTS = [
+  { id: 'buddy', label: '前锋同伴', short: '前锋', desc: '领队贴身协战·高触发拾取', accent: '#fde047' },
+  { id: 'camp', label: '斥候同伴', short: '斥候', desc: '沿途探路避险·火把+补给', accent: '#fb923c' },
+  { id: 'tree', label: '支援同伴', short: '支援', desc: '解谜疗愈支援·样本+秘宝', accent: '#38bdf8' },
+  { id: 'cauldron', label: '后勤炼金', short: '炼金', desc: '驻守坩埚提纯·双倍暴击', accent: '#4ade80' },
+];
+
+// Each NPC has a distinct scavenging probability & weighted item tendency on the horizontal road!
+const NPC_LOOT_PROFILES = {
+  npc_scout: {
+    baseChance: 0.56,
+    tag: '寻金斥候',
+    table: [
+      { key: 'coins', w: 40, min: 14, max: 32 },
+      { key: 'moonleaf', w: 28, min: 1, max: 2 },
+      { key: 'sample', w: 20, min: 1, max: 2 },
+      { key: 'essence', w: 12, min: 1, max: 1 },
+    ],
   },
-  {
-    id: 'tree',
-    name: '生态古树',
-    tag: '解析图鉴',
-    xPct: 68,
-    yPct: 33,
-    standXPct: 59,
-    standYPct: 38,
-    accent: '#38bdf8',
-    icon: 'book',
+  npc_forager: {
+    baseChance: 0.62,
+    tag: '灵草学徒',
+    table: [
+      { key: 'moonleaf', w: 45, min: 1, max: 3 },
+      { key: 'sunspore', w: 32, min: 1, max: 2 },
+      { key: 'abyssmoss', w: 13, min: 1, max: 1 },
+      { key: 'lantern', w: 10, min: 1, max: 1 },
+    ],
   },
-  {
-    id: 'cauldron',
-    name: '炼金坩埚',
-    tag: '调配灵液',
-    xPct: 26,
-    yPct: 77,
-    standXPct: 41,
-    standYPct: 62,
-    accent: '#4ade80',
-    icon: 'flask',
+  npc_cook: {
+    baseChance: 0.54,
+    tag: '暖炉炊事',
+    table: [
+      { key: 'lantern', w: 36, min: 1, max: 2 },
+      { key: 'coins', w: 28, min: 12, max: 26 },
+      { key: 'sunspore', w: 24, min: 1, max: 2 },
+      { key: 'hp', w: 12, min: 1, max: 1 },
+    ],
   },
-];
+  npc_tinker: {
+    baseChance: 0.52,
+    tag: '齿轮拾荒',
+    table: [
+      { key: 'sample', w: 44, min: 1, max: 2 },
+      { key: 'coins', w: 34, min: 15, max: 35 },
+      { key: 'sunspore', w: 14, min: 1, max: 2 },
+      { key: 'essence', w: 8, min: 1, max: 1 },
+    ],
+  },
+  npc_medic: {
+    baseChance: 0.55,
+    tag: '随行医护',
+    table: [
+      { key: 'hp', w: 30, min: 1, max: 1 },
+      { key: 'moonleaf', w: 34, min: 1, max: 2 },
+      { key: 'lantern', w: 20, min: 1, max: 1 },
+      { key: 'essence', w: 16, min: 1, max: 1 },
+    ],
+  },
+  npc_sentry: {
+    baseChance: 0.50,
+    tag: '悬赏狙手',
+    table: [
+      { key: 'tickets', w: 28, min: 1, max: 1 },
+      { key: 'gems', w: 30, min: 1, max: 2 },
+      { key: 'coins', w: 24, min: 18, max: 36 },
+      { key: 'essence', w: 18, min: 1, max: 1 },
+    ],
+  },
+  npc_diver: {
+    baseChance: 0.54,
+    tag: '沉船寻宝',
+    table: [
+      { key: 'coins', w: 38, min: 20, max: 45 },
+      { key: 'abyssmoss', w: 26, min: 1, max: 2 },
+      { key: 'sunspore', w: 24, min: 1, max: 2 },
+      { key: 'gems', w: 12, min: 1, max: 2 },
+    ],
+  },
+  npc_pearl: {
+    baseChance: 0.56,
+    tag: '鉴宝商贩',
+    table: [
+      { key: 'gems', w: 34, min: 1, max: 3 },
+      { key: 'coins', w: 40, min: 25, max: 55 },
+      { key: 'essence', w: 16, min: 1, max: 1 },
+      { key: 'tickets', w: 10, min: 1, max: 1 },
+    ],
+  },
+  npc_archaeologist: {
+    baseChance: 0.58,
+    tag: '古纹学者',
+    table: [
+      { key: 'sample', w: 42, min: 1, max: 3 },
+      { key: 'essence', w: 26, min: 1, max: 2 },
+      { key: 'abyssmoss', w: 20, min: 1, max: 2 },
+      { key: 'moonleaf', w: 12, min: 1, max: 2 },
+    ],
+  },
+  npc_guardian: {
+    baseChance: 0.52,
+    tag: '铁壁卫士',
+    table: [
+      { key: 'hp', w: 28, min: 1, max: 1 },
+      { key: 'lantern', w: 32, min: 1, max: 1 },
+      { key: 'essence', w: 24, min: 1, max: 2 },
+      { key: 'coins', w: 16, min: 20, max: 40 },
+    ],
+  },
+  npc_alchemist: {
+    baseChance: 0.62,
+    tag: '秘药炼金',
+    table: [
+      { key: 'essence', w: 34, min: 1, max: 2 },
+      { key: 'abyssmoss', w: 30, min: 1, max: 2 },
+      { key: 'sunspore', w: 22, min: 1, max: 3 },
+      { key: 'gems', w: 14, min: 1, max: 2 },
+    ],
+  },
+  npc_artisan: {
+    baseChance: 0.56,
+    tag: '神兵匠师',
+    table: [
+      { key: 'abyssmoss', w: 42, min: 1, max: 2 },
+      { key: 'essence', w: 24, min: 1, max: 2 },
+      { key: 'gems', w: 18, min: 1, max: 2 },
+      { key: 'coins', w: 16, min: 25, max: 50 },
+    ],
+  },
+  npc_oracle: {
+    baseChance: 0.68,
+    tag: '星海先知',
+    table: [
+      { key: 'gems', w: 30, min: 2, max: 4 },
+      { key: 'essence', w: 32, min: 1, max: 2 },
+      { key: 'sample', w: 24, min: 2, max: 3 },
+      { key: 'hp', w: 14, min: 1, max: 1 },
+    ],
+  },
+  npc_pharaoh: {
+    baseChance: 0.66,
+    tag: '黄金守秘',
+    table: [
+      { key: 'coins', w: 34, min: 35, max: 75 },
+      { key: 'gems', w: 30, min: 2, max: 4 },
+      { key: 'essence', w: 24, min: 1, max: 2 },
+      { key: 'tickets', w: 12, min: 1, max: 1 },
+    ],
+  },
+};
 
-// Walkable polygons aligned to dirt paths, bridge & meadow in mist_world_map.jpg (shifted up ~2% for footY)
-const MIST_NORTH_ROAD = [
-  [27, 34], [43, 30], [70, 31], [75, 41], [24, 41],
-];
-const MIST_WEST_ROAD = [
-  [18, 38], [29, 38], [31, 57], [19, 57],
-];
-const MIST_CAULDRON_ROAD = [
-  [21, 54], [52, 56], [52, 65], [34, 65], [22, 60],
-];
-const MIST_EAST_ROAD_BRIDGE = [
-  [63, 38], [81, 38], [83, 55], [73, 62], [61, 61], [60, 53], [72, 48],
-];
-const MIST_SOUTH_ROAD = [
-  [48, 58], [62, 58], [76, 72], [68, 79], [51, 78], [46, 67],
-];
-const MIST_MEADOW = [
-  [33, 40], [62, 40], [60, 51], [34, 51],
-];
-const MIST_WALK_ZONES = [
-  MIST_NORTH_ROAD,
-  MIST_WEST_ROAD,
-  MIST_CAULDRON_ROAD,
-  MIST_EAST_ROAD_BRIDGE,
-  MIST_SOUTH_ROAD,
-  MIST_MEADOW,
-];
-const MIST_NPC_ZONES = [
-  MIST_NORTH_ROAD,
-  MIST_WEST_ROAD,
-  MIST_CAULDRON_ROAD,
-  MIST_SOUTH_ROAD,
-  MIST_MEADOW,
-];
+const LOOT_META = {
+  moonleaf: { label: '月光草', color: '#86efac', mistIcon: 'moonleaf' },
+  sunspore: { label: '荧光孢子', color: '#7dd3fc', mistIcon: 'sunspore' },
+  abyssmoss: { label: '幽渊灵芝', color: '#d8b4fe', mistIcon: 'abyssmoss' },
+  essence: { label: '林灵精华', color: '#fde047', mistIcon: 'essence' },
+  sample: { label: '生态样本', color: '#67e8f9', vector: 'book' },
+  coins: { label: '金币', color: '#facc15', uiIcon: 'res_coin' },
+  gems: { label: '钻石', color: '#60a5fa', uiIcon: 'res_gem' },
+  tickets: { label: '挑战券', color: '#f472b6', uiIcon: 'res_ticket' },
+  hp: { label: '护体心盾', color: '#f87171', vector: 'shield' },
+  lantern: { label: '行军火把', color: '#fdba74', vector: 'flame' },
+};
 
-// Coordinates aligned onto clearings, dirt paths, meadow & stream bridge of mist_world_map.jpg
-const FOG_CLEARINGS = [
-  { xPct: 48, yPct: 42 },
-  { xPct: 55, yPct: 50 },
-  { xPct: 31, yPct: 48 },
-  { xPct: 24, yPct: 57 },
-  { xPct: 44, yPct: 63 },
-  { xPct: 63, yPct: 64 },
-  { xPct: 76, yPct: 53 },
-  { xPct: 68, yPct: 75 },
-  { xPct: 51, yPct: 77 },
-];
+function getNpcLootProfile(npcId) {
+  return NPC_LOOT_PROFILES[npcId] || NPC_LOOT_PROFILES.npc_scout;
+}
 
-// Research totems positioned around Ancient Hollow Tree Library
-const TREE_TOTEM_OFFSETS = [
-  { key: 'map2', dx: -68, dy: -66, short: 'M2海底' },
-  { key: 'map3', dx: 64, dy: -66, short: 'M3沙漠' },
-  { key: 'map4', dx: -82, dy: -16, short: 'M4古林' },
-  { key: 'map5', dx: 78, dy: -16, short: 'M5深渊' },
-  { key: 'map6', dx: 0, dy: 24, short: 'M6王陵' },
-];
-
-// Potion stumps positioned around Witch Alchemy Cauldron
-const POTION_STUMP_OFFSETS = [
-  { id: 'thorns', dx: -76, dy: -56, short: '荆棘' },
-  { id: 'frenzy', dx: 68, dy: -56, short: '狂热' },
-  { id: 'aegis', dx: -76, dy: 16, short: '月光' },
-  { id: 'acid', dx: 68, dy: 16, short: '强酸' },
-];
+function getTopLootText(npcId, count = 2) {
+  const prof = getNpcLootProfile(npcId);
+  return prof.table
+    .slice()
+    .sort((a, b) => b.w - a.w)
+    .slice(0, count)
+    .map((e) => `${LOOT_META[e.key]?.label || e.key}${e.w}%`)
+    .join(' · ');
+}
 
 function getArt(path) {
   if (!path) return null;
@@ -142,6 +231,326 @@ function getArt(path) {
   if (!img) preloadAsset(path);
   return img;
 }
+
+function drawMistPanel(ctx, x, y, w, h, opts = {}) {
+  const { radius = 14, shadow = true } = opts;
+  const panelImg = getArt(GAME_IMAGES.mistUiPanel);
+  ctx.save();
+  if (shadow) {
+    ctx.fillStyle = 'rgba(10, 20, 14, 0.52)';
+    ctx.beginPath();
+    ctx.roundRect(x, y + 4, w, h, radius);
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+  if (panelImg && panelImg.width && panelImg.height && h >= 120) {
+    const sx = panelImg.width * 0.068;
+    const sy = panelImg.height * 0.095;
+    const sw = panelImg.width * 0.864;
+    const sh = panelImg.height * 0.81;
+    ctx.drawImage(panelImg, sx, sy, sw, sh, x, y, w, h);
+  } else {
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, '#c8a978');
+    g.addColorStop(0.5, '#ede2c9');
+    g.addColorStop(1, '#d3be94');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h);
+  }
+  ctx.restore();
+  ctx.strokeStyle = '#3b2410';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(254, 243, 199, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x + 2, y + 2, w - 4, h - 4, Math.max(4, radius - 2));
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawParchmentCard(ctx, x, y, w, h, opts = {}) {
+  const { radius = 10, fill = '#f6eedb', border = '#a47e50', active = false } = opts;
+  ctx.save();
+  ctx.fillStyle = active ? '#fff8e2' : fill;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+  ctx.strokeStyle = active ? '#d97706' : border;
+  ctx.lineWidth = active ? 2.2 : 1.4;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMistBanner(ctx, x, y, w, h, title, subtitle) {
+  const img = getArt(GAME_IMAGES.mistUiBanner);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 11);
+  ctx.clip();
+  if (img && img.width && img.height) {
+    drawCoverImage(ctx, img, x, y, w, h, 1.02);
+  } else {
+    ctx.fillStyle = '#0f3d2e';
+    ctx.fillRect(x, y, w, h);
+  }
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, 'rgba(6, 28, 22, 0.32)');
+  grad.addColorStop(0.55, 'rgba(6, 28, 22, 0.68)');
+  grad.addColorStop(1, 'rgba(6, 28, 22, 0.86)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = '#3b2410';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 11);
+  ctx.stroke();
+  ctx.restore();
+
+  drawOutlinedText(ctx, title, x + 14, y + h * 0.41, {
+    font: `900 14px ${FONT_STACK}`,
+    fill: '#fef3c7',
+    stroke: '#1c1208',
+    lineWidth: 3,
+    align: 'left',
+    maxWidth: w - 58,
+  });
+  if (subtitle) {
+    drawOutlinedText(ctx, subtitle, x + 14, y + h * 0.74, {
+      font: `700 9.5px ${FONT_STACK}`,
+      fill: '#a7f3d0',
+      stroke: '#052e16',
+      lineWidth: 2.2,
+      align: 'left',
+      maxWidth: w - 58,
+    });
+  }
+}
+
+function drawLootIcon(ctx, key, cx, cy, size) {
+  const meta = LOOT_META[key];
+  if (meta?.mistIcon) {
+    const ic = getMistItemIcon(meta.mistIcon);
+    if (ic) {
+      ctx.drawImage(ic, cx - size / 2, cy - size / 2, size, size);
+      return;
+    }
+  }
+  if (meta?.uiIcon) {
+    const ic = getUiIcon(meta.uiIcon);
+    if (ic) {
+      ctx.drawImage(ic, cx - size / 2, cy - size / 2, size, size);
+      return;
+    }
+  }
+  const vec = meta?.vector || (key === 'essence' ? 'gem' : 'star');
+  drawVectorIcon(ctx, vec, cx, cy, size * 0.78, meta?.color || '#4ade80', 2.2);
+}
+
+function drawPotionIcon(ctx, potionId, cx, cy, size) {
+  const icon = getMistPotionIcon(potionId);
+  if (icon) {
+    ctx.drawImage(icon, cx - size / 2, cy - size / 2, size, size);
+    return;
+  }
+  drawVectorIcon(ctx, 'flask', cx, cy, size * 0.7, '#4ade80', 2);
+}
+
+function drawNpcAvatarCircle(ctx, npcId, cx, cy, r, ringColor = '#fde047') {
+  const head = npcId ? getNpcHeadIcon(npcId) : null;
+  const body = npcId && !head ? getNpcIcon(npcId) : null;
+  ctx.save();
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  if (head || body) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+    ctx.clip();
+    drawCoverImage(ctx, head || body, cx - r, cy - r, r * 2, r * 2, head ? 1.06 : 1.0);
+    ctx.restore();
+  } else {
+    drawVectorIcon(ctx, 'users', cx, cy, r * 1.1, '#fde047', 1.8);
+  }
+  ctx.strokeStyle = ringColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function getMistNpcAssign(save) {
+  const a = save?.mistNpcAssign || {};
+  return {
+    camp: a.camp && a.camp in NPCS ? a.camp : null,
+    tree: a.tree && a.tree in NPCS ? a.tree : null,
+    cauldron: a.cauldron && a.cauldron in NPCS ? a.cauldron : null,
+    buddy: a.buddy && a.buddy in NPCS ? a.buddy : null,
+  };
+}
+
+function getRoadSquadIds(save) {
+  const assign = getMistNpcAssign(save);
+  const picked = [];
+  ['buddy', 'camp', 'tree', 'cauldron'].forEach((slot) => {
+    const id = assign[slot];
+    if (id && !picked.includes(id) && picked.length < 3) picked.push(id);
+  });
+  return picked;
+}
+
+const ROAD_EVENT_DEFS = {
+  monster: {
+    kind: 'monster',
+    title: '怪物伏击',
+    short: '怪',
+    badgeColor: '#fca5a5',
+    npcCheck: ['npc_scout', 'npc_sentry', 'npc_guardian', 'npc_pharaoh'],
+    npcLabel: '★哨卫突袭',
+    desc: '一头躁动的迷雾魔物横拦在公路中央，低吼着露出獠牙！',
+    options: [
+      { id: 'fight', label: '迎面开战', costText: '即时战斗', rewardText: '战利品+精华+样本（有受伤风险）', type: 'fight' },
+      { id: 'bribe', label: '丢饵绕行', costText: '火把-1', rewardText: '避开战斗，稳获金币+月光草', type: 'standard' },
+      { id: 'npc', label: '★精准制敌', costText: '斥候/卫士', rewardText: '无伤直胜 · 精华+2 · 样本+2', type: 'npc' },
+    ],
+  },
+  chest: {
+    kind: 'chest',
+    title: '神秘宝箱',
+    short: '箱',
+    badgeColor: '#fde047',
+    npcCheck: ['npc_tinker', 'npc_artisan', 'npc_scout'],
+    npcLabel: '★巧手开锁',
+    desc: '路旁青苔下露出一口金光微闪的古老木箱，但锁扣旁隐约有细针……',
+    options: [
+      { id: 'force', label: '直接撬开', costText: '35%毒针', rewardText: '65%获钻石+3/金币+50 · 35%心盾-1', type: 'standard' },
+      { id: 'careful', label: '火烤排雷', costText: '火把-1', rewardText: '100%安全获样本+2 · 孢子+2', type: 'standard' },
+      { id: 'npc', label: '★巧手开锁', costText: '工匠/斥候', rewardText: '100%暴击 双倍宝石+样本+精华!', type: 'npc' },
+    ],
+  },
+  rescue: {
+    kind: 'rescue',
+    title: '藤笼求救',
+    short: '救',
+    badgeColor: '#4ade80',
+    npcCheck: ['npc_medic', 'npc_oracle', 'npc_forager', 'npc_pharaoh'],
+    npcLabel: '★温柔施救',
+    desc: '藤蔓吊笼里的小森灵正挥手呼救：“救救我，怪物快回来了！”',
+    options: [
+      { id: 'save', label: '劈笼救人', costText: '35%擦伤', rewardText: '获精华+3 · 样本+3 · 钻石+2', type: 'standard' },
+      { id: 'supply', label: '投喂补给', costText: '火把-1', rewardText: '平安获月光草+3 · 拾取率+15%', type: 'standard' },
+      { id: 'skip', label: '捡袋离开', costText: '士气-1', rewardText: '金币+30，但战利品倍率-10%', type: 'standard' },
+      { id: 'npc', label: '★温柔施救', costText: '医护/先知', rewardText: '零损耗 · 精华+3 · 心盾+1 · 钻+3', type: 'npc' },
+    ],
+  },
+  merchant: {
+    kind: 'merchant',
+    title: '迷途星商',
+    short: '商',
+    badgeColor: '#fb923c',
+    npcCheck: ['npc_pearl', 'npc_pharaoh', 'npc_alchemist'],
+    npcLabel: '★行商砍价',
+    desc: '背着满包卷轴与药瓶的旅商挥动风灯：“路过的朋友，来做笔交易吗？”',
+    options: [
+      { id: 'buy', label: '换取精华', costText: '金币-35', rewardText: '林灵精华+3 · 生态样本+2', type: 'standard' },
+      { id: 'mystery', label: '盲盒赌宝', costText: '50%风险', rewardText: '胜获钻石+4 & 精华+2 / 败失20金', type: 'standard' },
+      { id: 'trade_light', label: '分火换药', costText: '火把-1', rewardText: '月光草+2 · 荧光孢子+2', type: 'standard' },
+      { id: 'npc', label: '★老友赊账', costText: '贝拉/阿努', rewardText: '免耗直领 精华+2 · 钻石+3!', type: 'npc' },
+    ],
+  },
+  shrine: {
+    kind: 'shrine',
+    title: '古树神龛',
+    short: '碑',
+    badgeColor: '#38bdf8',
+    npcCheck: ['npc_archaeologist', 'npc_oracle'],
+    npcLabel: '★破译古纹',
+    desc: '石台上的青色符石轻轻悬浮鸣响，似乎能赐予力量，也藏着试炼……',
+    options: [
+      { id: 'oath', label: '献盾祈福', costText: '心盾-1', rewardText: '全队伤害+1 · 总战利品+30%', type: 'standard' },
+      { id: 'pray', label: '静心共鸣', costText: '无消耗', rewardText: '生态样本+3 · 同伴拾取率+15%', type: 'standard' },
+      { id: 'steal', label: '强取符石', costText: '45%反噬', rewardText: '成获精华+4 / 败心盾-1', type: 'standard' },
+      { id: 'npc', label: '★破译古纹', costText: '沙罗/汐月', rewardText: '无伤直得 精华+3 · 样本+4!', type: 'npc' },
+    ],
+  },
+  mushroom: {
+    kind: 'mushroom',
+    title: '毒菇瘴林',
+    short: '菇',
+    badgeColor: '#c084fc',
+    npcCheck: ['npc_alchemist', 'npc_forager', 'npc_cook'],
+    npcLabel: '★解毒提纯',
+    desc: '硕大的紫蓝荧光蘑菇挡在路中，空气里弥漫着甜香又眩晕的孢雾！',
+    options: [
+      { id: 'rush', label: '屏息冲刺', costText: '45%中毒', rewardText: '获灵芝+2 & 孢子+3 / 中毒心盾-1', type: 'standard' },
+      { id: 'burn', label: '火把驱散', costText: '火把-1', rewardText: '稳妥获孢子+2 · 样本+2', type: 'standard' },
+      { id: 'npc', label: '★解毒提纯', costText: '炼金/学徒', rewardText: '零损耗 精华+2 · 灵芝+2 · 孢子+3', type: 'npc' },
+    ],
+  },
+  campfire: {
+    kind: 'campfire',
+    title: '暖意篝火',
+    short: '火',
+    badgeColor: '#fb923c',
+    npcCheck: ['npc_cook', 'npc_medic'],
+    npcLabel: '★秘制盛宴',
+    desc: '前人留下的篝火石圈仍在噼啪燃烧，铁锅里飘出温暖的浓汤香气。',
+    options: [
+      { id: 'rest', label: '安营小憩', costText: '无消耗', rewardText: '护体心盾+1 · 火把+3', type: 'standard' },
+      { id: 'feast', label: '烤肉鼓舞', costText: '金币-20', rewardText: '伤害+1 · 同伴拾取率+20%', type: 'standard' },
+      { id: 'npc', label: '★秘制盛宴', costText: '胖虎/雪梨', rewardText: '心盾回满 · 火把+3 · 拾取率+25%', type: 'npc' },
+    ],
+  },
+  well: {
+    kind: 'well',
+    title: '许愿古泉',
+    short: '泉',
+    badgeColor: '#22d3ee',
+    npcCheck: ['npc_diver', 'npc_oracle', 'npc_alchemist'],
+    npcLabel: '★灵泉汲取',
+    desc: '清澈见底的古石井泛着星光波纹，井底闪烁着历代旅人投下的硬币。',
+    options: [
+      { id: 'toss', label: '投币许愿', costText: '金币-20', rewardText: '60%获钻石+4 & 精华+2', type: 'standard' },
+      { id: 'drink', label: '畅饮井水', costText: '35%微眩', rewardText: '65%心盾+1 & 火把+2 / 眩晕-1火', type: 'standard' },
+      { id: 'npc', label: '★灵泉汲取', costText: '潜手/先知', rewardText: '精华+3 · 钻石+2 · 心盾+1!', type: 'npc' },
+    ],
+  },
+  signpost: {
+    kind: 'signpost',
+    title: '林间岔路',
+    short: '路',
+    badgeColor: '#fde047',
+    npcCheck: ['npc_scout', 'npc_archaeologist'],
+    npcLabel: '★识破捷径',
+    desc: '十字木牌挂着摇晃的风灯：左路幽暗阴森，右路阳光斑驳洒满野花。',
+    options: [
+      { id: 'dark', label: '走幽暗险径', costText: '风险↑', rewardText: '总战利品+30%，获精华+2', type: 'standard' },
+      { id: 'sunny', label: '走阳光大道', costText: '无消耗', rewardText: '火把+2 · 同伴立刻搜刮 1 次！', type: 'standard' },
+      { id: 'npc', label: '★老练抄近', costText: '斥候/学者', rewardText: '战利品+30% · 火把+2 · 全员搜刮!', type: 'npc' },
+    ],
+  },
+  boss: {
+    kind: 'boss',
+    title: '迷雾守林灵',
+    short: '王',
+    badgeColor: '#fbbf24',
+    npcCheck: [],
+    desc: '古林深处的木面守林灵现身挡住去路，准备好迎战关底首领吧！',
+    options: [],
+  },
+};
 
 class MistForestScreen {
   constructor(save, onUpdateSave, onExitToHomeland) {
@@ -152,50 +561,78 @@ class MistForestScreen {
     this.toastMsg = null;
     this.toastTimer = 0;
 
-    // On-map interactive station states (ZERO popup modals!)
-    this.activeStation = null; // null | 'camp' | 'tree' | 'cauldron'
-    this.selectedResearchKey = 'map2';
+    // Bottom drawers: null | 'tree' | 'cauldron' | 'npc'
+    this.activeDrawer = null;
+    this.treeSubTab = 'research';
+    this.npcSubTab = 'assign';
     this.selectedPotionId = 'thorns';
-    this.brewing = null; // { potionId, stirs, maxStirs }
+    this.selectedNpcSlot = 'buddy';
+    this.brewing = null;
+    this.treeScroll = { offset: 0, maxScroll: 0 };
+    this.npcScroll = { offset: 0, maxScroll: 0 };
+    this.npcTrayScroll = { offset: 0, maxScroll: 0 };
+    this.draggingNpc = null;
+    this.campPopAnim = {};
+    this.lastNpcTrayBottom = 260;
 
-    // On-map fog expedition state
-    this.expedition = null;
-    this.activeSpot = null; // { spotId, kind, ... }
+    // Side-scrolling horizontal road state
+    this.roadScrollX = 0;
+    this.marchSpeed = 1; // 1 | 2
+    this.run = null; // Active horizontal road-trip expedition!
+    this.activeEvent = null; // Current choice event halted on road
+    this.activeBattle = null; // Live on-road skirmish / boss duel
+    this.riskChoice = null; // Push-your-luck after beating Boss!
+    this.expeditionResult = null;
+    this.ambientFireflies = Array.from({ length: 18 }, (_, i) => ({
+      x: Math.random(),
+      y: 0.12 + Math.random() * 0.68,
+      spd: 0.015 + Math.random() * 0.025,
+      phase: i * 1.1,
+    }));
+    // Near out-of-focus foreground bokeh pollen drifting faster across the lens
+    this.fgBokehOrbs = Array.from({ length: 12 }, (_, i) => ({
+      seedX: (i / 12) * 1.15 + Math.random() * 0.08,
+      yFrac: 0.12 + Math.random() * 0.82,
+      r: 4 + (i % 4) * 2.6,
+      cyan: i % 2 === 0,
+      phase: i * 0.95,
+    }));
 
-    this.pan = {
-      x: 0,
-      y: 0,
-      zoom: 1,
-      zoomFloor: 0.6,
-      baseMapW: 540,
-      baseMapH: 720,
-      viewW: 390,
-      viewH: 780,
-      initialized: false,
-      zoomDefaulted: false,
-    };
+    // Floating pickups/damage, dust puffs & flying loot-to-HUD-icon VFX
+    this.roadFloaters = [];
+    this.dustPuffs = [];
+    this.npcPopups = {}; // npcId -> { timer, maxTimer, itemKey, text }
+    this.flyingLoots = []; // { key, amt, startX, startY, ctrlX, ctrlY, delay, t, dur, size }
+    this.hudIconTargets = {}; // lootKey -> { x, y }
+    this.hudIconPulses = {}; // lootKey -> { timer, maxTimer, delta }
+    this.hudSparks = []; // { x, y, vx, vy, color, life, maxLife, r }
+    this.lootBanners = []; // [{ id, key, amt, whoLabel, npcId, sourceType, timer, maxTimer }]
+    this.lastGroundY = 600;
+    this.lastTopBarBottom = 64;
+    this.lootSeq = 0;
 
-    this.heroPos = {
-      xPct: 35,
-      yPct: 36,
-      targetX: 35,
-      targetY: 36,
-      facing: 1,
-      walking: false,
-      pendingAction: null,
-      rippleTimer: 0,
-      rippleX: 35,
-      rippleY: 36,
-    };
-
-    this.visitors = this._buildVisitors();
-    this.ambientHerbs = this._spawnAmbientHerbs();
-    this.floaters = [];
-    this.sparks = [];
     this.viewportW = 390;
     this.viewportH = 780;
 
-    getArt(GAME_IMAGES.mistWorldMap);
+    // Preload all illustrated Mist Forest assets
+    getArt(GAME_IMAGES.mistRoadBg);
+    getArt(GAME_IMAGES.mistParallaxFar);
+    getArt(GAME_IMAGES.mistParallaxFgBot);
+    getArt(GAME_IMAGES.mistParallaxFgTop);
+    getArt(GAME_IMAGES.mistCampCauldron);
+    getArt(GAME_IMAGES.mistCampTree);
+    getArt(GAME_IMAGES.mistRoadEventsSheet);
+    getArt(GAME_IMAGES.mistRoadHazardsSheet);
+    getArt(GAME_IMAGES.mistUiPanel);
+    getArt(GAME_IMAGES.mistUiBanner);
+    getArt(GAME_IMAGES.mistItemIconsSheet);
+    getArt(GAME_IMAGES.mistPotionIconsSheet);
+    getArt(GAME_IMAGES.mistBossWisp);
+    getArt(GAME_IMAGES.uiStoneTrayPanel);
+    getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    preloadAsset('assets/sprites/monster_forest.png');
+    preloadAsset('assets/sprites/monster_forest_wasp.png');
+    preloadAsset('assets/sprites/monster_forest_beetle.png');
   }
 
   setSave(nextSave) {
@@ -209,94 +646,35 @@ class MistForestScreen {
 
   showToast(msg) {
     this.toastMsg = msg;
-    this.toastTimer = 2.5;
+    this.toastTimer = 2.6;
   }
 
   hasBlockingModal() {
-    return false;
+    // Keep camp live & interactive beneath the top NPC tray so players can drag NPCs straight onto camp seats!
+    const drawerBlocking = this.activeDrawer && this.activeDrawer !== 'npc';
+    return Boolean(drawerBlocking || this.brewing || this.riskChoice || this.expeditionResult);
   }
 
   handleBack() {
-    if (this.activeSpot || this.brewing || this.activeStation) {
-      this.activeSpot = null;
-      this.brewing = null;
-      this.activeStation = null;
+    if (this.activeBattle || this.activeEvent || this.riskChoice) return true;
+    if (this.expeditionResult) {
+      this.expeditionResult = null;
       return true;
     }
-    if (this.expedition) {
-      this._finishExpedition(true, '已安全撤离，行囊草药与样本全额入袋！');
+    if (this.brewing) {
+      this.brewing = null;
+      return true;
+    }
+    if (this.activeDrawer) {
+      this.activeDrawer = null;
+      this.draggingNpc = null;
+      return true;
+    }
+    if (this.run) {
+      this._finishRun(true, '已安全撤离，沿途所有收获全额入袋！', false);
       return true;
     }
     return false;
-  }
-
-  _buildVisitors() {
-    const unlocked = Array.isArray(this.save?.unlockedNpcs) ? this.save.unlockedNpcs : [];
-    const pool = unlocked.filter((id) => id in NPCS).slice(0, 2);
-    return pool.map((id, i) => ({
-      id,
-      xPct: i === 0 ? 50 : 41,
-      yPct: i === 0 ? 44 : 61,
-      tx: i === 0 ? 56 : 49,
-      ty: i === 0 ? 47 : 62,
-      wait: 1.5 + i * 2,
-      chatterTimer: 3 + i * 4.5,
-      chatter: '',
-    }));
-  }
-
-  _spawnAmbientHerbs() {
-    return [
-      { id: 'amb_1', xPct: 48, yPct: 43, kind: 'moonleaf', claimed: false },
-      { id: 'amb_2', xPct: 64, yPct: 64, kind: 'sunspore', claimed: false },
-    ];
-  }
-
-  _emitSparks(xPct, yPct, color, count = 10) {
-    for (let i = 0; i < count; i++) {
-      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.5;
-      const spd = 7 + Math.random() * 13;
-      this.sparks.push({
-        xPct,
-        yPct,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 3,
-        color,
-        life: 0.45 + Math.random() * 0.25,
-      });
-    }
-  }
-
-  _focusCameraOn(xPct, yPct, minZoom = 0.85) {
-    const W = this.pan.viewW || this.viewportW || 390;
-    const H = this.pan.viewH || this.viewportH || 780;
-    const nextZoom = Math.max(this.pan.zoomFloor || 0.6, Math.min(1, Math.max(this.pan.zoom, minZoom)));
-    this.pan.zoom = nextZoom;
-    const mapW = Math.round(this.pan.baseMapW * nextZoom);
-    const mapH = Math.round(this.pan.baseMapH * nextZoom);
-    const minX = W - mapW;
-    const minY = H - mapH;
-    this.pan.x = Math.max(minX, Math.min(0, Math.round(W / 2 - (xPct / 100) * mapW)));
-    this.pan.y = Math.max(minY, Math.min(0, Math.round(H / 2 - (yPct / 100) * mapH)));
-  }
-
-  _walkHeroTo(xPct, yPct, pendingAction = null) {
-    if (pendingAction) this.activeSpot = null;
-    const clamped = clampToWalkablePolygons(
-      Math.max(10, Math.min(90, xPct)),
-      Math.max(14, Math.min(89, yPct)),
-      MIST_WALK_ZONES
-    );
-    this.heroPos.targetX = clamped.x;
-    this.heroPos.targetY = clamped.y;
-    this.heroPos.walking = true;
-    this.heroPos.pendingAction = pendingAction;
-    this.heroPos.rippleX = this.heroPos.targetX;
-    this.heroPos.rippleY = this.heroPos.targetY;
-    this.heroPos.rippleTimer = 0.68;
-    if (Math.abs(this.heroPos.targetX - this.heroPos.xPct) > 0.5) {
-      this.heroPos.facing = this.heroPos.targetX >= this.heroPos.xPct ? 1 : -1;
-    }
   }
 
   _getUnlockedChapters() {
@@ -309,39 +687,261 @@ class MistForestScreen {
     return list;
   }
 
-  _startExpedition() {
+  _getBloomYieldMult() {
+    const lv = Math.max(0, Math.min(10, Number(this.save?.mistTreePerks?.bloom || 0)));
+    return 1 + lv * 0.1;
+  }
+
+  _getRunLootMult() {
+    if (!this.run) return 1;
+    return (1 + (this.run.depth - 1) * 0.25) * this.run.lootMult * this._getBloomYieldMult();
+  }
+
+  _pushLog(text, color = '#3b2410', iconKey = null) {
+    if (!this.run) return;
+    this.run.logs.unshift({ text, color, iconKey, t: Math.round(this.run.dist) });
+    if (this.run.logs.length > 18) this.run.logs.pop();
+  }
+
+  _addFloater(xFrac, yFrac, text, color = '#fde047', itemKey = null) {
+    this.roadFloaters.push({ xFrac, yFrac, text, color, itemKey, life: 1.45, maxLife: 1.45 });
+  }
+
+  _getLootTarget(key) {
+    const t = this.hudIconTargets[key];
+    if (t) return t;
+    // Fallback toward top bar area if rendered for first time
+    const W = this.viewportW || 390;
+    const fallbacks = {
+      moonleaf: { x: 112, y: 24 },
+      sunspore: { x: 180, y: 24 },
+      abyssmoss: { x: 248, y: 24 },
+      essence: { x: 316, y: 24 },
+      coins: { x: 112, y: 46 },
+      gems: { x: 180, y: 46 },
+      sample: { x: 248, y: 46 },
+      tickets: { x: 316, y: 46 },
+      hp: { x: 38, y: 108 },
+      lantern: { x: 96, y: 108 },
+    };
+    return fallbacks[key] || { x: W * 0.5, y: 28 };
+  }
+
+  _spawnHudSparks(x, y, color = '#fde047', count = 6) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const spd = 28 + Math.random() * 44;
+      this.hudSparks.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color,
+        life: 0.36 + Math.random() * 0.16,
+        maxLife: 0.52,
+        r: 1.8 + Math.random() * 1.6,
+      });
+    }
+  }
+
+  _spawnLootFeedback(key, amt, sourceInfo = {}) {
+    const W = this.viewportW || 390;
+    const groundY = this.lastGroundY || 600;
+    const meta = LOOT_META[key] || { label: key, color: '#fde047' };
+    const xFrac = typeof sourceInfo.xFrac === 'number' ? sourceInfo.xFrac : sourceInfo.npcId ? 0.3 : 0.42;
+    const startX = xFrac * W;
+    const startY = groundY - (sourceInfo.yOffset ?? 68);
+    const target = this._getLootTarget(key);
+
+    // 1. Spawn 1-3 staggered flying item icons arcing up to the matching top HUD icon
+    const iconCount = amt >= 20 ? 3 : amt >= 3 ? 2 : 1;
+    const baseDelay = Number(sourceInfo.delay || 0);
+    for (let i = 0; i < iconCount; i++) {
+      const spreadX = (i - (iconCount - 1) / 2) * 18;
+      const sx = startX + spreadX;
+      const sy = startY + (i % 2) * -8;
+      const midX = (sx + target.x) * 0.5 + (sx < target.x ? -28 : 28) + spreadX * 0.9;
+      const midY = Math.min(sy, target.y) - 42 - i * 16;
+      this.flyingLoots.push({
+        key,
+        amt: i === iconCount - 1 ? amt : 0, // Apply pulse bump with final arriving icon
+        startX: sx,
+        startY: sy,
+        ctrlX: midX,
+        ctrlY: Math.max(20, midY),
+        delay: baseDelay + i * 0.085,
+        t: 0,
+        dur: 0.62 + i * 0.05,
+        size: key === 'coins' ? 18 : 21,
+      });
+    }
+
+    // 2. Attribution banner chip ("WHO obtained WHAT") — auto-fading, no prose log!
+    const whoLabel = sourceInfo.label || (sourceInfo.npcId ? NPCS[sourceInfo.npcId]?.name : '领队') || '小队';
+    const mergeMatch = this.lootBanners.find(
+      (b) => b.key === key && b.whoLabel === whoLabel && b.npcId === (sourceInfo.npcId || null) && b.timer > b.maxTimer - 0.65
+    );
+    if (mergeMatch) {
+      mergeMatch.amt += amt;
+      mergeMatch.timer = mergeMatch.maxTimer;
+    } else {
+      this.lootSeq += 1;
+      this.lootBanners.unshift({
+        id: this.lootSeq,
+        key,
+        amt,
+        whoLabel,
+        npcId: sourceInfo.npcId || null,
+        sourceType: sourceInfo.sourceType || (sourceInfo.npcId ? 'npc' : 'hero'),
+        timer: 2.6,
+        maxTimer: 2.6,
+      });
+      if (this.lootBanners.length > 3) this.lootBanners.pop();
+    }
+
+    // 3. Highlight NPC overhead if an NPC obtained it
+    if (sourceInfo.npcId) {
+      this.npcPopups[sourceInfo.npcId] = {
+        timer: 1.7,
+        maxTimer: 1.7,
+        itemKey: key,
+        text: `${meta.label} +${amt}`,
+      };
+    }
+
+    // 4. Crisp world floater directly above the source character / prop
+    if (!sourceInfo.skipFloater) {
+      this._addFloater(xFrac, sourceInfo.floatYFrac ?? 0.44, `+${amt} ${meta.label}`, meta.color || '#fde047', key);
+    }
+  }
+
+  _grantRunLoot(key, rawAmt, sourceName = '', sourceInfo = null) {
+    const run = this.run;
+    if (!run || rawAmt <= 0) return 0;
+    let amt = Math.max(1, Math.round(rawAmt));
+    const meta = LOOT_META[key];
+    if (key === 'moonleaf' || key === 'sunspore' || key === 'abyssmoss') {
+      run.bag.herbs[key] = (run.bag.herbs[key] || 0) + amt;
+    } else if (key === 'essence') {
+      run.bag.essence = (run.bag.essence || 0) + amt;
+    } else if (key === 'sample') {
+      const ch = this._getUnlockedChapters();
+      const sk = ch[ch.length - 1] || 'map2';
+      run.bag.samples[sk] = (run.bag.samples[sk] || 0) + amt;
+    } else if (key === 'coins') {
+      run.bag.coins = (run.bag.coins || 0) + amt;
+    } else if (key === 'gems') {
+      run.bag.gems = (run.bag.gems || 0) + amt;
+    } else if (key === 'tickets') {
+      run.bag.tickets = (run.bag.tickets || 0) + amt;
+    } else if (key === 'hp') {
+      run.hp = Math.min(run.maxHp, run.hp + amt);
+    } else if (key === 'lantern') {
+      run.lantern = Math.min(run.maxLantern, run.lantern + amt);
+    }
+
+    const inferredLabel = sourceInfo?.label || (sourceName ? sourceName.replace(/捡到$/, '').slice(0, 6) : '领队');
+    const resolvedSource = {
+      label: inferredLabel,
+      npcId: sourceInfo?.npcId || null,
+      sourceType: sourceInfo?.sourceType || (sourceInfo?.npcId ? 'npc' : 'hero'),
+      xFrac: typeof sourceInfo?.xFrac === 'number' ? sourceInfo.xFrac : 0.42,
+      yOffset: sourceInfo?.yOffset,
+      floatYFrac: sourceInfo?.floatYFrac,
+      delay: sourceInfo?.delay || 0,
+      skipFloater: Boolean(sourceInfo?.skipFloater),
+    };
+    this._spawnLootFeedback(key, amt, resolvedSource);
+
+    if (sourceName) {
+      this._pushLog(`${sourceName}：${meta?.label || key} +${amt}`, '#14532d', key);
+    }
+    return amt;
+  }
+
+  _triggerNpcScavenge(forceAll = false) {
+    const run = this.run;
+    if (!run || run.squadIds.length === 0) return;
+    let triggerIdx = 0;
+    run.squadIds.forEach((npcId, idx) => {
+      const prof = getNpcLootProfile(npcId);
+      const npc = NPCS[npcId];
+      const npcLv = getMistNpcLevel(this.save?.mistNpcExp?.[npcId] || 0).lv;
+      const chance = Math.min(0.95, prof.baseChance + (npcLv - 1) * 0.03 + run.pickupBonus);
+      if (!forceAll && Math.random() > chance) return;
+
+      // Weighted random pick from this NPC's personal item tendency table
+      const totalW = prof.table.reduce((s, e) => s + e.w, 0);
+      let roll = Math.random() * totalW;
+      let picked = prof.table[0];
+      for (const e of prof.table) {
+        roll -= e.w;
+        if (roll <= 0) {
+          picked = e;
+          break;
+        }
+      }
+      const baseQty = picked.min + Math.floor(Math.random() * (picked.max - picked.min + 1));
+      const lvScale = picked.key === 'coins' ? 1 + (npcLv - 1) * 0.12 + (run.depth - 1) * 0.15 : 1 + Math.floor((npcLv - 1) / 4) * 0.35;
+      const qty = Math.max(1, Math.round(baseQty * lvScale));
+      const xFrac = Math.max(0.08, 0.3 - idx * 0.105);
+      this._grantRunLoot(picked.key, qty, `${npc?.name || '同伴'}捡到`, {
+        npcId,
+        label: npc?.name || '同伴',
+        sourceType: 'npc',
+        xFrac,
+        yOffset: 62,
+        floatYFrac: 0.48 - idx * 0.03,
+        delay: triggerIdx * 0.14,
+      });
+      triggerIdx += 1;
+      soundFX.playClick();
+    });
+  }
+
+  _startRoadTrip() {
     const used = this.save.mistDailyFreeUsed || 0;
     if (used >= DAILY_MIST_LIMIT) {
-      this.showToast(`今日深林探索次数已满 (${used}/${DAILY_MIST_LIMIT})，明日刷新！`);
+      this.showToast(`今日远征次数已满 (${used}/${DAILY_MIST_LIMIT})，明日刷新！`);
       return;
     }
     const needStamina = used >= DAILY_MIST_FREE ? MIST_STAMINA_COST : 0;
     if (needStamina > 0 && (this.save.stamina || 0) < needStamina) {
-      this.showToast(`第 4 次探索需要 ${needStamina} 点体力！`);
+      this.showToast(`第 4 次冒险需要 ${needStamina} 点体力！`);
       return;
     }
-    if (this.expedition) {
-      this.showToast('迷雾探索正在进行中，直接点击林间迷雾团！');
-      return;
-    }
+    const depthMax = Math.max(1, Number(this.save.mistDepthUnlocked || 1));
+    const depth = Math.max(1, Math.min(depthMax, Number(this.save.mistDepthSelected || 1)));
+    const squadIds = getRoadSquadIds(this.save);
+    const assign = getMistNpcAssign(this.save);
+    const campBonus = assign.camp ? Math.round(getNpcMistAffinity(assign.camp, 'camp').affinityMult * 2) : 0;
+    const maxLantern = 8 + Math.min(4, Math.floor(depth / 2)) + campBonus;
 
-    const spots = FOG_CLEARINGS.map((pos, idx) => {
-      const r = Math.random();
-      let kind = 'herb';
-      if (idx === 0) kind = 'herb';
-      else if (idx === 1) kind = 'beast';
-      else if (r < 0.36) kind = 'herb';
-      else if (r < 0.68) kind = 'beast';
-      else if (r < 0.84) kind = 'thorn';
-      else if (r < 0.94) kind = 'bonfire';
-      else kind = 'chest';
-      return {
-        id: `fog_${Date.now()}_${idx}`,
-        xPct: pos.xPct,
-        yPct: pos.yPct,
+    // Build an exciting 7-event + Boss horizontal road sequence!
+    const pool = ['chest', 'rescue', 'monster', 'merchant', 'shrine', 'mushroom', 'campfire', 'well', 'signpost'];
+    const events = [];
+    const mandatory = ['monster', 'chest', 'rescue'];
+    const extras = pool.filter((k) => !mandatory.includes(k)).sort(() => Math.random() - 0.5).slice(0, 4);
+    const chosen = [...mandatory, ...extras].sort(() => Math.random() - 0.5);
+    const mobKeys = ['monster_forest', 'monster_forest_wasp', 'monster_forest_beetle'];
+
+    chosen.forEach((kind, i) => {
+      events.push({
+        id: `ev_${i}`,
         kind,
-        cleared: false,
-      };
+        dist: 100 + i * 95 + Math.round((Math.random() - 0.5) * 16),
+        spriteKey: kind === 'monster' ? mobKeys[i % mobKeys.length] : kind,
+        triggered: false,
+        resolved: false,
+      });
+    });
+    events.push({
+      id: 'ev_boss',
+      kind: 'boss',
+      dist: ROAD_LENGTH,
+      spriteKey: 'mist_boss_wisp',
+      triggered: false,
+      resolved: false,
     });
 
     this.onUpdateSave((prev) => {
@@ -350,149 +950,466 @@ class MistForestScreen {
       return next;
     });
 
-    this.expedition = {
-      lantern: 12,
-      maxLantern: 12,
+    this.activeDrawer = null;
+    this.activeEvent = null;
+    this.activeBattle = null;
+    this.riskChoice = null;
+    this.expeditionResult = null;
+    this.roadFloaters = [];
+    this.npcPopups = {};
+    this.flyingLoots = [];
+    this.hudIconPulses = {};
+    this.hudSparks = [];
+    this.lootBanners = [];
+
+    this.run = {
+      depth,
+      dist: 0,
+      length: ROAD_LENGTH,
+      squadIds,
+      lantern: maxLantern,
+      maxLantern,
       hp: 3,
       maxHp: 3,
-      spots,
-      herbs: { moonleaf: 0, sunspore: 0, abyssmoss: 0 },
-      samples: { map2: 0, map3: 0, map4: 0, map5: 0, map6: 0 },
+      atkBonus: 0,
+      lootMult: 1,
+      pickupBonus: 0,
+      scavengeTimer: 2.2,
+      events,
+      bossDefeated: false,
+      bag: {
+        herbs: { moonleaf: 0, sunspore: 0, abyssmoss: 0 },
+        samples: { map2: 0, map3: 0, map4: 0, map5: 0, map6: 0 },
+        essence: 0,
+        coins: 0,
+        gems: 0,
+        tickets: 0,
+      },
+      logs: [{ text: `踏上第 ${depth} 层迷雾公路！全队 ${squadIds.length + 1} 人自动前行`, color: '#14532d', t: 0 }],
     };
-    this.activeStation = null;
-    this.activeSpot = null;
-    this._focusCameraOn(50, 56, 0.78);
-    this.showToast('火把已点燃！点击林中【迷雾团】步行探索收集草药与样本！');
+    soundFX.playUpgrade?.() || soundFX.playClick();
   }
 
-  _beginFogSpot(spot) {
-    const exp = this.expedition;
-    if (!exp || spot.cleared) return;
-
-    exp.lantern = Math.max(0, exp.lantern - 1);
-    const unlockedCh = this._getUnlockedChapters();
-
-    if (spot.kind === 'bonfire') {
-      spot.cleared = true;
-      exp.lantern = Math.min(exp.maxLantern, exp.lantern + 3);
-      exp.hp = Math.min(exp.maxHp, exp.hp + 1);
-      this._emitSparks(spot.xPct, spot.yPct, '#fb923c', 12);
-      this.floaters.push({ text: '林间暖炉 火把+3 · 心+1!', color: '#fde047', xPct: spot.xPct, yPct: spot.yPct - 4, life: 1.5 });
-      soundFX.playChestUnlock?.() || soundFX.playClick();
-      this._checkExpeditionProgress();
-      return;
-    }
-
-    if (spot.kind === 'chest') {
-      spot.cleared = true;
-      const herbK = this.save.maxUnlockedStage >= 18 && Math.random() < 0.45 ? 'abyssmoss' : 'sunspore';
-      const sampK = unlockedCh[Math.floor(Math.random() * unlockedCh.length)];
-      exp.herbs.moonleaf += 2;
-      exp.herbs[herbK] += 2;
-      exp.samples[sampK] += 2;
-      this._emitSparks(spot.xPct, spot.yPct, '#fde047', 16);
-      this.floaters.push({
-        text: `古林秘箱！+2月叶 +2${MIST_HERB_META[herbK].name.slice(0, 2)} +2样本!`,
-        color: '#fde047',
-        xPct: spot.xPct,
-        yPct: spot.yPct - 4,
-        life: 1.8,
-      });
-      soundFX.playChestUnlock?.() || soundFX.playClick();
-      this._checkExpeditionProgress();
-      return;
-    }
-
-    if (spot.kind === 'herb') {
-      const tier =
-        this.save.maxUnlockedStage >= 16 && Math.random() < 0.28
-          ? 'abyssmoss'
-          : Math.random() < 0.46
-            ? 'sunspore'
-            : 'moonleaf';
-      this.activeSpot = {
-        spotId: spot.id,
-        kind: 'herb',
-        tier,
-        taps: 0,
-        needTaps: 3,
-      };
-      return;
-    }
-
-    if (spot.kind === 'beast') {
-      const mapKey = unlockedCh[Math.floor(Math.random() * unlockedCh.length)];
-      this.activeSpot = {
-        spotId: spot.id,
-        kind: 'beast',
-        mapKey,
-        ringPhase: 0,
-        captures: 0,
-        needCaptures: 2,
-      };
-      return;
-    }
-
-    if (spot.kind === 'thorn') {
-      this.activeSpot = {
-        spotId: spot.id,
-        kind: 'thorn',
-        timer: 2.2,
-        maxTimer: 2.2,
-      };
-    }
+  _getMatchingNpcForEvent(evDef) {
+    if (!this.run || !evDef.npcCheck || evDef.npcCheck.length === 0) return null;
+    return this.run.squadIds.find((id) => evDef.npcCheck.includes(id)) || null;
   }
 
-  _checkExpeditionProgress() {
-    const exp = this.expedition;
-    if (!exp) return;
-    if (exp.hp <= 0) {
-      this._finishExpedition(false, '被深林毒棘耗尽护体心盾，抢救回 60% 采集物！');
-      return;
-    }
-    const leftFog = exp.spots.filter((s) => !s.cleared).length;
-    if (exp.lantern <= 0 || leftFog === 0) {
-      this._finishExpedition(true, leftFog === 0 ? '林间迷雾全数驱散！全额满载归来！' : '火把燃尽前已打包稳妥，100% 收获入库！');
-    }
-  }
-
-  _finishExpedition(fullLoot, msg) {
-    const exp = this.expedition;
-    if (!exp) return;
-    const rate = fullLoot ? 1.0 : 0.6;
-    const gainHerbs = {
-      moonleaf: Math.max(exp.herbs.moonleaf > 0 ? 1 : 0, Math.round(exp.herbs.moonleaf * rate)),
-      sunspore: Math.max(exp.herbs.sunspore > 0 ? 1 : 0, Math.round(exp.herbs.sunspore * rate)),
-      abyssmoss: Math.max(exp.herbs.abyssmoss > 0 ? 1 : 0, Math.round(exp.herbs.abyssmoss * rate)),
-    };
-    const gainSamples = {};
-    Object.keys(exp.samples).forEach((k) => {
-      const val = exp.samples[k] || 0;
-      if (val > 0) gainSamples[k] = Math.max(1, Math.round(val * rate));
+  _resolveEventChoice(opt) {
+    const run = this.run;
+    const ev = this.activeEvent;
+    if (!run || !ev) return;
+    const def = ROAD_EVENT_DEFS[ev.kind];
+    const mult = this._getRunLootMult();
+    const matchedNpc = this._getMatchingNpcForEvent(def);
+    const matchedIdx = matchedNpc ? run.squadIds.indexOf(matchedNpc) : -1;
+    const npcXFrac = matchedIdx >= 0 ? Math.max(0.08, 0.3 - matchedIdx * 0.105) : 0.42;
+    let grantSeq = 0;
+    const propSrc = (label) => ({
+      label: label || def.title,
+      sourceType: 'prop',
+      xFrac: 0.72,
+      yOffset: ev.kind === 'rescue' ? 105 : 70,
+      floatYFrac: 0.46 - (grantSeq % 3) * 0.08,
+      delay: (grantSeq++) * 0.11,
     });
+    const npcSrc = (label) => ({
+      npcId: matchedNpc,
+      label: matchedNpc ? (NPCS[matchedNpc]?.name || label) : '领队',
+      sourceType: matchedNpc ? 'npc' : 'hero',
+      xFrac: npcXFrac,
+      yOffset: 66,
+      floatYFrac: 0.48 - (grantSeq % 3) * 0.08,
+      delay: (grantSeq++) * 0.11,
+    });
+    const heroSrc = (label) => ({
+      label: label || '领队',
+      sourceType: 'hero',
+      xFrac: 0.42,
+      yOffset: 70,
+      floatYFrac: 0.46 - (grantSeq % 3) * 0.08,
+      delay: (grantSeq++) * 0.11,
+    });
+
+    if (opt.type === 'fight') {
+      // Launch snappy on-road skirmish!
+      this.activeEvent = null;
+      this._startOnRoadBattle(ev, false, false);
+      return;
+    }
+
+    ev.resolved = true;
+    this.activeEvent = null;
+
+    const failHp = (msg) => {
+      run.hp = Math.max(0, run.hp - 1);
+      this._pushLog(msg, '#b91c1c', 'hp');
+      this._addFloater(0.42, 0.38, '心盾 -1', '#fca5a5', 'hp');
+      soundFX.playDamage?.() || soundFX.playClick();
+    };
+
+    if (ev.kind === 'monster') {
+      if (opt.id === 'bribe') {
+        run.lantern = Math.max(0, run.lantern - 1);
+        this._grantRunLoot('coins', Math.round(24 * mult), '绕行拾获', heroSrc('领队绕行'));
+        this._grantRunLoot('moonleaf', 1, '沿途顺手', heroSrc('领队顺手'));
+      } else {
+        this._grantRunLoot('essence', 2, `${NPCS[matchedNpc]?.name || '同伴'}制敌`, npcSrc('同伴制敌'));
+        this._grantRunLoot('sample', Math.max(2, Math.round(2 * mult)), '战斗情报', npcSrc('同伴制敌'));
+        this._grantRunLoot('coins', Math.round(32 * mult), '战利品', npcSrc('同伴制敌'));
+      }
+    } else if (ev.kind === 'chest') {
+      if (opt.id === 'force') {
+        if (Math.random() < 0.65) {
+          this._grantRunLoot('gems', 3, '开启宝箱', propSrc('神秘宝箱'));
+          this._grantRunLoot('coins', Math.round(50 * mult), '宝箱金币', propSrc('神秘宝箱'));
+          this._grantRunLoot('essence', 1, '箱底惊喜', propSrc('神秘宝箱'));
+        } else {
+          failHp('触发宝箱毒针！护体心盾 -1');
+          this._grantRunLoot('coins', Math.round(20 * mult), '仓促抓起', propSrc('神秘宝箱'));
+        }
+      } else if (opt.id === 'careful') {
+        run.lantern = Math.max(0, run.lantern - 1);
+        this._grantRunLoot('sample', 2, '安全排雷', propSrc('领队排雷'));
+        this._grantRunLoot('sunspore', 2, '箱内素材', propSrc('领队排雷'));
+      } else {
+        this._grantRunLoot('gems', 4, `${NPCS[matchedNpc]?.name || '同伴'}暴击开锁`, npcSrc('巧手开锁'));
+        this._grantRunLoot('sample', 3, '宝箱秘录', npcSrc('巧手开锁'));
+        this._grantRunLoot('essence', 2, '秘宝核心', npcSrc('巧手开锁'));
+      }
+    } else if (ev.kind === 'rescue') {
+      if (opt.id === 'save') {
+        this._grantRunLoot('essence', 3, '森灵谢礼', propSrc('森灵谢礼'));
+        this._grantRunLoot('sample', 3, '林间秘录', propSrc('森灵谢礼'));
+        this._grantRunLoot('gems', 2, '感恩宝石', propSrc('森灵谢礼'));
+        if (Math.random() < 0.35) failHp('劈开藤笼时遭藤刺划伤，心盾 -1');
+      } else if (opt.id === 'supply') {
+        run.lantern = Math.max(0, run.lantern - 1);
+        run.pickupBonus += 0.15;
+        this._grantRunLoot('moonleaf', 3, '受助赠礼', propSrc('森灵赠礼'));
+        this._pushLog('受救森灵祝福：全队同伴拾取率 +15%', '#15803d', 'lantern');
+      } else if (opt.id === 'skip') {
+        run.lootMult = Math.max(0.7, +(run.lootMult - 0.1).toFixed(2));
+        this._grantRunLoot('coins', 30, '捡走掉落袋', propSrc('掉落钱袋'));
+        this._pushLog('冷漠离开，全队士气低落（收益倍率 -10%）', '#b45309');
+      } else {
+        this._grantRunLoot('essence', 3, `${NPCS[matchedNpc]?.name || '同伴'}施救`, npcSrc('温柔施救'));
+        this._grantRunLoot('gems', 3, '感恩珍宝', npcSrc('温柔施救'));
+        this._grantRunLoot('hp', 1, '森灵治愈', npcSrc('温柔施救'));
+      }
+    } else if (ev.kind === 'merchant') {
+      if (opt.id === 'buy') {
+        run.bag.coins = Math.max(0, run.bag.coins - 35);
+        this._grantRunLoot('essence', 3, '星商交易', propSrc('星商交易'));
+        this._grantRunLoot('sample', 2, '星商古卷', propSrc('星商交易'));
+      } else if (opt.id === 'mystery') {
+        if (Math.random() < 0.5) {
+          this._grantRunLoot('gems', 4, '盲盒大吉', propSrc('星商盲盒'));
+          this._grantRunLoot('essence', 2, '盲盒精华', propSrc('星商盲盒'));
+        } else {
+          run.bag.coins = Math.max(0, run.bag.coins - 20);
+          this._addFloater(0.72, 0.44, '金币 -20', '#fca5a5', 'coins');
+          this._pushLog('盲盒开了个空瓶！损失金币 20', '#b91c1c', 'coins');
+        }
+      } else if (opt.id === 'trade_light') {
+        run.lantern = Math.max(0, run.lantern - 1);
+        this._grantRunLoot('moonleaf', 2, '分火交换', propSrc('星商换药'));
+        this._grantRunLoot('sunspore', 2, '分火交换', propSrc('星商换药'));
+      } else {
+        this._grantRunLoot('essence', 2, `${NPCS[matchedNpc]?.name || '同伴'}砍价`, npcSrc('老友赊账'));
+        this._grantRunLoot('gems', 3, '老友附赠', npcSrc('老友赊账'));
+      }
+    } else if (ev.kind === 'shrine') {
+      if (opt.id === 'oath') {
+        run.hp = Math.max(1, run.hp - 1);
+        run.atkBonus += 1;
+        run.lootMult = +(run.lootMult + 0.3).toFixed(2);
+        this._addFloater(0.42, 0.42, '伤害+1 收益+30%', '#fde047');
+        this._pushLog('献盾立誓：全队伤害+1，总战利品+30%！', '#1d4ed8', 'hp');
+      } else if (opt.id === 'pray') {
+        run.pickupBonus += 0.15;
+        this._grantRunLoot('sample', 3, '古树共鸣', propSrc('古树神龛'));
+        this._pushLog('静心祈福：同伴沿途拾取率 +15%！', '#15803d', 'sample');
+      } else if (opt.id === 'steal') {
+        if (Math.random() < 0.55) {
+          this._grantRunLoot('essence', 4, '夺得符石', propSrc('古树符石'));
+        } else {
+          failHp('神龛雷光反噬！护体心盾 -1');
+        }
+      } else {
+        this._grantRunLoot('essence', 3, `${NPCS[matchedNpc]?.name || '同伴'}破译`, npcSrc('破译古纹'));
+        this._grantRunLoot('sample', 4, '古纹秘识', npcSrc('破译古纹'));
+      }
+    } else if (ev.kind === 'mushroom') {
+      if (opt.id === 'rush') {
+        this._grantRunLoot('abyssmoss', 2, '冲刺采获', propSrc('毒菇瘴林'));
+        this._grantRunLoot('sunspore', 3, '冲刺采获', propSrc('毒菇瘴林'));
+        if (Math.random() < 0.45) failHp('吸入过量孢雾！护体心盾 -1');
+      } else if (opt.id === 'burn') {
+        run.lantern = Math.max(0, run.lantern - 1);
+        this._grantRunLoot('sunspore', 2, '驱瘴收获', propSrc('领队驱瘴'));
+        this._grantRunLoot('sample', 2, '驱瘴记录', propSrc('领队驱瘴'));
+      } else {
+        this._grantRunLoot('essence', 2, `${NPCS[matchedNpc]?.name || '同伴'}提纯`, npcSrc('解毒提纯'));
+        this._grantRunLoot('abyssmoss', 2, '纯净灵芝', npcSrc('解毒提纯'));
+        this._grantRunLoot('sunspore', 3, '纯净孢子', npcSrc('解毒提纯'));
+      }
+    } else if (ev.kind === 'campfire') {
+      if (opt.id === 'rest') {
+        this._grantRunLoot('hp', 1, '篝火休整', heroSrc('篝火休整'));
+        this._grantRunLoot('lantern', 3, '添柴续航', heroSrc('篝火休整'));
+      } else if (opt.id === 'feast') {
+        run.bag.coins = Math.max(0, run.bag.coins - 20);
+        run.atkBonus += 1;
+        run.pickupBonus += 0.2;
+        this._addFloater(0.42, 0.42, '伤害+1 拾取+20%', '#fdba74');
+        this._pushLog('热汤盛宴：伤害+1 · 同伴拾取率+20%！', '#c2410c', 'lantern');
+      } else {
+        run.hp = run.maxHp;
+        this._grantRunLoot('lantern', 3, `${NPCS[matchedNpc]?.name || '同伴'}盛宴`, npcSrc('秘制盛宴'));
+        this._grantRunLoot('hp', 1, `${NPCS[matchedNpc]?.name || '同伴'}治愈`, npcSrc('秘制盛宴'));
+        run.pickupBonus += 0.25;
+        this._pushLog('秘制大餐：心盾回满 · 同伴拾取率+25%！', '#15803d', 'hp');
+      }
+    } else if (ev.kind === 'well') {
+      if (opt.id === 'toss') {
+        run.bag.coins = Math.max(0, run.bag.coins - 20);
+        if (Math.random() < 0.6) {
+          this._grantRunLoot('gems', 4, '古泉回响', propSrc('许愿古泉'));
+          this._grantRunLoot('essence', 2, '古泉赠礼', propSrc('许愿古泉'));
+        } else {
+          this._addFloater(0.72, 0.44, '无事发生', '#cbd5e1');
+          this._pushLog('硬币沉入井底，只泛起一圈涟漪…', '#6b7280', 'coins');
+        }
+      } else if (opt.id === 'drink') {
+        if (Math.random() < 0.65) {
+          this._grantRunLoot('hp', 1, '清泉润体', heroSrc('清泉润体'));
+          this._grantRunLoot('lantern', 2, '精神振奋', heroSrc('清泉润体'));
+        } else {
+          run.lantern = Math.max(0, run.lantern - 1);
+          this._addFloater(0.42, 0.42, '火把 -1', '#fca5a5', 'lantern');
+          this._pushLog('井水微寒犯晕，多耗 1 格火把休息', '#b45309', 'lantern');
+        }
+      } else {
+        this._grantRunLoot('essence', 3, `${NPCS[matchedNpc]?.name || '同伴'}汲泉`, npcSrc('灵泉汲取'));
+        this._grantRunLoot('gems', 2, '井底宝珠', npcSrc('灵泉汲取'));
+        this._grantRunLoot('hp', 1, '甘露护盾', npcSrc('灵泉汲取'));
+      }
+    } else if (ev.kind === 'signpost') {
+      if (opt.id === 'dark') {
+        run.lootMult = +(run.lootMult + 0.3).toFixed(2);
+        this._grantRunLoot('essence', 2, '幽暗捷径', heroSrc('幽暗捷径'));
+        if (Math.random() < 0.3) failHp('幽暗小径遇伏，护体心盾 -1');
+      } else if (opt.id === 'sunny') {
+        this._grantRunLoot('lantern', 2, '阳光大道', heroSrc('阳光大道'));
+        this._pushLog('阳光明媚，全队同伴额外搜刮一次！', '#15803d');
+        this._triggerNpcScavenge(true);
+      } else {
+        run.lootMult = +(run.lootMult + 0.3).toFixed(2);
+        this._grantRunLoot('lantern', 2, `${NPCS[matchedNpc]?.name || '同伴'}带路`, npcSrc('老练抄近'));
+        this._triggerNpcScavenge(true);
+      }
+    }
+
+    if (run.hp <= 0) {
+      this._finishRun(false, '护体心盾耗尽！已紧急带回 70% 沿途收获', false);
+      return;
+    }
+    soundFX.playChestUnlock?.() || soundFX.playClick();
+  }
+
+  _startOnRoadBattle(ev, isBoss, isFrenzy = false) {
+    const run = this.run;
+    if (!run) return;
+    const eqPot = this.save.mistEquippedPotion || null;
+    const hpBase = isBoss ? (isFrenzy ? 26 : 16) + run.depth * 3 : 8 + run.depth * 2;
+    this.activeBattle = {
+      ev,
+      isBoss,
+      isFrenzy,
+      name: isFrenzy ? `狂潮守林灵 L${run.depth}` : isBoss ? `迷雾守林灵 L${run.depth}` : '迷雾魔物',
+      spriteKey: ev?.spriteKey || 'mist_boss_wisp',
+      enemyHp: hpBase,
+      enemyMaxHp: hpBase,
+      charge: eqPot === 'frenzy' ? 40 : 15,
+      autoAtkTimer: 0.75,
+      enemyTimer: isFrenzy ? 1.8 : isBoss ? 2.3 : 2.7,
+      enemyInterval: isFrenzy ? 2.1 : isBoss ? 2.6 : 3.0,
+      warnPhase: 0,
+      stunTimer: 0,
+      shakeTimer: 0,
+      eqPot,
+    };
+    this._pushLog(isBoss ? `迎战关底首领「${this.activeBattle.name}」！` : '小队拔刀迎战公路魔物！', '#b91c1c');
+    soundFX.playUpgrade?.() || soundFX.playClick();
+  }
+
+  _battleAction(kind) {
+    const b = this.activeBattle;
+    const run = this.run;
+    if (!b || !run) return;
+    const acidBonus = b.eqPot === 'acid' ? 1 : 0;
+
+    if (kind === 'parry') {
+      if (b.warnPhase === 1) {
+        const dmg = 3 + run.atkBonus + (b.eqPot === 'thorns' ? 1 : 0);
+        b.enemyHp = Math.max(0, b.enemyHp - dmg);
+        b.stunTimer = 2.4;
+        b.warnPhase = 0;
+        b.enemyTimer = b.enemyInterval;
+        b.charge = Math.min(100, b.charge + 38);
+        b.shakeTimer = 0.22;
+        this._addFloater(0.76, 0.34, `弹反 -${dmg}!`, '#4ade80');
+        this._pushLog(`完美弹反震晕敌方！反击 -${dmg}`, '#15803d');
+        soundFX.playChestUnlock?.() || soundFX.playClick();
+      } else {
+        this._addFloater(0.42, 0.34, '等红圈再弹反!', '#fca5a5');
+        soundFX.playClick();
+      }
+    } else if (kind === 'combo') {
+      if (b.charge < 100) {
+        this.showToast(`合击能量 ${Math.floor(b.charge)}%，小队普攻/弹反自动充能！`);
+        return;
+      }
+      b.charge = 0;
+      const dmg = 5 + run.atkBonus + run.squadIds.length + acidBonus;
+      b.enemyHp = Math.max(0, b.enemyHp - dmg);
+      b.stunTimer = Math.max(b.stunTimer, 1.8);
+      b.shakeTimer = 0.32;
+      this._addFloater(0.76, 0.28, `全队合击 -${dmg}!`, '#fde047');
+      this._pushLog(`小队齐心释放合击技！重创 -${dmg}`, '#1d4ed8');
+      soundFX.playChestUnlock?.() || soundFX.playClick();
+    } else if (kind === 'strike') {
+      const dmg = 1 + run.atkBonus + acidBonus + (b.stunTimer > 0 ? 1 : 0);
+      b.enemyHp = Math.max(0, b.enemyHp - dmg);
+      b.charge = Math.min(100, b.charge + 18);
+      b.shakeTimer = 0.12;
+      this._addFloater(0.76, 0.38, `-${dmg}`, '#fef08a');
+      soundFX.playClick();
+    }
+
+    if (b.enemyHp <= 0) this._winBattle();
+  }
+
+  _winBattle() {
+    const b = this.activeBattle;
+    const run = this.run;
+    this.activeBattle = null;
+    if (!run || !b) return;
+    if (b.ev) b.ev.resolved = true;
+    const mult = this._getRunLootMult();
+
+    let dropIdx = 0;
+    const enemySrc = (label) => ({
+      label,
+      sourceType: 'battle',
+      xFrac: 0.72,
+      yOffset: b.isBoss ? 86 : 68,
+      floatYFrac: 0.48 - (dropIdx % 3) * 0.08,
+      delay: (dropIdx++) * 0.1,
+    });
+
+    if (b.isFrenzy) {
+      run.lootMult = +(run.lootMult * 1.6).toFixed(2);
+      this._grantRunLoot('essence', 4 + run.depth, '狂潮大捷', enemySrc('狂潮首领'));
+      this._grantRunLoot('gems', 4, '狂潮宝石', enemySrc('狂潮首领'));
+      this._grantRunLoot('sample', Math.max(3, Math.round(3 * mult)), '狂潮样本', enemySrc('狂潮首领'));
+      this._finishRun(true, '深雾狂潮大捷！全部战利品 ×1.6 满载而归！', true);
+      return;
+    }
+
+    if (b.isBoss) {
+      run.bossDefeated = true;
+      this._grantRunLoot('essence', 3 + run.depth, '击破首领', enemySrc('首领掉落'));
+      this._grantRunLoot('sample', Math.max(3, Math.round(2.5 * mult)), '首领图鉴', enemySrc('首领掉落'));
+      this._grantRunLoot('gems', 3, '首领宝库', enemySrc('首领掉落'));
+      this._grantRunLoot('coins', Math.round(60 * mult), '首领赏金', enemySrc('首领掉落'));
+      soundFX.playChestUnlock?.() || soundFX.playClick();
+      this.riskChoice = { depth: run.depth };
+    } else {
+      this._grantRunLoot('essence', 1, '击退魔物', enemySrc('击退魔物'));
+      this._grantRunLoot('coins', Math.round(28 * mult), '魔物掉落', enemySrc('击退魔物'));
+      this._grantRunLoot('sample', Math.max(1, Math.round(1.5 * mult)), '生态记录', enemySrc('击退魔物'));
+      soundFX.playChestUnlock?.() || soundFX.playClick();
+    }
+  }
+
+  _finishRun(fullLoot, msg, beatBoss = false) {
+    const run = this.run;
+    if (!run) return;
+    const rate = fullLoot ? 1.0 : 0.7;
+    const gain = {
+      herbs: {
+        moonleaf: Math.round((run.bag.herbs.moonleaf || 0) * rate),
+        sunspore: Math.round((run.bag.herbs.sunspore || 0) * rate),
+        abyssmoss: Math.round((run.bag.herbs.abyssmoss || 0) * rate),
+      },
+      samples: {},
+      essence: Math.max(beatBoss ? 2 : fullLoot ? 1 : 0, Math.round((run.bag.essence || 0) * rate)),
+      coins: Math.round((run.bag.coins || 0) * rate),
+      gems: Math.round((run.bag.gems || 0) * rate),
+      tickets: Math.round((run.bag.tickets || 0) * rate),
+    };
+    Object.keys(run.bag.samples).forEach((k) => {
+      const v = run.bag.samples[k] || 0;
+      if (v > 0) gain.samples[k] = Math.max(1, Math.round(v * rate));
+    });
+
+    const prevUnlocked = Math.max(1, Number(this.save.mistDepthUnlocked || 1));
+    const unlockedNewDepth = Boolean(beatBoss && run.depth >= prevUnlocked);
+    const npcExpGain = beatBoss ? 40 : fullLoot ? 24 : 12;
 
     this.onUpdateSave((prev) => {
       const nh = { ...(prev.mistHerbs || { moonleaf: 0, sunspore: 0, abyssmoss: 0 }) };
-      nh.moonleaf = (nh.moonleaf || 0) + gainHerbs.moonleaf;
-      nh.sunspore = (nh.sunspore || 0) + gainHerbs.sunspore;
-      nh.abyssmoss = (nh.abyssmoss || 0) + gainHerbs.abyssmoss;
-
+      nh.moonleaf = (nh.moonleaf || 0) + gain.herbs.moonleaf;
+      nh.sunspore = (nh.sunspore || 0) + gain.herbs.sunspore;
+      nh.abyssmoss = (nh.abyssmoss || 0) + gain.herbs.abyssmoss;
       const ns = { ...(prev.mistSamples || { map2: 0, map3: 0, map4: 0, map5: 0, map6: 0 }) };
-      Object.keys(gainSamples).forEach((k) => {
-        ns[k] = (ns[k] || 0) + (gainSamples[k] || 0);
-      });
+      Object.keys(gain.samples).forEach((k) => { ns[k] = (ns[k] || 0) + gain.samples[k]; });
+      const nExp = { ...(prev.mistNpcExp || {}) };
+      run.squadIds.forEach((nid) => { nExp[nid] = (nExp[nid] || 0) + npcExpGain; });
+      const nextDepthUnl = unlockedNewDepth ? prevUnlocked + 1 : prevUnlocked;
       return {
         ...prev,
+        coins: (prev.coins || 0) + gain.coins,
+        gems: (prev.gems || 0) + gain.gems,
+        tickets: (prev.tickets || 0) + gain.tickets,
         mistHerbs: nh,
         mistSamples: ns,
+        mistEssence: (prev.mistEssence || 0) + gain.essence,
+        mistDepthUnlocked: nextDepthUnl,
+        mistDepthSelected: unlockedNewDepth ? nextDepthUnl : prev.mistDepthSelected || 1,
+        mistNpcExp: nExp,
         mistExpeditionsCleared: (prev.mistExpeditionsCleared || 0) + (fullLoot ? 1 : 0),
       };
     });
 
-    this.expedition = null;
-    this.activeSpot = null;
-    this._emitSparks(this.heroPos.xPct, this.heroPos.yPct, fullLoot ? '#4ade80' : '#fb923c', 16);
-    this.showToast(msg);
+    this.expeditionResult = { fullLoot, beatBoss, depth: run.depth, unlockedNewDepth, gain, npcExpGain, msg };
+    this.run = null;
+    this.activeEvent = null;
+    this.activeBattle = null;
+    this.riskChoice = null;
+  }
+
+  _assignNpcToSlot(slot, npcId) {
+    const now = Date.now();
+    this.onUpdateSave((prev) => {
+      const next = { ...getMistNpcAssign(prev) };
+      if (npcId && next[slot] !== npcId) {
+        ['camp', 'tree', 'cauldron', 'buddy'].forEach((k) => {
+          if (k !== slot && next[k] === npcId) next[k] = null;
+        });
+      }
+      next[slot] = npcId || null;
+      const nCol = { ...(prev.mistStationCollectedAt || {}) };
+      if (slot !== 'buddy' && npcId && !nCol[slot]) nCol[slot] = now - 180 * 1000;
+      return { ...prev, mistNpcAssign: next, mistStationCollectedAt: nCol };
+    });
+    soundFX.playUpgrade?.() || soundFX.playClick();
+    if (npcId) {
+      const prof = getNpcLootProfile(npcId);
+      this.showToast(`已派「${NPCS[npcId]?.name}」上阵 · ${prof.tag} (${Math.round(prof.baseChance * 100)}%拾取率)`);
+    }
   }
 
   update(dt) {
@@ -504,1084 +1421,1991 @@ class MistForestScreen {
       if (this.toastTimer <= 0) this.toastMsg = null;
     }
 
-    const hp = this.heroPos;
-    if (hp.rippleTimer > 0) hp.rippleTimer = Math.max(0, hp.rippleTimer - step);
-    if (hp.walking) {
-      const dx = hp.targetX - hp.xPct;
-      const dy = hp.targetY - hp.yPct;
-      const dist = Math.hypot(dx, dy);
-      const speed = 28 * step;
-      if (dist <= speed || dist < 0.8) {
-        hp.xPct = hp.targetX;
-        hp.yPct = hp.targetY;
-        hp.walking = false;
-        const act = hp.pendingAction;
-        hp.pendingAction = null;
-        if (act) act();
-      } else {
-        hp.xPct += (dx / dist) * speed;
-        hp.yPct += (dy / dist) * speed;
-      }
-    }
-
-    this.visitors.forEach((v) => {
-      if (v.chatterTimer > 0) v.chatterTimer -= step;
-      if (v.wait > 0) {
-        v.wait -= step;
-        if (v.wait <= 0) {
-          const nextPt = pickRandomWalkablePoint(MIST_NPC_ZONES, { x: v.xPct, y: v.yPct });
-          v.tx = nextPt.x;
-          v.ty = nextPt.y;
-        }
-      } else {
-        const dx = v.tx - v.xPct;
-        const dy = v.ty - v.yPct;
-        const d = Math.hypot(dx, dy);
-        if (d < 1.2) {
-          v.wait = 2.2 + Math.random() * 3;
-          const someoneTalking = this.visitors.some((o) => o !== v && o.chatter && o.chatterTimer > 1.8);
-          if (v.chatterTimer <= 0 && !someoneTalking) {
-            const tips = [
-              '生态古树解析样本能大增对应章节伤害！',
-              '别忘了去西南坩埚熬炼战前灵液！',
-              '林中毒棘趁红圈没满快点净化！',
-              '荧光孢子和月光苔叶越多越能升满图鉴！',
-            ];
-            v.chatter = tips[Math.floor(Math.random() * tips.length)];
-            v.chatterTimer = 5.5;
-          }
-        } else {
-          v.xPct += (dx / d) * step * 5.4;
-          v.yPct += (dy / d) * step * 5.4;
-        }
-      }
+    // Drifting ambient fireflies across the enchanted forest road
+    const marching = Boolean(this.run && !this.activeEvent && !this.activeBattle && !this.riskChoice);
+    const speedFactor = marching ? this.marchSpeed : 0.08;
+    this.ambientFireflies.forEach((f) => {
+      f.x -= f.spd * step * (marching ? 2.4 * this.marchSpeed : 0.5);
+      if (f.x < -0.05) { f.x = 1.05; f.y = 0.1 + Math.random() * 0.68; }
     });
 
-    for (let i = this.sparks.length - 1; i >= 0; i--) {
-      const s = this.sparks[i];
-      s.life -= step;
-      s.xPct += s.vx * step;
-      s.yPct += s.vy * step;
-      s.vy += 16 * step;
-      if (s.life <= 0) this.sparks.splice(i, 1);
-    }
-    for (let i = this.floaters.length - 1; i >= 0; i--) {
-      this.floaters[i].life -= step;
-      this.floaters[i].yPct -= step * 3.8;
-      if (this.floaters[i].life <= 0) this.floaters.splice(i, 1);
-    }
+    if (marching) {
+      this.run.dist = Math.min(this.run.length, this.run.dist + 34 * speedFactor * step);
+      this.roadScrollX = this.run.dist * PX_PER_METER;
 
-    // Active fog spot physics
-    const act = this.activeSpot;
-    if (act && this.expedition) {
-      const spot = this.expedition.spots.find((s) => s.id === act.spotId && !s.cleared);
-      if (!spot) {
-        this.activeSpot = null;
-        return;
+      // Spawn cozy dust puffs locked in world meters behind marching feet
+      if (Math.random() < step * 10 * this.marchSpeed) {
+        const footWorldDist = this.run.dist - (Math.random() * 48) / PX_PER_METER;
+        this.dustPuffs.push({ worldDist: footWorldDist, r: 3 + Math.random() * 2.5, life: 0.45 });
       }
-      if (act.kind === 'beast') {
-        act.ringPhase = (act.ringPhase + step * 0.8) % 1.05;
-      } else if (act.kind === 'thorn') {
-        act.timer -= step;
-        if (act.timer <= 0) {
-          spot.cleared = true;
-          this.activeSpot = null;
-          this.expedition.hp = Math.max(0, this.expedition.hp - 1);
-          this._emitSparks(spot.xPct, spot.yPct, '#ef4444', 12);
-          soundFX.playDamage?.() || soundFX.playClick();
-          this.floaters.push({ text: '毒棘爆发！护体心-1', color: '#fca5a5', xPct: spot.xPct, yPct: spot.yPct - 4, life: 1.3 });
-          this._checkExpeditionProgress();
+
+      // Passive NPC road scavenging loop!
+      this.run.scavengeTimer -= step * this.marchSpeed;
+      if (this.run.scavengeTimer <= 0) {
+        this.run.scavengeTimer = 2.6 + Math.random() * 1.4;
+        this._triggerNpcScavenge(false);
+      }
+
+      // Trigger next road encounter when reached
+      const nextEv = this.run.events.find((e) => !e.triggered && !e.resolved);
+      if (nextEv && this.run.dist >= nextEv.dist) {
+        nextEv.triggered = true;
+        this.run.dist = nextEv.dist;
+        if (nextEv.kind === 'boss') {
+          this._startOnRoadBattle(nextEv, true, false);
+        } else {
+          this.activeEvent = nextEv;
+          soundFX.playClick();
         }
       }
     }
+
+    // Live on-road battle loop (auto hero + NPC attacks + red-ring parry!)
+    const b = this.activeBattle;
+    if (b && this.run) {
+      if (b.shakeTimer > 0) b.shakeTimer = Math.max(0, b.shakeTimer - step);
+      if (b.stunTimer > 0) {
+        b.stunTimer = Math.max(0, b.stunTimer - step);
+      } else {
+        b.enemyTimer -= step;
+        if (b.enemyTimer <= 0.9 && b.enemyTimer > 0) b.warnPhase = 1;
+        else if (b.enemyTimer <= 0) {
+          b.warnPhase = 0;
+          b.enemyTimer = b.enemyInterval;
+          if (b.eqPot === 'aegis' && Math.random() < 0.35) {
+            this._addFloater(0.42, 0.34, '圣盾格挡!', '#38bdf8');
+          } else {
+            this.run.hp = Math.max(0, this.run.hp - 1);
+            this._addFloater(0.42, 0.34, '心盾 -1', '#fca5a5', 'hp');
+            this._pushLog('未及时弹反，受到敌袭！心盾 -1', '#b91c1c', 'hp');
+            soundFX.playDamage?.() || soundFX.playClick();
+            if (this.run.hp <= 0) {
+              this.activeBattle = null;
+              this._finishRun(false, '激战中心盾耗尽，已带回 70% 战利品！', false);
+            }
+          }
+        }
+      }
+      // Hero + NPC squad auto-fire!
+      b.autoAtkTimer -= step;
+      if (b.autoAtkTimer <= 0 && this.activeBattle) {
+        b.autoAtkTimer = b.eqPot === 'frenzy' ? 0.65 : 0.88;
+        const sqDmg = Math.max(1, 1 + Math.floor(this.run.squadIds.length / 2) + (this.run.atkBonus > 0 ? 1 : 0));
+        b.enemyHp = Math.max(0, b.enemyHp - sqDmg);
+        b.charge = Math.min(100, b.charge + 14);
+        b.shakeTimer = 0.09;
+        this._addFloater(0.75 + (Math.random() - 0.5) * 0.08, 0.42, `-${sqDmg}`, '#fef3c7');
+        if (b.enemyHp <= 0) this._winBattle();
+      }
+    }
+
+    // Update floaters, popups, dust puffs
+    Object.keys(this.npcPopups).forEach((k) => {
+      this.npcPopups[k].timer -= step;
+      if (this.npcPopups[k].timer <= 0) delete this.npcPopups[k];
+    });
+    for (let i = this.roadFloaters.length - 1; i >= 0; i--) {
+      const f = this.roadFloaters[i];
+      f.life -= step;
+      f.yFrac -= step * 0.14;
+      if (f.life <= 0) this.roadFloaters.splice(i, 1);
+    }
+    for (let i = this.dustPuffs.length - 1; i >= 0; i--) {
+      const p = this.dustPuffs[i];
+      p.life -= step;
+      p.r += step * 8;
+      if (p.life <= 0) this.dustPuffs.splice(i, 1);
+    }
+
+    // Update flying loot icons arcing to top HUD targets
+    for (let i = this.flyingLoots.length - 1; i >= 0; i--) {
+      const fl = this.flyingLoots[i];
+      if (fl.delay > 0) {
+        fl.delay -= step;
+        continue;
+      }
+      fl.t += step / fl.dur;
+      if (fl.t >= 1) {
+        const dst = this._getLootTarget(fl.key);
+        const meta = LOOT_META[fl.key];
+        this.hudIconPulses[fl.key] = {
+          timer: 0.45,
+          maxTimer: 0.45,
+          delta: fl.amt > 0 ? fl.amt : (this.hudIconPulses[fl.key]?.delta || 0),
+        };
+        this._spawnHudSparks(dst.x, dst.y, meta?.color || '#fde047', fl.amt > 0 ? 7 : 4);
+        this.flyingLoots.splice(i, 1);
+      }
+    }
+
+    // Decay HUD icon arrival pulses
+    Object.keys(this.hudIconPulses).forEach((k) => {
+      this.hudIconPulses[k].timer -= step;
+      if (this.hudIconPulses[k].timer <= 0) delete this.hudIconPulses[k];
+    });
+
+    // Update HUD sparkle bursts
+    for (let i = this.hudSparks.length - 1; i >= 0; i--) {
+      const sp = this.hudSparks[i];
+      sp.x += sp.vx * step;
+      sp.y += sp.vy * step;
+      sp.vx *= 0.92;
+      sp.vy *= 0.92;
+      sp.life -= step;
+      if (sp.life <= 0) this.hudSparks.splice(i, 1);
+    }
+
+    // Update auto-fading WHO-got-WHAT chips
+    for (let i = this.lootBanners.length - 1; i >= 0; i--) {
+      this.lootBanners[i].timer -= step;
+      if (this.lootBanners[i].timer <= 0) this.lootBanners.splice(i, 1);
+    }
+
+    // Decay celebratory pop rings on camp seats after dropping an NPC
+    Object.keys(this.campPopAnim).forEach((k) => {
+      this.campPopAnim[k] -= step;
+      if (this.campPopAnim[k] <= 0) delete this.campPopAnim[k];
+    });
   }
 
   render(ctx, W, H, hits, safeTop = 0, safeBottom = 0) {
     hits.clear();
     this.setViewport(W, H);
 
-    // 3:4 pannable/zoomable Mist World Map geometry
-    const baseMapW = Math.max(Math.round(W * 1.85), Math.round(H * 1.55 * 0.75));
-    const baseMapH = Math.round((baseMapW * 4) / 3);
-    const zoomFloor = Math.min(1, Math.max(W / baseMapW, H / baseMapH));
-    const defaultZoom = (zoomFloor + 1) / 2;
-    if (!this.pan.zoomDefaulted) {
-      this.pan.zoom = defaultZoom;
-      this.pan.zoomDefaulted = true;
-    }
-    this.pan.zoom = Math.max(zoomFloor, Math.min(1, this.pan.zoom || defaultZoom));
-    this.pan.zoomFloor = zoomFloor;
-    this.pan.baseMapW = baseMapW;
-    this.pan.baseMapH = baseMapH;
-    this.pan.viewW = W;
-    this.pan.viewH = H;
+    // Full-screen seamless deep-forest oak road strip (shifted down another 1/10 screen height: 0.66 -> 0.76)
+    const roadLineFrac = 0.65;
+    const bgH = Math.round(H * 1.26);
+    const bgY = Math.min(0, Math.max(H - bgH, Math.round(H * 0.76 - roadLineFrac * bgH)));
+    const groundY = Math.round(bgY + roadLineFrac * bgH);
+    this.lastGroundY = groundY;
 
-    const zoom = this.pan.zoom;
-    const mapW = Math.round(baseMapW * zoom);
-    const mapH = Math.round(baseMapH * zoom);
-    const minX = W - mapW;
-    const maxX = 0;
-    const minY = H - mapH;
-    const maxY = 0;
+    const topBarY = safeTop + 8;
+    const topBarH = 54;
+    this.lastTopBarBottom = topBarY + topBarH;
+    const bottomPad = safeBottom + 12;
+    const blocked = this.hasBlockingModal();
 
-    if (!this.pan.initialized) {
-      this.pan.x = Math.round((W - mapW) / 2);
-      this.pan.y = Math.round((H - mapH) / 2);
-      this.pan.initialized = true;
-    }
-    this.pan.x = Math.max(minX, Math.min(maxX, this.pan.x));
-    this.pan.y = Math.max(minY, Math.min(maxY, this.pan.y));
-    const ox = this.pan.x;
-    const oy = this.pan.y;
+    // 1. Full-Screen Horizontal Side-Scrolling Forest Road World (with live interactive camp before departure!)
+    this._renderFullScreenRoad(ctx, W, H, bgY, bgH, groundY, topBarY + topBarH + 8, blocked ? null : hits);
 
-    const mapImg = getArt(GAME_IMAGES.mistWorldMap);
-    if (mapImg) {
-      ctx.drawImage(mapImg, ox, oy, mapW, mapH);
+    // 2. Two-row Top Resource Bar (exact landing targets for flying loot icons!)
+    this._renderTopBar(ctx, W, topBarY, topBarH, hits);
+
+    // 3. Minimal Context Overlays (bottom 4-tab nav & old idle setup card removed!)
+    if (this.run && this.activeBattle) {
+      this._renderBattleOverlayDock(ctx, W, H - bottomPad - 88, 88, blocked ? null : hits);
+    } else if (this.run && this.activeEvent) {
+      // Float below the road when there's comfortable room, otherwise cleanly above the party in the misty canopy!
+      const belowTop = groundY + 18;
+      const belowSpace = H - bottomPad - belowTop;
+      const useBelow = belowSpace >= 174;
+      const cardTop = useBelow ? belowTop : topBarY + topBarH + 64;
+      const maxCardH = useBelow ? belowSpace : Math.max(175, groundY - 118 - cardTop);
+      this._renderFloatingEventCard(ctx, W, cardTop, maxCardH, blocked ? null : hits);
+    } else if (this.run) {
+      this._renderCompactBagDock(ctx, W, H - bottomPad - 34, 34);
     } else {
-      ctx.fillStyle = '#143326';
-      ctx.fillRect(0, 0, W, H);
-      drawOutlinedText(ctx, '迷雾深林加载中...', W / 2, H / 2, {
-        font: `800 14px ${FONT_STACK}`,
-      });
+      // Only a single primary Start Expedition button placed cleanly below the road!
+      this._renderIdleStartButton(ctx, W, H, groundY, safeBottom, blocked ? null : hits);
     }
 
-    // 1. Base tap-to-walk terrain layer
-    hits.add(0, safeTop + 58, W, H - safeTop - safeBottom - 102, (pt) => {
-      if (!pt) return;
-      const tapXPct = ((pt.x - ox) / mapW) * 100;
-      const tapYPct = ((pt.y - oy) / mapH) * 100;
-      this._walkHeroTo(tapXPct, tapYPct, null);
-    });
+    // 4. Loot Attribution Chips + Flying Icons arcing right to top HUD icons + Landing Sparks
+    this._renderLootFeedbackLayer(ctx, W, topBarY + topBarH + (this.run ? 66 : 12));
 
-    // 2. Hero destination ripple
-    if (this.heroPos.rippleTimer > 0) {
-      const rx = ox + (this.heroPos.rippleX / 100) * mapW;
-      const ry = oy + (this.heroPos.rippleY / 100) * mapH;
-      const p = 1 - this.heroPos.rippleTimer / 0.68;
-      ctx.save();
-      ctx.strokeStyle = `rgba(74, 222, 128, ${1 - p})`;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(rx, ry, 8 + p * 18, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+    // 5. System Drawers & Result Modals
+    if (this.activeDrawer === 'npc') {
+      hits.clearGestures?.();
+      this._renderTopNpcTray(ctx, W, H, topBarY + topBarH + 8, hits);
+    } else if (this.activeDrawer) {
+      hits.clearGestures?.();
+      this._renderActiveDrawer(ctx, W, H, safeTop, safeBottom, hits);
+    }
+    if (this.brewing) {
+      hits.clearGestures?.();
+      this._renderBrewingOverlay(ctx, W, H, hits);
+    }
+    if (this.riskChoice) {
+      hits.clearGestures?.();
+      this._renderRiskChoiceModal(ctx, W, H, hits);
+    }
+    if (this.expeditionResult) {
+      hits.clearGestures?.();
+      this._renderResultCard(ctx, W, H, hits);
     }
 
-    // 3. Ambient herbs (when not in active expedition) & Active Fog Clouds (when exploring)
-    if (!this.expedition) {
-      this._renderAmbientHerbs(ctx, ox, oy, mapW, mapH, zoom, hits);
-    } else {
-      this._renderExpeditionFogOnMap(ctx, ox, oy, mapW, mapH, zoom, hits);
+    // 6. Floating NPC Drag Ghost (always topmost when dragging out of the top NPC tray!)
+    if (this.draggingNpc && this.draggingNpc.mode === 'drag') {
+      this._renderDraggingNpcGhost(ctx, W, groundY);
     }
-
-    // 4. Landmark In-World Beacons & World-Space Station Controls (NO POPUPS!)
-    this._renderLandmarksOnMap(ctx, ox, oy, mapW, mapH, zoom, hits);
-
-    // 5. Visitors, Sparks, Hero & Floaters
-    this._renderVisitors(ctx, ox, oy, mapW, mapH, zoom);
-    this.sparks.forEach((s) => {
-      const sx = ox + (s.xPct / 100) * mapW;
-      const sy = oy + (s.yPct / 100) * mapH;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, s.life * 1.8));
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 3.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    });
-    this._renderHeroOnMap(ctx, ox, oy, mapW, mapH, zoom);
-    this.floaters.forEach((ft) => {
-      const fx = ox + (ft.xPct / 100) * mapW;
-      const fy = oy + (ft.yPct / 100) * mapH;
-      ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
-      drawOutlinedText(ctx, ft.text, fx, fy, {
-        font: `900 11px ${FONT_STACK}`,
-        fill: ft.color,
-        stroke: '#16281e',
-        lineWidth: 2.8,
-      });
-      ctx.globalAlpha = 1;
-    });
-
-    // 6. Top Resource Bar & Bottom Dock
-    this._renderMapHud(ctx, W, H, safeTop, safeBottom, hits);
-
-    // 7. Full-screen Pan / Pinch-Zoom
-    hits.addPan(0, 0, W, H, this.pan, minX, maxX, minY, maxY);
 
     if (this.toastMsg) {
       ctx.save();
-      ctx.font = `800 11px ${FONT_STACK}`;
-      const tw = Math.min(W - 32, Math.max(168, ctx.measureText(this.toastMsg).width + 28));
-      const tx = (W - tw) / 2;
-      const ty = safeTop + 66;
-      ctx.fillStyle = 'rgba(18, 36, 26, 0.94)';
-      ctx.strokeStyle = '#4ade80';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(tx, ty, tw, 30, 10);
-      ctx.fill();
-      ctx.stroke();
+      ctx.font = `800 10.5px ${FONT_STACK}`;
+      const tw = Math.min(W - 24, Math.max(160, ctx.measureText(this.toastMsg).width + 30));
+      const ty = this.activeDrawer === 'npc'
+        ? this.lastNpcTrayBottom + 8
+        : this.run ? topBarY + topBarH + 66 : topBarY + topBarH + 14;
+      drawImagePanel(ctx, getArt(GAME_IMAGES.uiStoneTrayPanel), (W - tw) / 2, ty, tw, 30, {
+        radius: 9, tintColor: '#052e16', tintAlpha: 0.8, borderColor: '#4ade80', borderWidth: 1.6,
+      });
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#dcfce7';
+      ctx.fillStyle = '#fef3c7';
       ctx.fillText(this.toastMsg, W / 2, ty + 15, tw - 16);
       ctx.restore();
     }
   }
 
-  _renderAmbientHerbs(ctx, ox, oy, mapW, mapH, zoom, hits) {
-    this.ambientHerbs.forEach((h) => {
-      if (h.claimed) return;
-      const hx = ox + (h.xPct / 100) * mapW;
-      const hy = oy + (h.yPct / 100) * mapH;
-      const meta = MIST_HERB_META[h.kind];
-      const bob = Math.sin(this.animTime * 4 + h.xPct) * 2.5;
+  _drawTopResourceCell(ctx, key, val, runAdd, color, ix, iy, iconSz) {
+    this.hudIconTargets[key] = { x: ix, y: iy };
+    const pulse = this.hudIconPulses[key];
+    const pRatio = pulse ? Math.max(0, pulse.timer / pulse.maxTimer) : 0;
+    const scale = 1 + Math.sin(pRatio * Math.PI) * 0.45;
+    const meta = LOOT_META[key];
 
-      ctx.fillStyle = 'rgba(20, 42, 28, 0.72)';
-      ctx.strokeStyle = meta.color;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(hx, hy - bob, 14 * zoom, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      drawVectorIcon(ctx, 'leaf', hx, hy - bob, 13 * zoom, meta.color, 2);
-      drawOutlinedText(ctx, `林间${meta.name.slice(0, 2)}`, hx, hy - 18 * zoom, {
-        font: `800 9.5px ${FONT_STACK}`,
-        fill: '#dcfce7',
-        stroke: '#16281e',
-        lineWidth: 2.4,
-      });
-
-      hits.add(hx - 24, hy - 24, 48, 48, () => {
-        soundFX.playClick();
-        this._walkHeroTo(h.xPct, h.yPct + 3, () => {
-          h.claimed = true;
-          this._emitSparks(h.xPct, h.yPct, meta.color, 10);
-          this.onUpdateSave((prev) => {
-            const nh = { ...(prev.mistHerbs || { moonleaf: 0, sunspore: 0, abyssmoss: 0 }) };
-            nh[h.kind] = (nh[h.kind] || 0) + 1;
-            return { ...prev, mistHerbs: nh };
-          });
-          this.floaters.push({ text: `+1 ${meta.name}`, color: meta.color, xPct: h.xPct, yPct: h.yPct - 4, life: 1.4 });
-          this.showToast(`采集了林边${meta.name} +1`);
-        });
-      });
-    });
-  }
-
-  _renderExpeditionFogOnMap(ctx, ox, oy, mapW, mapH, zoom, hits) {
-    const exp = this.expedition;
-    const act = this.activeSpot;
-
-    exp.spots.forEach((spot) => {
-      if (spot.cleared) return;
-      const sx = ox + (spot.xPct / 100) * mapW;
-      const sy = oy + (spot.yPct / 100) * mapH;
-      const isEngaged = act && act.spotId === spot.id;
-      const drift = Math.sin(this.animTime * 2.5 + spot.xPct) * 3;
-
-      if (!isEngaged) {
-        // Swirling tactile mist cloud directly on the forest floor!
-        const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 3.8 + spot.yPct);
-        ctx.save();
-        ctx.fillStyle = 'rgba(167, 243, 208, 0.34)';
-        ctx.strokeStyle = '#34d399';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.ellipse(sx + drift, sy, 23 * zoom, 15 * zoom, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = 'rgba(236, 253, 245, 0.42)';
-        ctx.beginPath();
-        ctx.arc(sx - 9 * zoom + drift, sy - 4 * zoom, 11 * zoom + pulse * 1.5, 0, Math.PI * 2);
-        ctx.arc(sx + 8 * zoom + drift, sy - 3 * zoom, 10 * zoom + pulse * 1.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        drawOutlinedText(ctx, '拨开迷雾', sx, sy - 20 * zoom, {
-          font: `800 9.5px ${FONT_STACK}`,
-          fill: '#a7f3d0',
-          stroke: '#064e3b',
-          lineWidth: 2.4,
-        });
-
-        hits.add(sx - 26, sy - 26, 52, 52, () => {
-          soundFX.playClick();
-          this.activeStation = null;
-          this._walkHeroTo(spot.xPct, spot.yPct + 3, () => {
-            this._beginFogSpot(spot);
-          });
-        });
-        return;
-      }
-
-      // Engaged on-map interactive fog encounter!
-      if (act.kind === 'herb') {
-        const meta = MIST_HERB_META[act.tier];
-        const left = act.needTaps - act.taps;
-        ctx.fillStyle = 'rgba(18, 36, 26, 0.9)';
-        ctx.strokeStyle = meta.color;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(sx, sy, 22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        drawVectorIcon(ctx, 'leaf', sx, sy, 18, meta.color, 2.2);
-        drawOutlinedText(ctx, `快点采摘 ${meta.name.slice(0, 4)} (${left}次)`, sx, sy - 30, {
-          font: `900 10.5px ${FONT_STACK}`,
-          fill: '#fde047',
-          stroke: '#064e3b',
-          lineWidth: 2.6,
-        });
-
-        hits.add(sx - 30, sy - 30, 60, 60, () => {
-          act.taps += 1;
-          soundFX.playClick();
-          this._emitSparks(spot.xPct, spot.yPct, meta.color, 6);
-          if (act.taps >= act.needTaps) {
-            const amt = act.tier === 'abyssmoss' ? 2 : 3;
-            exp.herbs[act.tier] = (exp.herbs[act.tier] || 0) + amt;
-            spot.cleared = true;
-            this.activeSpot = null;
-            this.floaters.push({ text: `+${amt} ${meta.name}!`, color: meta.color, xPct: spot.xPct, yPct: spot.yPct - 4, life: 1.5 });
-            soundFX.playChestUnlock?.() || soundFX.playClick();
-            this._checkExpeditionProgress();
-          }
-        });
-      } else if (act.kind === 'beast') {
-        const cfg = MIST_RESEARCH_CONFIGS.find((c) => c.key === act.mapKey) || MIST_RESEARCH_CONFIGS[0];
-        const targetR = 24;
-        const shrinkR = Math.max(8, 60 - act.ringPhase * 48);
-
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.strokeStyle = cfg.accentColor;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(sx, sy, 18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        drawVectorIcon(ctx, 'ghost', sx, sy, 16, cfg.accentColor, 2);
-
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.arc(sx, sy, targetR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.strokeStyle = Math.abs(shrinkR - targetR) <= 9 ? '#4ade80' : '#ffffff';
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.arc(sx, sy, shrinkR, 0, Math.PI * 2);
-        ctx.stroke();
-
-        drawOutlinedText(ctx, `封印异兽 (${act.captures}/${act.needCaptures}) · 点光环!`, sx, sy - 38, {
-          font: `900 10.5px ${FONT_STACK}`,
-          fill: '#fde047',
-          stroke: '#064e3b',
-          lineWidth: 2.6,
-        });
-
-        hits.add(sx - 50, sy - 50, 100, 100, () => {
-          const perfect = Math.abs(shrinkR - targetR) <= 9;
-          act.captures += 1;
-          act.ringPhase = 0;
-          soundFX.playUpgrade?.() || soundFX.playClick();
-          this._emitSparks(spot.xPct, spot.yPct, cfg.accentColor, 8);
-          if (perfect) exp.samples[act.mapKey] = (exp.samples[act.mapKey] || 0) + 1;
-          this.floaters.push({
-            text: perfect ? '完美封印 样本+1!' : '封印推进!',
-            color: perfect ? '#4ade80' : '#fde047',
-            xPct: spot.xPct,
-            yPct: spot.yPct - 4,
-            life: 0.9,
-          });
-          if (act.captures >= act.needCaptures) {
-            exp.samples[act.mapKey] = (exp.samples[act.mapKey] || 0) + 2;
-            spot.cleared = true;
-            this.activeSpot = null;
-            this.floaters.push({
-              text: `${cfg.targetChapter.slice(0, 4)}样本收集完成!`,
-              color: cfg.accentColor,
-              xPct: spot.xPct,
-              yPct: spot.yPct - 6,
-              life: 1.5,
-            });
-            soundFX.playChestUnlock?.() || soundFX.playClick();
-            this._checkExpeditionProgress();
-          }
-        });
-      } else if (act.kind === 'thorn') {
-        const prog = Math.max(0, Math.min(1, 1 - act.timer / act.maxTimer));
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(sx, sy, 36, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
-        ctx.beginPath();
-        ctx.arc(sx, sy, 36 * prog, 0, Math.PI * 2);
-        ctx.fill();
-
-        const btnPy = draw3DButton(ctx, sx - 44, sy - 16, 88, 32, {
-          radius: 9,
-          topColor: '#22c55e',
-          bottomColor: '#15803d',
-          borderColor: '#052e16',
-          borderWidth: 1.6,
-          lipColor: '#052e16',
-          lipDepth: 2,
-        });
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `900 10.5px ${FONT_STACK}`;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText('点我净化毒棘!', sx, btnPy + 16);
-
-        hits.add(sx - 50, sy - 30, 100, 60, () => {
-          soundFX.playUpgrade?.() || soundFX.playClick();
-          spot.cleared = true;
-          this.activeSpot = null;
-          exp.herbs.moonleaf += 2;
-          this._emitSparks(spot.xPct, spot.yPct, '#4ade80', 12);
-          this.floaters.push({ text: '净化成功！月光苔叶+2!', color: '#4ade80', xPct: spot.xPct, yPct: spot.yPct - 4, life: 1.4 });
-          this._checkExpeditionProgress();
-        });
-      }
-    });
-  }
-
-  _renderLandmarksOnMap(ctx, ox, oy, mapW, mapH, zoom, hits) {
-    LANDMARKS.forEach((lm) => {
-      const lx = ox + (lm.xPct / 100) * mapW;
-      const ly = oy + (lm.yPct / 100) * mapH;
-      const isAct = this.activeStation === lm.id;
-      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 4 + lm.xPct);
-
+    if (pRatio > 0) {
       ctx.save();
-      ctx.strokeStyle = lm.accent;
-      ctx.globalAlpha = isAct ? 0.92 : 0.42 + pulse * 0.28;
-      ctx.lineWidth = isAct ? 2.8 : 1.8;
+      ctx.strokeStyle = meta?.color || '#fde047';
+      ctx.globalAlpha = pRatio * 0.9;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(lx, ly + 8, (22 + pulse * 6) * zoom, 0, Math.PI * 2);
+      ctx.arc(ix, iy, iconSz * 0.58 + (1 - pRatio) * 10, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-
-      const labelText = `${lm.name} · ${lm.tag}`;
-      ctx.font = `800 10px ${FONT_STACK}`;
-      const pillW = Math.max(94, Math.round(ctx.measureText(labelText).width + 28));
-      const pillH = 22;
-      const px = lx - pillW / 2;
-      const py = ly - 24;
-
-      ctx.fillStyle = isAct ? 'rgba(20, 56, 36, 0.96)' : 'rgba(18, 36, 26, 0.88)';
-      ctx.strokeStyle = lm.accent;
-      ctx.lineWidth = isAct ? 2 : 1.4;
-      ctx.beginPath();
-      ctx.roundRect(px, py, pillW, pillH, 8);
-      ctx.fill();
-      ctx.stroke();
-      drawVectorIcon(ctx, lm.icon, px + 12, py + pillH / 2, 11.5, lm.accent, 2);
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ecfdf5';
-      ctx.fillText(labelText, px + 22, py + pillH / 2 + 0.5);
-
-      hits.add(px - 6, py - 6, pillW + 12, pillH + 22, () => {
-        soundFX.playClick();
-        this._focusCameraOn(lm.xPct, lm.yPct, 0.88);
-        this._walkHeroTo(lm.standXPct, lm.standYPct, () => {
-          this.activeStation = lm.id;
-        });
-      });
-
-      if (isAct) {
-        if (lm.id === 'camp') {
-          this._renderCampStationOnMap(ctx, lx, ly, hits);
-        } else if (lm.id === 'tree') {
-          this._renderTreeStationOnMap(ctx, lx, ly, hits);
-        } else if (lm.id === 'cauldron') {
-          this._renderCauldronStationOnMap(ctx, lx, ly, hits);
-        }
-      }
-    });
-  }
-
-  _renderCampStationOnMap(ctx, lx, ly, hits) {
-    const used = this.save.mistDailyFreeUsed || 0;
-    const left = Math.max(0, DAILY_MIST_LIMIT - used);
-    const needStamina = used >= DAILY_MIST_FREE ? MIST_STAMINA_COST : 0;
-
-    if (this.expedition) {
-      const py = draw3DButton(ctx, lx - 56, ly + 10, 112, 34, {
-        radius: 9,
-        topColor: '#22c55e',
-        bottomColor: '#15803d',
-        borderColor: '#052e16',
-        borderWidth: 1.6,
-        lipColor: '#052e16',
-        lipDepth: 2,
-      });
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `900 10.5px ${FONT_STACK}`;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText('安全撤离入袋', lx, py + 17);
-      hits.add(lx - 58, ly + 8, 116, 38, () => {
-        soundFX.playChestUnlock?.() || soundFX.playClick();
-        this._finishExpedition(true, '已安全返回营火，采集物 100% 存入行囊！');
-      });
-      return;
     }
 
-    const ok = left > 0;
-    const py = draw3DButton(ctx, lx - 66, ly + 10, 132, 38, {
-      radius: 10,
-      topColor: ok ? '#f97316' : '#64748b',
-      bottomColor: ok ? '#c2410c' : '#475569',
-      borderColor: '#431407',
-      borderWidth: 1.8,
-      lipColor: '#431407',
-      lipDepth: 2,
-      gloss: ok,
-    });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `900 11px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(
-      !ok ? `今日探索已满(0/${DAILY_MIST_LIMIT})` : needStamina > 0 ? `深入迷雾(${needStamina}体)` : `点燃火把(${left}/${DAILY_MIST_LIMIT})`,
-      lx,
-      py + 19,
-      122
-    );
-    hits.add(lx - 68, ly + 8, 136, 42, () => {
-      soundFX.playClick();
-      this._startExpedition();
-    });
-  }
-
-  _renderTreeStationOnMap(ctx, lx, ly, hits) {
-    const levels = this.save.mistResearchLevels || {};
-    const samples = this.save.mistSamples || {};
-    const herbs = this.save.mistHerbs || {};
-    const maxStage = this.save.maxUnlockedStage || 1;
-
-    // 5 Chapter Totem Planks hanging physically around the Ancient Tree Library!
-    TREE_TOTEM_OFFSETS.forEach((off) => {
-      const cfg = MIST_RESEARCH_CONFIGS.find((c) => c.key === off.key);
-      if (!cfg) return;
-      const reqStage = (cfg.mapId - 1) * 5 + 1;
-      const unlocked = cfg.mapId <= 2 || maxStage >= reqStage;
-      const lv = Math.max(0, Math.min(5, levels[cfg.key] || 0));
-      const tx = lx + off.dx - 34;
-      const ty = ly + off.dy;
-      const isSel = this.selectedResearchKey === cfg.key;
-
-      ctx.fillStyle = !unlocked ? 'rgba(30, 41, 59, 0.88)' : isSel ? '#0f766e' : 'rgba(18, 36, 26, 0.92)';
-      ctx.strokeStyle = !unlocked ? '#64748b' : isSel ? '#fde047' : cfg.accentColor;
-      ctx.lineWidth = isSel ? 2.2 : 1.5;
-      ctx.beginPath();
-      ctx.roundRect(tx, ty, 68, 28, 7);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `800 9.5px ${FONT_STACK}`;
-      ctx.fillStyle = unlocked ? '#ecfdf5' : '#94a3b8';
-      ctx.fillText(unlocked ? `${off.short} L${lv}/5` : `${reqStage}关解锁`, tx + 34, ty + 14);
-
-      hits.add(tx - 2, ty - 2, 72, 32, () => {
-        soundFX.playClick();
-        if (!unlocked) {
-          this.showToast(`通关第 ${reqStage - 1} 关后解锁「${cfg.title}」`);
-          return;
-        }
-        this.selectedResearchKey = cfg.key;
-      });
-    });
-
-    // Selected Research Action Plank right at Tree Root Doorway
-    const selCfg = MIST_RESEARCH_CONFIGS.find((c) => c.key === this.selectedResearchKey) || MIST_RESEARCH_CONFIGS[0];
-    const curLv = Math.max(0, Math.min(5, levels[selCfg.key] || 0));
-    const sampleNeed = 3 + curLv * 2;
-    const herbType = curLv >= 3 ? 'sunspore' : 'moonleaf';
-    const herbNeed = 3 + curLv * 2;
-    const haveS = samples[selCfg.key] || 0;
-    const haveH = herbs[herbType] || 0;
-    const canUp = curLv < 5 && haveS >= sampleNeed && haveH >= herbNeed;
-
-    const btnPy = draw3DButton(ctx, lx - 72, ly + 56, 144, 42, {
-      radius: 9,
-      topColor: curLv >= 5 ? '#f59e0b' : canUp ? '#0ea5e9' : '#64748b',
-      bottomColor: curLv >= 5 ? '#b45309' : canUp ? '#0369a1' : '#475569',
-      borderColor: '#0c2320',
-      borderWidth: 1.6,
-      lipColor: '#0c2320',
-      lipDepth: 2,
-      gloss: canUp,
-    });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = `900 10px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(
-      curLv >= 5 ? `${selCfg.title.slice(0, 4)} 已满级 (+50%)` : `解析升级 L${curLv + 1} (+${(curLv + 1) * 10}%伤)`,
-      lx,
-      btnPy + 16,
-      136
-    );
-    ctx.font = `700 8.5px ${FONT_NUM}`;
-    ctx.fillStyle = '#e0f2fe';
-    ctx.fillText(
-      curLv >= 5 ? '图鉴生态已完全解析' : `样本${haveS}/${sampleNeed} · ${MIST_HERB_META[herbType].name.slice(0, 2)}${haveH}/${herbNeed}`,
-      lx,
-      btnPy + 31,
-      136
-    );
-
-    hits.add(lx - 74, ly + 54, 148, 46, () => {
-      if (curLv >= 5) {
-        this.showToast('该章生态已达满级！');
-        return;
-      }
-      if (!canUp) {
-        this.showToast(`材料不足：需本区样本${sampleNeed} + ${MIST_HERB_META[herbType].name}${herbNeed}`);
-        return;
-      }
-      soundFX.playUpgrade?.() || soundFX.playClick();
-      this._emitSparks(68, 33, selCfg.accentColor, 14);
-      this.onUpdateSave((prev) => {
-        const ns = { ...(prev.mistSamples || {}) };
-        const nh = { ...(prev.mistHerbs || {}) };
-        const nl = { ...(prev.mistResearchLevels || {}) };
-        ns[selCfg.key] = Math.max(0, (ns[selCfg.key] || 0) - sampleNeed);
-        nh[herbType] = Math.max(0, (nh[herbType] || 0) - herbNeed);
-        nl[selCfg.key] = Math.min(5, curLv + 1);
-        return { ...prev, mistSamples: ns, mistHerbs: nh, mistResearchLevels: nl };
-      });
-      this.floaters.push({ text: `${selCfg.title.slice(0, 4)} Lv.${curLv + 1}!`, color: '#fde047', xPct: 68, yPct: 30, life: 1.6 });
-      this.showToast(`解析成功！${selCfg.effectDesc(curLv + 1)}`);
-    });
-  }
-
-  _renderCauldronStationOnMap(ctx, lx, ly, hits) {
-    const unlocked = Array.isArray(this.save.mistUnlockedPotions) ? this.save.mistUnlockedPotions : [];
-    const equipped = this.save.mistEquippedPotion || null;
-    const herbs = this.save.mistHerbs || {};
-
-    // Active Cauldron Stirring Brewing mini-interaction!
-    if (this.brewing) {
-      const pot = FOREST_POTIONS.find((p) => p.id === this.brewing.potionId);
-      const py = draw3DButton(ctx, lx - 62, ly - 16, 124, 42, {
-        radius: 11,
-        topColor: pot ? pot.accentColor : '#4ade80',
-        bottomColor: '#15803d',
-        borderColor: '#052e16',
-        borderWidth: 2,
-        lipColor: '#052e16',
-        lipDepth: 3,
-        gloss: true,
-      });
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `900 11.5px ${FONT_STACK}`;
-      ctx.fillStyle = '#052e16';
-      ctx.fillText(`搅拌熬炼 (${this.brewing.stirs}/${this.brewing.maxStirs})`, lx, py + 21);
-      hits.add(lx - 66, ly - 20, 132, 50, () => {
-        this.brewing.stirs += 1;
-        soundFX.playUpgrade?.() || soundFX.playClick();
-        this._emitSparks(26, 77, pot?.accentColor || '#4ade80', 10);
-        if (this.brewing.stirs >= this.brewing.maxStirs) {
-          this.onUpdateSave((prev) => {
-            const nh = { ...(prev.mistHerbs || {}) };
-            Object.entries(pot.craftCost || {}).forEach(([k, v]) => {
-              nh[k] = Math.max(0, (nh[k] || 0) - Number(v || 0));
-            });
-            const nextUnl = Array.from(new Set([...(prev.mistUnlockedPotions || []), pot.id]));
-            return { ...prev, mistHerbs: nh, mistUnlockedPotions: nextUnl, mistEquippedPotion: pot.id };
-          });
-          this.brewing = null;
-          soundFX.playChestUnlock?.() || soundFX.playClick();
-          this.floaters.push({ text: `炼成「${pot.name}」并携带!`, color: '#fde047', xPct: 26, yPct: 72, life: 1.8 });
-          this.showToast(`炼成并自动携带「${pot.name}」：${pot.effectDesc}`);
-        }
-      });
-      return;
-    }
-
-    // 4 Stump Potion Flasks orbiting the Witch Cauldron!
-    POTION_STUMP_OFFSETS.forEach((off) => {
-      const pot = FOREST_POTIONS.find((p) => p.id === off.id);
-      if (!pot) return;
-      const isUnl = unlocked.includes(pot.id);
-      const isEq = equipped === pot.id;
-      const isSel = this.selectedPotionId === pot.id;
-      const fx = lx + off.dx - 32;
-      const fy = ly + off.dy;
-
-      ctx.fillStyle = isEq ? '#15803d' : isSel ? '#365314' : 'rgba(20, 42, 28, 0.92)';
-      ctx.strokeStyle = isEq ? '#fde047' : pot.accentColor;
-      ctx.lineWidth = isEq || isSel ? 2.2 : 1.4;
-      ctx.beginPath();
-      ctx.roundRect(fx, fy, 64, 28, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `800 9.5px ${FONT_STACK}`;
-      ctx.fillStyle = '#ecfdf5';
-      ctx.fillText(isEq ? `${off.short}✓` : isUnl ? off.short : `${off.short}(待炼)`, fx + 32, fy + 14);
-
-      hits.add(fx - 2, fy - 2, 68, 32, () => {
-        soundFX.playClick();
-        this.selectedPotionId = pot.id;
-        if (isUnl) {
-          const nextEq = isEq ? null : pot.id;
-          this.onUpdateSave((prev) => ({ ...prev, mistEquippedPotion: nextEq }));
-          this.showToast(nextEq ? `已携带战前灵液「${pot.name}」` : '已卸下战前灵液');
-        }
-      });
-    });
-
-    const selPot = FOREST_POTIONS.find((p) => p.id === this.selectedPotionId) || FOREST_POTIONS[0];
-    const selUnl = unlocked.includes(selPot.id);
-    const selEq = equipped === selPot.id;
-    const costStr = Object.entries(selPot.craftCost || {})
-      .map(([k, v]) => `${MIST_HERB_META[k].name.slice(0, 2)}${herbs[k] || 0}/${v}`)
-      .join(' ');
-    const canCraft = Object.entries(selPot.craftCost || {}).every(([k, v]) => (herbs[k] || 0) >= Number(v || 0));
-
-    const bPy = draw3DButton(ctx, lx - 72, ly + 48, 144, 42, {
-      radius: 9,
-      topColor: selUnl ? (selEq ? '#fb923c' : '#22c55e') : canCraft ? '#10b981' : '#64748b',
-      bottomColor: selUnl ? (selEq ? '#c2410c' : '#15803d') : canCraft ? '#047857' : '#475569',
-      borderColor: '#052e16',
-      borderWidth: 1.6,
-      lipColor: '#052e16',
-      lipDepth: 2,
-      gloss: selUnl || canCraft,
-    });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = `900 10px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(
-      selUnl ? (selEq ? `卸下「${selPot.name.slice(0, 4)}」` : `携带「${selPot.name.slice(0, 4)}」`) : `开炉炼制「${selPot.name.slice(0, 4)}」`,
-      lx,
-      bPy + 16,
-      136
-    );
-    ctx.font = `700 8px ${FONT_NUM}`;
-    ctx.fillStyle = '#dcfce7';
-    ctx.fillText(selUnl ? selPot.effectDesc.slice(0, 18) : costStr, lx, bPy + 31, 136);
-
-    hits.add(lx - 74, ly + 46, 148, 46, () => {
-      if (selUnl) {
-        soundFX.playClick();
-        this.onUpdateSave((prev) => ({ ...prev, mistEquippedPotion: selEq ? null : selPot.id }));
-        this.showToast(selEq ? '已卸下战前灵液' : `已携带「${selPot.name}」`);
-        return;
-      }
-      if (!canCraft) {
-        this.showToast(`草药不足，需 ${costStr}`);
-        return;
-      }
-      soundFX.playClick();
-      this.brewing = { potionId: selPot.id, stirs: 0, maxStirs: 3 };
-    });
-  }
-
-  _renderVisitors(ctx, ox, oy, mapW, mapH, zoom) {
-    this.visitors.forEach((v, idx) => {
-      const vx = ox + (v.xPct / 100) * mapW;
-      const footY = oy + (v.yPct / 100) * mapH + 14 * zoom;
-      const bodySz = 52 * zoom;
-      const bob = Math.sin(this.animTime * 4 + idx * 1.3) * 1.6 * zoom;
-      const body = getNpcIcon(v.id);
-      const head = !body ? getNpcHeadIcon(v.id) : null;
-
-      ctx.fillStyle = 'rgba(10, 25, 15, 0.36)';
-      ctx.beginPath();
-      ctx.ellipse(vx, footY, 15 * zoom, 4.5 * zoom, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (body) {
-        ctx.save();
-        ctx.translate(vx, footY - bob);
-        ctx.rotate(Math.sin(this.animTime * 2.5 + idx) * 0.03);
-        ctx.drawImage(body, -bodySz / 2, -bodySz, bodySz, bodySz);
-        ctx.restore();
-      } else if (head) {
-        const vy = footY - 14 * zoom - bob;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(vx, vy, 13 * zoom, 0, Math.PI * 2);
-        ctx.clip();
-        drawCoverImage(ctx, head, vx - 13 * zoom, vy - 13 * zoom, 26 * zoom, 26 * zoom, 1.05);
-        ctx.restore();
-        ctx.strokeStyle = '#bbf7d0';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(vx, vy, 13 * zoom, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      if (v.chatter && v.chatterTimer > 1.8) {
-        const viewW = this.pan.viewW || this.viewportW || mapW;
-        drawClampedChatterBubble(
-          ctx,
-          v.chatter,
-          vx,
-          footY - bodySz - 20,
-          Math.max(ox, 0),
-          Math.min(ox + mapW, viewW),
-          {
-            font: `700 9px ${FONT_STACK}`,
-            fill: 'rgba(236, 253, 245, 0.94)',
-            stroke: '#15803d',
-            textColor: '#064e3b',
-            maxWidth: 160,
-          }
-        );
-      }
-    });
-  }
-
-  _renderHeroOnMap(ctx, ox, oy, mapW, mapH, zoom) {
-    const hx = ox + (this.heroPos.xPct / 100) * mapW;
-    const footY = oy + (this.heroPos.yPct / 100) * mapH + 16 * zoom;
-    const walking = this.heroPos.walking;
-    const bob = walking
-      ? Math.abs(Math.sin(this.animTime * 14)) * 5 * zoom
-      : Math.sin(this.animTime * 3.2) * 1.8 * zoom;
-    const tilt = walking ? Math.sin(this.animTime * 14) * 0.08 : 0;
-    const classId = this.save.activeHeroClass || 'gun';
-    const chibi = getHeroClassChibiImage(classId);
-    const bodySz = 52 * zoom;
-    const faceDir = this.heroPos.facing < 0 ? -1 : 1;
-
-    // Ground highlight ring + soft shadow (homeland style)
     ctx.save();
-    ctx.fillStyle = this.expedition ? 'rgba(251, 146, 60, 0.24)' : 'rgba(250, 204, 21, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(hx, footY, 19 * zoom, 6.2 * zoom, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = this.expedition ? '#fb923c' : '#fde047';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(10, 25, 15, 0.44)';
-    ctx.beginPath();
-    ctx.ellipse(hx, footY, 15 * zoom * (walking ? 0.88 : 1), 4.6 * zoom, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.translate(ix, iy);
+    ctx.scale(scale, scale);
+    drawLootIcon(ctx, key, 0, 0, iconSz);
     ctx.restore();
 
-    if (chibi) {
-      ctx.save();
-      ctx.translate(hx, footY - bob);
-      ctx.rotate(tilt);
-      ctx.scale(faceDir, 1);
-      ctx.drawImage(chibi, -bodySz / 2, -bodySz, bodySz, bodySz);
-      ctx.restore();
-    } else {
-      const avatar = getHeroClassAvatarImage(classId);
-      const r = 18 * zoom;
-      const hy = footY - r - bob;
-      if (avatar) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(hx, hy, r, 0, Math.PI * 2);
-        ctx.clip();
-        drawCoverImage(ctx, avatar, hx - r, hy - r, r * 2, r * 2, 1.06);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = '#4ade80';
-        ctx.beginPath();
-        ctx.arc(hx, hy, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.strokeStyle = this.expedition ? '#fb923c' : '#fde047';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(hx, hy, r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    drawOutlinedText(ctx, this.expedition ? '持灯中' : '我', hx, footY - bodySz - bob - 6, {
-      font: `900 10px ${FONT_STACK}`,
-      fill: this.expedition ? '#fb923c' : '#fde047',
-      stroke: '#064e3b',
-      lineWidth: 2.5,
+    const numText = val >= 10000 ? `${(val / 1000).toFixed(1)}k` : `${val}`;
+    drawOutlinedText(ctx, numText, ix + iconSz * 0.5 + 2, iy, {
+      font: `900 10px ${FONT_NUM}`, fill: pRatio > 0 ? '#ffffff' : color, stroke: '#052e16', lineWidth: 2.3, align: 'left',
     });
+
+    if (runAdd > 0) {
+      const addLabel = `+${runAdd}`;
+      const numW = Math.min(28, numText.length * 6.2);
+      drawOutlinedText(ctx, addLabel, ix + iconSz * 0.5 + 3 + numW, iy - 6.5, {
+        font: `900 7.5px ${FONT_NUM}`, fill: '#fde047', stroke: '#052e16', lineWidth: 2.1, align: 'left',
+      });
+    }
   }
 
-  _renderMapHud(ctx, W, H, safeTop, safeBottom, hits) {
+  _renderTopBar(ctx, W, y, h, hits) {
     const herbs = this.save.mistHerbs || { moonleaf: 0, sunspore: 0, abyssmoss: 0 };
-    const samples = this.save.mistSamples || {};
-    const sampleSum = Object.values(samples).reduce((s, v) => s + Number(v || 0), 0);
-    const expLeft = Math.max(0, DAILY_MIST_LIMIT - (this.save.mistDailyFreeUsed || 0));
-    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
+    const essence = this.save.mistEssence || 0;
+    const sampleSum = Object.values(this.save.mistSamples || {}).reduce((s, v) => s + Number(v || 0), 0);
+    const runBag = this.run?.bag;
+    const runSampleSum = runBag ? Object.values(runBag.samples || {}).reduce((s, v) => s + Number(v || 0), 0) : 0;
+    const barW = W - 16;
+
+    ctx.save();
+    ctx.globalAlpha = 0.94;
+    drawImagePanel(ctx, getArt(GAME_IMAGES.uiStoneTrayPanel), 8, y, barW, h, {
+      radius: 12, tintColor: '#052e16', tintAlpha: 0.48, borderColor: '#3b2410', borderWidth: 2,
+    });
+    ctx.restore();
     const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
-
-    const barY = safeTop + 8;
-    const barW = W - 20;
-    drawImagePanel(ctx, trayImg, 10, barY, barW, 56, {
-      radius: 13,
-      tintColor: '#064e3b',
-      tintAlpha: 0.22,
-      borderColor: '#14532d',
-    });
-
-    drawImagePlankButton(ctx, plankImg, 18, barY + 9, 76, 36, {
-      radius: 9,
-      tintColor: '#ea580c',
-      tintAlpha: 0.28,
-    });
-    drawVectorIcon(ctx, 'arrowLeft', 33, barY + 27, 13.5, '#fffbeb', 2.4);
-    drawOutlinedText(ctx, '回村', 44, barY + 27, {
-      font: `900 12px ${FONT_STACK}`,
-      fill: '#fffbeb',
-      stroke: '#291708',
-      lineWidth: 2.5,
-      align: 'left',
-    });
-    hits.add(18, barY + 9, 76, 38, () => {
+    drawImagePlankButton(ctx, plankImg, 13, y + 7, 58, h - 14, { radius: 8, tintColor: '#ea580c', tintAlpha: 0.36 });
+    drawVectorIcon(ctx, 'arrowLeft', 25, y + h / 2, 12, '#fffbeb', 2.4);
+    drawOutlinedText(ctx, '回村', 34, y + h / 2, { font: `900 10.5px ${FONT_STACK}`, fill: '#fffbeb', stroke: '#291708', lineWidth: 2.3, align: 'left' });
+    hits.add(10, y + 4, 64, h - 8, () => {
       soundFX.playClick();
-      if (this.expedition) {
-        this._finishExpedition(true, '已携带收获安全回到村庄！');
-      }
+      if (this.run) this._finishRun(true, '已携带沿途收获回到村庄！', false);
       if (this.onExitToHomeland) this.onExitToHomeland();
     });
 
-    drawOutlinedText(ctx, '迷雾深林 · 实景秘境', 102, barY + 20, {
-      font: `900 12.5px ${FONT_STACK}`,
-      fill: '#bbf7d0',
-      stroke: '#052e16',
-      lineWidth: 2.5,
-      align: 'left',
-      maxWidth: barW - 110,
+    const row1 = [
+      { key: 'moonleaf', val: herbs.moonleaf || 0, add: runBag?.herbs?.moonleaf || 0, color: '#bbf7d0' },
+      { key: 'sunspore', val: herbs.sunspore || 0, add: runBag?.herbs?.sunspore || 0, color: '#bae6fd' },
+      { key: 'abyssmoss', val: herbs.abyssmoss || 0, add: runBag?.herbs?.abyssmoss || 0, color: '#e9d5ff' },
+      { key: 'essence', val: essence, add: runBag?.essence || 0, color: '#fde047' },
+    ];
+    const row2 = [
+      { key: 'coins', val: Math.floor(this.save.coins || 0), add: runBag?.coins || 0, color: '#facc15' },
+      { key: 'gems', val: Math.floor(this.save.gems || 0), add: runBag?.gems || 0, color: '#60a5fa' },
+      { key: 'sample', val: sampleSum, add: runSampleSum, color: '#67e8f9' },
+      { key: 'tickets', val: Math.floor(this.save.tickets || 0), add: runBag?.tickets || 0, color: '#f472b6' },
+    ];
+
+    const startX = 76;
+    const sw = (barW - 74) / 4;
+    row1.forEach((it, idx) => {
+      const ix = startX + idx * sw + 13;
+      this._drawTopResourceCell(ctx, it.key, it.val, it.add, it.color, ix, y + 17, 16);
+    });
+    row2.forEach((it, idx) => {
+      const ix = startX + idx * sw + 13;
+      this._drawTopResourceCell(ctx, it.key, it.val, it.add, it.color, ix, y + 39, 15);
+    });
+  }
+
+  _renderLootFeedbackLayer(ctx, W, bannerStartY) {
+    // 1. Compact auto-fading WHO-got-WHAT chips (max 3, slides softly from left, zero prose!)
+    const activeEventBlocking = Boolean(this.run && this.activeEvent);
+    if (!activeEventBlocking && this.lootBanners.length > 0) {
+      this.lootBanners.forEach((b, idx) => {
+        const age = b.maxTimer - b.timer;
+        const enter = Math.min(1, age / 0.18);
+        const exit = Math.min(1, b.timer / 0.35);
+        const alpha = Math.max(0, Math.min(1, enter * exit));
+        const meta = LOOT_META[b.key] || { label: b.key, color: '#fde047' };
+        const text = `${b.whoLabel} 获得 ${meta.label} +${b.amt}`;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `900 9.5px ${FONT_STACK}`;
+        const pillW = Math.min(W - 28, Math.max(152, ctx.measureText(text).width + 58));
+        const px = 12 - (1 - enter) * 18;
+        const py = bannerStartY + idx * 27;
+
+        ctx.fillStyle = 'rgba(8, 26, 18, 0.84)';
+        ctx.strokeStyle = meta.color || '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pillW, 23, 11.5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Source avatar (exact NPC portrait or hero/prop badge)
+        if (b.npcId) {
+          drawNpcAvatarCircle(ctx, b.npcId, px + 13, py + 11.5, 9, meta.color || '#fde047');
+        } else {
+          ctx.fillStyle = b.sourceType === 'battle' ? '#7f1d1d' : b.sourceType === 'prop' ? '#78350f' : '#14532d';
+          ctx.beginPath();
+          ctx.arc(px + 13, py + 11.5, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          drawVectorIcon(ctx, b.sourceType === 'battle' ? 'flame' : b.sourceType === 'prop' ? 'gem' : 'star', px + 13, py + 11.5, 10, '#fde047', 2);
+        }
+
+        // Item icon
+        drawLootIcon(ctx, b.key, px + pillW - 14, py + 11.5, 15);
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillText(text, px + 26, py + 12, pillW - 46);
+        ctx.restore();
+      });
+    }
+
+    // 2. Flying item icons arcing smoothly into their exact matching top HUD icon!
+    this.flyingLoots.forEach((fl) => {
+      if (fl.delay > 0) return;
+      const p = Math.max(0, Math.min(1, fl.t));
+      // Smooth easeInOut cubic
+      const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      const inv = 1 - e;
+      const dst = this._getLootTarget(fl.key);
+      const x = inv * inv * fl.startX + 2 * inv * e * fl.ctrlX + e * e * dst.x;
+      const y = inv * inv * fl.startY + 2 * inv * e * fl.ctrlY + e * e * dst.y;
+      const meta = LOOT_META[fl.key];
+      const sz = fl.size * (0.95 + Math.sin(p * Math.PI) * 0.32 - p * 0.16);
+
+      ctx.save();
+      // Subtle glow halo trailing behind the flying item
+      ctx.fillStyle = meta?.color || '#fde047';
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      ctx.arc(x, y, sz * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      drawLootIcon(ctx, fl.key, x, y, sz);
+      ctx.restore();
+    });
+
+    // 3. Sparkle burst particles when items arrive at top HUD icons
+    this.hudSparks.forEach((sp) => {
+      const a = Math.max(0, sp.life / sp.maxLife);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r * (0.5 + a * 0.7), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  _renderFullScreenRoad(ctx, W, H, bgY, bgH, groundY, progY, hits) {
+    const roadBg = getArt(GAME_IMAGES.mistRoadBg);
+
+    const farBg = getArt(GAME_IMAGES.mistParallaxFar);
+    const roadArch = getMistRoadArchCutout() || roadBg;
+
+    // 0. Far Misty Forest Valley (slow 0.18× parallax behind main archway!)
+    if (farBg && farBg.width && farBg.height) {
+      const farH = Math.max(Math.round(groundY * 1.06), Math.round(H * 0.6));
+      const farW = Math.round((farBg.width / farBg.height) * farH);
+      const farOffset = ((this.roadScrollX * 0.18) % farW + farW) % farW;
+      for (let tx = -farOffset; tx < W + farW; tx += farW) {
+        ctx.drawImage(farBg, Math.floor(tx), 0, farW + 1, farH);
+      }
+    } else {
+      ctx.fillStyle = '#154434';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 0.5. Softly drifting diagonal emerald-gold mist beams (0.28× parallax depth!)
+    ctx.save();
+    const beamTileW = 260;
+    const beamOff = ((this.roadScrollX * 0.28 + this.animTime * 4) % beamTileW + beamTileW) % beamTileW;
+    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = '#a7f3d0';
+    for (let bx = -beamOff - 120; bx < W + beamTileW; bx += beamTileW) {
+      ctx.beginPath();
+      ctx.moveTo(bx + 60, 0);
+      ctx.lineTo(bx + 115, 0);
+      ctx.lineTo(bx + 15, groundY * 0.98);
+      ctx.lineTo(bx - 52, groundY * 0.98);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 0.8. Low Drifting Valley Mist Veil (0.46× parallax!)
+    const mistTileW = 300;
+    const mistOff = ((this.roadScrollX * 0.46 + this.animTime * 8) % mistTileW + mistTileW) % mistTileW;
+    ctx.save();
+    for (let mx = -mistOff - 80; mx < W + mistTileW; mx += mistTileW) {
+      const mg = ctx.createRadialGradient(mx + 140, groundY * 0.72, 10, mx + 140, groundY * 0.72, 120);
+      mg.addColorStop(0, 'rgba(167, 243, 208, 0.22)');
+      mg.addColorStop(1, 'rgba(167, 243, 208, 0)');
+      ctx.fillStyle = mg;
+      ctx.fillRect(mx, groundY * 0.35, 280, groundY * 0.65);
+    }
+    ctx.restore();
+
+    // 1. Midground Playable Horizontal Enchanted Forest Road (1.00× PIXEL-LOCKED!)
+    if (roadArch && roadArch.width && roadArch.height) {
+      const tileW = Math.round((roadArch.width / roadArch.height) * bgH);
+      const offset = ((this.roadScrollX % tileW) + tileW) % tileW;
+      for (let tx = -offset; tx < W + tileW; tx += tileW) {
+        ctx.drawImage(roadArch, Math.floor(tx), bgY, tileW + 1, bgH);
+      }
+    } else {
+      ctx.fillStyle = '#154434';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#b5925d';
+      ctx.fillRect(0, groundY - 22, W, 52);
+    }
+
+    // Subtle twilight gradient along top/bottom for crisp HUD legibility
+    const topV = ctx.createLinearGradient(0, 0, 0, progY + 46);
+    topV.addColorStop(0, 'rgba(6, 18, 12, 0.56)');
+    topV.addColorStop(1, 'rgba(6, 18, 12, 0)');
+    ctx.fillStyle = topV;
+    ctx.fillRect(0, 0, W, progY + 46);
+
+    const botV = ctx.createLinearGradient(0, H - 140, 0, H);
+    botV.addColorStop(0, 'rgba(6, 18, 12, 0)');
+    botV.addColorStop(1, 'rgba(6, 18, 12, 0.55)');
+    ctx.fillStyle = botV;
+    ctx.fillRect(0, H - 140, W, 140);
+
+    // Floating enchanted fireflies across full sky/canopy
+    this.ambientFireflies.forEach((f) => {
+      const fx = f.x * W;
+      const fy = 70 + f.y * (groundY - 120) + Math.sin(this.animTime * 2.5 + f.phase) * 5;
+      const a = 0.35 + Math.sin(this.animTime * 4 + f.phase) * 0.35;
+      ctx.fillStyle = `rgba(254, 240, 138, ${a})`;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const haltX = W * 0.72;
+    const heroAnchorX = (this.run ? 0.42 : 0.44) * W;
+
+    // World-locked dust puffs right under marching boots
+    if (this.run) {
+      this.dustPuffs.forEach((p) => {
+        const px = heroAnchorX + (p.worldDist - this.run.dist) * PX_PER_METER;
+        if (px < -16 || px > W + 16) return;
+        ctx.fillStyle = `rgba(245, 222, 179, ${Math.max(0, p.life * 0.9)})`;
+        ctx.beginPath();
+        ctx.arc(px, groundY + 1, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    // Pre-departure interactive camp scene: Hero & NPCs gathered around the camping cauldron, flanked by Ancient Tree & Tent!
+    if (!this.run) {
+      this._renderCampScene(ctx, W, groundY, hits);
+    }
+
+    // World-locked approaching / active / passed road props & monsters
+    if (this.run) {
+      this.run.events.forEach((ev) => {
+        if (ev.resolved && (ev.kind === 'monster' || ev.kind === 'boss')) return;
+        const ex = haltX + (ev.dist - this.run.dist) * PX_PER_METER;
+        if (ex < -110 || ex > W + 120) return;
+
+        const b = this.activeBattle && this.activeBattle.ev?.id === ev.id ? this.activeBattle : null;
+        const jitterX = b && b.shakeTimer > 0 ? (Math.random() - 0.5) * 10 : 0;
+        const isWasp = ev.spriteKey === 'monster_forest_wasp';
+        const isHangingCage = ev.kind === 'rescue';
+        const bob = isWasp
+          ? Math.sin(this.animTime * 6) * 5
+          : isHangingCage
+            ? Math.sin(this.animTime * 2.2) * 2
+            : ev.kind === 'monster' || ev.kind === 'boss'
+              ? Math.sin(this.animTime * 4.5) * 1.5
+              : 0;
+
+        const sz = ev.kind === 'boss' ? 104 : ev.kind === 'monster' ? 84 : 80;
+        const drawY = isHangingCage
+          ? groundY - sz - 30 + bob
+          : isWasp
+            ? groundY - sz - 20 + bob
+            : groundY - sz + 4 + bob;
+
+        ctx.save();
+        if (ev.resolved) ctx.globalAlpha = 0.72;
+        ctx.fillStyle = 'rgba(10, 22, 14, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(ex + jitterX, groundY, ev.kind === 'boss' ? 32 : 24, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isHangingCage) {
+          ctx.strokeStyle = '#5c3a1a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(ex, 0);
+          ctx.lineTo(ex, drawY + 12);
+          ctx.stroke();
+        }
+
+        if (b && b.warnPhase === 1) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(ex + jitterX, drawY + sz * 0.5, 44 + Math.sin(this.animTime * 22) * 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        const sp = ev.kind === 'monster' || ev.kind === 'boss' ? getSprite(ev.spriteKey) : getMistRoadPropIcon(ev.spriteKey);
+        if (sp) {
+          ctx.drawImage(sp, ex + jitterX - sz / 2, drawY, sz, sz);
+        } else {
+          drawVectorIcon(ctx, ev.kind === 'chest' ? 'gem' : 'flame', ex, groundY - 34, 30, '#fde047', 2.5);
+        }
+
+        const def = ROAD_EVENT_DEFS[ev.kind];
+        if (b) {
+          const bw = 82;
+          ctx.fillStyle = '#291708';
+          ctx.beginPath(); ctx.roundRect(ex - bw / 2, drawY - 14, bw, 11, 5.5); ctx.fill();
+          ctx.fillStyle = b.isFrenzy ? '#a855f7' : '#ef4444';
+          ctx.beginPath(); ctx.roundRect(ex - bw / 2 + 1.5, drawY - 12.5, (bw - 3) * Math.max(0, b.enemyHp / b.enemyMaxHp), 8, 4); ctx.fill();
+          drawOutlinedText(ctx, `${b.enemyHp}/${b.enemyMaxHp}`, ex, drawY - 24, {
+            font: `900 10.5px ${FONT_NUM}`, fill: b.warnPhase === 1 ? '#fca5a5' : '#fef3c7', stroke: '#1c1208', lineWidth: 2.6,
+          });
+        } else if (!ev.resolved && def) {
+          drawOutlinedText(ctx, def.title, ex, drawY - 8, {
+            font: `900 10px ${FONT_STACK}`, fill: def.badgeColor, stroke: '#052e16', lineWidth: 2.6,
+          });
+        }
+        ctx.restore();
+      });
+
+      // Marching Companion NPC Formation trailing Hero solidly along groundY
+      const squadIds = this.run.squadIds;
+      const marching = !this.activeEvent && !this.activeBattle && !this.riskChoice;
+      squadIds.slice().reverse().forEach((npcId, revIdx) => {
+        const idx = squadIds.length - 1 - revIdx;
+        const nx = (0.3 - idx * 0.105) * W;
+        const pop = this.npcPopups[npcId];
+        const popRatio = pop ? Math.max(0, pop.timer / (pop.maxTimer || 1.7)) : 0;
+        const hop = pop ? Math.abs(Math.sin(this.animTime * 16)) * 10 : marching ? Math.abs(Math.sin(this.animTime * 11 * this.marchSpeed + idx * 1.4)) * 5 : Math.sin(this.animTime * 2.8 + idx) * 1.8;
+        const bodySz = 58;
+        const body = getNpcIcon(npcId);
+
+        if (pop) {
+          const pMeta = LOOT_META[pop.itemKey];
+          ctx.save();
+          ctx.strokeStyle = pMeta?.color || '#fde047';
+          ctx.globalAlpha = 0.45 + popRatio * 0.55;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.ellipse(nx, groundY + 2, 22 + (1 - popRatio) * 8, 7.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = 'rgba(10, 22, 14, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(nx, groundY + 2, 16, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (body) ctx.drawImage(body, nx - bodySz / 2, groundY - bodySz * 0.94 - hop, bodySz, bodySz);
+        else drawNpcAvatarCircle(ctx, npcId, nx, groundY - 26 - hop, 17, '#fde047');
+
+        drawOutlinedText(ctx, NPCS[npcId]?.name || '', nx, groundY + 13, {
+          font: `800 9px ${FONT_STACK}`, fill: pop ? '#fde047' : '#ecfdf5', stroke: '#052e16', lineWidth: 2.5,
+        });
+
+        if (pop) {
+          const pMeta = LOOT_META[pop.itemKey];
+          const py = groundY - bodySz - 16 - hop * 0.5;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, popRatio * 2.2));
+          ctx.fillStyle = 'rgba(6, 26, 16, 0.88)';
+          ctx.strokeStyle = pMeta?.color || '#fde047';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(nx - 22, py - 11, 44, 22, 11);
+          ctx.fill();
+          ctx.stroke();
+          drawLootIcon(ctx, pop.itemKey, nx - 10, py, 16);
+          drawOutlinedText(ctx, pop.text.replace(/^[^\+]+/, ''), nx + 2, py, {
+            font: `900 9px ${FONT_NUM}`, fill: pMeta?.color || '#fde047', stroke: '#052e16', lineWidth: 2, align: 'left',
+          });
+          ctx.restore();
+        }
+      });
+
+      // Leading Hero Chibi firmly planted on groundY!
+      const heroHop = marching ? Math.abs(Math.sin(this.animTime * 12 * this.marchSpeed)) * 6.5 : Math.sin(this.animTime * 3) * 2;
+      const heroSz = 70;
+      const heroImg = getHeroClassChibiImage(this.save.activeHeroClass || 'gun');
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(heroAnchorX, groundY + 3, 22, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (heroImg) ctx.drawImage(heroImg, heroAnchorX - heroSz / 2, groundY - heroSz * 0.94 - heroHop, heroSz, heroSz);
+      drawOutlinedText(ctx, '领队', heroAnchorX, groundY - heroSz - 6 - heroHop * 0.5, {
+        font: `900 10px ${FONT_STACK}`, fill: '#fde047', stroke: '#052e16', lineWidth: 2.6,
+      });
+    }
+
+    // Floating loot / combat numbers anchored cleanly near groundY (never way up in the sky!)
+    this.roadFloaters.forEach((f) => {
+      const fx = f.xFrac * W;
+      const fy = groundY - (1 - f.yFrac) * 165;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 1.4));
+      if (f.itemKey) {
+        drawLootIcon(ctx, f.itemKey, fx - 14, fy, 19);
+        drawOutlinedText(ctx, f.text, fx - 1, fy, { font: `900 12px ${FONT_NUM}`, fill: f.color, stroke: '#052e16', lineWidth: 2.8, align: 'left' });
+      } else {
+        drawOutlinedText(ctx, f.text, fx, fy, { font: `900 13px ${FONT_STACK}`, fill: f.color, stroke: '#1c1208', lineWidth: 3.2 });
+      }
+      ctx.restore();
+    });
+
+    // 2. Crisp Opaque Foreground Overhanging Canopy & Vines (fast 1.42× parallax!)
+    const fgTop = getMistParallaxFgCutout(GAME_IMAGES.mistParallaxFgTop);
+    if (fgTop && fgTop.width && fgTop.height) {
+      const fgTopH = Math.round(H * 0.30);
+      const fgTopW = Math.round((fgTop.width / fgTop.height) * fgTopH);
+      const fgTopOff = ((this.roadScrollX * 1.42) % fgTopW + fgTopW) % fgTopW;
+      for (let tx = -fgTopOff; tx < W + fgTopW; tx += fgTopW) {
+        ctx.drawImage(fgTop, Math.floor(tx), -6, fgTopW + 1, fgTopH);
+      }
+    }
+
+    // 3. Crisp Opaque Foreground Ferns, Broad Leaves & Glowing Mushrooms (fast 1.54× parallax!)
+    const fgBot = getMistParallaxFgCutout(GAME_IMAGES.mistParallaxFgBot);
+    if (fgBot && fgBot.width && fgBot.height) {
+      const fgBotH = Math.round(H * 0.42);
+      const fgBotW = Math.round((fgBot.width / fgBot.height) * fgBotH);
+      const fgBotOff = ((this.roadScrollX * 1.54) % fgBotW + fgBotW) % fgBotW;
+      for (let tx = -fgBotOff; tx < W + fgBotW; tx += fgBotW) {
+        ctx.drawImage(fgBot, Math.floor(tx), H - fgBotH + 12, fgBotW + 1, fgBotH);
+      }
+    }
+
+    // 4. Near Out-of-Focus Soft Bokeh Pollen Orbs (fastest 1.85× lens parallax!)
+    ctx.save();
+    this.fgBokehOrbs.forEach((orb) => {
+      const span = W + 90;
+      const bx = ((orb.seedX * span - this.roadScrollX * 1.85 - this.animTime * 14) % span + span) % span - 45;
+      const by = orb.yFrac * H + Math.sin(this.animTime * 1.8 + orb.phase) * 9;
+      const pulseA = 0.22 + (0.5 + 0.5 * Math.sin(this.animTime * 2.6 + orb.phase)) * 0.2;
+      const g = ctx.createRadialGradient(bx, by, 0, bx, by, orb.r);
+      if (orb.cyan) {
+        g.addColorStop(0, `rgba(167, 243, 208, ${pulseA})`);
+        g.addColorStop(1, 'rgba(167, 243, 208, 0)');
+      } else {
+        g.addColorStop(0, `rgba(254, 240, 138, ${pulseA})`);
+        g.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(bx, by, orb.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+
+    // Floating Top Progress Track + Speed / Extract controls during run
+    if (this.run) {
+      const pX = 12;
+      const pW = W - 130;
+      const pct = Math.max(0, Math.min(1, this.run.dist / this.run.length));
+      ctx.fillStyle = 'rgba(10, 24, 18, 0.72)';
+      ctx.strokeStyle = '#3b2410';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(pX, progY + 2, pW, 22, 11); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath(); ctx.roundRect(pX + 2, progY + 4, (pW - 4) * pct, 18, 9); ctx.fill();
+
+      this.run.events.forEach((ev) => {
+        const mx = pX + (ev.dist / this.run.length) * pW;
+        const def = ROAD_EVENT_DEFS[ev.kind];
+        ctx.fillStyle = ev.resolved ? '#4ade80' : def?.badgeColor || '#fde047';
+        ctx.beginPath(); ctx.arc(mx, progY + 13, ev.kind === 'boss' ? 5.5 : 3.6, 0, Math.PI * 2); ctx.fill();
+      });
+      drawOutlinedText(ctx, `${Math.round(this.run.dist)}/${this.run.length}m · L${this.run.depth}`, pX + pW / 2, progY + 13, {
+        font: `900 9.5px ${FONT_NUM}`, fill: '#fffbeb', stroke: '#052e16', lineWidth: 2.3,
+      });
+
+      const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+      const spX = W - 110;
+      drawImagePlankButton(ctx, plankImg, spX, progY, 46, 26, { radius: 7, tintColor: this.marchSpeed === 2 ? '#eab308' : '#334155', tintAlpha: 0.5 });
+      drawOutlinedText(ctx, `×${this.marchSpeed}`, spX + 23, progY + 13, { font: `900 10.5px ${FONT_NUM}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.2 });
+      if (hits) hits.add(spX, progY - 2, 48, 30, () => { soundFX.playClick(); this.marchSpeed = this.marchSpeed === 1 ? 2 : 1; });
+
+      const exX = W - 58;
+      drawImagePlankButton(ctx, plankImg, exX, progY, 46, 26, { radius: 7, tintColor: '#16a34a', tintAlpha: 0.5 });
+      drawOutlinedText(ctx, '撤离', exX + 23, progY + 13, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2.2 });
+      if (hits) hits.add(exX, progY - 2, 48, 30, () => { soundFX.playClick(); this._finishRun(true, '已提前撤离，全部收获安全入库！', this.run.bossDefeated); });
+
+      // Mini top status pill (exact targets for hp & lantern flying icons!)
+      const stY = progY + 30;
+      const pillW = 112;
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 24, 16, 0.72)';
+      ctx.strokeStyle = '#3b2410';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(12, stY, pillW, 22, 11); ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      this._drawTopResourceCell(ctx, 'hp', this.run.hp, 0, '#fca5a5', 26, stY + 11, 14);
+      this._drawTopResourceCell(ctx, 'lantern', this.run.lantern, 0, '#fdba74', 76, stY + 11, 14);
+    }
+  }
+
+  _getCampSeats(W, groundY) {
+    return [
+      { slot: 'camp', x: W * 0.28, y: groundY - 14, row: 'back' },
+      { slot: 'tree', x: W * 0.72, y: groundY - 14, row: 'back' },
+      { slot: 'buddy', x: W * 0.66, y: groundY + 11, row: 'front' },
+    ];
+  }
+
+  _getCampSeatMap(save) {
+    const assign = getMistNpcAssign(save);
+    const map = {
+      buddy: { npcId: assign.buddy || null, saveSlot: 'buddy' },
+      camp: { npcId: assign.camp || null, saveSlot: 'camp' },
+      tree: { npcId: assign.tree || null, saveSlot: 'tree' },
+    };
+    // Preserve any legacy NPC previously parked in 'cauldron' slot by showing them in an empty camp seat
+    if (assign.cauldron && !['buddy', 'camp', 'tree'].some((k) => map[k].npcId === assign.cauldron)) {
+      const spare = ['buddy', 'camp', 'tree'].find((k) => !map[k].npcId);
+      if (spare) map[spare] = { npcId: assign.cauldron, saveSlot: 'cauldron' };
+    }
+    return map;
+  }
+
+  _getDeployedCampNpcCount(save) {
+    const seatMap = this._getCampSeatMap(save);
+    return Object.values(seatMap).filter((s) => Boolean(s.npcId)).length;
+  }
+
+  _pickEmptyCampSlot(dropX, W, groundY) {
+    const seatMap = this._getCampSeatMap(this.save);
+    const seats = this._getCampSeats(W, groundY).filter((s) => !seatMap[s.slot].npcId);
+    if (seats.length === 0) return null;
+    if (typeof dropX === 'number' && Number.isFinite(dropX)) {
+      seats.sort((a, b) => Math.abs(a.x - dropX) - Math.abs(b.x - dropX));
+    }
+    return seats[0].slot;
+  }
+
+  _drawCampSignBadge(ctx, cx, cy, label, icon, accent, opts = {}) {
+    const { hasDot = false, active = false } = opts;
+    ctx.save();
+    ctx.font = `900 10px ${FONT_STACK}`;
+    const tw = Math.max(54, ctx.measureText(label).width + 26);
+    const bh = 22;
+    const bx = cx - tw / 2;
+    const by = cy - bh / 2;
+    ctx.fillStyle = active ? 'rgba(18, 52, 34, 0.96)' : 'rgba(28, 17, 8, 0.88)';
+    ctx.strokeStyle = active ? '#fde047' : accent;
+    ctx.lineWidth = active ? 2 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, tw, bh, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    drawVectorIcon(ctx, icon, bx + 11, cy, 11, accent, 2.2);
+    drawOutlinedText(ctx, label, bx + 20, cy + 0.5, {
+      font: `900 9.8px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2, align: 'left',
+    });
+
+    if (hasDot) {
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#fffbeb';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(bx + tw - 3, by + 3, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    return { x: bx, y: by, w: tw, h: bh };
+  }
+
+  _drawPropFitted(ctx, img, cx, baseY, targetH) {
+    if (!img || !img.width || !img.height) return { x: cx - 32, y: baseY - targetH, w: 64, h: targetH };
+    const ratio = img.width / img.height;
+    const h = targetH;
+    const w = Math.round(h * ratio);
+    const x = Math.round(cx - w / 2);
+    const y = Math.round(baseY - h);
+    ctx.drawImage(img, x, y, w, h);
+    return { x, y, w, h };
+  }
+
+  _drawCampNpcSeat(ctx, seat, entry, targetHighlight, hits) {
+    const { x, y, slot } = seat;
+    const popTimer = this.campPopAnim[slot] || 0;
+    const popRatio = popTimer > 0 ? Math.min(1, popTimer / 0.65) : 0;
+
+    if (targetHighlight) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 12);
+      ctx.save();
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.18 + pulse * 0.22})`;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, 22 + pulse * 4, 8 + pulse * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (entry.npcId) {
+      const npcId = entry.npcId;
+      const bodySz = 56;
+      const body = getNpcIcon(npcId);
+      const bounce = popRatio > 0 ? Math.sin(popRatio * Math.PI) * 18 : Math.sin(this.animTime * 2.8 + x * 0.05) * 1.8;
+
+      if (popRatio > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#fde047';
+        ctx.globalAlpha = popRatio;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(x, y + 2, 20 + (1 - popRatio) * 18, 7 + (1 - popRatio) * 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = 'rgba(10, 22, 14, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (body) ctx.drawImage(body, x - bodySz / 2, y - bodySz * 0.94 - bounce, bodySz, bodySz);
+      else drawNpcAvatarCircle(ctx, npcId, x, y - 26 - bounce, 17, '#fde047');
+
+      drawOutlinedText(ctx, NPCS[npcId]?.name || '', x, y + 13, {
+        font: `800 8.5px ${FONT_STACK}`, fill: '#fef9c3', stroke: '#052e16', lineWidth: 2.3,
+      });
+
+      if (hits) {
+        hits.add(x - 24, y - 54, 48, 66, () => {
+          soundFX.playClick();
+          this.selectedNpcSlot = entry.saveSlot;
+          this.activeDrawer = 'npc';
+        });
+      }
+    } else {
+      // Cozy empty camp cushion seat inviting player to drag/click an NPC in!
+      const isDragging = Boolean(this.draggingNpc && this.draggingNpc.mode === 'drag');
+      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * (isDragging ? 10 : 3.5));
+      ctx.save();
+      ctx.fillStyle = targetHighlight ? 'rgba(253, 224, 71, 0.34)' : isDragging ? 'rgba(74, 222, 128, 0.24)' : 'rgba(16, 36, 22, 0.48)';
+      ctx.strokeStyle = targetHighlight ? '#fde047' : isDragging ? '#86efac' : 'rgba(254, 243, 199, 0.72)';
+      ctx.lineWidth = targetHighlight ? 2.4 : 1.7;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, 18, 6.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Floating "+" pill indicator over the empty seat
+      const py = y - 18 - pulse * 2.5;
+      ctx.fillStyle = targetHighlight ? '#eab308' : isDragging ? '#16a34a' : 'rgba(28, 17, 8, 0.72)';
+      ctx.strokeStyle = targetHighlight ? '#fffbeb' : '#fde047';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(x, py, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      drawOutlinedText(ctx, '+', x, py + 0.5, {
+        font: `900 14px ${FONT_NUM}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2,
+      });
+
+      if (targetHighlight) {
+        drawOutlinedText(ctx, '松手入座', x, py - 18, {
+          font: `900 9.5px ${FONT_STACK}`, fill: '#fef08a', stroke: '#052e16', lineWidth: 2.4,
+        });
+      }
+      ctx.restore();
+
+      if (hits) {
+        hits.add(x - 24, y - 34, 48, 46, () => {
+          soundFX.playClick();
+          this.selectedNpcSlot = slot;
+          this.activeDrawer = 'npc';
+        });
+      }
+    }
+  }
+
+  _renderCampScene(ctx, W, groundY, hits) {
+    const seats = this._getCampSeats(W, groundY);
+    const seatMap = this._getCampSeatMap(this.save);
+    const deployedCount = Object.values(seatMap).filter((s) => Boolean(s.npcId)).length;
+    const isDragging = Boolean(this.draggingNpc && this.draggingNpc.mode === 'drag');
+    const highlightSlot = isDragging ? this._pickEmptyCampSlot(this.draggingNpc.x, W, groundY) : null;
+
+    const treeX = W * 0.13;
+    const treeBaseY = groundY - 12;
+    const caulX = W * 0.50;
+    const caulBaseY = groundY + 6;
+    const heroX = W * 0.34;
+    const heroY = groundY + 11;
+
+    // 1. Warm cozy campfire light pool spread across the dirt road beneath the circle
+    const flicker = 0.92 + 0.08 * Math.sin(this.animTime * 11) + 0.04 * Math.cos(this.animTime * 19);
+    ctx.save();
+    const glow = ctx.createRadialGradient(caulX, caulBaseY - 10, 6, caulX, caulBaseY - 4, 128 * flicker);
+    glow.addColorStop(0, 'rgba(251, 146, 60, 0.38)');
+    glow.addColorStop(0.45, 'rgba(74, 222, 128, 0.14)');
+    glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(caulX, caulBaseY - 4, 132 * flicker, 36 * flicker, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Back prop: Ancient Ecological Tree Shrine (left)
+    const treeImg = getMistCampPropCutout(GAME_IMAGES.mistCampTree, true);
+    ctx.fillStyle = 'rgba(8, 22, 14, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(treeX, treeBaseY + 2, 34, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const treeBox = this._drawPropFitted(ctx, treeImg, treeX, treeBaseY + 6, 108);
+
+    // 3. Back-row NPC camp seats behind the cauldron
+    seats.filter((s) => s.row === 'back').forEach((seat) => {
+      this._drawCampNpcSeat(ctx, seat, seatMap[seat.slot], highlightSlot === seat.slot, hits);
+    });
+
+    // 4. Center Camping Alchemy Cauldron over crackling fire!
+    const caulImg = getMistCampPropCutout(GAME_IMAGES.mistCampCauldron, true);
+    ctx.fillStyle = 'rgba(8, 22, 14, 0.46)';
+    ctx.beginPath();
+    ctx.ellipse(caulX, caulBaseY - 1, 34, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const caulBox = this._drawPropFitted(ctx, caulImg, caulX, caulBaseY + 2, 82);
+
+    // Rising glowing emerald potion bubbles / warm fire sparks above the cauldron
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const p = (this.animTime * 0.72 + i * 0.25) % 1;
+      const sx = caulX + Math.sin(this.animTime * 3 + i * 2.1) * 11;
+      const sy = caulBox.y + 24 - p * 30;
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.fillStyle = i % 2 === 0 ? '#4ade80' : '#fde047';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2 + (1 - p) * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 5. Front row: Leading Hero + Front-right NPC seat around the fire
+    const heroHop = Math.sin(this.animTime * 3) * 2;
+    const heroSz = 68;
+    const heroImg = getHeroClassChibiImage(this.save.activeHeroClass || 'gun');
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(heroX, heroY + 2, 20, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (heroImg) ctx.drawImage(heroImg, heroX - heroSz / 2, heroY - heroSz * 0.94 - heroHop, heroSz, heroSz);
+    drawOutlinedText(ctx, '领队', heroX, heroY + 13, {
+      font: `900 8.5px ${FONT_STACK}`, fill: '#fde047', stroke: '#052e16', lineWidth: 2.4,
+    });
+
+    seats.filter((s) => s.row === 'front').forEach((seat) => {
+      this._drawCampNpcSeat(ctx, seat, seatMap[seat.slot], highlightSlot === seat.slot, hits);
+    });
+
+    // 6. Crisp Interactive Sign Badges hovering neatly on each camp area
+    const treeBadge = this._drawCampSignBadge(ctx, treeX, treeBox.y - 6, '古树', 'book', '#38bdf8', {
+      hasDot: this._canAnyTreeUpgrade(),
+      active: this.activeDrawer === 'tree',
+    });
+    const caulBadge = this._drawCampSignBadge(ctx, caulX, caulBox.y - 10, '炼金', 'flask', '#4ade80', {
+      hasDot: this._canAnyPotionAction(),
+      active: this.activeDrawer === 'cauldron',
+    });
+    const npcBadge = this._drawCampSignBadge(ctx, W * 0.78, caulBox.y - 10, `同伴 ${deployedCount}/3`, 'users', '#fde047', {
+      active: this.activeDrawer === 'npc',
+    });
+
+    if (hits) {
+      // Ancient Tree hit area
+      const tx0 = Math.min(treeBox.x, treeBadge.x) - 4;
+      const ty0 = Math.min(treeBox.y, treeBadge.y) - 6;
+      const tw0 = Math.max(treeBox.x + treeBox.w, treeBadge.x + treeBadge.w) - tx0 + 8;
+      const th0 = treeBox.y + treeBox.h - ty0 + 4;
+      hits.add(tx0, ty0, tw0, th0, () => {
+        soundFX.playClick();
+        this.draggingNpc = null;
+        this.activeDrawer = this.activeDrawer === 'tree' ? null : 'tree';
+      });
+
+      // Camping Cauldron hit area
+      const cx0 = Math.min(caulBox.x, caulBadge.x) - 4;
+      const cy0 = Math.min(caulBox.y, caulBadge.y) - 6;
+      const cw0 = Math.max(caulBox.x + caulBox.w, caulBadge.x + caulBadge.w) - cx0 + 8;
+      const ch0 = caulBox.y + caulBox.h - cy0 + 4;
+      hits.add(cx0, cy0, cw0, ch0, () => {
+        soundFX.playClick();
+        this.draggingNpc = null;
+        this.activeDrawer = this.activeDrawer === 'cauldron' ? null : 'cauldron';
+      });
+
+      // Floating NPC button hit area
+      hits.add(npcBadge.x - 6, npcBadge.y - 6, npcBadge.w + 12, npcBadge.h + 12, () => {
+        soundFX.playClick();
+        this.draggingNpc = null;
+        this.activeDrawer = this.activeDrawer === 'npc' ? null : 'npc';
+      });
+    }
+  }
+
+  _renderIdleStartButton(ctx, W, H, groundY, safeBottom, hits) {
+    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const depthMax = Math.max(1, Number(this.save.mistDepthUnlocked || 1));
+    const depthSel = Math.max(1, Math.min(depthMax, Number(this.save.mistDepthSelected || 1)));
+    const used = this.save.mistDailyFreeUsed || 0;
+    const left = Math.max(0, DAILY_MIST_LIMIT - used);
+    const needStamina = used >= DAILY_MIST_FREE ? MIST_STAMINA_COST : 0;
+    const ok = left > 0;
+
+    const btnW = Math.min(228, W - 72);
+    const btnH = 50;
+    const bx = Math.round((W - btnW) / 2);
+    const belowTop = groundY + 26;
+    const maxBot = H - safeBottom - 16;
+    const by = Math.round(Math.max(belowTop, Math.min(maxBot - btnH, belowTop + (maxBot - belowTop - btnH) * 0.42)));
+
+    // Soft glowing warm shadow beneath the solo CTA button so it pops crisply over the mossy ground
+    ctx.save();
+    ctx.fillStyle = ok ? 'rgba(234, 88, 12, 0.28)' : 'rgba(15, 23, 42, 0.35)';
+    ctx.beginPath();
+    ctx.roundRect(bx - 4, by + 4, btnW + 8, btnH + 2, 16);
+    ctx.fill();
+    ctx.restore();
+
+    drawImagePlankButton(ctx, plankImg, bx, by, btnW, btnH, {
+      radius: 13,
+      tintColor: ok ? '#ea580c' : '#64748b',
+      tintAlpha: ok ? 0.56 : 0.26,
+      disabled: !ok,
+      lipDepth: 3.5,
     });
     drawOutlinedText(
       ctx,
-      `探索${expLeft}/${DAILY_MIST_LIMIT} · 月叶${herbs.moonleaf || 0} 孢${herbs.sunspore || 0} 芝${herbs.abyssmoss || 0} · 样本${sampleSum}`,
-      102,
-      barY + 39,
-      {
-        font: `800 10.5px ${FONT_NUM}`,
-        fill: '#ecfdf5',
-        stroke: '#052e16',
-        lineWidth: 2.3,
-        align: 'left',
-        maxWidth: barW - 110,
-      }
+      !ok ? '今日次数已满' : needStamina > 0 ? `出发冒险 · L${depthSel} (${needStamina}体力)` : '出发冒险',
+      bx + btnW / 2, by + btnH / 2,
+      { font: `900 15.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#291708', lineWidth: 3 }
     );
+    if (hits) hits.add(bx, by, btnW, btnH, () => this._startRoadTrip());
+  }
 
-    const botY = H - safeBottom - 62;
-    if (this.expedition) {
-      const exp = this.expedition;
-      const fogLeft = exp.spots.filter((s) => !s.cleared).length;
-      const sackCount =
-        (exp.herbs.moonleaf || 0) +
-        (exp.herbs.sunspore || 0) +
-        (exp.herbs.abyssmoss || 0) +
-        Object.values(exp.samples).reduce((a, b) => a + (b || 0), 0);
+  _renderTopNpcTray(ctx, W, H, topY, hits) {
+    const unlocked = (Array.isArray(this.save.unlockedNpcs) ? this.save.unlockedNpcs : []).filter((id) => id in NPCS);
+    const seatMap = this._getCampSeatMap(this.save);
+    const deployedByNpc = {};
+    Object.entries(seatMap).forEach(([seatSlot, entry]) => {
+      if (entry.npcId) deployedByNpc[entry.npcId] = entry.saveSlot;
+    });
+    const deployedCount = Object.keys(deployedByNpc).length;
 
-      drawImagePanel(ctx, trayImg, 10, botY - 4, barW, 58, {
-        radius: 13,
-        tintColor: '#064e3b',
-        tintAlpha: 0.24,
-        borderColor: '#ea580c',
-      });
+    const tx = 10;
+    const tw = W - 20;
+    const th = 190;
+    this.lastNpcTrayBottom = topY + th;
 
-      drawOutlinedText(ctx, `火把 ${exp.lantern}/${exp.maxLantern} · 心盾 ${exp.hp}♥ · 迷雾 ${fogLeft}`, 20, botY + 14, {
-        font: `900 11.5px ${FONT_NUM}`,
-        fill: '#fde047',
-        stroke: '#291708',
-        lineWidth: 2.4,
-        align: 'left',
-      });
-      drawOutlinedText(ctx, `行囊已获战利品：${sackCount} 份 (点击林间迷雾团推进)`, 20, botY + 35, {
-        font: `800 10px ${FONT_STACK}`,
-        fill: '#ecfdf5',
-        stroke: '#052e16',
-        lineWidth: 2.2,
-        align: 'left',
-        maxWidth: barW - 134,
-      });
+    ctx.save();
+    ctx.globalAlpha = 0.96;
+    drawMistPanel(ctx, tx, topY, tw, th, { radius: 15 });
+    ctx.restore();
 
-      const retX = W - 114;
-      drawImagePlankButton(ctx, plankImg, retX, botY + 7, 96, 38, {
-        radius: 9,
-        tintColor: '#16a34a',
-        tintAlpha: 0.32,
-      });
-      drawOutlinedText(ctx, '安全撤离入袋', retX + 48, botY + 26, {
-        font: `900 11px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.4,
-      });
-      hits.add(retX, botY + 5, 96, 42, () => {
-        soundFX.playChestUnlock?.() || soundFX.playClick();
-        this._finishExpedition(true, '已安全撤离，战利品 100% 存入行囊！');
-      });
+    // Header
+    const padX = tx + 14;
+    const innerW = tw - 28;
+    const headerH = 38;
+    drawMistBanner(ctx, padX, topY + 10, innerW, headerH, `营地同伴 (${deployedCount}/3)`, '按住未上阵同伴向下拖出，松手自动入座');
+
+    const closeX = padX + innerW - 30;
+    const closeY = topY + 16;
+    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), closeX, closeY, 24, 24, { radius: 7, tintColor: '#991b1b', tintAlpha: 0.45, lipDepth: 1.5 });
+    drawVectorIcon(ctx, 'x', closeX + 12, closeY + 12, 11, '#fef3c7', 2.4);
+    hits.add(closeX - 6, closeY - 6, 36, 36, () => {
+      soundFX.playClick();
+      this.draggingNpc = null;
+      this.activeDrawer = null;
+    });
+
+    // Horizontal strip area
+    const stripY = topY + 54;
+    const stripH = th - 66;
+    const cardW = 80;
+    const cardH = Math.min(116, stripH - 4);
+    const gap = 8;
+    const cardY = stripY + Math.floor((stripH - cardH) / 2);
+
+    if (unlocked.length === 0) {
+      drawParchmentCard(ctx, padX, stripY + 10, innerW, stripH - 20, { radius: 10 });
+      ctx.font = `800 10.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#78716c';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('通关主线救出村庄同伴后即可拖入营地！', tx + tw / 2, stripY + stripH / 2);
       return;
     }
 
-    drawImagePanel(ctx, trayImg, 10, botY + 2, barW, 54, {
-      radius: 13,
-      tintColor: '#064e3b',
-      tintAlpha: 0.22,
-      borderColor: '#14532d',
+    const totalW = unlocked.length * cardW + Math.max(0, unlocked.length - 1) * gap;
+    const maxScroll = Math.max(0, totalW - innerW);
+    this.npcTrayScroll.maxScroll = maxScroll;
+    if (this.npcTrayScroll.offset > maxScroll) this.npcTrayScroll.offset = maxScroll;
+    if (this.npcTrayScroll.offset < 0) this.npcTrayScroll.offset = 0;
+
+    // Fallback horizontal drag handler on strip background so swiping gaps scrolls smoothly
+    hits.addDrag(padX, stripY, innerW, stripH, {
+      onStart: (pt) => {
+        this.draggingNpc = {
+          npcId: null,
+          startX: pt.x,
+          startY: pt.y,
+          x: pt.x,
+          y: pt.y,
+          mode: 'scroll',
+          startScroll: this.npcTrayScroll.offset,
+        };
+      },
+      onMove: (pt) => {
+        if (!this.draggingNpc) return;
+        this.npcTrayScroll.offset = Math.max(
+          0,
+          Math.min(this.npcTrayScroll.maxScroll, this.draggingNpc.startScroll - (pt.x - this.draggingNpc.startX))
+        );
+      },
+      onEnd: () => {
+        this.draggingNpc = null;
+      },
     });
 
-    const slotGap = 6;
-    const slotW = (barW - 16 - slotGap * 2) / 3;
-    LANDMARKS.forEach((lm, li) => {
-      const sx = 18 + li * (slotW + slotGap);
-      const sy = botY + 10;
-      const isAct = this.activeStation === lm.id;
-      drawImagePlankButton(ctx, plankImg, sx, sy, slotW, 38, {
-        radius: 9,
-        tintColor: lm.accent,
-        tintAlpha: isAct ? 0.38 : 0.16,
-        active: isAct,
-      });
-      drawVectorIcon(ctx, lm.icon, sx + 15, sy + 19, 13, lm.accent, 2.2);
-      drawOutlinedText(ctx, lm.name, sx + 26, sy + 19, {
-        font: `900 11px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.4,
-        align: 'left',
-        maxWidth: slotW - 30,
-      });
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(padX, stripY, innerW, stripH);
+    ctx.clip();
 
-      hits.add(sx, sy, slotW, 40, () => {
-        soundFX.playClick();
-        this._focusCameraOn(lm.xPct, lm.yPct, 0.88);
-        this._walkHeroTo(lm.standXPct, lm.standYPct, () => {
-          this.activeStation = lm.id;
+    unlocked.forEach((npcId, idx) => {
+      const cx = padX + idx * (cardW + gap) - this.npcTrayScroll.offset;
+      if (cx + cardW < padX - 4 || cx > padX + innerW + 4) return;
+      const npc = NPCS[npcId];
+      const prof = getNpcLootProfile(npcId);
+      const expInfo = getMistNpcLevel(this.save.mistNpcExp?.[npcId] || 0);
+      const pickupPct = Math.min(95, Math.round((prof.baseChance + (expInfo.lv - 1) * 0.03) * 100));
+      const deployedSlot = deployedByNpc[npcId] || null;
+      const isBeingDragged = Boolean(this.draggingNpc && this.draggingNpc.mode === 'drag' && this.draggingNpc.npcId === npcId);
+
+      ctx.save();
+      if (isBeingDragged) ctx.globalAlpha = 0.35;
+      drawParchmentCard(ctx, cx, cardY, cardW, cardH, {
+        radius: 10,
+        active: Boolean(deployedSlot),
+        fill: deployedSlot ? '#ecfdf5' : '#f6eedb',
+        border: deployedSlot ? '#16a34a' : '#a47e50',
+      });
+      drawNpcAvatarCircle(ctx, npcId, cx + cardW / 2, cardY + 28, 19, deployedSlot ? '#16a34a' : '#facc15');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 10px ${FONT_STACK}`;
+      ctx.fillStyle = '#3b2410';
+      ctx.fillText(`${npc.name.slice(0, 4)}`, cx + cardW / 2, cardY + 56, cardW - 8);
+      ctx.font = `800 8px ${FONT_NUM}`;
+      ctx.fillStyle = '#b45309';
+      ctx.fillText(`L${expInfo.lv} · ${pickupPct}%`, cx + cardW / 2, cardY + 71, cardW - 8);
+      ctx.font = `700 8px ${FONT_STACK}`;
+      ctx.fillStyle = '#5c3a1a';
+      ctx.fillText(prof.tag.slice(0, 4), cx + cardW / 2, cardY + 84, cardW - 8);
+
+      // Bottom status chip
+      const chipW = cardW - 14;
+      const chipH = 18;
+      const chipY = cardY + cardH - chipH - 6;
+      ctx.fillStyle = deployedSlot ? '#16a34a' : '#d97706';
+      ctx.beginPath();
+      ctx.roundRect(cx + 7, chipY, chipW, chipH, 6);
+      ctx.fill();
+      ctx.font = `900 8.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillText(deployedSlot ? '点击撤回' : '拖入营地', cx + cardW / 2, chipY + chipH / 2 + 0.5);
+      ctx.restore();
+
+      const visLeft = Math.max(padX, cx);
+      const visRight = Math.min(padX + innerW, cx + cardW);
+      if (visRight > visLeft) {
+        hits.addDrag(visLeft, cardY, visRight - visLeft, cardH, {
+          onStart: (pt) => {
+            this.draggingNpc = {
+              npcId,
+              deployedSlot,
+              startX: pt.x,
+              startY: pt.y,
+              x: pt.x,
+              y: pt.y,
+              mode: null,
+              startScroll: this.npcTrayScroll.offset,
+            };
+          },
+          onMove: (pt, dist) => {
+            const d = this.draggingNpc;
+            if (!d) return;
+            d.x = pt.x;
+            d.y = pt.y;
+            if (!d.mode && dist > 8) {
+              const dx = pt.x - d.startX;
+              const dy = pt.y - d.startY;
+              // Allow undeployed NPCs to be pulled downward cleanly onto the camp map!
+              if (!d.deployedSlot && (dy > 8 || Math.abs(dy) >= Math.abs(dx) * 0.72)) {
+                d.mode = 'drag';
+              } else {
+                d.mode = 'scroll';
+              }
+            }
+            if (d.mode === 'scroll') {
+              this.npcTrayScroll.offset = Math.max(
+                0,
+                Math.min(this.npcTrayScroll.maxScroll, d.startScroll - (pt.x - d.startX))
+              );
+            }
+          },
+          onEnd: (pt, moved) => {
+            const d = this.draggingNpc;
+            this.draggingNpc = null;
+            if (!d) return;
+
+            if (!moved) {
+              // Quick tap toggles recall / auto-deploy
+              if (d.deployedSlot) {
+                this._assignNpcToSlot(d.deployedSlot, null);
+                this.showToast(`已撤回「${NPCS[d.npcId]?.name}」`);
+              } else {
+                const slot = this._pickEmptyCampSlot(null, this.viewportW, this.lastGroundY);
+                if (slot) {
+                  this._assignNpcToSlot(slot, d.npcId);
+                  this.campPopAnim[slot] = 0.65;
+                } else {
+                  this.showToast('营地已满（3/3），先点击同伴撤回！');
+                }
+              }
+              return;
+            }
+
+            if (d.mode === 'drag' && pt.y > this.lastNpcTrayBottom - 10) {
+              const slot = this._pickEmptyCampSlot(pt.x, this.viewportW, this.lastGroundY);
+              if (slot) {
+                this._assignNpcToSlot(slot, d.npcId);
+                this.campPopAnim[slot] = 0.65;
+              } else {
+                this.showToast('营地已满（3/3），先点击同伴撤回！');
+              }
+            }
+          },
+        });
+      }
+    });
+    ctx.restore();
+
+    // Subtle scroll indicator track when horizontally scrollable
+    if (maxScroll > 4) {
+      const trackW = Math.min(120, innerW - 24);
+      const trackX = tx + (tw - trackW) / 2;
+      const trackY = topY + th - 8;
+      ctx.fillStyle = 'rgba(59, 36, 16, 0.22)';
+      ctx.beginPath();
+      ctx.roundRect(trackX, trackY, trackW, 3.5, 2);
+      ctx.fill();
+      const thumbW = Math.max(24, trackW * (innerW / totalW));
+      const thumbX = trackX + (trackW - thumbW) * (this.npcTrayScroll.offset / maxScroll);
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.roundRect(thumbX, trackY, thumbW, 3.5, 2);
+      ctx.fill();
+    }
+  }
+
+  _renderDraggingNpcGhost(ctx, W, groundY) {
+    const d = this.draggingNpc;
+    if (!d || !d.npcId) return;
+    const x = d.x;
+    const y = d.y;
+    const targetSlot = this._pickEmptyCampSlot(x, W, groundY);
+
+    ctx.save();
+    // Soft glowing indicator connecting dragged NPC to the empty seat when dragged below the tray
+    if (y > this.lastNpcTrayBottom - 10) {
+      if (targetSlot) {
+        const seat = this._getCampSeats(W, groundY).find((s) => s.slot === targetSlot);
+        if (seat) {
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(x, y + 6);
+          ctx.lineTo(seat.x, seat.y - 14);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      } else {
+        drawOutlinedText(ctx, '营地已满 (3/3)', x, y - 48, {
+          font: `900 10.5px ${FONT_STACK}`, fill: '#fca5a5', stroke: '#450a0a', lineWidth: 2.6,
+        });
+      }
+    }
+
+    // Golden spotlight halo under dragged chibi sprite
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.32)';
+    ctx.beginPath();
+    ctx.arc(x, y - 16, 30, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bodySz = 64;
+    const body = getNpcIcon(d.npcId);
+    if (body) ctx.drawImage(body, x - bodySz / 2, y - bodySz * 0.78, bodySz, bodySz);
+    else drawNpcAvatarCircle(ctx, d.npcId, x, y - 16, 22, '#fde047');
+
+    drawOutlinedText(ctx, NPCS[d.npcId]?.name || '', x, y + 18, {
+      font: `900 10px ${FONT_STACK}`, fill: '#fef08a', stroke: '#052e16', lineWidth: 2.6,
+    });
+    ctx.restore();
+  }
+
+  _renderCompactBagDock(ctx, W, y, h) {
+    const run = this.run;
+    const barW = W - 20;
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    drawImagePanel(ctx, getArt(GAME_IMAGES.uiStoneTrayPanel), 10, y, barW, h, {
+      radius: 10, tintColor: '#052e16', tintAlpha: 0.48, borderColor: '#3b2410', borderWidth: 1.8,
+    });
+    ctx.restore();
+    // Purely icons + crisp numbers (ZERO adventure narrative text!)
+    const cols = [
+      { key: 'hp', val: `${run.hp}`, color: '#fca5a5' },
+      { key: 'lantern', val: `${run.lantern}`, color: '#fdba74' },
+      { key: 'coins', val: `${run.bag.coins}`, color: '#facc15' },
+      { key: 'gems', val: `${run.bag.gems}`, color: '#60a5fa' },
+      { key: 'essence', val: `${run.bag.essence}`, color: '#fde047' },
+      { key: 'sunspore', val: `${run.bag.herbs.moonleaf + run.bag.herbs.sunspore + run.bag.herbs.abyssmoss}`, color: '#86efac' },
+    ];
+    const cw = (barW - 10) / cols.length;
+    cols.forEach((c, i) => {
+      const cx = 15 + cw * i + cw / 2;
+      drawLootIcon(ctx, c.key, cx - 10, y + h / 2, 16);
+      drawOutlinedText(ctx, c.val, cx + 2, y + h / 2, {
+        font: `900 10px ${FONT_NUM}`, fill: c.color, stroke: '#052e16', lineWidth: 2.3, align: 'left',
+      });
+    });
+  }
+
+  _renderFloatingEventCard(ctx, W, cardTop, maxCardH, hits) {
+    const ev = this.activeEvent;
+    const def = ROAD_EVENT_DEFS[ev.kind];
+    const matchedNpc = this._getMatchingNpcForEvent(def);
+
+    // Gentle bottom-only gradient scrim so the hero, NPCs, and encounter on the road stay crystal clear!
+    const scrimG = ctx.createLinearGradient(0, Math.max(0, cardTop - 28), 0, this.viewportH);
+    scrimG.addColorStop(0, 'rgba(6, 18, 12, 0)');
+    scrimG.addColorStop(0.28, 'rgba(6, 18, 12, 0.32)');
+    scrimG.addColorStop(1, 'rgba(6, 18, 12, 0.56)');
+    ctx.fillStyle = scrimG;
+    ctx.fillRect(0, Math.max(0, cardTop - 28), W, this.viewportH);
+
+    const opts = def.options.filter((o) => o.type !== 'npc' || def.npcCheck.length > 0);
+    const gap = maxCardH < 230 ? 6 : 8;
+    const bannerH = maxCardH < 230 ? 40 : 46;
+    const oh = Math.max(33, Math.min(48, Math.floor((maxCardH - bannerH - 32 - gap * (opts.length - 1)) / opts.length)));
+    const ph = bannerH + 30 + opts.length * oh + (opts.length - 1) * gap;
+    const pw = Math.min(348, W - 24);
+    const px = (W - pw) / 2;
+    const py = cardTop + Math.max(0, Math.floor((maxCardH - ph) * 0.35));
+
+    drawMistPanel(ctx, px, py, pw, ph, { radius: 16 });
+    drawMistBanner(ctx, px + 12, py + 10, pw - 24, bannerH, `${def.title}`, '选择你的应对方式');
+
+    const listY = py + 10 + bannerH + 8;
+    opts.forEach((opt, i) => {
+      const oy = listY + i * (oh + gap);
+      const isNpc = opt.type === 'npc';
+      const locked = isNpc && !matchedNpc;
+      drawParchmentCard(ctx, px + 14, oy, pw - 28, oh, {
+        radius: 10,
+        active: isNpc && Boolean(matchedNpc),
+        fill: locked ? '#e5e0d4' : isNpc ? '#fef9c3' : opt.type === 'fight' ? '#fee2e2' : '#f6eedb',
+        border: locked ? '#a1a1aa' : isNpc ? '#d97706' : opt.type === 'fight' ? '#dc2626' : '#a47e50',
+      });
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = `900 11.5px ${FONT_STACK}`;
+      ctx.fillStyle = locked ? '#6b7280' : isNpc ? '#92400e' : opt.type === 'fight' ? '#991b1b' : '#3b2410';
+      ctx.fillText(isNpc && matchedNpc ? `★${NPCS[matchedNpc].name} · ${opt.label.replace('★', '')}` : opt.label, px + 24, oy + oh * 0.35);
+      ctx.font = `700 9px ${FONT_STACK}`;
+      ctx.fillStyle = locked ? '#78716c' : '#15803d';
+      ctx.fillText(locked ? `需携带 ${opt.costText} 解锁` : opt.rewardText, px + 24, oy + oh * 0.72, pw - 116);
+      ctx.textAlign = 'right';
+      ctx.font = `800 9px ${FONT_STACK}`;
+      ctx.fillStyle = isNpc ? '#b45309' : '#78350f';
+      ctx.fillText(opt.costText, px + pw - 24, oy + oh * 0.35);
+      if (!locked && hits) {
+        hits.add(px + 14, oy, pw - 28, oh, () => this._resolveEventChoice(opt));
+      }
+    });
+  }
+
+  _renderBattleOverlayDock(ctx, W, y, h, hits) {
+    const b = this.activeBattle;
+    const run = this.run;
+    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const dw = W - 20;
+    ctx.save();
+    ctx.globalAlpha = 0.94;
+    drawMistPanel(ctx, 10, y, dw, h, { radius: 13 });
+    ctx.restore();
+
+    // Compact Energy Bar + HP
+    ctx.fillStyle = '#291708';
+    ctx.beginPath(); ctx.roundRect(22, y + 10, dw - 76, 13, 6.5); ctx.fill();
+    ctx.fillStyle = b.charge >= 100 ? '#facc15' : '#38bdf8';
+    ctx.beginPath(); ctx.roundRect(24, y + 12, (dw - 80) * Math.min(1, b.charge / 100), 9, 4.5); ctx.fill();
+    drawOutlinedText(ctx, `合击 ${Math.floor(b.charge)}%`, 22 + (dw - 76) / 2, y + 16.5, {
+      font: `900 8.5px ${FONT_NUM}`, fill: '#fff', stroke: '#1c1208', lineWidth: 2,
+    });
+    drawOutlinedText(ctx, `♥${run.hp}/${run.maxHp}`, dw - 24, y + 16.5, {
+      font: `900 10.5px ${FONT_NUM}`, fill: '#dc2626', stroke: '#fef3c7', lineWidth: 2,
+    });
+
+    const btnY = y + 30;
+    const bh = h - 38;
+    const gap = 8;
+    const bw = (dw - 24 - gap * 2) / 3;
+    const actions = [
+      { id: 'strike', label: '助威猛攻', sub: '+能量', tint: '#ea580c', active: true },
+      { id: 'parry', label: '弹反格挡', sub: b.warnPhase === 1 ? '红圈快按!' : '等预警', tint: b.warnPhase === 1 ? '#dc2626' : '#0284c7', active: b.warnPhase === 1 },
+      { id: 'combo', label: '小队合击', sub: b.charge >= 100 ? '可释放!' : '需100%', tint: b.charge >= 100 ? '#eab308' : '#64748b', active: b.charge >= 100 },
+    ];
+    actions.forEach((a, i) => {
+      const bx = 22 + i * (bw + gap);
+      drawImagePlankButton(ctx, plankImg, bx, btnY, bw, bh, { radius: 9, tintColor: a.tint, tintAlpha: a.active ? 0.52 : 0.24, active: a.active });
+      drawOutlinedText(ctx, a.label, bx + bw / 2, btnY + bh * 0.36, { font: `900 11px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.5 });
+      drawOutlinedText(ctx, a.sub, bx + bw / 2, btnY + bh * 0.72, { font: `800 8.5px ${FONT_STACK}`, fill: '#fef08a', stroke: '#1c1208', lineWidth: 2 });
+      if (hits) hits.add(bx, btnY, bw, bh, () => this._battleAction(a.id));
+    });
+  }
+
+  _canAnyTreeUpgrade() {
+    const herbs = this.save.mistHerbs || {};
+    const samples = this.save.mistSamples || {};
+    const levels = this.save.mistResearchLevels || {};
+    const ess = this.save.mistEssence || 0;
+    const maxStage = this.save.maxUnlockedStage || 1;
+    for (const cfg of MIST_RESEARCH_CONFIGS) {
+      if (cfg.mapId > 2 && maxStage < (cfg.mapId - 1) * 5 + 1) continue;
+      const lv = Math.max(0, Number(levels[cfg.key] || 0));
+      if (lv >= MIST_RESEARCH_MAX_LEVEL) continue;
+      const c = getMistResearchUpgradeCost(lv + 1);
+      if ((samples[cfg.key] || 0) >= c.samples && (herbs[c.herbType] || 0) >= c.herbNeed && ess >= c.essence) return true;
+    }
+    const perks = this.save.mistTreePerks || {};
+    for (const pk of MIST_TREE_PERKS) {
+      const lv = Math.max(0, Number(perks[pk.id] || 0));
+      if (lv >= pk.maxLv) continue;
+      if (ess >= pk.costEssence(lv + 1) && Object.entries(pk.costHerbs(lv + 1)).every(([k, v]) => (herbs[k] || 0) >= Number(v || 0))) return true;
+    }
+    return false;
+  }
+
+  _canAnyPotionAction() {
+    const herbs = this.save.mistHerbs || {};
+    const unlocked = Array.isArray(this.save.mistUnlockedPotions) ? this.save.mistUnlockedPotions : [];
+    const ess = this.save.mistEssence || 0;
+    for (const pot of FOREST_POTIONS) {
+      if (!unlocked.includes(pot.id)) {
+        if (Object.entries(pot.craftCost || {}).every(([k, v]) => (herbs[k] || 0) >= Number(v || 0))) return true;
+      } else {
+        const lv = Math.max(1, Number(this.save.mistPotionLevels?.[pot.id] || 1));
+        if (lv >= MIST_POTION_MAX_LEVEL) continue;
+        const c = getMistPotionRefineCost(pot.id, lv + 1);
+        if (ess >= c.essence && Object.entries(c.herbs).every(([k, v]) => (herbs[k] || 0) >= Number(v || 0))) return true;
+      }
+    }
+    return false;
+  }
+
+  _renderActiveDrawer(ctx, W, H, safeTop, safeBottom, hits) {
+    const drawerH = Math.min(500, Math.max(380, Math.round(H * 0.66)));
+    const dx = 10;
+    const dw = W - 20;
+    const dy = H - safeBottom - 16 - drawerH;
+
+    ctx.fillStyle = 'rgba(6, 20, 14, 0.44)';
+    ctx.fillRect(0, safeTop + 56, W, Math.max(0, H - safeTop - 56));
+    hits.add(0, safeTop + 56, W, Math.max(0, dy - safeTop - 56), () => { soundFX.playClick(); this.activeDrawer = null; });
+    hits.add(dx, dy, dw, drawerH, () => {});
+    drawMistPanel(ctx, dx, dy, dw, drawerH, { radius: 16 });
+
+    const padX = dx + 16;
+    const innerW = dw - 32;
+    const bannerY = dy + 14;
+    const bannerH = 52;
+    const meta = {
+      tree: ['生态古树 · 图鉴与共鸣', '章节图鉴升至 L10 · 林灵共鸣永久增幅全队'],
+      cauldron: ['炼金坩埚 · 灵液与精炼', '出战灵液同步生效于公路激战与主线战斗'],
+      npc: ['同伴图鉴 · 物品倾向与掉率', '不同同伴在公路冒险中捡取不同珍稀物品'],
+    }[this.activeDrawer];
+    drawMistBanner(ctx, padX, bannerY, innerW, bannerH, meta[0], meta[1]);
+
+    const closeX = padX + innerW - 32;
+    const closeY = bannerY + 12;
+    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), closeX, closeY, 26, 26, { radius: 7, tintColor: '#991b1b', tintAlpha: 0.45, lipDepth: 1.5 });
+    drawVectorIcon(ctx, 'x', closeX + 13, closeY + 13, 12, '#fef3c7', 2.4);
+    hits.add(closeX - 4, closeY - 4, 34, 34, () => { soundFX.playClick(); this.activeDrawer = null; });
+
+    const bodyY = bannerY + bannerH + 10;
+    const bodyH = dy + drawerH - 14 - bodyY;
+    if (this.activeDrawer === 'tree') this._renderTreeDrawer(ctx, padX, bodyY, innerW, bodyH, hits);
+    else if (this.activeDrawer === 'cauldron') this._renderCauldronDrawer(ctx, padX, bodyY, innerW, bodyH, hits);
+    else if (this.activeDrawer === 'npc') this._renderNpcDrawer(ctx, padX, bodyY, innerW, bodyH, hits);
+  }
+
+  _renderTreeDrawer(ctx, x, y, w, h, hits) {
+    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const tabs = [{ id: 'research', label: '章节图鉴 (L10)' }, { id: 'perks', label: '林灵共鸣天赋' }];
+    const tabW = (w - 8) / 2;
+    tabs.forEach((t, i) => {
+      const tx = x + i * (tabW + 8);
+      const isAct = this.treeSubTab === t.id;
+      drawImagePlankButton(ctx, plankImg, tx, y, tabW, 32, { radius: 9, tintColor: i === 0 ? '#0284c7' : '#16a34a', tintAlpha: isAct ? 0.44 : 0.14, active: isAct });
+      drawOutlinedText(ctx, t.label, tx + tabW / 2, y + 16, { font: `900 10.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.3 });
+      hits.add(tx, y, tabW, 34, () => { soundFX.playClick(); this.treeSubTab = t.id; this.treeScroll.offset = 0; });
+    });
+
+    const listY = y + 40;
+    const listH = h - 42;
+    const levels = this.save.mistResearchLevels || {};
+    const samples = this.save.mistSamples || {};
+    const herbs = this.save.mistHerbs || {};
+    const ess = this.save.mistEssence || 0;
+    const maxStage = this.save.maxUnlockedStage || 1;
+
+    ctx.save(); ctx.beginPath(); ctx.rect(x, listY, w, listH); ctx.clip();
+    if (this.treeSubTab === 'research') {
+      const cardH = 78; const gap = 8;
+      this.treeScroll.maxScroll = Math.max(0, MIST_RESEARCH_CONFIGS.length * (cardH + gap) - listH);
+      this.treeScroll.offset = Math.max(0, Math.min(this.treeScroll.maxScroll, this.treeScroll.offset));
+      hits.addScroll(x, listY, w, listH, this.treeScroll, this.treeScroll.maxScroll);
+      MIST_RESEARCH_CONFIGS.forEach((cfg, idx) => {
+        const cy = listY + idx * (cardH + gap) - this.treeScroll.offset;
+        if (cy + cardH < listY || cy > listY + listH) return;
+        const reqStage = (cfg.mapId - 1) * 5 + 1;
+        const unlocked = cfg.mapId <= 2 || maxStage >= reqStage;
+        const lv = Math.max(0, Math.min(MIST_RESEARCH_MAX_LEVEL, Number(levels[cfg.key] || 0)));
+        const cost = getMistResearchUpgradeCost(lv + 1);
+        const haveS = samples[cfg.key] || 0; const haveH = herbs[cost.herbType] || 0;
+        const isMax = lv >= MIST_RESEARCH_MAX_LEVEL;
+        const canUp = unlocked && !isMax && haveS >= cost.samples && haveH >= cost.herbNeed && ess >= cost.essence;
+        drawParchmentCard(ctx, x, cy, w, cardH, { radius: 10, fill: unlocked ? '#f6eedb' : '#ddd6c7' });
+        ctx.font = `900 11.5px ${FONT_STACK}`; ctx.fillStyle = unlocked ? '#3b2410' : '#78716c'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${cfg.title.slice(0, 6)}  L${lv}/${MIST_RESEARCH_MAX_LEVEL}`, x + 12, cy + 19);
+        ctx.font = `700 9.5px ${FONT_STACK}`; ctx.fillStyle = '#15803d';
+        ctx.fillText(unlocked ? cfg.effectDesc(Math.max(1, lv)).slice(0, 26) : `通关第 ${reqStage - 1} 关解锁`, x + 12, cy + 39);
+        if (unlocked && !isMax) {
+          drawVectorIcon(ctx, 'book', x + 20, cy + 59, 13, cfg.accentColor, 2);
+          ctx.font = `800 9.5px ${FONT_NUM}`; ctx.fillStyle = haveS >= cost.samples ? '#15803d' : '#b91c1c';
+          ctx.fillText(`${haveS}/${cost.samples}`, x + 31, cy + 59);
+          drawLootIcon(ctx, cost.herbType, x + 84, cy + 59, 17);
+          ctx.fillStyle = haveH >= cost.herbNeed ? '#15803d' : '#b91c1c';
+          ctx.fillText(`${haveH}/${cost.herbNeed}`, x + 97, cy + 59);
+          if (cost.essence > 0) {
+            drawLootIcon(ctx, 'essence', x + 148, cy + 59, 17);
+            ctx.fillStyle = ess >= cost.essence ? '#15803d' : '#b91c1c';
+            ctx.fillText(`${ess}/${cost.essence}`, x + 161, cy + 59);
+          }
+        }
+        const bx = x + w - 82; const by = cy + 21;
+        drawImagePlankButton(ctx, plankImg, bx, by, 70, 36, { radius: 9, tintColor: isMax ? '#f59e0b' : canUp ? '#0284c7' : '#64748b', tintAlpha: isMax ? 0.36 : canUp ? 0.42 : 0.16, disabled: !canUp && !isMax });
+        drawOutlinedText(ctx, isMax ? '已满级' : !unlocked ? '未解锁' : '解析+1', bx + 35, by + 18, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.2 });
+        hits.add(bx, by, 72, 38, () => {
+          if (!unlocked || isMax || !canUp) { this.showToast(!unlocked ? `通关第 ${reqStage - 1} 关解锁！` : isMax ? '已满级！' : '材料不足，出发公路冒险获取！'); return; }
+          soundFX.playUpgrade?.() || soundFX.playClick();
+          this.onUpdateSave((prev) => {
+            const ns = { ...(prev.mistSamples || {}) }; const nh = { ...(prev.mistHerbs || {}) }; const nl = { ...(prev.mistResearchLevels || {}) };
+            ns[cfg.key] = Math.max(0, (ns[cfg.key] || 0) - cost.samples);
+            nh[cost.herbType] = Math.max(0, (nh[cost.herbType] || 0) - cost.herbNeed);
+            nl[cfg.key] = Math.min(MIST_RESEARCH_MAX_LEVEL, lv + 1);
+            return { ...prev, mistSamples: ns, mistHerbs: nh, mistEssence: Math.max(0, (prev.mistEssence || 0) - cost.essence), mistResearchLevels: nl };
+          });
+          this.showToast(`解析成功！${cfg.effectDesc(lv + 1)}`);
         });
       });
-    });
-
-    const eqPot = this.save.mistEquippedPotion
-      ? FOREST_POTIONS.find((p) => p.id === this.save.mistEquippedPotion)
-      : null;
-    if (eqPot) {
-      drawOutlinedText(ctx, `当前携行灵液：${eqPot.name}`, W / 2, botY - 8, {
-        font: `900 10.5px ${FONT_STACK}`,
-        fill: '#a7f3d0',
-        stroke: '#064e3b',
-        lineWidth: 2.6,
+    } else {
+      const perks = this.save.mistTreePerks || { root: 0, leaf: 0, spore: 0, bloom: 0 };
+      const cardH = 74; const gap = 8;
+      this.treeScroll.maxScroll = Math.max(0, MIST_TREE_PERKS.length * (cardH + gap) - listH);
+      this.treeScroll.offset = Math.max(0, Math.min(this.treeScroll.maxScroll, this.treeScroll.offset));
+      hits.addScroll(x, listY, w, listH, this.treeScroll, this.treeScroll.maxScroll);
+      MIST_TREE_PERKS.forEach((pk, idx) => {
+        const cy = listY + idx * (cardH + gap) - this.treeScroll.offset;
+        if (cy + cardH < listY || cy > listY + listH) return;
+        const lv = Math.max(0, Math.min(pk.maxLv, Number(perks[pk.id] || 0)));
+        const isMax = lv >= pk.maxLv;
+        const cEss = pk.costEssence(lv + 1); const cHerbs = pk.costHerbs(lv + 1);
+        const canUp = !isMax && ess >= cEss && Object.entries(cHerbs).every(([k, v]) => (herbs[k] || 0) >= Number(v || 0));
+        drawParchmentCard(ctx, x, cy, w, cardH, { radius: 10 });
+        ctx.font = `900 11.5px ${FONT_STACK}`; ctx.fillStyle = '#3b2410'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${pk.name}  Lv.${lv}/${pk.maxLv}`, x + 12, cy + 18);
+        ctx.font = `700 9.5px ${FONT_STACK}`; ctx.fillStyle = '#15803d';
+        ctx.fillText(pk.effectDesc(Math.max(1, lv)), x + 12, cy + 36);
+        if (!isMax) {
+          let ix = x + 20;
+          drawLootIcon(ctx, 'essence', ix, cy + 56, 17);
+          ctx.font = `800 9.5px ${FONT_NUM}`; ctx.fillStyle = ess >= cEss ? '#15803d' : '#b91c1c';
+          ctx.fillText(`${ess}/${cEss}`, ix + 12, cy + 56); ix += 62;
+          Object.entries(cHerbs).forEach(([hk, hv]) => {
+            drawLootIcon(ctx, hk, ix, cy + 56, 17);
+            ctx.fillStyle = (herbs[hk] || 0) >= Number(hv) ? '#15803d' : '#b91c1c';
+            ctx.fillText(`${herbs[hk] || 0}/${hv}`, ix + 12, cy + 56); ix += 60;
+          });
+        }
+        const bx = x + w - 80; const by = cy + 19;
+        drawImagePlankButton(ctx, plankImg, bx, by, 68, 36, { radius: 9, tintColor: isMax ? '#f59e0b' : canUp ? '#16a34a' : '#64748b', tintAlpha: isMax ? 0.36 : canUp ? 0.42 : 0.16, disabled: !canUp && !isMax });
+        drawOutlinedText(ctx, isMax ? '已满级' : '共鸣+1', bx + 34, by + 18, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2.2 });
+        hits.add(bx, by, 70, 38, () => {
+          if (isMax || !canUp) { this.showToast(isMax ? '已满级！' : '林灵精华或素材不足！'); return; }
+          soundFX.playUpgrade?.() || soundFX.playClick();
+          this.onUpdateSave((prev) => {
+            const nh = { ...(prev.mistHerbs || {}) };
+            Object.entries(cHerbs).forEach(([hk, hv]) => { nh[hk] = Math.max(0, (nh[hk] || 0) - Number(hv || 0)); });
+            const np = { ...(prev.mistTreePerks || { root: 0, leaf: 0, spore: 0, bloom: 0 }) };
+            np[pk.id] = Math.min(pk.maxLv, lv + 1);
+            return { ...prev, mistHerbs: nh, mistEssence: Math.max(0, (prev.mistEssence || 0) - cEss), mistTreePerks: np };
+          });
+          this.showToast(`「${pk.name}」升至 Lv.${lv + 1}！永久全局战力提升！`);
+        });
       });
     }
+    ctx.restore();
+  }
+
+  _renderCauldronDrawer(ctx, x, y, w, h, hits) {
+    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const unlocked = Array.isArray(this.save.mistUnlockedPotions) ? this.save.mistUnlockedPotions : [];
+    const equipped = this.save.mistEquippedPotion || null;
+    const potLevels = this.save.mistPotionLevels || {};
+    const herbs = this.save.mistHerbs || {};
+    const ess = this.save.mistEssence || 0;
+
+    let totalLv = 0;
+    unlocked.forEach((pid) => { totalLv += Math.max(1, Math.min(MIST_POTION_MAX_LEVEL, Number(potLevels[pid] || 1))); });
+    drawParchmentCard(ctx, x, y, w, 28, { radius: 8, fill: '#ecfdf5', border: '#16a34a' });
+    ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = '#14532d'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`炼金共鸣总等级 ${totalLv} · 全队伤害 +${(totalLv * 1.2).toFixed(1)}% · 防线耐久 +${totalLv * 25}`, x + w / 2, y + 14);
+
+    const gridY = y + 36; const gap = 8; const cw = (w - gap) / 2;
+    const ch = Math.max(60, Math.min(82, Math.floor((h - 36 - 10 - gap - 112) / 2)));
+    FOREST_POTIONS.forEach((pot, idx) => {
+      const cx = x + (idx % 2) * (cw + gap); const cy = gridY + Math.floor(idx / 2) * (ch + gap);
+      const isUnl = unlocked.includes(pot.id); const isEq = equipped === pot.id; const isSel = this.selectedPotionId === pot.id;
+      const lv = Math.max(1, Number(potLevels[pot.id] || 1));
+      drawParchmentCard(ctx, cx, cy, cw, ch, { radius: 10, active: isSel, fill: isEq ? '#ecfdf5' : '#f6eedb', border: isEq ? '#16a34a' : '#a47e50' });
+      const iconSz = Math.min(50, ch - 12);
+      ctx.save(); if (!isUnl) ctx.globalAlpha = 0.55; drawPotionIcon(ctx, pot.id, cx + 12 + iconSz / 2, cy + ch / 2, iconSz); ctx.restore();
+      const tx = cx + 18 + iconSz;
+      ctx.textAlign = 'left'; ctx.font = `900 10.5px ${FONT_STACK}`; ctx.fillStyle = '#3b2410';
+      ctx.fillText(pot.name.slice(0, 4), tx, cy + ch * 0.28);
+      ctx.font = `800 9px ${FONT_NUM}`; ctx.fillStyle = isEq ? '#15803d' : isUnl ? '#b45309' : '#78716c';
+      ctx.fillText(isEq ? `携带 L${lv}` : isUnl ? `Lv.${lv}/${MIST_POTION_MAX_LEVEL}` : '待炼制', tx, cy + ch * 0.54);
+      ctx.font = `700 8px ${FONT_STACK}`; ctx.fillStyle = '#5c3a1a';
+      ctx.fillText(pot.subtitle, tx, cy + ch * 0.78);
+      hits.add(cx, cy, cw, ch, () => { soundFX.playClick(); this.selectedPotionId = pot.id; });
+    });
+
+    const sel = FOREST_POTIONS.find((p) => p.id === this.selectedPotionId) || FOREST_POTIONS[0];
+    const selUnl = unlocked.includes(sel.id); const selEq = equipped === sel.id;
+    const selLv = Math.max(1, Number(potLevels[sel.id] || 1));
+    const selStats = getMistPotionStats(sel.id, selLv);
+    const detY = gridY + ch * 2 + gap + 8; const detH = y + h - detY;
+    drawParchmentCard(ctx, x, detY, w, detH, { radius: 11 });
+    drawPotionIcon(ctx, sel.id, x + 28, detY + 28, 38);
+    ctx.font = `900 11.5px ${FONT_STACK}`; ctx.fillStyle = '#3b2410'; ctx.textAlign = 'left';
+    ctx.fillText(`${sel.name} ${selUnl ? `Lv.${selLv}` : ''}`, x + 54, detY + 18);
+    ctx.font = `700 9px ${FONT_STACK}`; ctx.fillStyle = '#15803d';
+    ctx.fillText(selStats.summary, x + 54, detY + 36, w - 64);
+
+    const isMax = selUnl && selLv >= MIST_POTION_MAX_LEVEL;
+    let costEntries = []; let needEss = 0;
+    if (!selUnl) costEntries = Object.entries(sel.craftCost || {});
+    else if (!isMax) { const rc = getMistPotionRefineCost(sel.id, selLv + 1); needEss = rc.essence; costEntries = Object.entries(rc.herbs); }
+    let ix = x + 18;
+    if (needEss > 0) {
+      drawLootIcon(ctx, 'essence', ix, detY + 58, 17);
+      ctx.font = `800 9.5px ${FONT_NUM}`; ctx.fillStyle = ess >= needEss ? '#15803d' : '#b91c1c';
+      ctx.fillText(`${ess}/${needEss}`, ix + 12, detY + 58); ix += 60;
+    }
+    costEntries.forEach(([hk, hv]) => {
+      drawLootIcon(ctx, hk, ix, detY + 58, 17);
+      ctx.fillStyle = (herbs[hk] || 0) >= Number(hv) ? '#15803d' : '#b91c1c';
+      ctx.fillText(`${herbs[hk] || 0}/${hv}`, ix + 12, detY + 58); ix += 62;
+    });
+    const canAct = !isMax && ess >= needEss && costEntries.every(([k, v]) => (herbs[k] || 0) >= Number(v || 0));
+    const btnY = detY + detH - 42;
+    if (!selUnl) {
+      drawImagePlankButton(ctx, plankImg, x + 12, btnY, w - 24, 34, { radius: 9, tintColor: canAct ? '#16a34a' : '#64748b', tintAlpha: canAct ? 0.42 : 0.16, disabled: !canAct });
+      drawOutlinedText(ctx, canAct ? `开炉炼制「${sel.name.slice(0, 4)}」` : '素材不足', x + w / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2.4 });
+      hits.add(x + 12, btnY, w - 24, 36, () => {
+        if (!canAct) { this.showToast('材料不足，出发公路冒险收集！'); return; }
+        soundFX.playClick();
+        this.brewing = { potionId: sel.id, stirs: 0, maxStirs: 3 };
+      });
+    } else {
+      const bw = (w - 32) / 2;
+      drawImagePlankButton(ctx, plankImg, x + 12, btnY, bw, 34, { radius: 9, tintColor: selEq ? '#ea580c' : '#16a34a', tintAlpha: 0.38 });
+      drawOutlinedText(ctx, selEq ? '卸下灵液' : '携带出战', x + 12 + bw / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.3 });
+      hits.add(x + 12, btnY, bw, 36, () => { soundFX.playClick(); this.onUpdateSave((p) => ({ ...p, mistEquippedPotion: selEq ? null : sel.id })); });
+      drawImagePlankButton(ctx, plankImg, x + 20 + bw, btnY, bw, 34, { radius: 9, tintColor: isMax ? '#f59e0b' : canAct ? '#0284c7' : '#64748b', tintAlpha: isMax ? 0.32 : canAct ? 0.42 : 0.16, disabled: !canAct && !isMax });
+      drawOutlinedText(ctx, isMax ? '已满级' : `精炼 Lv.${selLv + 1}`, x + 20 + bw + bw / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.3 });
+      hits.add(x + 20 + bw, btnY, bw, 36, () => {
+        if (isMax || !canAct) { this.showToast(isMax ? '已满级！' : '林灵精华或素材不足！'); return; }
+        const assign = getMistNpcAssign(this.save);
+        const lucky = assign.cauldron && Math.random() < (getNpcMistAffinity(assign.cauldron, 'cauldron').isPreferred ? 0.25 : 0.12);
+        const nextLevel = Math.min(MIST_POTION_MAX_LEVEL, selLv + (lucky ? 2 : 1));
+        soundFX.playUpgrade?.() || soundFX.playClick();
+        this.onUpdateSave((prev) => {
+          const nh = { ...(prev.mistHerbs || {}) };
+          costEntries.forEach(([hk, hv]) => { nh[hk] = Math.max(0, (nh[hk] || 0) - Number(hv || 0)); });
+          const npl = { ...(prev.mistPotionLevels || {}) }; npl[sel.id] = nextLevel;
+          return { ...prev, mistHerbs: nh, mistEssence: Math.max(0, (prev.mistEssence || 0) - needEss), mistPotionLevels: npl };
+        });
+        this.showToast(lucky ? `炼金暴击！连升 2 级至 Lv.${nextLevel}!` : `精炼至 Lv.${nextLevel}!`);
+      });
+    }
+  }
+
+  _renderNpcDrawer(ctx, x, y, w, h, hits) {
+    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const assign = getMistNpcAssign(this.save);
+    const unlocked = (Array.isArray(this.save.unlockedNpcs) ? this.save.unlockedNpcs : []).filter((id) => id in NPCS);
+    const slotW = (w - 12) / 4;
+    ROAD_SQUAD_SLOTS.forEach((sl, idx) => {
+      const sx = x + idx * (slotW + 4);
+      const isSel = this.selectedNpcSlot === sl.id;
+      const assignedId = assign[sl.id];
+      drawParchmentCard(ctx, sx, y, slotW, 56, { radius: 9, active: isSel, fill: assignedId ? '#ecfdf5' : '#f6eedb', border: isSel ? '#d97706' : assignedId ? '#16a34a' : '#a47e50' });
+      drawNpcAvatarCircle(ctx, assignedId, sx + slotW / 2, y + 21, 14, sl.accent);
+      ctx.font = `900 9px ${FONT_STACK}`; ctx.fillStyle = '#3b2410'; ctx.textAlign = 'center';
+      ctx.fillText(assignedId ? NPCS[assignedId].name.slice(0, 3) : sl.short, sx + slotW / 2, y + 45);
+      hits.add(sx, y, slotW, 58, () => { soundFX.playClick(); this.selectedNpcSlot = sl.id; });
+    });
+
+    const curMeta = ROAD_SQUAD_SLOTS.find((s) => s.id === this.selectedNpcSlot) || ROAD_SQUAD_SLOTS[0];
+    drawParchmentCard(ctx, x, y + 62, w, 24, { radius: 7, fill: '#fef9e7', border: '#c4a472' });
+    ctx.font = `800 9px ${FONT_STACK}`; ctx.fillStyle = '#5c3a1a'; ctx.textAlign = 'center';
+    ctx.fillText(`${curMeta.label}：${curMeta.desc}`, x + w / 2, y + 74, w - 12);
+
+    const listY = y + 92;
+    const listH = h - 92;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, listY, w, listH); ctx.clip();
+    if (unlocked.length === 0) {
+      drawParchmentCard(ctx, x, listY + 6, w, 62, { radius: 10 });
+      ctx.font = `800 10.5px ${FONT_STACK}`; ctx.fillStyle = '#78716c'; ctx.textAlign = 'center';
+      ctx.fillText('通关主线救出村庄同伴后即可指派同行！', x + w / 2, listY + 37);
+      ctx.restore();
+      return;
+    }
+    const rowH = 66; const gap = 6;
+    this.npcScroll.maxScroll = Math.max(0, unlocked.length * (rowH + gap) - listH);
+    this.npcScroll.offset = Math.max(0, Math.min(this.npcScroll.maxScroll, this.npcScroll.offset));
+    hits.addScroll(x, listY, w, listH, this.npcScroll, this.npcScroll.maxScroll);
+
+    unlocked.forEach((npcId, idx) => {
+      const cy = listY + idx * (rowH + gap) - this.npcScroll.offset;
+      if (cy + rowH < listY || cy > listY + listH) return;
+      const npc = NPCS[npcId];
+      const prof = getNpcLootProfile(npcId);
+      const expInfo = getMistNpcLevel(this.save.mistNpcExp?.[npcId] || 0);
+      const pickupPct = Math.min(95, Math.round((prof.baseChance + (expInfo.lv - 1) * 0.03) * 100));
+      const isHere = assign[this.selectedNpcSlot] === npcId;
+      drawParchmentCard(ctx, x, cy, w, rowH, { radius: 9, active: isHere, fill: isHere ? '#ecfdf5' : '#f6eedb' });
+      drawNpcAvatarCircle(ctx, npcId, x + 28, cy + rowH / 2, 18, isHere ? '#16a34a' : '#facc15');
+      ctx.textAlign = 'left'; ctx.font = `900 10.8px ${FONT_STACK}`; ctx.fillStyle = '#3b2410';
+      ctx.fillText(`${npc.name} L${expInfo.lv} · ${prof.tag}`, x + 54, cy + 17);
+      ctx.font = `800 8.5px ${FONT_NUM}`; ctx.fillStyle = '#b45309';
+      ctx.fillText(`拾取概率 ${pickupPct}% · 倾向：${getTopLootText(npcId, 2)}`, x + 54, cy + 36, w - 126);
+      const top2 = prof.table.slice().sort((a, b) => b.w - a.w).slice(0, 3);
+      top2.forEach((e, ei) => {
+        drawLootIcon(ctx, e.key, x + 62 + ei * 52, cy + 53, 15);
+        ctx.font = `800 8px ${FONT_NUM}`; ctx.fillStyle = '#15803d';
+        ctx.fillText(`${e.w}%`, x + 73 + ei * 52, cy + 53);
+      });
+      const bx = x + w - 66;
+      drawImagePlankButton(ctx, plankImg, bx, cy + 17, 56, 32, { radius: 8, tintColor: isHere ? '#ea580c' : '#16a34a', tintAlpha: 0.36 });
+      drawOutlinedText(ctx, isHere ? '撤回' : '出战', bx + 28, cy + 33, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.2 });
+      hits.add(bx, cy + 14, 58, 38, () => this._assignNpcToSlot(this.selectedNpcSlot, isHere ? null : npcId));
+    });
+    ctx.restore();
+  }
+
+  _renderBrewingOverlay(ctx, W, H, hits) {
+    const pot = FOREST_POTIONS.find((p) => p.id === this.brewing.potionId);
+    if (!pot) { this.brewing = null; return; }
+    ctx.fillStyle = 'rgba(8, 22, 16, 0.66)';
+    ctx.fillRect(0, 0, W, H);
+    hits.add(0, 0, W, H, () => {});
+    const pw = Math.min(280, W - 40);
+    const ph = 224;
+    const px = (W - pw) / 2;
+    const py = (H - ph) / 2;
+    drawMistPanel(ctx, px, py, pw, ph, { radius: 16 });
+    drawOutlinedText(ctx, `开炉熬炼 · ${pot.name}`, W / 2, py + 30, { font: `900 14px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#291708', lineWidth: 3 });
+    drawPotionIcon(ctx, pot.id, W / 2, py + 102 + Math.sin(this.animTime * 14) * 5, 82);
+    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), W / 2 - 84, py + 158, 168, 42, { radius: 10, tintColor: pot.accentColor, tintAlpha: 0.42 });
+    drawOutlinedText(ctx, `搅拌激发 (${this.brewing.stirs}/${this.brewing.maxStirs})`, W / 2, py + 179, { font: `900 12px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#291708', lineWidth: 2.6 });
+    hits.add(px, py, pw, ph, () => {
+      this.brewing.stirs += 1;
+      soundFX.playUpgrade?.() || soundFX.playClick();
+      if (this.brewing.stirs >= this.brewing.maxStirs) {
+        this.onUpdateSave((prev) => {
+          const nh = { ...(prev.mistHerbs || {}) };
+          Object.entries(pot.craftCost || {}).forEach(([k, v]) => { nh[k] = Math.max(0, (nh[k] || 0) - Number(v || 0)); });
+          const nextUnl = Array.from(new Set([...(prev.mistUnlockedPotions || []), pot.id]));
+          const nextLv = { ...(prev.mistPotionLevels || {}) };
+          if (!nextLv[pot.id]) nextLv[pot.id] = 1;
+          return { ...prev, mistHerbs: nh, mistUnlockedPotions: nextUnl, mistPotionLevels: nextLv, mistEquippedPotion: pot.id };
+        });
+        this.brewing = null;
+        soundFX.playChestUnlock?.() || soundFX.playClick();
+        this.showToast(`炼成并携带「${pot.name}」！`);
+      }
+    });
+  }
+
+  _renderRiskChoiceModal(ctx, W, H, hits) {
+    ctx.fillStyle = 'rgba(18, 6, 28, 0.78)';
+    ctx.fillRect(0, 0, W, H);
+    hits.add(0, 0, W, H, () => {});
+    const pw = Math.min(336, W - 26);
+    const ph = 256;
+    const px = (W - pw) / 2;
+    const py = (H - ph) / 2;
+    drawMistPanel(ctx, px, py, pw, ph, { radius: 16 });
+    drawMistBanner(ctx, px + 14, py + 14, pw - 28, 56, '守林灵败退！是否乘胜追击？', `已解锁第 ${this.riskChoice.depth + 1} 层！此刻可搏取更高回报`);
+
+    const cw = (pw - 44) / 2;
+    const cy = py + 86;
+    drawParchmentCard(ctx, px + 16, cy, cw, 146, { radius: 12, fill: '#ecfdf5', border: '#16a34a' });
+    drawVectorIcon(ctx, 'shield', px + 16 + cw / 2, cy + 36, 26, '#16a34a', 2.4);
+    ctx.font = `900 12px ${FONT_STACK}`; ctx.fillStyle = '#14532d'; ctx.textAlign = 'center';
+    ctx.fillText('见好就收', px + 16 + cw / 2, cy + 72);
+    ctx.font = `700 9.5px ${FONT_STACK}`; ctx.fillStyle = '#166534';
+    ctx.fillText('100% 稳妥带走全部战利品', px + 16 + cw / 2, cy + 95, cw - 12);
+    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), px + 28, cy + 108, cw - 24, 28, { radius: 8, tintColor: '#16a34a', tintAlpha: 0.42 });
+    drawOutlinedText(ctx, '安全结算', px + 16 + cw / 2, cy + 122, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2 });
+    hits.add(px + 16, cy, cw, 146, () => {
+      this.riskChoice = null;
+      this._finishRun(true, '稳健凯旋！沿途收获 100% 入库！', true);
+    });
+
+    const rx = px + 28 + cw;
+    drawParchmentCard(ctx, rx, cy, cw, 146, { radius: 12, fill: '#faf5ff', border: '#9333ea', active: true });
+    drawVectorIcon(ctx, 'flame', rx + cw / 2, cy + 36, 26, '#9333ea', 2.4);
+    ctx.font = `900 12px ${FONT_STACK}`; ctx.fillStyle = '#581c87';
+    ctx.fillText('深雾狂潮', rx + cw / 2, cy + 72);
+    ctx.font = `700 9.5px ${FONT_STACK}`; ctx.fillStyle = '#6b21a8';
+    ctx.fillText('再战狂暴守林灵，全收益×1.6!', rx + cw / 2, cy + 95, cw - 12);
+    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), rx + 12, cy + 108, cw - 24, 28, { radius: 8, tintColor: '#9333ea', tintAlpha: 0.46 });
+    drawOutlinedText(ctx, '迎战狂潮!', rx + cw / 2, cy + 122, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#2e1065', lineWidth: 2 });
+    hits.add(rx, cy, cw, 146, () => {
+      this.riskChoice = null;
+      this._startOnRoadBattle({ id: 'ev_frenzy', kind: 'boss', spriteKey: 'mist_boss_wisp' }, true, true);
+    });
+  }
+
+  _renderResultCard(ctx, W, H, hits) {
+    const r = this.expeditionResult;
+    const g = r.gain;
+    ctx.fillStyle = 'rgba(6, 20, 14, 0.78)';
+    ctx.fillRect(0, 0, W, H);
+    hits.add(0, 0, W, H, () => { this.expeditionResult = null; });
+    const pw = Math.min(340, W - 24);
+    const ph = 328;
+    const px = (W - pw) / 2;
+    const py = (H - ph) / 2;
+    drawMistPanel(ctx, px, py, pw, ph, { radius: 16 });
+    drawMistBanner(
+      ctx, px + 14, py + 14, pw - 28, 56,
+      r.beatBoss ? `第 ${r.depth} 层公路大捷！` : r.fullLoot ? `第 ${r.depth} 层平安凯旋` : '撤离救援结算',
+      r.unlockedNewDepth ? `恭喜解锁第 ${r.depth + 1} 层迷雾公路！` : r.msg
+    );
+
+    const sampleTotal = Object.values(g.samples || {}).reduce((a, b) => a + b, 0);
+    const row1 = [
+      { key: 'moonleaf', val: g.herbs.moonleaf || 0 },
+      { key: 'sunspore', val: g.herbs.sunspore || 0 },
+      { key: 'abyssmoss', val: g.herbs.abyssmoss || 0 },
+      { key: 'essence', val: g.essence || 0 },
+    ];
+    const cellW = (pw - 36) / 4;
+    row1.forEach((it, idx) => {
+      const cx = px + 18 + idx * cellW;
+      drawParchmentCard(ctx, cx + 2, py + 82, cellW - 4, 62, { radius: 9 });
+      drawLootIcon(ctx, it.key, cx + cellW / 2, py + 106, 30);
+      ctx.font = `900 10.5px ${FONT_NUM}`; ctx.fillStyle = '#15803d'; ctx.textAlign = 'center';
+      ctx.fillText(`+${it.val}`, cx + cellW / 2, py + 131);
+    });
+
+    const row2 = [
+      { key: 'coins', val: g.coins || 0 },
+      { key: 'gems', val: g.gems || 0 },
+      { key: 'sample', val: sampleTotal },
+      { key: 'tickets', val: g.tickets || 0 },
+    ];
+    row2.forEach((it, idx) => {
+      const cx = px + 18 + idx * cellW;
+      drawParchmentCard(ctx, cx + 2, py + 152, cellW - 4, 62, { radius: 9, fill: '#fefce8' });
+      drawLootIcon(ctx, it.key, cx + cellW / 2, py + 176, 26);
+      ctx.font = `900 10.5px ${FONT_NUM}`; ctx.fillStyle = '#b45309'; ctx.textAlign = 'center';
+      ctx.fillText(`+${it.val}`, cx + cellW / 2, py + 201);
+    });
+
+    drawParchmentCard(ctx, px + 18, py + 224, pw - 36, 32, { radius: 9, fill: '#ecfdf5', border: '#16a34a' });
+    ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = '#14532d'; ctx.textAlign = 'center';
+    ctx.fillText(`随行同伴熟稔度 +${r.npcExpGain}`, W / 2, py + 240);
+
+    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), W / 2 - 84, py + 268, 168, 42, { radius: 10, tintColor: '#16a34a', tintAlpha: 0.42 });
+    drawOutlinedText(ctx, '收下全部收获', W / 2, py + 289, { font: `900 12.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2.6 });
+    hits.add(px + 14, py + 264, pw - 28, 52, () => { soundFX.playClick(); this.expeditionResult = null; });
   }
 }
 

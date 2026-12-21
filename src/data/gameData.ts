@@ -2234,6 +2234,14 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   mistEquippedPotion: null,
   mistExpeditionsCleared: 0,
   mistDailyFreeUsed: 0,
+  mistEssence: 0,
+  mistDepthUnlocked: 1,
+  mistDepthSelected: 1,
+  mistPotionLevels: {},
+  mistTreePerks: { root: 0, leaf: 0, spore: 0, bloom: 0 },
+  mistNpcAssign: { camp: null, tree: null, cauldron: null, buddy: null },
+  mistNpcExp: {},
+  mistStationCollectedAt: {},
   pierSeaCoins: 0,
   pierBaitCount: 5,
   pierDailyFishFreeUsed: 0,
@@ -3847,6 +3855,202 @@ export const FOREST_POTIONS: ForestPotionConfig[] = [
   },
 ];
 
+export type MistTreePerkId = 'root' | 'leaf' | 'spore' | 'bloom';
+
+export interface MistTreePerkConfig {
+  id: MistTreePerkId;
+  name: string;
+  subtitle: string;
+  maxLv: number;
+  accentColor: string;
+  effectDesc: (lv: number) => string;
+  costEssence: (nextLv: number) => number;
+  costHerbs: (nextLv: number) => Partial<Record<MistHerbTier, number>>;
+}
+
+export const MIST_RESEARCH_MAX_LEVEL = 10;
+export const MIST_POTION_MAX_LEVEL = 10;
+
+export const MIST_TREE_PERKS: MistTreePerkConfig[] = [
+  {
+    id: 'root',
+    name: '古树根脉',
+    subtitle: '全局攻击',
+    maxLv: 10,
+    accentColor: '#4ade80',
+    effectDesc: (lv) => `全章节伤害 +${lv * 4}% · 对首领额外 +${lv * 3}%`,
+    costEssence: (n) => 2 + n * 2,
+    costHerbs: (n) => ({ moonleaf: 3 + n * 2 }),
+  },
+  {
+    id: 'leaf',
+    name: '翠叶庇护',
+    subtitle: '防线与抗性',
+    maxLv: 10,
+    accentColor: '#38bdf8',
+    effectDesc: (lv) => `防线耐久 +${lv * 180} · 陷阱减伤 +${Math.min(35, lv * 3.5).toFixed(1).replace(/\.0$/, '')}%`,
+    costEssence: (n) => 2 + n * 2,
+    costHerbs: (n) => ({ moonleaf: 2 + n, sunspore: 2 + Math.floor(n * 1.5) }),
+  },
+  {
+    id: 'spore',
+    name: '星孢敏锐',
+    subtitle: '暴击与攻速',
+    maxLv: 10,
+    accentColor: '#fbbf24',
+    effectDesc: (lv) => `暴击率 +${(lv * 1.5).toFixed(1).replace(/\.0$/, '')}% · 全队射速 +${lv * 2}%`,
+    costEssence: (n) => 3 + n * 2,
+    costHerbs: (n) => ({ sunspore: 3 + n * 2 }),
+  },
+  {
+    id: 'bloom',
+    name: '丰饶回响',
+    subtitle: '产出倍增',
+    maxLv: 10,
+    accentColor: '#c084fc',
+    effectDesc: (lv) => `远征收益 +${lv * 10}% · 同伴驻守速率 +${lv * 12}%`,
+    costEssence: (n) => 2 + n * 2,
+    costHerbs: (n) => ({ sunspore: 2 + n, abyssmoss: Math.max(1, Math.floor(n * 1.2)) }),
+  },
+];
+
+export type MistNpcSlotId = 'camp' | 'tree' | 'cauldron' | 'buddy';
+
+export interface MistNpcAffinityInfo {
+  preferredSlot: MistNpcSlotId;
+  affinityMult: number;
+  isPreferred: boolean;
+  buddySkillId: 'reveal' | 'shield' | 'harvest' | 'charge';
+  buddySkillName: string;
+  buddySkillDesc: string;
+}
+
+const MIST_CAMP_NPCS = new Set<string>(['npc_scout', 'npc_sentry', 'npc_guardian', 'npc_diver', 'npc_pharaoh']);
+const MIST_TREE_NPCS = new Set<string>(['npc_archaeologist', 'npc_oracle', 'npc_medic', 'npc_pearl']);
+const MIST_CAULDRON_NPCS = new Set<string>(['npc_alchemist', 'npc_forager', 'npc_cook', 'npc_tinker', 'npc_artisan']);
+
+export function getMistNpcLevel(exp = 0): { lv: number; curExp: number; nextExp: number } {
+  let rem = Math.max(0, Math.floor(exp || 0));
+  let lv = 1;
+  while (lv < 10) {
+    const need = 40 + (lv - 1) * 35;
+    if (rem < need) return { lv, curExp: rem, nextExp: need };
+    rem -= need;
+    lv += 1;
+  }
+  return { lv: 10, curExp: 0, nextExp: 0 };
+}
+
+export function getNpcMistAffinity(npcId: string, slot: MistNpcSlotId): MistNpcAffinityInfo {
+  let preferredSlot: MistNpcSlotId = 'camp';
+  if (MIST_TREE_NPCS.has(npcId)) preferredSlot = 'tree';
+  else if (MIST_CAULDRON_NPCS.has(npcId)) preferredSlot = 'cauldron';
+  else if (MIST_CAMP_NPCS.has(npcId)) preferredSlot = 'camp';
+
+  const isPreferred = slot === 'buddy' ? true : slot === preferredSlot;
+  let buddySkillId: 'reveal' | 'shield' | 'harvest' | 'charge' = 'harvest';
+  let buddySkillName = '林草共鸣';
+  let buddySkillDesc = '立刻点亮1处线索并下两次采集+50%';
+  if (MIST_CAMP_NPCS.has(npcId)) {
+    buddySkillId = 'reveal';
+    buddySkillName = '斥候燃灯';
+    buddySkillDesc = '恢复2格火把并揭晓2处迷雾类型';
+  } else if (npcId === 'npc_medic' || npcId === 'npc_oracle' || npcId === 'npc_pearl') {
+    buddySkillId = 'shield';
+    buddySkillName = '森灵护佑';
+    buddySkillDesc = '恢复1点护体心盾并免疫下次毒棘';
+  } else if (npcId === 'npc_archaeologist' || npcId === 'npc_artisan') {
+    buddySkillId = 'charge';
+    buddySkillName = '破秘重击';
+    buddySkillDesc = '远征连击+2且本轮样本产出+1';
+  }
+  return {
+    preferredSlot,
+    affinityMult: isPreferred ? 1.5 : 1.0,
+    isPreferred,
+    buddySkillId,
+    buddySkillName,
+    buddySkillDesc,
+  };
+}
+
+export function getMistPotionStats(potionId: ForestPotionId, rawLv = 1) {
+  const lv = Math.max(1, Math.min(MIST_POTION_MAX_LEVEL, Math.floor(rawLv || 1)));
+  const extra = lv - 1;
+  if (potionId === 'thorns') {
+    const hpBonus = 450 + extra * 140;
+    return {
+      lv,
+      maxHpBonus: hpBonus,
+      summary: `防线耐久 +${hpBonus} · 受击全屏反震击退`,
+    };
+  }
+  if (potionId === 'frenzy') {
+    const fireRate = 28 + extra * 4;
+    const crateRed = 18 + extra * 2;
+    return {
+      lv,
+      frenzyOpeningRate: fireRate / 100,
+      crateHpReduction: Math.min(0.45, crateRed / 100),
+      summary: `开局攻速 +${fireRate}% · 木箱血量 -${Math.min(45, crateRed)}%`,
+    };
+  }
+  if (potionId === 'aegis') {
+    const heal = 6 + extra * 2;
+    const trapRed = Math.min(55, 35 + extra * 2);
+    return {
+      lv,
+      killHealBonus: heal,
+      trapDamageReduction: trapRed / 100,
+      summary: `击杀回血 +${heal} · 陷阱减伤 ${trapRed}%`,
+    };
+  }
+  const pierce = lv >= 6 ? 2 : 1;
+  const crit = 8 + extra * 1.5;
+  const bypass = Math.min(60, 35 + extra * 3);
+  return {
+    lv,
+    pierceBonus: pierce,
+    critChanceBonus: crit / 100,
+    armorBypassBonus: bypass / 100,
+    summary: `穿透 +${pierce} · 暴击 +${crit.toFixed(1).replace(/\.0$/, '')}% · 无视护甲 ${bypass}%`,
+  };
+}
+
+export function getMistPotionRefineCost(potionId: ForestPotionId, nextLv: number): {
+  essence: number;
+  herbs: Partial<Record<MistHerbTier, number>>;
+} {
+  const n = Math.max(2, nextLv);
+  if (potionId === 'acid' || potionId === 'aegis') {
+    return {
+      essence: 1 + Math.floor(n * 1.5),
+      herbs: { sunspore: 2 + n, abyssmoss: 1 + Math.floor(n * 0.8) },
+    };
+  }
+  return {
+    essence: 1 + Math.floor(n * 1.2),
+    herbs: { moonleaf: 3 + n, sunspore: 1 + Math.floor(n * 0.8) },
+  };
+}
+
+export function getMistResearchUpgradeCost(nextLv: number): {
+  samples: number;
+  herbType: MistHerbTier;
+  herbNeed: number;
+  essence: number;
+} {
+  const herbType: MistHerbTier =
+    nextLv >= 7 ? 'abyssmoss' : nextLv >= 4 ? 'sunspore' : 'moonleaf';
+  return {
+    samples: 2 + nextLv * 2,
+    herbType,
+    herbNeed: 2 + nextLv * 2,
+    essence: nextLv >= 6 ? Math.max(1, nextLv - 4) : 0,
+  };
+}
+
+
 export interface PierFishConfig {
   id: string;
   name: string;
@@ -4007,35 +4211,65 @@ export function computeLandmarkCombatBonuses(
   res.chainLightningChance = altar.chainLightningChance;
   res.blastSplashChance = altar.blastSplashChance;
 
-  // 2. 迷雾深林：怪物生态图鉴 + 战前魔药
+  // 2. 迷雾深林：怪物生态图鉴(L10) + 林灵共鸣树 + 炼金灵液精炼(L10) & 共鸣
   const researchMap = save.mistResearchLevels || ({} as Record<MistResearchMapKey, number>);
   const mKey = `map${mapId}` as MistResearchMapKey;
-  const rLv = Math.max(0, Math.min(5, Number(researchMap[mKey] || 0)));
+  const rLv = Math.max(0, Math.min(MIST_RESEARCH_MAX_LEVEL, Number(researchMap[mKey] || 0)));
   if (mapId >= 2 && rLv > 0) {
     res.chapterDmgBonus += rLv * 0.1;
-    if (mapId === 2) res.chapterShieldBonus += rLv * 0.18;
-    if (mapId === 3) res.chapterDmgBonus += rLv * 0.06;
-    if (mapId === 4) res.chapterTrapResist += rLv * 0.12;
-    if (mapId === 5) res.armorBypassBonus += rLv * 0.12;
+    if (mapId === 2) res.chapterShieldBonus += rLv * 0.15;
+    if (mapId === 3) res.chapterDmgBonus += rLv * 0.05;
+    if (mapId === 4) res.chapterTrapResist += Math.min(0.65, rLv * 0.09);
+    if (mapId === 5) res.armorBypassBonus += Math.min(0.65, rLv * 0.09);
     if (mapId === 6) {
-      res.bossDamageBonus += rLv * 0.08;
-      res.chapterTrapResist += rLv * 0.08;
+      res.bossDamageBonus += rLv * 0.07;
+      res.chapterTrapResist += Math.min(0.55, rLv * 0.06);
     }
   }
+  const treePerks = save.mistTreePerks || { root: 0, leaf: 0, spore: 0, bloom: 0 };
+  const pRoot = Math.max(0, Math.min(10, Number(treePerks.root || 0)));
+  const pLeaf = Math.max(0, Math.min(10, Number(treePerks.leaf || 0)));
+  const pSpore = Math.max(0, Math.min(10, Number(treePerks.spore || 0)));
+  if (pRoot > 0) {
+    res.damageMultBonus += pRoot * 0.04;
+    res.bossDamageBonus += pRoot * 0.03;
+  }
+  if (pLeaf > 0) {
+    res.maxHpBonus += pLeaf * 180;
+    res.trapDamageReduction += Math.min(0.35, pLeaf * 0.035);
+  }
+  if (pSpore > 0) {
+    res.critChanceBonus += pSpore * 0.015;
+    res.fireRateBonus += pSpore * 0.02;
+  }
+  const potLevels = save.mistPotionLevels || {};
+  const unlockedPots = Array.isArray(save.mistUnlockedPotions) ? save.mistUnlockedPotions : [];
+  let alchemyMastery = 0;
+  unlockedPots.forEach((pid) => {
+    alchemyMastery += Math.max(1, Math.min(MIST_POTION_MAX_LEVEL, Number(potLevels[pid] || 1)));
+  });
+  if (alchemyMastery > 0) {
+    res.damageMultBonus += alchemyMastery * 0.012;
+    res.maxHpBonus += alchemyMastery * 25;
+  }
   const pot = save.mistEquippedPotion;
-  if (pot === 'thorns') {
-    res.maxHpBonus += 450;
-    res.thornsReflect = true;
-  } else if (pot === 'frenzy') {
-    res.frenzyOpeningRate = 0.28;
-    res.crateHpReduction += 0.18;
-  } else if (pot === 'aegis') {
-    res.killHealBonus += 6;
-    res.trapDamageReduction += 0.35;
-  } else if (pot === 'acid') {
-    res.pierceBonus += 1;
-    res.critChanceBonus += 0.08;
-    res.armorBypassBonus += 0.35;
+  if (pot && unlockedPots.includes(pot)) {
+    const pLv = Math.max(1, Math.min(MIST_POTION_MAX_LEVEL, Number(potLevels[pot] || 1)));
+    const st = getMistPotionStats(pot, pLv);
+    if (pot === 'thorns') {
+      res.maxHpBonus += st.maxHpBonus || 450;
+      res.thornsReflect = true;
+    } else if (pot === 'frenzy') {
+      res.frenzyOpeningRate = Math.max(res.frenzyOpeningRate, st.frenzyOpeningRate || 0.28);
+      res.crateHpReduction += st.crateHpReduction || 0.18;
+    } else if (pot === 'aegis') {
+      res.killHealBonus += st.killHealBonus || 6;
+      res.trapDamageReduction += st.trapDamageReduction || 0.35;
+    } else if (pot === 'acid') {
+      res.pierceBonus += st.pierceBonus || 1;
+      res.critChanceBonus += st.critChanceBonus || 0.08;
+      res.armorBypassBonus += st.armorBypassBonus || 0.35;
+    }
   }
 
   // 3. 隐秘码头：传家宝藏品

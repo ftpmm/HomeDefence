@@ -503,11 +503,11 @@ export function normalizeCloudSaveData(
       map6: Math.max(0, Math.floor(parsed.mistSamples?.map6 || 0)),
     },
     mistResearchLevels: {
-      map2: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map2 || 0))),
-      map3: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map3 || 0))),
-      map4: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map4 || 0))),
-      map5: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map5 || 0))),
-      map6: Math.max(0, Math.min(5, Math.floor(parsed.mistResearchLevels?.map6 || 0))),
+      map2: Math.max(0, Math.min(10, Math.floor(parsed.mistResearchLevels?.map2 || 0))),
+      map3: Math.max(0, Math.min(10, Math.floor(parsed.mistResearchLevels?.map3 || 0))),
+      map4: Math.max(0, Math.min(10, Math.floor(parsed.mistResearchLevels?.map4 || 0))),
+      map5: Math.max(0, Math.min(10, Math.floor(parsed.mistResearchLevels?.map5 || 0))),
+      map6: Math.max(0, Math.min(10, Math.floor(parsed.mistResearchLevels?.map6 || 0))),
     },
     mistUnlockedPotions: Array.isArray(parsed.mistUnlockedPotions)
       ? Array.from(
@@ -525,6 +525,39 @@ export function normalizeCloudSaveData(
         : null,
     mistExpeditionsCleared: Math.max(0, Math.floor(parsed.mistExpeditionsCleared || 0)),
     mistDailyFreeUsed: Math.max(0, Math.floor(parsed.mistDailyFreeUsed || 0)),
+    mistEssence: Math.max(0, Math.floor(parsed.mistEssence || 0)),
+    mistDepthUnlocked: Math.max(1, Math.floor(parsed.mistDepthUnlocked || 1)),
+    mistDepthSelected: Math.max(
+      1,
+      Math.min(
+        Math.max(1, Math.floor(parsed.mistDepthUnlocked || 1)),
+        Math.floor(parsed.mistDepthSelected || 1)
+      )
+    ),
+    mistPotionLevels:
+      parsed.mistPotionLevels && typeof parsed.mistPotionLevels === 'object'
+        ? parsed.mistPotionLevels
+        : {},
+    mistTreePerks: {
+      root: Math.max(0, Math.min(10, Math.floor(parsed.mistTreePerks?.root || 0))),
+      leaf: Math.max(0, Math.min(10, Math.floor(parsed.mistTreePerks?.leaf || 0))),
+      spore: Math.max(0, Math.min(10, Math.floor(parsed.mistTreePerks?.spore || 0))),
+      bloom: Math.max(0, Math.min(10, Math.floor(parsed.mistTreePerks?.bloom || 0))),
+    },
+    mistNpcAssign: {
+      camp: parsed.mistNpcAssign?.camp || null,
+      tree: parsed.mistNpcAssign?.tree || null,
+      cauldron: parsed.mistNpcAssign?.cauldron || null,
+      buddy: parsed.mistNpcAssign?.buddy || null,
+    },
+    mistNpcExp:
+      parsed.mistNpcExp && typeof parsed.mistNpcExp === 'object'
+        ? parsed.mistNpcExp
+        : {},
+    mistStationCollectedAt:
+      parsed.mistStationCollectedAt && typeof parsed.mistStationCollectedAt === 'object'
+        ? parsed.mistStationCollectedAt
+        : {},
     pierSeaCoins: Math.max(0, Math.floor(parsed.pierSeaCoins || 0)),
     pierBaitCount:
       typeof parsed.pierBaitCount === 'number' && parsed.pierBaitCount >= 0
