@@ -19,6 +19,7 @@ import {
   getImage,
   getMistCampPropCutout,
   getMistItemIcon,
+  getMistMidTreesCutout,
   getMistParallaxFgCutout,
   getMistPotionIcon,
   getMistRoadArchCutout,
@@ -610,17 +611,20 @@ class MistForestScreen {
     this.lastGroundY = 600;
     this.lastTopBarBottom = 64;
     this.lootSeq = 0;
+    this.combatFormationT = 0; // 0 = road march line, 1 = spread RPG battle stance
+    this.regroupTimer = 0; // brief post-battle regroup pause before squad marches again
+    this.battleVfx = []; // slashes, bolts, shockwaves, shield ripples & sparks
 
     this.viewportW = 390;
     this.viewportH = 780;
 
     // Preload all illustrated Mist Forest assets
     getArt(GAME_IMAGES.mistRoadBg);
+    getArt(GAME_IMAGES.mistMidTrees);
     getArt(GAME_IMAGES.mistParallaxFar);
     getArt(GAME_IMAGES.mistParallaxFgBot);
     getArt(GAME_IMAGES.mistParallaxFgTop);
-    getArt(GAME_IMAGES.mistCampCauldron);
-    getArt(GAME_IMAGES.mistCampTree);
+    getArt(GAME_IMAGES.mistSpiritGuide);
     getArt(GAME_IMAGES.mistRoadEventsSheet);
     getArt(GAME_IMAGES.mistRoadHazardsSheet);
     getArt(GAME_IMAGES.mistUiPanel);
@@ -950,7 +954,23 @@ class MistForestScreen {
       return next;
     });
 
+    // Capture exact current camp coordinates so departure is a seamless single-take camera shot (no jump/refresh!)
+    const W = this.viewportW || 390;
+    const groundY = this.lastGroundY || 600;
+    const seatMap = this._getCampSeatMap(this.save);
+    const campSeats = this._getCampSeats(W, groundY);
+    const npcStartPos = {};
+    squadIds.forEach((npcId) => {
+      const seatEntry = Object.entries(seatMap).find(([, entry]) => entry.npcId === npcId);
+      const seat = seatEntry ? campSeats.find((s) => s.slot === seatEntry[0]) : null;
+      npcStartPos[npcId] = seat ? { x: seat.x, y: seat.y } : { x: W * 0.28, y: groundY };
+    });
+    const emptySeatPos = campSeats
+      .filter((s) => !seatMap[s.slot]?.npcId)
+      .map((s) => ({ x: s.x, y: s.y }));
+
     this.activeDrawer = null;
+    this.draggingNpc = null;
     this.activeEvent = null;
     this.activeBattle = null;
     this.riskChoice = null;
@@ -966,6 +986,16 @@ class MistForestScreen {
       depth,
       dist: 0,
       length: ROAD_LENGTH,
+      startScrollX: this.roadScrollX,
+      departT: 0,
+      departFrom: {
+        hero: { x: W * 0.34, y: groundY + 11 },
+        spirit: { x: W * 0.16, y: groundY - 24 },
+        caul: { x: W * 0.50, y: groundY + 6 },
+        npcs: npcStartPos,
+        emptySeats: emptySeatPos,
+        deployedCount: Object.values(seatMap).filter((s) => Boolean(s.npcId)).length,
+      },
       squadIds,
       lantern: maxLantern,
       maxLantern,
@@ -974,7 +1004,7 @@ class MistForestScreen {
       atkBonus: 0,
       lootMult: 1,
       pickupBonus: 0,
-      scavengeTimer: 2.2,
+      scavengeTimer: 2.6,
       events,
       bossDefeated: false,
       bag: {
@@ -1231,6 +1261,9 @@ class MistForestScreen {
       spriteKey: ev?.spriteKey || 'mist_boss_wisp',
       enemyHp: hpBase,
       enemyMaxHp: hpBase,
+      enemyHpTrail: hpBase,
+      heroHpTrail: run.hp,
+      heroHitTimer: 0,
       charge: eqPot === 'frenzy' ? 40 : 15,
       autoAtkTimer: 0.75,
       enemyTimer: isFrenzy ? 1.8 : isBoss ? 2.3 : 2.7,
@@ -1238,65 +1271,182 @@ class MistForestScreen {
       warnPhase: 0,
       stunTimer: 0,
       shakeTimer: 0,
+      heroLunge: null,
+      npcLunges: {},
+      enemyLunge: null,
+      nextNpcIdx: 0,
+      heroFlash: 0,
+      enemyFlash: 0,
       eqPot,
     };
     this._pushLog(isBoss ? `迎战关底首领「${this.activeBattle.name}」！` : '小队拔刀迎战公路魔物！', '#b91c1c');
     soundFX.playUpgrade?.() || soundFX.playClick();
   }
 
-  _battleAction(kind) {
-    const b = this.activeBattle;
-    const run = this.run;
-    if (!b || !run) return;
-    const acidBonus = b.eqPot === 'acid' ? 1 : 0;
+  // Staggered RPG combat stance slots behind the leading hero (idx 0 = upper flank, 1 = lower flank, 2 = rear guard)
+  _getBattleNpcSlotPos(idx, W, groundY) {
+    if (idx === 0) return { x: W * 0.30, y: groundY - 12 };
+    if (idx === 1) return { x: W * 0.24, y: groundY + 13 };
+    return { x: W * 0.14, y: groundY - 8 };
+  }
 
-    if (kind === 'parry') {
-      if (b.warnPhase === 1) {
-        const dmg = 3 + run.atkBonus + (b.eqPot === 'thorns' ? 1 : 0);
-        b.enemyHp = Math.max(0, b.enemyHp - dmg);
-        b.stunTimer = 2.4;
-        b.warnPhase = 0;
-        b.enemyTimer = b.enemyInterval;
-        b.charge = Math.min(100, b.charge + 38);
-        b.shakeTimer = 0.22;
-        this._addFloater(0.76, 0.34, `弹反 -${dmg}!`, '#4ade80');
-        this._pushLog(`完美弹反震晕敌方！反击 -${dmg}`, '#15803d');
-        soundFX.playChestUnlock?.() || soundFX.playClick();
-      } else {
-        this._addFloater(0.42, 0.34, '等红圈再弹反!', '#fca5a5');
-        soundFX.playClick();
-      }
-    } else if (kind === 'combo') {
-      if (b.charge < 100) {
-        this.showToast(`合击能量 ${Math.floor(b.charge)}%，小队普攻/弹反自动充能！`);
-        return;
-      }
-      b.charge = 0;
-      const dmg = 5 + run.atkBonus + run.squadIds.length + acidBonus;
-      b.enemyHp = Math.max(0, b.enemyHp - dmg);
-      b.stunTimer = Math.max(b.stunTimer, 1.8);
-      b.shakeTimer = 0.32;
-      this._addFloater(0.76, 0.28, `全队合击 -${dmg}!`, '#fde047');
-      this._pushLog(`小队齐心释放合击技！重创 -${dmg}`, '#1d4ed8');
-      soundFX.playChestUnlock?.() || soundFX.playClick();
-    } else if (kind === 'strike') {
-      const dmg = 1 + run.atkBonus + acidBonus + (b.stunTimer > 0 ? 1 : 0);
-      b.enemyHp = Math.max(0, b.enemyHp - dmg);
-      b.charge = Math.min(100, b.charge + 18);
-      b.shakeTimer = 0.12;
-      this._addFloater(0.76, 0.38, `-${dmg}`, '#fef08a');
-      soundFX.playClick();
+  _spawnBattleSparks(x, y, color, count = 10, speed = 155) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = speed * (0.45 + Math.random() * 0.75);
+      this.battleVfx.push({
+        kind: 'spark',
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        color,
+        r: 2.2 + Math.random() * 2.6,
+        t: 0,
+        dur: 0.34 + Math.random() * 0.22,
+      });
     }
+  }
 
-    if (b.enemyHp <= 0) this._winBattle();
+  _spawnSlashVfx(x, y, color = '#fde047', scale = 1, angle = -0.35) {
+    this.battleVfx.push({ kind: 'slash', x, y, color, scale, angle, t: 0, dur: 0.28 });
+    this.battleVfx.push({ kind: 'star', x, y, color: '#fffbeb', scale: scale * 0.9, t: 0, dur: 0.24 });
+    this._spawnBattleSparks(x, y, color, 8, 150);
+  }
+
+  _spawnComboVfx(x, y) {
+    this.battleVfx.push({ kind: 'ring', x, y, color: '#fde047', maxR: 78, t: 0, dur: 0.48 });
+    this.battleVfx.push({ kind: 'ring', x, y, color: '#4ade80', maxR: 56, t: 0, dur: 0.38 });
+    this.battleVfx.push({ kind: 'slash', x, y: y - 6, color: '#fde047', scale: 1.45, angle: -0.5, t: 0, dur: 0.34 });
+    this.battleVfx.push({ kind: 'slash', x, y: y + 6, color: '#67e8f9', scale: 1.35, angle: 0.45, t: 0, dur: 0.34 });
+    this.battleVfx.push({ kind: 'star', x, y, color: '#fffbeb', scale: 1.5, t: 0, dur: 0.32 });
+    this._spawnBattleSparks(x, y, '#fde047', 16, 220);
+    this._spawnBattleSparks(x, y, '#67e8f9', 10, 175);
+  }
+
+  _spawnShieldVfx(x, y, blocked = false) {
+    const color = blocked ? '#38bdf8' : '#f87171';
+    this.battleVfx.push({ kind: 'shield', x, y, color, maxR: 46, t: 0, dur: 0.36 });
+    this._spawnBattleSparks(x + 8, y, blocked ? '#67e8f9' : '#fca5a5', 10, 145);
+  }
+
+  _spawnNpcBolt(fromX, fromY, toX, toY, color) {
+    this.battleVfx.push({
+      kind: 'bolt',
+      fromX,
+      fromY,
+      toX,
+      toY,
+      ctrlX: (fromX + toX) / 2,
+      ctrlY: Math.min(fromY, toY) - 34,
+      color,
+      t: 0,
+      dur: 0.28,
+    });
+  }
+
+  _renderBattleVfx(ctx) {
+    if (!this.battleVfx.length) return;
+    this.battleVfx.forEach((v) => {
+      const p = Math.min(1, v.t / Math.max(0.01, v.dur));
+      const inv = 1 - p;
+      ctx.save();
+      if (v.kind === 'slash') {
+        ctx.translate(v.x, v.y);
+        ctx.rotate(v.angle);
+        ctx.globalAlpha = inv * inv;
+        const r = (34 + p * 22) * v.scale;
+        ctx.strokeStyle = '#fffbeb';
+        ctx.lineWidth = (9 - p * 6) * v.scale;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-10 * v.scale, 0, r, -0.95 + p * 0.3, 0.72 + p * 0.45);
+        ctx.stroke();
+        ctx.strokeStyle = v.color;
+        ctx.lineWidth = (15 - p * 11) * v.scale;
+        ctx.globalAlpha = inv * 0.65;
+        ctx.beginPath();
+        ctx.arc(-10 * v.scale, 0, r, -1.05 + p * 0.35, 0.8 + p * 0.4);
+        ctx.stroke();
+      } else if (v.kind === 'star') {
+        ctx.translate(v.x, v.y);
+        ctx.globalAlpha = inv;
+        const len = (22 + p * 28) * v.scale;
+        ctx.fillStyle = v.color;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4;
+          const rad = i % 2 === 0 ? len : len * 0.22;
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (v.kind === 'ring') {
+        ctx.globalAlpha = inv * 0.9;
+        ctx.strokeStyle = v.color;
+        ctx.lineWidth = 6 * inv + 1;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, 12 + (1 - Math.pow(inv, 2.2)) * v.maxR, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (v.kind === 'shield') {
+        ctx.globalAlpha = inv;
+        const r = 18 + (1 - inv * inv) * (v.maxR - 14);
+        ctx.strokeStyle = v.color;
+        ctx.lineWidth = 5 * inv + 1.5;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, r, -1.1, 1.1);
+        ctx.stroke();
+        ctx.globalAlpha = inv * 0.32;
+        ctx.fillStyle = v.color;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, r * 0.88, -1.05, 1.05);
+        ctx.lineTo(v.x + 2, v.y);
+        ctx.closePath();
+        ctx.fill();
+      } else if (v.kind === 'bolt') {
+        const u = 1 - p;
+        const bx = u * u * v.fromX + 2 * u * p * v.ctrlX + p * p * v.toX;
+        const by = u * u * v.fromY + 2 * u * p * v.ctrlY + p * p * v.toY;
+        const pt = Math.max(0, p - 0.16);
+        const pu = 1 - pt;
+        const tx = pu * pu * v.fromX + 2 * pu * pt * v.ctrlX + pt * pt * v.toX;
+        const ty = pu * pu * v.fromY + 2 * pu * pt * v.ctrlY + pt * pt * v.toY;
+        ctx.strokeStyle = v.color;
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.fillStyle = '#fffbeb';
+        ctx.beginPath();
+        ctx.arc(bx, by, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (v.kind === 'spark') {
+        ctx.globalAlpha = inv;
+        ctx.fillStyle = v.color;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, v.r * (0.4 + inv * 0.7), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
   }
 
   _winBattle() {
     const b = this.activeBattle;
     const run = this.run;
+    const W = this.viewportW || 390;
+    const gY = this.lastGroundY || 600;
     this.activeBattle = null;
     if (!run || !b) return;
     if (b.ev) b.ev.resolved = true;
+    this.regroupTimer = 0.72; // Pause briefly so squad celebrates & reforms into marching order before advancing!
+    this._spawnComboVfx(W * 0.74, gY - 38);
     const mult = this._getRunLootMult();
 
     let dropIdx = 0;
@@ -1421,8 +1571,34 @@ class MistForestScreen {
       if (this.toastTimer <= 0) this.toastMsg = null;
     }
 
-    // Drifting ambient fireflies across the enchanted forest road
-    const marching = Boolean(this.run && !this.activeEvent && !this.activeBattle && !this.riskChoice);
+    // Update smooth battle formation transition & post-victory regroup pause
+    if (this.regroupTimer > 0) {
+      this.regroupTimer = Math.max(0, this.regroupTimer - step);
+    }
+    const targetForm = this.activeBattle ? 1 : 0;
+    const formRate = this.activeBattle ? 3.4 : 2.1;
+    this.combatFormationT += (targetForm - this.combatFormationT) * Math.min(1, step * formRate);
+    if (Math.abs(targetForm - this.combatFormationT) < 0.004) this.combatFormationT = targetForm;
+
+    // Update battle VFX particles, bolts, slashes & shockwaves
+    for (let i = this.battleVfx.length - 1; i >= 0; i--) {
+      const v = this.battleVfx[i];
+      v.t += step;
+      if (v.kind === 'spark') {
+        v.x += v.vx * step;
+        v.y += v.vy * step;
+        v.vy += 260 * step;
+      }
+      if (v.t >= v.dur) {
+        if (v.kind === 'bolt') {
+          this._spawnBattleSparks(v.toX, v.toY, v.color, 6, 110);
+        }
+        this.battleVfx.splice(i, 1);
+      }
+    }
+
+    // Drifting ambient fireflies across the enchanted forest road (pause while in battle, event, or reforming!)
+    const marching = Boolean(this.run && !this.activeEvent && !this.activeBattle && !this.riskChoice && this.regroupTimer <= 0);
     const speedFactor = marching ? this.marchSpeed : 0.08;
     this.ambientFireflies.forEach((f) => {
       f.x -= f.spd * step * (marching ? 2.4 * this.marchSpeed : 0.5);
@@ -1430,11 +1606,16 @@ class MistForestScreen {
     });
 
     if (marching) {
-      this.run.dist = Math.min(this.run.length, this.run.dist + 34 * speedFactor * step);
-      this.roadScrollX = this.run.dist * PX_PER_METER;
+      if ((this.run.departT ?? 1) < 1) {
+        this.run.departT = Math.min(1, (this.run.departT || 0) + step / 1.05);
+      }
+      const dep = this.run.departT ?? 1;
+      const departRamp = dep < 1 ? 0.16 + 0.84 * dep * dep : 1;
+      this.run.dist = Math.min(this.run.length, this.run.dist + 34 * speedFactor * departRamp * step);
+      this.roadScrollX = (this.run.startScrollX || 0) + this.run.dist * PX_PER_METER;
 
       // Spawn cozy dust puffs locked in world meters behind marching feet
-      if (Math.random() < step * 10 * this.marchSpeed) {
+      if (dep > 0.12 && Math.random() < step * 10 * this.marchSpeed * departRamp) {
         const footWorldDist = this.run.dist - (Math.random() * 48) / PX_PER_METER;
         this.dustPuffs.push({ worldDist: footWorldDist, r: 3 + Math.random() * 2.5, life: 0.45 });
       }
@@ -1463,7 +1644,41 @@ class MistForestScreen {
     // Live on-road battle loop (auto hero + NPC attacks + red-ring parry!)
     const b = this.activeBattle;
     if (b && this.run) {
+      const vW = this.viewportW || 390;
+      const vGY = this.lastGroundY || 600;
+      const enemyHitX = vW * 0.74;
+      const enemyHitY = vGY - (b.isBoss ? 52 : 38);
+      const heroHitX = vW * 0.45;
+      const heroHitY = vGY - 34;
+
       if (b.shakeTimer > 0) b.shakeTimer = Math.max(0, b.shakeTimer - step);
+      if (b.heroHitTimer > 0) b.heroHitTimer = Math.max(0, b.heroHitTimer - step);
+      if (b.heroFlash > 0) b.heroFlash = Math.max(0, b.heroFlash - step);
+      if (b.enemyFlash > 0) b.enemyFlash = Math.max(0, b.enemyFlash - step);
+
+      // Advance lunge dash timers
+      if (b.heroLunge) {
+        b.heroLunge.t += step;
+        if (b.heroLunge.t >= b.heroLunge.dur) b.heroLunge = null;
+      }
+      if (b.enemyLunge) {
+        b.enemyLunge.t += step;
+        if (b.enemyLunge.t >= b.enemyLunge.dur) b.enemyLunge = null;
+      }
+      if (b.npcLunges) {
+        Object.keys(b.npcLunges).forEach((k) => {
+          b.npcLunges[k].t += step;
+          if (b.npcLunges[k].t >= b.npcLunges[k].dur) delete b.npcLunges[k];
+        });
+      }
+
+      // Smoothly decay trailing damage bars so every hit/shield break is unmistakably visible
+      b.enemyHpTrail = Math.max(b.enemyHp, (b.enemyHpTrail ?? b.enemyHp) - Math.max(b.enemyMaxHp * 0.42, 2) * step);
+      if (this.run.hp > (b.heroHpTrail ?? this.run.hp)) {
+        b.heroHpTrail = this.run.hp;
+      } else {
+        b.heroHpTrail = Math.max(this.run.hp, (b.heroHpTrail ?? this.run.hp) - Math.max(this.run.maxHp * 0.45, 0.9) * step);
+      }
       if (b.stunTimer > 0) {
         b.stunTimer = Math.max(0, b.stunTimer - step);
       } else {
@@ -1472,12 +1687,17 @@ class MistForestScreen {
         else if (b.enemyTimer <= 0) {
           b.warnPhase = 0;
           b.enemyTimer = b.enemyInterval;
+          b.enemyLunge = { t: 0, dur: 0.38 };
           if (b.eqPot === 'aegis' && Math.random() < 0.35) {
-            this._addFloater(0.42, 0.34, '圣盾格挡!', '#38bdf8');
+            this._spawnShieldVfx(heroHitX + 12, heroHitY, true);
+            this._addFloater(0.45, 0.34, '圣盾格挡!', '#38bdf8');
           } else {
             this.run.hp = Math.max(0, this.run.hp - 1);
-            this._addFloater(0.42, 0.34, '心盾 -1', '#fca5a5', 'hp');
-            this._pushLog('未及时弹反，受到敌袭！心盾 -1', '#b91c1c', 'hp');
+            b.heroHitTimer = 0.34;
+            b.heroFlash = 0.22;
+            this._spawnShieldVfx(heroHitX + 12, heroHitY, false);
+            this._addFloater(0.45, 0.34, '心盾 -1', '#fca5a5', 'hp');
+            this._pushLog('受到敌袭！心盾 -1', '#b91c1c', 'hp');
             soundFX.playDamage?.() || soundFX.playClick();
             if (this.run.hp <= 0) {
               this.activeBattle = null;
@@ -1486,15 +1706,49 @@ class MistForestScreen {
           }
         }
       }
-      // Hero + NPC squad auto-fire!
+      // Hero + NPC squad auto-fire with forward lunges, bolts & crescent slashes!
       b.autoAtkTimer -= step;
       if (b.autoAtkTimer <= 0 && this.activeBattle) {
         b.autoAtkTimer = b.eqPot === 'frenzy' ? 0.65 : 0.88;
-        const sqDmg = Math.max(1, 1 + Math.floor(this.run.squadIds.length / 2) + (this.run.atkBonus > 0 ? 1 : 0));
-        b.enemyHp = Math.max(0, b.enemyHp - sqDmg);
-        b.charge = Math.min(100, b.charge + 14);
-        b.shakeTimer = 0.09;
-        this._addFloater(0.75 + (Math.random() - 0.5) * 0.08, 0.42, `-${sqDmg}`, '#fef3c7');
+        const sqIds = this.run.squadIds || [];
+        if (b.charge >= 100) {
+          b.charge = 0;
+          const acidBonus = b.eqPot === 'acid' ? 1 : 0;
+          const comboDmg = 5 + this.run.atkBonus + sqIds.length + acidBonus;
+          b.enemyHp = Math.max(0, b.enemyHp - comboDmg);
+          b.stunTimer = Math.max(b.stunTimer, 1.5);
+          b.shakeTimer = 0.30;
+          b.enemyFlash = 0.24;
+          b.heroLunge = { t: 0, dur: 0.40, style: 'combo' };
+          sqIds.forEach((id, i) => {
+            b.npcLunges[id] = { t: 0, dur: 0.38 };
+            const nPos = this._getBattleNpcSlotPos(i, vW, vGY);
+            const boltCols = ['#4ade80', '#fde047', '#38bdf8'];
+            this._spawnNpcBolt(nPos.x + 16, nPos.y - 26, enemyHitX, enemyHitY, boltCols[i % boltCols.length]);
+          });
+          this._spawnComboVfx(enemyHitX, enemyHitY);
+          this._addFloater(0.75, 0.28, `全队合击 -${comboDmg}!`, '#fde047');
+          this._pushLog(`小队齐心释放合击技！重创 -${comboDmg}`, '#1d4ed8');
+          soundFX.playChestUnlock?.() || soundFX.playClick();
+        } else {
+          const sqDmg = Math.max(1, 1 + Math.floor(sqIds.length / 2) + (this.run.atkBonus > 0 ? 1 : 0));
+          b.enemyHp = Math.max(0, b.enemyHp - sqDmg);
+          b.charge = Math.min(100, b.charge + 14);
+          b.shakeTimer = 0.14;
+          b.enemyFlash = 0.16;
+          b.heroLunge = { t: 0, dur: 0.32, style: 'normal' };
+          this._spawnSlashVfx(enemyHitX - 6, enemyHitY, '#fde047', 1.0, (Math.random() - 0.5) * 0.7);
+          if (sqIds.length > 0) {
+            const pickIdx = (b.nextNpcIdx || 0) % sqIds.length;
+            b.nextNpcIdx = pickIdx + 1;
+            const pickId = sqIds[pickIdx];
+            b.npcLunges[pickId] = { t: 0, dur: 0.34 };
+            const nPos = this._getBattleNpcSlotPos(pickIdx, vW, vGY);
+            const boltCols = ['#4ade80', '#38bdf8', '#fbbf24'];
+            this._spawnNpcBolt(nPos.x + 14, nPos.y - 26, enemyHitX, enemyHitY, boltCols[pickIdx % boltCols.length]);
+          }
+          this._addFloater(0.74 + (Math.random() - 0.5) * 0.08, 0.42, `-${sqDmg}`, '#fef3c7');
+        }
         if (b.enemyHp <= 0) this._winBattle();
       }
     }
@@ -1572,9 +1826,9 @@ class MistForestScreen {
     hits.clear();
     this.setViewport(W, H);
 
-    // Full-screen seamless deep-forest oak road strip (shifted down another 1/10 screen height: 0.66 -> 0.76)
-    const roadLineFrac = 0.65;
-    const bgH = Math.round(H * 1.26);
+    // Full-screen seamless golden lantern road strip anchored at H * 0.76
+    const roadLineFrac = 0.55;
+    const bgH = Math.round(H * 1.40);
     const bgY = Math.min(0, Math.max(H - bgH, Math.round(H * 0.76 - roadLineFrac * bgH)));
     const groundY = Math.round(bgY + roadLineFrac * bgH);
     this.lastGroundY = groundY;
@@ -1591,10 +1845,9 @@ class MistForestScreen {
     // 2. Two-row Top Resource Bar (exact landing targets for flying loot icons!)
     this._renderTopBar(ctx, W, topBarY, topBarH, hits);
 
-    // 3. Minimal Context Overlays (bottom 4-tab nav & old idle setup card removed!)
-    if (this.run && this.activeBattle) {
-      this._renderBattleOverlayDock(ctx, W, H - bottomPad - 88, 88, blocked ? null : hits);
-    } else if (this.run && this.activeEvent) {
+    // 3. Minimal Context Overlays (bottom 4-tab nav, old idle setup card, bottom bag dock & battle dock removed!)
+    const departT = this.run ? (this.run.departT ?? 1) : 0;
+    if (this.run && this.activeEvent && !this.activeBattle) {
       // Float below the road when there's comfortable room, otherwise cleanly above the party in the misty canopy!
       const belowTop = groundY + 18;
       const belowSpace = H - bottomPad - belowTop;
@@ -1603,7 +1856,14 @@ class MistForestScreen {
       const maxCardH = useBelow ? belowSpace : Math.max(175, groundY - 118 - cardTop);
       this._renderFloatingEventCard(ctx, W, cardTop, maxCardH, blocked ? null : hits);
     } else if (this.run) {
-      this._renderCompactBagDock(ctx, W, H - bottomPad - 34, 34);
+      if (departT < 0.36) {
+        const btnFade = Math.max(0, 1 - departT / 0.36);
+        ctx.save();
+        ctx.globalAlpha = btnFade;
+        ctx.translate(0, (1 - btnFade) * 16);
+        this._renderIdleStartButton(ctx, W, H, groundY, safeBottom, null);
+        ctx.restore();
+      }
     } else {
       // Only a single primary Start Expedition button placed cleanly below the road!
       this._renderIdleStartButton(ctx, W, H, groundY, safeBottom, blocked ? null : hits);
@@ -1829,6 +2089,26 @@ class MistForestScreen {
     });
   }
 
+  // World-locked alternating mirror-tiling so non-seamless parallax edges connect with zero vertical seams
+  _drawMirroredTiledStrip(ctx, img, scrollDist, y, tileW, tileH, W) {
+    const startIdx = Math.floor(scrollDist / tileW);
+    const offset = scrollDist - startIdx * tileW;
+    for (let i = 0; i * tileW - offset < W + tileW; i++) {
+      const tileIdx = startIdx + i;
+      const tx = Math.floor(i * tileW - offset);
+      const flip = ((tileIdx % 2) + 2) % 2 === 1;
+      if (flip) {
+        ctx.save();
+        ctx.translate(tx + tileW + 1, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 0, 0, tileW + 1, tileH);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, tx, y, tileW + 1, tileH);
+      }
+    }
+  }
+
   _renderFullScreenRoad(ctx, W, H, bgY, bgH, groundY, progY, hits) {
     const roadBg = getArt(GAME_IMAGES.mistRoadBg);
 
@@ -1839,10 +2119,7 @@ class MistForestScreen {
     if (farBg && farBg.width && farBg.height) {
       const farH = Math.max(Math.round(groundY * 1.06), Math.round(H * 0.6));
       const farW = Math.round((farBg.width / farBg.height) * farH);
-      const farOffset = ((this.roadScrollX * 0.18) % farW + farW) % farW;
-      for (let tx = -farOffset; tx < W + farW; tx += farW) {
-        ctx.drawImage(farBg, Math.floor(tx), 0, farW + 1, farH);
-      }
+      this._drawMirroredTiledStrip(ctx, farBg, this.roadScrollX * 0.18, 0, farW, farH, W);
     } else {
       ctx.fillStyle = '#154434';
       ctx.fillRect(0, 0, W, H);
@@ -1878,13 +2155,19 @@ class MistForestScreen {
     }
     ctx.restore();
 
-    // 1. Midground Playable Horizontal Enchanted Forest Road (1.00× PIXEL-LOCKED!)
+    // 0.9. Intact Towering Midground Storybook Trees (0.58× parallax cleanly behind the golden lantern road!)
+    const midTrees = getMistMidTreesCutout();
+    if (midTrees && midTrees.width && midTrees.height) {
+      const midH = Math.round(H * 0.90);
+      const midW = Math.round((midTrees.width / midTrees.height) * midH);
+      const midY = Math.round(groundY - 0.87 * midH);
+      this._drawMirroredTiledStrip(ctx, midTrees, this.roadScrollX * 0.58, midY, midW, midH, W);
+    }
+
+    // 1. Midground Playable Horizontal Enchanted Lantern Road (1.00× PIXEL-LOCKED, open grassy seams!)
     if (roadArch && roadArch.width && roadArch.height) {
       const tileW = Math.round((roadArch.width / roadArch.height) * bgH);
-      const offset = ((this.roadScrollX % tileW) + tileW) % tileW;
-      for (let tx = -offset; tx < W + tileW; tx += tileW) {
-        ctx.drawImage(roadArch, Math.floor(tx), bgY, tileW + 1, bgH);
-      }
+      this._drawMirroredTiledStrip(ctx, roadArch, this.roadScrollX, bgY, tileW, bgH, W);
     } else {
       ctx.fillStyle = '#154434';
       ctx.fillRect(0, 0, W, H);
@@ -1955,18 +2238,35 @@ class MistForestScreen {
               ? Math.sin(this.animTime * 4.5) * 1.5
               : 0;
 
+        // Enemy coil-back anticipation, forward lunge dash & hit knockback
+        const enemyCoil = b && b.warnPhase === 1 ? Math.sin(this.animTime * 14) * 3 + 10 : 0;
+        const eLungeProg = b?.enemyLunge ? Math.min(1, b.enemyLunge.t / Math.max(0.01, b.enemyLunge.dur)) : 0;
+        const eLungeArc = eLungeProg > 0 ? Math.sin(eLungeProg * Math.PI) : 0;
+        const eLungeOffsetX = b?.enemyLunge ? -eLungeArc * (W * 0.22) : 0;
+        const eLungeHopY = b?.enemyLunge ? -eLungeArc * 16 : 0;
+        const eRecoilX = b && b.shakeTimer > 0 ? Math.min(1, b.shakeTimer / 0.2) * 8 : 0;
+        const exDraw = ex + enemyCoil + eLungeOffsetX + eRecoilX + jitterX;
+
         const sz = ev.kind === 'boss' ? 104 : ev.kind === 'monster' ? 84 : 80;
-        const drawY = isHangingCage
+        const drawY = (isHangingCage
           ? groundY - sz - 30 + bob
           : isWasp
             ? groundY - sz - 20 + bob
-            : groundY - sz + 4 + bob;
+            : groundY - sz + 4 + bob) + eLungeHopY;
 
         ctx.save();
         if (ev.resolved) ctx.globalAlpha = 0.72;
         ctx.fillStyle = 'rgba(10, 22, 14, 0.38)';
         ctx.beginPath();
-        ctx.ellipse(ex + jitterX, groundY, ev.kind === 'boss' ? 32 : 24, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          ex + enemyCoil + eLungeOffsetX + jitterX,
+          ev.kind === 'campfire' ? groundY - 7 : groundY,
+          ev.kind === 'boss' ? 32 : ev.kind === 'campfire' ? 26 : 24,
+          ev.kind === 'campfire' ? 8 : 6,
+          0,
+          0,
+          Math.PI * 2,
+        );
         ctx.fill();
 
         if (isHangingCage) {
@@ -1978,17 +2278,41 @@ class MistForestScreen {
           ctx.stroke();
         }
 
+        if (b && b.enemyLunge && eLungeArc > 0.25) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(248, 113, 113, 0.65)';
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          for (let li = 0; li < 3; li++) {
+            const ly = drawY + sz * (0.3 + li * 0.2);
+            ctx.beginPath();
+            ctx.moveTo(exDraw + sz * 0.35, ly);
+            ctx.lineTo(exDraw + sz * 0.35 + 26 + li * 8, ly);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
         if (b && b.warnPhase === 1) {
           ctx.strokeStyle = '#ef4444';
           ctx.lineWidth = 4;
           ctx.beginPath();
-          ctx.arc(ex + jitterX, drawY + sz * 0.5, 44 + Math.sin(this.animTime * 22) * 5, 0, Math.PI * 2);
+          ctx.arc(exDraw, drawY + sz * 0.5, 44 + Math.sin(this.animTime * 22) * 5, 0, Math.PI * 2);
           ctx.stroke();
         }
 
         const sp = ev.kind === 'monster' || ev.kind === 'boss' ? getSprite(ev.spriteKey) : getMistRoadPropIcon(ev.spriteKey);
         if (sp) {
-          ctx.drawImage(sp, ex + jitterX - sz / 2, drawY, sz, sz);
+          ctx.drawImage(sp, exDraw - sz / 2, drawY, sz, sz);
+          if (b && b.enemyFlash > 0) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(0.65, (b.enemyFlash / 0.22) * 0.65);
+            ctx.fillStyle = '#fffbeb';
+            ctx.beginPath();
+            ctx.arc(exDraw, drawY + sz * 0.5, sz * 0.36, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
         } else {
           drawVectorIcon(ctx, ev.kind === 'chest' ? 'gem' : 'flame', ex, groundY - 34, 30, '#fde047', 2.5);
         }
@@ -1996,11 +2320,19 @@ class MistForestScreen {
         const def = ROAD_EVENT_DEFS[ev.kind];
         if (b) {
           const bw = 82;
+          const eRatio = Math.max(0, Math.min(1, b.enemyHp / Math.max(1, b.enemyMaxHp)));
+          const eTrail = Math.max(eRatio, Math.min(1, (b.enemyHpTrail ?? b.enemyHp) / Math.max(1, b.enemyMaxHp)));
           ctx.fillStyle = '#291708';
-          ctx.beginPath(); ctx.roundRect(ex - bw / 2, drawY - 14, bw, 11, 5.5); ctx.fill();
+          ctx.beginPath(); ctx.roundRect(ex + jitterX - bw / 2, drawY - 14, bw, 11, 5.5); ctx.fill();
+          if (eTrail > eRatio) {
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath(); ctx.roundRect(ex + jitterX - bw / 2 + 1.5, drawY - 12.5, (bw - 3) * eTrail, 8, 4); ctx.fill();
+          }
           ctx.fillStyle = b.isFrenzy ? '#a855f7' : '#ef4444';
-          ctx.beginPath(); ctx.roundRect(ex - bw / 2 + 1.5, drawY - 12.5, (bw - 3) * Math.max(0, b.enemyHp / b.enemyMaxHp), 8, 4); ctx.fill();
-          drawOutlinedText(ctx, `${b.enemyHp}/${b.enemyMaxHp}`, ex, drawY - 24, {
+          if (eRatio > 0) {
+            ctx.beginPath(); ctx.roundRect(ex + jitterX - bw / 2 + 1.5, drawY - 12.5, (bw - 3) * eRatio, 8, 4); ctx.fill();
+          }
+          drawOutlinedText(ctx, `${b.enemyHp}/${b.enemyMaxHp}`, ex + jitterX, drawY - 24, {
             font: `900 10.5px ${FONT_NUM}`, fill: b.warnPhase === 1 ? '#fca5a5' : '#fef3c7', stroke: '#1c1208', lineWidth: 2.6,
           });
         } else if (!ev.resolved && def) {
@@ -2011,16 +2343,120 @@ class MistForestScreen {
         ctx.restore();
       });
 
-      // Marching Companion NPC Formation trailing Hero solidly along groundY
+      const depT = Math.min(1, this.run.departT ?? 1);
+      const depFrom = this.run.departFrom;
+      const runScrollDelta = this.roadScrollX - (this.run.startScrollX || 0);
+      const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+
+      // Keep the camping cauldron anchored in world space so it scrolls naturally off the left as the squad leaves!
+      if (depFrom?.caul) {
+        const caulWorldX = depFrom.caul.x - runScrollDelta;
+        if (caulWorldX > -140) {
+          const caulBaseY = depFrom.caul.y;
+          const flicker = 0.92 + 0.08 * Math.sin(this.animTime * 11) + 0.04 * Math.cos(this.animTime * 19);
+          ctx.save();
+          const glow = ctx.createRadialGradient(caulWorldX, caulBaseY - 10, 6, caulWorldX, caulBaseY - 4, 128 * flicker);
+          glow.addColorStop(0, 'rgba(251, 146, 60, 0.38)');
+          glow.addColorStop(0.45, 'rgba(74, 222, 128, 0.14)');
+          glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.ellipse(caulWorldX, caulBaseY - 4, 132 * flicker, 36 * flicker, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          const caulImg = getMistRoadPropIcon('campfire');
+          ctx.fillStyle = 'rgba(10, 22, 14, 0.40)';
+          ctx.beginPath();
+          ctx.ellipse(caulWorldX, caulBaseY - 9, 31, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          const caulBox = this._drawPropFitted(ctx, caulImg, caulWorldX, caulBaseY + 1, 88);
+
+          ctx.save();
+          for (let i = 0; i < 4; i++) {
+            const p = (this.animTime * 0.72 + i * 0.25) % 1;
+            const sx = caulWorldX + Math.sin(this.animTime * 3 + i * 2.1) * 11;
+            const sy = caulBox.y + 24 - p * 30;
+            ctx.globalAlpha = (1 - p) * 0.85;
+            ctx.fillStyle = i % 2 === 0 ? '#4ade80' : '#fde047';
+            ctx.beginPath();
+            ctx.arc(sx, sy, 2 + (1 - p) * 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Fade out camp sign badges & empty seat cushions right as the squad sets off
+          if (depT < 0.36) {
+            const bFade = Math.max(0, 1 - depT / 0.36);
+            ctx.save();
+            ctx.globalAlpha = bFade;
+            (depFrom.emptySeats || []).forEach((es) => {
+              const ex = es.x - runScrollDelta;
+              ctx.fillStyle = 'rgba(16, 36, 22, 0.48)';
+              ctx.strokeStyle = 'rgba(254, 243, 199, 0.72)';
+              ctx.lineWidth = 1.7;
+              ctx.setLineDash([4, 3]);
+              ctx.beginPath();
+              ctx.ellipse(ex, es.y + 1, 18, 6.8, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.setLineDash([]);
+            });
+            this._drawCampSignBadge(ctx, caulWorldX, caulBox.y + 2, '炼金', 'flask', '#4ade80', {});
+            if (depFrom.spirit) {
+              this._drawCampSignBadge(ctx, depFrom.spirit.x - runScrollDelta, depFrom.spirit.y - 78, '林灵', 'book', '#38bdf8', {});
+            }
+            this._drawCampSignBadge(ctx, W * 0.78 - runScrollDelta, caulBox.y + 2, `同伴 ${depFrom.deployedCount ?? 0}/3`, 'users', '#fde047', {});
+            ctx.restore();
+          }
+        }
+      }
+
+      // Floating Forest Spirit Guide (林灵) glides cleanly above NPC backline during combat (zero overlap with Hero shield bar!)
+      const marching = !this.activeEvent && !this.activeBattle && !this.riskChoice && this.regroupTimer <= 0;
+      const formEase = easeOut(this.combatFormationT);
+      const spEase = easeOut(depT / 0.9);
+      const spMarchX = heroAnchorX + 26;
+      const spMarchY = groundY - 88;
+      const spTargetX = spMarchX + (W * 0.25 - spMarchX) * formEase;
+      const spTargetY = spMarchY + (groundY - 96 - spMarchY) * formEase;
+      const spX = depFrom?.spirit ? depFrom.spirit.x + (spTargetX - depFrom.spirit.x) * spEase : spTargetX;
+      const spY = depFrom?.spirit
+        ? depFrom.spirit.y + (spTargetY - depFrom.spirit.y) * spEase - Math.sin(spEase * Math.PI) * 32
+        : spTargetY;
+      const spH = 68 + (48 - 68) * spEase;
+      this._drawSpiritGuideCompanion(ctx, spX, spY, spH, {
+        trailing: marching && depT > 0.25,
+        bobAmp: marching ? 4.5 : 3.2,
+      });
+
+      // Marching Companion NPC Formation smoothly easing into staggered RPG battle flanks during combat!
       const squadIds = this.run.squadIds;
-      const marching = !this.activeEvent && !this.activeBattle && !this.riskChoice;
+      const npcEase = easeOut(depT / 0.85);
+      const npcOverheadQueue = [];
       squadIds.slice().reverse().forEach((npcId, revIdx) => {
         const idx = squadIds.length - 1 - revIdx;
-        const nx = (0.3 - idx * 0.105) * W;
+        const marchX = (0.3 - idx * 0.105) * W;
+        const battleSlot = this._getBattleNpcSlotPos(idx, W, groundY);
+        const targetX = marchX + (battleSlot.x - marchX) * formEase;
+        const targetY = groundY + (battleSlot.y - groundY) * formEase;
+        const fromNpc = depFrom?.npcs?.[npcId];
+        const nLunge = this.activeBattle?.npcLunges?.[npcId];
+        const nLungeArc = nLunge ? Math.sin(Math.min(1, nLunge.t / Math.max(0.01, nLunge.dur)) * Math.PI) : 0;
+        const nx = (fromNpc ? fromNpc.x + (targetX - fromNpc.x) * npcEase : targetX) + nLungeArc * 40;
+        const ny = fromNpc ? fromNpc.y + (targetY - fromNpc.y) * npcEase : targetY;
         const pop = this.npcPopups[npcId];
         const popRatio = pop ? Math.max(0, pop.timer / (pop.maxTimer || 1.7)) : 0;
-        const hop = pop ? Math.abs(Math.sin(this.animTime * 16)) * 10 : marching ? Math.abs(Math.sin(this.animTime * 11 * this.marchSpeed + idx * 1.4)) * 5 : Math.sin(this.animTime * 2.8 + idx) * 1.8;
-        const bodySz = 58;
+        const readyHop = depT < 0.24 ? Math.sin((depT / 0.24) * Math.PI) * 9 : 0;
+        const victoryHop = this.regroupTimer > 0 ? Math.abs(Math.sin(this.animTime * 15 + idx * 1.1)) * 7 : 0;
+        const hop = pop
+          ? Math.abs(Math.sin(this.animTime * 16)) * 10
+          : nLungeArc > 0
+            ? nLungeArc * 12
+            : marching
+              ? readyHop + Math.abs(Math.sin(this.animTime * 11 * this.marchSpeed + idx * 1.4)) * (depT < 0.2 ? 2 : 5)
+              : victoryHop + Math.sin(this.animTime * 2.8 + idx) * 1.8;
+        const bodySz = 56 + 2 * npcEase;
         const body = getNpcIcon(npcId);
 
         if (pop) {
@@ -2030,54 +2466,171 @@ class MistForestScreen {
           ctx.globalAlpha = 0.45 + popRatio * 0.55;
           ctx.lineWidth = 2.8;
           ctx.beginPath();
-          ctx.ellipse(nx, groundY + 2, 22 + (1 - popRatio) * 8, 7.5, 0, 0, Math.PI * 2);
+          ctx.ellipse(nx, ny + 2, 22 + (1 - popRatio) * 8, 7.5, 0, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
 
         ctx.fillStyle = 'rgba(10, 22, 14, 0.38)';
         ctx.beginPath();
-        ctx.ellipse(nx, groundY + 2, 16, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(nx, ny + 2, 16, 5, 0, 0, Math.PI * 2);
         ctx.fill();
-        if (body) ctx.drawImage(body, nx - bodySz / 2, groundY - bodySz * 0.94 - hop, bodySz, bodySz);
-        else drawNpcAvatarCircle(ctx, npcId, nx, groundY - 26 - hop, 17, '#fde047');
+        if (nLungeArc > 0.25) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(134, 239, 172, 0.65)';
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(nx - 22, ny - 26 - hop);
+          ctx.lineTo(nx - 42, ny - 26 - hop);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (body) ctx.drawImage(body, nx - bodySz / 2, ny - bodySz * 0.94 - hop, bodySz, bodySz);
+        else drawNpcAvatarCircle(ctx, npcId, nx, ny - 26 - hop, 17, '#fde047');
 
-        drawOutlinedText(ctx, NPCS[npcId]?.name || '', nx, groundY + 13, {
+        drawOutlinedText(ctx, NPCS[npcId]?.name || '', nx, ny + 13, {
           font: `800 9px ${FONT_STACK}`, fill: pop ? '#fde047' : '#ecfdf5', stroke: '#052e16', lineWidth: 2.5,
         });
 
         if (pop) {
-          const pMeta = LOOT_META[pop.itemKey];
-          const py = groundY - bodySz - 16 - hop * 0.5;
-          ctx.save();
-          ctx.globalAlpha = Math.max(0, Math.min(1, popRatio * 2.2));
-          ctx.fillStyle = 'rgba(6, 26, 16, 0.88)';
-          ctx.strokeStyle = pMeta?.color || '#fde047';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.roundRect(nx - 22, py - 11, 44, 22, 11);
-          ctx.fill();
-          ctx.stroke();
-          drawLootIcon(ctx, pop.itemKey, nx - 10, py, 16);
-          drawOutlinedText(ctx, pop.text.replace(/^[^\+]+/, ''), nx + 2, py, {
-            font: `900 9px ${FONT_NUM}`, fill: pMeta?.color || '#fde047', stroke: '#052e16', lineWidth: 2, align: 'left',
-          });
-          ctx.restore();
+          npcOverheadQueue.push({ pop, popRatio, nx, ny, bodySz, hop });
         }
       });
 
-      // Leading Hero Chibi firmly planted on groundY!
-      const heroHop = marching ? Math.abs(Math.sin(this.animTime * 12 * this.marchSpeed)) * 6.5 : Math.sin(this.animTime * 3) * 2;
-      const heroSz = 70;
+      // Leading Hero Chibi smoothly stepping into frontline battle stance + forward lunge dashes!
+      const heroEase = easeOut(depT / 0.82);
+      const hBattleX = W * 0.45;
+      const hBattleY = groundY + 4;
+      const hTargetX = heroAnchorX + (hBattleX - heroAnchorX) * formEase;
+      const hTargetY = groundY + (hBattleY - groundY) * formEase;
+      const hLunge = this.activeBattle?.heroLunge;
+      const hLungeArc = hLunge ? Math.sin(Math.min(1, hLunge.t / Math.max(0.01, hLunge.dur)) * Math.PI) : 0;
+      const hDashX = hLunge ? hLungeArc * (W * (hLunge.style === 'combo' ? 0.22 : 0.16)) : 0;
+      const hRecoilX = this.activeBattle && this.activeBattle.heroHitTimer > 0
+        ? -Math.min(1, this.activeBattle.heroHitTimer / 0.26) * 9
+        : 0;
+      const hxBase = depFrom?.hero ? depFrom.hero.x + (hTargetX - depFrom.hero.x) * heroEase : hTargetX;
+      const hy = depFrom?.hero ? depFrom.hero.y + (hTargetY - depFrom.hero.y) * heroEase : hTargetY;
+      const hx = hxBase + hDashX + hRecoilX;
+      const heroReadyHop = depT < 0.24 ? Math.sin((depT / 0.24) * Math.PI) * 11 : 0;
+      const heroVictoryHop = this.regroupTimer > 0 ? Math.abs(Math.sin(this.animTime * 16)) * 9 : 0;
+      const heroHop = hLungeArc > 0
+        ? hLungeArc * (hLunge.style === 'combo' ? 22 : 13)
+        : marching
+          ? heroReadyHop + Math.abs(Math.sin(this.animTime * 12 * this.marchSpeed)) * (depT < 0.2 ? 2.5 : 6.5)
+          : heroVictoryHop + Math.sin(this.animTime * 3) * 2;
+      const heroSz = 68 + 2 * heroEase;
       const heroImg = getHeroClassChibiImage(this.save.activeHeroClass || 'gun');
-      ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+      ctx.fillStyle = 'rgba(10, 22, 14, 0.38)';
       ctx.beginPath();
-      ctx.ellipse(heroAnchorX, groundY + 3, 22, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(hx, hy + 2, 19, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (heroImg) ctx.drawImage(heroImg, heroAnchorX - heroSz / 2, groundY - heroSz * 0.94 - heroHop, heroSz, heroSz);
-      drawOutlinedText(ctx, '领队', heroAnchorX, groundY - heroSz - 6 - heroHop * 0.5, {
-        font: `900 10px ${FONT_STACK}`, fill: '#fde047', stroke: '#052e16', lineWidth: 2.6,
+      if (hLungeArc > 0.2) {
+        ctx.save();
+        ctx.strokeStyle = hLunge.style === 'combo' ? 'rgba(250, 204, 21, 0.82)' : 'rgba(254, 240, 138, 0.65)';
+        ctx.lineWidth = hLunge.style === 'combo' ? 4 : 2.8;
+        ctx.lineCap = 'round';
+        for (let li = 0; li < 3; li++) {
+          const ly = hy - 20 - li * 12 - heroHop * 0.6;
+          ctx.beginPath();
+          ctx.moveTo(hx - 24, ly);
+          ctx.lineTo(hx - 54 - li * 10, ly);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (heroImg) {
+        ctx.drawImage(heroImg, hx - heroSz / 2, hy - heroSz * 0.94 - heroHop, heroSz, heroSz);
+        if (this.activeBattle && this.activeBattle.heroFlash > 0) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(0.6, (this.activeBattle.heroFlash / 0.22) * 0.6);
+          ctx.fillStyle = '#fca5a5';
+          ctx.beginPath();
+          ctx.arc(hx, hy - heroSz * 0.45 - heroHop, heroSz * 0.34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Foreground overhead UI pass: draw Hero shield/badge & ALL NPC overhead loot bubbles on top of every character sprite
+      if (this.activeBattle) {
+        const b = this.activeBattle;
+        const hitJitter = b.heroHitTimer > 0 ? Math.sin(this.animTime * 60) * 3 : 0;
+        const hbw = 62;
+        const hbx = hxBase + hitJitter - hbw / 2;
+        const hby = hy - heroSz - 24;
+        ctx.fillStyle = '#1f2937';
+        ctx.beginPath(); ctx.roundRect(hbx, hby, hbw, 10, 5); ctx.fill();
+        const trailFrac = Math.max(0, Math.min(1, (b.heroHpTrail ?? this.run.hp) / Math.max(1, this.run.maxHp)));
+        const hpFrac = Math.max(0, Math.min(1, this.run.hp / Math.max(1, this.run.maxHp)));
+        if (trailFrac > hpFrac) {
+          ctx.fillStyle = '#fca5a5';
+          ctx.beginPath(); ctx.roundRect(hbx + 1.5, hby + 1.5, (hbw - 3) * trailFrac, 7, 3.5); ctx.fill();
+        }
+        ctx.fillStyle = b.heroHitTimer > 0 ? '#ef4444' : hpFrac <= 0.34 ? '#f97316' : '#22c55e';
+        ctx.beginPath(); ctx.roundRect(hbx + 1.5, hby + 1.5, (hbw - 3) * hpFrac, 7, 3.5); ctx.fill();
+        drawOutlinedText(ctx, `护盾 ${this.run.hp}/${this.run.maxHp}`, hxBase + hitJitter, hby - 7, {
+          font: `900 9.5px ${FONT_NUM}`, fill: b.heroHitTimer > 0 ? '#fca5a5' : '#86efac', stroke: '#052e16', lineWidth: 2.5,
+        });
+
+        // Floating compact momentum badge between hero and enemy overhead bars (zero bottom UI!)
+        const heroRatio = Math.max(0, Math.min(1, this.run.hp / Math.max(1, this.run.maxHp)));
+        const enemyRatio = Math.max(0, Math.min(1, b.enemyHp / Math.max(1, b.enemyMaxHp)));
+        const diff = heroRatio - enemyRatio;
+        let mLabel = '势均力敌';
+        let mColor = '#fde047';
+        let mBg = 'rgba(113, 63, 18, 0.88)';
+        if (b.stunTimer > 0) {
+          mLabel = '敌方眩晕';
+          mColor = '#bbf7d0';
+          mBg = 'rgba(21, 128, 61, 0.92)';
+        } else if (diff >= 0.16) {
+          mLabel = '我方占优';
+          mColor = '#86efac';
+          mBg = 'rgba(20, 83, 45, 0.92)';
+        } else if (diff <= -0.16) {
+          mLabel = '注意危险';
+          mColor = '#fecaca';
+          mBg = 'rgba(153, 27, 27, 0.92)';
+        }
+        const mx = W * 0.57;
+        const my = groundY - 134;
+        ctx.save();
+        ctx.fillStyle = mBg;
+        ctx.strokeStyle = mColor;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(mx - 30, my - 10, 60, 20, 10); ctx.fill(); ctx.stroke();
+        drawOutlinedText(ctx, mLabel, mx, my + 0.5, {
+          font: `900 9.5px ${FONT_STACK}`, fill: mColor, stroke: '#1c1208', lineWidth: 2.2,
+        });
+        ctx.restore();
+      } else {
+        drawOutlinedText(ctx, '领队', hx, hy - heroSz - 6 - heroHop * 0.5, {
+          font: `900 10px ${FONT_STACK}`, fill: '#fde047', stroke: '#052e16', lineWidth: 2.6,
+        });
+      }
+
+      npcOverheadQueue.forEach(({ pop, popRatio, nx, ny, bodySz, hop }) => {
+        const pMeta = LOOT_META[pop.itemKey];
+        const py = ny - bodySz - 16 - hop * 0.5;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, popRatio * 2.2));
+        ctx.fillStyle = 'rgba(6, 26, 16, 0.90)';
+        ctx.strokeStyle = pMeta?.color || '#fde047';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(nx - 22, py - 11, 44, 22, 11);
+        ctx.fill();
+        ctx.stroke();
+        drawLootIcon(ctx, pop.itemKey, nx - 10, py, 16);
+        drawOutlinedText(ctx, pop.text.replace(/^[^\+]+/, ''), nx + 2, py, {
+          font: `900 9px ${FONT_NUM}`, fill: pMeta?.color || '#fde047', stroke: '#052e16', lineWidth: 2, align: 'left',
+        });
+        ctx.restore();
       });
+      // Render juicy combat slashes, bolts, combo shockwaves, shield ripples & sparks right above fighters!
+      this._renderBattleVfx(ctx);
     }
 
     // Floating loot / combat numbers anchored cleanly near groundY (never way up in the sky!)
@@ -2100,10 +2653,7 @@ class MistForestScreen {
     if (fgTop && fgTop.width && fgTop.height) {
       const fgTopH = Math.round(H * 0.30);
       const fgTopW = Math.round((fgTop.width / fgTop.height) * fgTopH);
-      const fgTopOff = ((this.roadScrollX * 1.42) % fgTopW + fgTopW) % fgTopW;
-      for (let tx = -fgTopOff; tx < W + fgTopW; tx += fgTopW) {
-        ctx.drawImage(fgTop, Math.floor(tx), -6, fgTopW + 1, fgTopH);
-      }
+      this._drawMirroredTiledStrip(ctx, fgTop, this.roadScrollX * 1.42, -6, fgTopW, fgTopH, W);
     }
 
     // 3. Crisp Opaque Foreground Ferns, Broad Leaves & Glowing Mushrooms (fast 1.54× parallax!)
@@ -2111,10 +2661,7 @@ class MistForestScreen {
     if (fgBot && fgBot.width && fgBot.height) {
       const fgBotH = Math.round(H * 0.42);
       const fgBotW = Math.round((fgBot.width / fgBot.height) * fgBotH);
-      const fgBotOff = ((this.roadScrollX * 1.54) % fgBotW + fgBotW) % fgBotW;
-      for (let tx = -fgBotOff; tx < W + fgBotW; tx += fgBotW) {
-        ctx.drawImage(fgBot, Math.floor(tx), H - fgBotH + 12, fgBotW + 1, fgBotH);
-      }
+      this._drawMirroredTiledStrip(ctx, fgBot, this.roadScrollX * 1.54, H - fgBotH + 12, fgBotW, fgBotH, W);
     }
 
     // 4. Near Out-of-Focus Soft Bokeh Pollen Orbs (fastest 1.85× lens parallax!)
@@ -2139,8 +2686,13 @@ class MistForestScreen {
     });
     ctx.restore();
 
-    // Floating Top Progress Track + Speed / Extract controls during run
+    // Floating Top Progress Track + Speed / Extract controls during run (smooth fade-in on departure!)
     if (this.run) {
+      const depHudA = Math.max(0, Math.min(1, ((this.run.departT ?? 1) - 0.22) / 0.58));
+      if (depHudA <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = depHudA;
+      ctx.translate(0, (1 - depHudA) * -10);
       const pX = 12;
       const pW = W - 130;
       const pct = Math.max(0, Math.min(1, this.run.dist / this.run.length));
@@ -2165,12 +2717,12 @@ class MistForestScreen {
       const spX = W - 110;
       drawImagePlankButton(ctx, plankImg, spX, progY, 46, 26, { radius: 7, tintColor: this.marchSpeed === 2 ? '#eab308' : '#334155', tintAlpha: 0.5 });
       drawOutlinedText(ctx, `×${this.marchSpeed}`, spX + 23, progY + 13, { font: `900 10.5px ${FONT_NUM}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.2 });
-      if (hits) hits.add(spX, progY - 2, 48, 30, () => { soundFX.playClick(); this.marchSpeed = this.marchSpeed === 1 ? 2 : 1; });
+      if (hits && depHudA > 0.5) hits.add(spX, progY - 2, 48, 30, () => { soundFX.playClick(); this.marchSpeed = this.marchSpeed === 1 ? 2 : 1; });
 
       const exX = W - 58;
       drawImagePlankButton(ctx, plankImg, exX, progY, 46, 26, { radius: 7, tintColor: '#16a34a', tintAlpha: 0.5 });
       drawOutlinedText(ctx, '撤离', exX + 23, progY + 13, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2.2 });
-      if (hits) hits.add(exX, progY - 2, 48, 30, () => { soundFX.playClick(); this._finishRun(true, '已提前撤离，全部收获安全入库！', this.run.bossDefeated); });
+      if (hits && depHudA > 0.5) hits.add(exX, progY - 2, 48, 30, () => { soundFX.playClick(); this._finishRun(true, '已提前撤离，全部收获安全入库！', this.run.bossDefeated); });
 
       // Mini top status pill (exact targets for hp & lantern flying icons!)
       const stY = progY + 30;
@@ -2184,6 +2736,7 @@ class MistForestScreen {
 
       this._drawTopResourceCell(ctx, 'hp', this.run.hp, 0, '#fca5a5', 26, stY + 11, 14);
       this._drawTopResourceCell(ctx, 'lantern', this.run.lantern, 0, '#fdba74', 76, stY + 11, 14);
+      ctx.restore();
     }
   }
 
@@ -2368,6 +2921,48 @@ class MistForestScreen {
     }
   }
 
+  _drawSpiritGuideCompanion(ctx, cx, baseY, targetH, opts = {}) {
+    const { trailing = false, bobAmp = 4.2, showShadow = false, shadowY = baseY + 18 } = opts;
+    const bob = Math.sin(this.animTime * (trailing ? 4.4 : 2.8)) * bobAmp;
+    const img = getMistCampPropCutout(GAME_IMAGES.mistSpiritGuide, false);
+    const drawBaseY = baseY + bob;
+
+    ctx.save();
+    // Soft glowing cyan-emerald aura floating behind the little spirit guide
+    const aura = ctx.createRadialGradient(cx, drawBaseY - targetH * 0.48, 4, cx, drawBaseY - targetH * 0.48, targetH * 0.66);
+    aura.addColorStop(0, 'rgba(103, 232, 249, 0.34)');
+    aura.addColorStop(0.55, 'rgba(74, 222, 128, 0.14)');
+    aura.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, drawBaseY - targetH * 0.48, targetH * 0.66, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Optional soft floating shadow on ground while hovering at camp
+    if (showShadow) {
+      const shScale = Math.max(0.75, 1 - (bob + bobAmp) / 28);
+      ctx.fillStyle = 'rgba(8, 22, 14, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(cx, shadowY, 18 * shScale, 5 * shScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Gentle trailing spirit sparkles when accompanying the party
+    for (let i = 0; i < 3; i++) {
+      const p = (this.animTime * 0.9 + i * 0.33) % 1;
+      const sx = trailing ? cx - 12 - p * 34 : cx + Math.sin(this.animTime * 2.6 + i * 2.1) * 18;
+      const sy = drawBaseY - targetH * 0.25 - (trailing ? Math.sin(p * Math.PI) * 8 : p * 22);
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.fillStyle = i % 2 === 0 ? '#67e8f9' : '#fde047';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.8 + (1 - p) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    return this._drawPropFitted(ctx, img, cx, drawBaseY, targetH);
+  }
+
   _renderCampScene(ctx, W, groundY, hits) {
     const seats = this._getCampSeats(W, groundY);
     const seatMap = this._getCampSeatMap(this.save);
@@ -2375,8 +2970,8 @@ class MistForestScreen {
     const isDragging = Boolean(this.draggingNpc && this.draggingNpc.mode === 'drag');
     const highlightSlot = isDragging ? this._pickEmptyCampSlot(this.draggingNpc.x, W, groundY) : null;
 
-    const treeX = W * 0.13;
-    const treeBaseY = groundY - 12;
+    const spiritX = W * 0.16;
+    const spiritBaseY = groundY - 24;
     const caulX = W * 0.50;
     const caulBaseY = groundY + 6;
     const heroX = W * 0.34;
@@ -2395,13 +2990,12 @@ class MistForestScreen {
     ctx.fill();
     ctx.restore();
 
-    // 2. Back prop: Ancient Ecological Tree Shrine (left)
-    const treeImg = getMistCampPropCutout(GAME_IMAGES.mistCampTree, true);
-    ctx.fillStyle = 'rgba(8, 22, 14, 0.42)';
-    ctx.beginPath();
-    ctx.ellipse(treeX, treeBaseY + 2, 34, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const treeBox = this._drawPropFitted(ctx, treeImg, treeX, treeBaseY + 6, 108);
+    // 2. Floating Forest Spirit Guide (林灵) hovering beside the squad — travels with the party on expeditions!
+    const spiritBox = this._drawSpiritGuideCompanion(ctx, spiritX, spiritBaseY, 68, {
+      bobAmp: 4.5,
+      showShadow: true,
+      shadowY: groundY - 2,
+    });
 
     // 3. Back-row NPC camp seats behind the cauldron
     seats.filter((s) => s.row === 'back').forEach((seat) => {
@@ -2409,12 +3003,12 @@ class MistForestScreen {
     });
 
     // 4. Center Camping Alchemy Cauldron over crackling fire!
-    const caulImg = getMistCampPropCutout(GAME_IMAGES.mistCampCauldron, true);
-    ctx.fillStyle = 'rgba(8, 22, 14, 0.46)';
+    const caulImg = getMistRoadPropIcon('campfire');
+    ctx.fillStyle = 'rgba(10, 22, 14, 0.40)';
     ctx.beginPath();
-    ctx.ellipse(caulX, caulBaseY - 1, 34, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(caulX, caulBaseY - 9, 31, 9, 0, 0, Math.PI * 2);
     ctx.fill();
-    const caulBox = this._drawPropFitted(ctx, caulImg, caulX, caulBaseY + 2, 82);
+    const caulBox = this._drawPropFitted(ctx, caulImg, caulX, caulBaseY + 1, 88);
 
     // Rising glowing emerald potion bubbles / warm fire sparks above the cauldron
     ctx.save();
@@ -2434,9 +3028,9 @@ class MistForestScreen {
     const heroHop = Math.sin(this.animTime * 3) * 2;
     const heroSz = 68;
     const heroImg = getHeroClassChibiImage(this.save.activeHeroClass || 'gun');
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.fillStyle = 'rgba(10, 22, 14, 0.38)';
     ctx.beginPath();
-    ctx.ellipse(heroX, heroY + 2, 20, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(heroX, heroY + 2, 19, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
     if (heroImg) ctx.drawImage(heroImg, heroX - heroSz / 2, heroY - heroSz * 0.94 - heroHop, heroSz, heroSz);
     drawOutlinedText(ctx, '领队', heroX, heroY + 13, {
@@ -2448,24 +3042,24 @@ class MistForestScreen {
     });
 
     // 6. Crisp Interactive Sign Badges hovering neatly on each camp area
-    const treeBadge = this._drawCampSignBadge(ctx, treeX, treeBox.y - 6, '古树', 'book', '#38bdf8', {
+    const spiritBadge = this._drawCampSignBadge(ctx, spiritX, spiritBox.y - 10, '林灵', 'book', '#38bdf8', {
       hasDot: this._canAnyTreeUpgrade(),
       active: this.activeDrawer === 'tree',
     });
-    const caulBadge = this._drawCampSignBadge(ctx, caulX, caulBox.y - 10, '炼金', 'flask', '#4ade80', {
+    const caulBadge = this._drawCampSignBadge(ctx, caulX, caulBox.y + 2, '炼金', 'flask', '#4ade80', {
       hasDot: this._canAnyPotionAction(),
       active: this.activeDrawer === 'cauldron',
     });
-    const npcBadge = this._drawCampSignBadge(ctx, W * 0.78, caulBox.y - 10, `同伴 ${deployedCount}/3`, 'users', '#fde047', {
+    const npcBadge = this._drawCampSignBadge(ctx, W * 0.78, caulBox.y + 2, `同伴 ${deployedCount}/3`, 'users', '#fde047', {
       active: this.activeDrawer === 'npc',
     });
 
     if (hits) {
-      // Ancient Tree hit area
-      const tx0 = Math.min(treeBox.x, treeBadge.x) - 4;
-      const ty0 = Math.min(treeBox.y, treeBadge.y) - 6;
-      const tw0 = Math.max(treeBox.x + treeBox.w, treeBadge.x + treeBadge.w) - tx0 + 8;
-      const th0 = treeBox.y + treeBox.h - ty0 + 4;
+      // Floating Spirit Guide hit area
+      const tx0 = Math.min(spiritBox.x, spiritBadge.x) - 6;
+      const ty0 = Math.min(spiritBox.y, spiritBadge.y) - 6;
+      const tw0 = Math.max(spiritBox.x + spiritBox.w, spiritBadge.x + spiritBadge.w) - tx0 + 12;
+      const th0 = spiritBox.y + spiritBox.h - ty0 + 8;
       hits.add(tx0, ty0, tw0, th0, () => {
         soundFX.playClick();
         this.draggingNpc = null;
@@ -2804,34 +3398,6 @@ class MistForestScreen {
     ctx.restore();
   }
 
-  _renderCompactBagDock(ctx, W, y, h) {
-    const run = this.run;
-    const barW = W - 20;
-    ctx.save();
-    ctx.globalAlpha = 0.92;
-    drawImagePanel(ctx, getArt(GAME_IMAGES.uiStoneTrayPanel), 10, y, barW, h, {
-      radius: 10, tintColor: '#052e16', tintAlpha: 0.48, borderColor: '#3b2410', borderWidth: 1.8,
-    });
-    ctx.restore();
-    // Purely icons + crisp numbers (ZERO adventure narrative text!)
-    const cols = [
-      { key: 'hp', val: `${run.hp}`, color: '#fca5a5' },
-      { key: 'lantern', val: `${run.lantern}`, color: '#fdba74' },
-      { key: 'coins', val: `${run.bag.coins}`, color: '#facc15' },
-      { key: 'gems', val: `${run.bag.gems}`, color: '#60a5fa' },
-      { key: 'essence', val: `${run.bag.essence}`, color: '#fde047' },
-      { key: 'sunspore', val: `${run.bag.herbs.moonleaf + run.bag.herbs.sunspore + run.bag.herbs.abyssmoss}`, color: '#86efac' },
-    ];
-    const cw = (barW - 10) / cols.length;
-    cols.forEach((c, i) => {
-      const cx = 15 + cw * i + cw / 2;
-      drawLootIcon(ctx, c.key, cx - 10, y + h / 2, 16);
-      drawOutlinedText(ctx, c.val, cx + 2, y + h / 2, {
-        font: `900 10px ${FONT_NUM}`, fill: c.color, stroke: '#052e16', lineWidth: 2.3, align: 'left',
-      });
-    });
-  }
-
   _renderFloatingEventCard(ctx, W, cardTop, maxCardH, hits) {
     const ev = this.activeEvent;
     const def = ROAD_EVENT_DEFS[ev.kind];
@@ -2882,46 +3448,6 @@ class MistForestScreen {
       if (!locked && hits) {
         hits.add(px + 14, oy, pw - 28, oh, () => this._resolveEventChoice(opt));
       }
-    });
-  }
-
-  _renderBattleOverlayDock(ctx, W, y, h, hits) {
-    const b = this.activeBattle;
-    const run = this.run;
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
-    const dw = W - 20;
-    ctx.save();
-    ctx.globalAlpha = 0.94;
-    drawMistPanel(ctx, 10, y, dw, h, { radius: 13 });
-    ctx.restore();
-
-    // Compact Energy Bar + HP
-    ctx.fillStyle = '#291708';
-    ctx.beginPath(); ctx.roundRect(22, y + 10, dw - 76, 13, 6.5); ctx.fill();
-    ctx.fillStyle = b.charge >= 100 ? '#facc15' : '#38bdf8';
-    ctx.beginPath(); ctx.roundRect(24, y + 12, (dw - 80) * Math.min(1, b.charge / 100), 9, 4.5); ctx.fill();
-    drawOutlinedText(ctx, `合击 ${Math.floor(b.charge)}%`, 22 + (dw - 76) / 2, y + 16.5, {
-      font: `900 8.5px ${FONT_NUM}`, fill: '#fff', stroke: '#1c1208', lineWidth: 2,
-    });
-    drawOutlinedText(ctx, `♥${run.hp}/${run.maxHp}`, dw - 24, y + 16.5, {
-      font: `900 10.5px ${FONT_NUM}`, fill: '#dc2626', stroke: '#fef3c7', lineWidth: 2,
-    });
-
-    const btnY = y + 30;
-    const bh = h - 38;
-    const gap = 8;
-    const bw = (dw - 24 - gap * 2) / 3;
-    const actions = [
-      { id: 'strike', label: '助威猛攻', sub: '+能量', tint: '#ea580c', active: true },
-      { id: 'parry', label: '弹反格挡', sub: b.warnPhase === 1 ? '红圈快按!' : '等预警', tint: b.warnPhase === 1 ? '#dc2626' : '#0284c7', active: b.warnPhase === 1 },
-      { id: 'combo', label: '小队合击', sub: b.charge >= 100 ? '可释放!' : '需100%', tint: b.charge >= 100 ? '#eab308' : '#64748b', active: b.charge >= 100 },
-    ];
-    actions.forEach((a, i) => {
-      const bx = 22 + i * (bw + gap);
-      drawImagePlankButton(ctx, plankImg, bx, btnY, bw, bh, { radius: 9, tintColor: a.tint, tintAlpha: a.active ? 0.52 : 0.24, active: a.active });
-      drawOutlinedText(ctx, a.label, bx + bw / 2, btnY + bh * 0.36, { font: `900 11px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.5 });
-      drawOutlinedText(ctx, a.sub, bx + bw / 2, btnY + bh * 0.72, { font: `800 8.5px ${FONT_STACK}`, fill: '#fef08a', stroke: '#1c1208', lineWidth: 2 });
-      if (hits) hits.add(bx, btnY, bw, bh, () => this._battleAction(a.id));
     });
   }
 
@@ -2981,7 +3507,7 @@ class MistForestScreen {
     const bannerY = dy + 14;
     const bannerH = 52;
     const meta = {
-      tree: ['生态古树 · 图鉴与共鸣', '章节图鉴升至 L10 · 林灵共鸣永久增幅全队'],
+      tree: ['林灵 · 图鉴与共鸣', '章节图鉴升至 L10 · 林灵共鸣永久增幅全队'],
       cauldron: ['炼金坩埚 · 灵液与精炼', '出战灵液同步生效于公路激战与主线战斗'],
       npc: ['同伴图鉴 · 物品倾向与掉率', '不同同伴在公路冒险中捡取不同珍稀物品'],
     }[this.activeDrawer];

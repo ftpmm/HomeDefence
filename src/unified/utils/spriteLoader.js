@@ -110,12 +110,13 @@ const TEXTURE_FILES = [
   'assets/mist/mist_potion_icons_sheet.jpg',
   'assets/mist/mist_fog_node.jpg',
   'assets/mist/mist_boss_wisp.jpg',
-  'assets/mist/mist_road_forest_v4.jpg',
+  'assets/mist/mist_road_mid_v3.jpg',
+  'assets/mist/mist_parallax_fg_trees_v2.jpg',
   'assets/mist/mist_parallax_far.jpg',
   'assets/mist/mist_parallax_fg_bot.jpg',
   'assets/mist/mist_parallax_fg_top.jpg',
   'assets/mist/mist_camp_cauldron.jpg',
-  'assets/mist/mist_camp_tree.jpg',
+  'assets/mist/mist_spirit_guide.jpg',
   'assets/mist/mist_road_events_sheet.jpg',
   'assets/mist/mist_road_hazards_sheet.jpg',
   'assets/pier/pier_world_map.jpg',
@@ -315,7 +316,7 @@ function buildWhiteKeyCanvas(img, targetW, targetH, removeInteriorWhite = false)
   }
 }
 
-function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256, headCropRatio = 1, bottomAlign = false) {
+function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256, headCropRatio = 1, bottomAlign = false, removeInteriorWhite = false) {
   try {
     const srcW = sheetImg.naturalWidth || sheetImg.width;
     const srcH = sheetImg.naturalHeight || sheetImg.height;
@@ -340,7 +341,7 @@ function cropAndCenterNpcCell(sheetImg, cols, rows, col, row, outSize = 256, hea
     wctx.imageSmoothingEnabled = true;
     wctx.imageSmoothingQuality = 'high';
     wctx.drawImage(sheetImg, sx, sy, sw, sh, 0, 0, workW, workH);
-    removeOuterWhiteBackgroundFromCanvas(workCanvas);
+    removeOuterWhiteBackgroundFromCanvas(workCanvas, removeInteriorWhite);
 
     let minX = workW;
     let minY = workH;
@@ -701,7 +702,7 @@ const MIST_POTION_CELLS = {
   acid: { col: 1, row: 1 },
 };
 
-function getMistSheetIcon(sheetPath, cachePrefix, cells, id, bottomAlign = false) {
+function getMistSheetIcon(sheetPath, cachePrefix, cells, id, bottomAlign = false, removeInteriorWhite = false) {
   const spec = cells[id];
   if (!spec) return null;
   const cacheKey = `${cachePrefix}:${id}`;
@@ -711,7 +712,7 @@ function getMistSheetIcon(sheetPath, cachePrefix, cells, id, bottomAlign = false
     loadImage(sheetPath);
     return null;
   }
-  const cut = cropAndCenterNpcCell(raw, 2, 2, spec.col, spec.row, 160, 1, bottomAlign);
+  const cut = cropAndCenterNpcCell(raw, 2, 2, spec.col, spec.row, 160, 1, bottomAlign, removeInteriorWhite);
   if (cut) {
     processedSpriteCache.set(cacheKey, cut);
     return cut;
@@ -743,7 +744,7 @@ const MIST_ROAD_HAZARD_CELLS = {
 
 function getMistRoadPropIcon(propKey) {
   if (propKey in MIST_ROAD_EVENT_CELLS) {
-    return getMistSheetIcon('assets/mist/mist_road_events_sheet.jpg', 'mist_rev_b', MIST_ROAD_EVENT_CELLS, propKey, true);
+    return getMistSheetIcon('assets/mist/mist_road_events_sheet.jpg', 'mist_rev_c', MIST_ROAD_EVENT_CELLS, propKey, true, propKey === 'campfire');
   }
   return getMistSheetIcon('assets/mist/mist_road_hazards_sheet.jpg', 'mist_rhz_b', MIST_ROAD_HAZARD_CELLS, propKey, true);
 }
@@ -788,13 +789,13 @@ function getMistParallaxFgCutout(path) {
   }
 }
 
-// Cached white-sky cutout for the deep-forest oak tree + road midground strip (keeps oak trees, canopy, lanterns & road 100% solid while opening every sky gap to slow far parallax!)
+// Cached white-sky cutout for the open-edge golden lantern road (zero vertical tree trunks at tile seams!)
 function getMistRoadArchCutout() {
-  const cacheKey = 'mist_road_forest_cut_v4';
+  const cacheKey = 'mist_road_mid_cut_v3';
   if (processedSpriteCache.has(cacheKey)) {
     return processedSpriteCache.get(cacheKey);
   }
-  const raw = getImage('assets/mist/mist_road_forest_v4.jpg');
+  const raw = getImage('assets/mist/mist_road_mid_v3.jpg');
   if (!raw || !raw.width || !raw.height) return null;
   try {
     const c = document.createElement('canvas');
@@ -806,8 +807,8 @@ function getMistRoadArchCutout() {
     const d = id.data;
     const w = c.width;
     const h = c.height;
-    // Strictly cut pure white sky ONLY above the dirt road edge (leaves road, wildflowers, boulders & glowing mushrooms 100% solid!)
-    const cutBottom = Math.floor(h * 0.60);
+    // Cut white sky above the road horizon (y < h * 0.50), smoothly blending outer amber lantern glow
+    const cutBottom = Math.floor(h * 0.50);
     for (let y = 0; y < cutBottom; y++) {
       for (let x = 0; x < w; x++) {
         const i = (y * w + x) * 4;
@@ -819,12 +820,57 @@ function getMistRoadArchCutout() {
         if (wd < 24) {
           d[i + 3] = 0;
         } else if (isAmberGlow) {
-          // Softly blend the outer warm amber lantern glow transparently over the misty teal forest!
           const a = Math.max(0, Math.min(1, (wd - 24) / 115));
           d[i + 3] = Math.round(a * 0.72 * 255);
         } else if (wd < 58 && Math.max(r, gr, b) - Math.min(r, gr, b) < 32) {
-          // Crisp anti-aliased edge feathering on wood, grass & dark ink outlines
           const a = Math.max(0, Math.min(1, (wd - 24) / 34));
+          d[i + 3] = Math.round(a * 255);
+        }
+      }
+    }
+    g.putImageData(id, 0, 0);
+    processedSpriteCache.set(cacheKey, c);
+    return c;
+  } catch (e) {
+    processedSpriteCache.set(cacheKey, raw);
+    return raw;
+  }
+}
+
+// Cached white-sky cutout for intact midground storybook forest trees placed behind the golden lantern road
+function getMistMidTreesCutout() {
+  const cacheKey = 'mist_mid_trees_cut_v2';
+  if (processedSpriteCache.has(cacheKey)) {
+    return processedSpriteCache.get(cacheKey);
+  }
+  const raw = getImage('assets/mist/mist_parallax_fg_trees_v2.jpg');
+  if (!raw || !raw.width || !raw.height) return null;
+  try {
+    // Trim tiny edge slivers while keeping all 4 complete storybook trees 100% intact
+    const cropX = Math.floor(raw.width * 0.015);
+    const cropW = Math.floor(raw.width * 0.97);
+    const cropH = raw.height;
+    const c = document.createElement('canvas');
+    c.width = cropW;
+    c.height = cropH;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(raw, cropX, 0, cropW, cropH, 0, 0, cropW, cropH);
+    const id = g.getImageData(0, 0, c.width, c.height);
+    const d = id.data;
+    const cutBottom = Math.floor(cropH * 0.85);
+    for (let y = 0; y < cutBottom; y++) {
+      for (let x = 0; x < cropW; x++) {
+        const i = (y * cropW + x) * 4;
+        const r = d[i];
+        const gr = d[i + 1];
+        const b = d[i + 2];
+        const maxC = Math.max(r, gr, b);
+        const minC = Math.min(r, gr, b);
+        const wd = Math.hypot(255 - r, 255 - gr, 255 - b);
+        if (minC > 228 && maxC - minC < 24) {
+          d[i + 3] = 0;
+        } else if (wd < 58 && maxC - minC < 30) {
+          const a = Math.max(0, Math.min(1, (wd - 22) / 36));
           d[i + 3] = Math.round(a * 255);
         }
       }
@@ -1183,6 +1229,7 @@ export {
   getMistRoadPropIcon,
   getMistParallaxFgCutout,
   getMistRoadArchCutout,
+  getMistMidTreesCutout,
   getMistCampPropCutout,
   getShopGraphic,
   getComicCtaButton,
