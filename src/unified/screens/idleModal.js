@@ -4279,7 +4279,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
           },
           {
             speaker: 'npc',
-            text: '烤肠飞弹自带穿刺与击退效果！我已经为您开放左上角「强化」入口，先把「香肠」装进空槽位吧！',
+            text: '烤肠飞弹自带穿刺与易伤叠加效果，打中越多伤害越高！我已经为您开放左上角「强化」入口，先把「香肠」装进空槽位吧！',
             btnLabel: '去装备香肠',
           },
         ]

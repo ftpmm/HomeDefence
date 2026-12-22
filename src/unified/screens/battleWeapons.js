@@ -257,7 +257,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           pierceLeft: 1 + s.modifiers.pierceCount,
           behavior: 'cleaver',
           radius: 12,
-          knockback: 10,
+          vuln: 1,
         });
       }
       break;
@@ -293,7 +293,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           pierceLeft: 1 + s.modifiers.pierceCount,
           behavior: 'fist',
           radius: 14,
-          knockback: 34 + Math.min(20, (lv - 1) * 3),
+          vuln: 2,
         });
       }
       break;
@@ -391,7 +391,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
         const dy = e.y - sweepY;
         if (dx * dx + dy * dy <= (radius + e.radius) * (radius + e.radius)) {
           const res = applyEnemyHit(ei, heroBaseDmg, heroId, false, {
-            knockback: 26,
+            vuln: 2,
             slowSec: 2.5,
             slowMult: 0.55,
           });
@@ -537,7 +537,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           pierceLeft: 2 + Math.floor(lv / 2) + s.modifiers.pierceCount,
           behavior: 'sausage',
           radius: 10,
-          knockback: 18 + Math.min(14, (lv - 1) * 2),
+          vuln: 1,
         });
       }
       break;
@@ -593,7 +593,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           pierceLeft: 6 + lv + s.modifiers.pierceCount,
           behavior: 'fan',
           radius: 26 + Math.min(14, (lv - 1) * 2),
-          knockback: 26 + Math.min(16, (lv - 1) * 2.5),
+          vuln: 1,
           slowSec: 1.4,
           slowMult: 0.72,
         });
@@ -722,7 +722,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
           pierceLeft: 12 + lv * 2 + s.modifiers.pierceCount,
           behavior: 'tianlong',
           radius: 22 + Math.min(10, (lv - 1) * 2),
-          knockback: 14,
+          vuln: 2,
         });
       }
       break;
@@ -945,7 +945,7 @@ function updateBulletsAndEffects(ctxObj, dt) {
       if (dx * dx + dy * dy <= hitRad * hitRad) {
         b.hitIds.add(e.id);
         const res = applyEnemyHit(ei, b.damage, b.heroId, b.isCrit, {
-          knockback: b.knockback,
+          vuln: b.vuln,
           slowSec: b.slowSec,
           slowMult: b.slowMult !== undefined ? b.slowMult : 0.62,
           burnDps: b.burnDps,

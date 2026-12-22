@@ -1065,6 +1065,35 @@ class BattleArena {
     };
   }
 
+  _applyEnemyVuln(s, e, stacks, now, durationSec = 4.0) {
+    if (!e || e.hp <= 0 || !stacks || stacks <= 0) return false;
+    const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
+    if (isBoss && (s.scriptedLossPhase >= 1 || e.y < 36)) return false;
+
+    const prevStacks = (e.vulnUntil || 0) > now ? e.vulnStacks || 0 : 0;
+    const nextStacks = Math.min(5, prevStacks + stacks);
+    const potencyMult =
+      ((s.affixFx && s.affixFx.knockbackMult) || 1) +
+      ((s.landmarkBonuses && s.landmarkBonuses.knockbackMultBonus) || 0);
+    e.vulnStacks = nextStacks;
+    e.vulnPotencyMult = Math.max(e.vulnPotencyMult || 1, potencyMult);
+    e.vulnUntil = Math.max(e.vulnUntil || 0, now + durationSec * 1000);
+
+    if (nextStacks > prevStacks && now - (e.lastVulnFloatAt || 0) > 650) {
+      e.lastVulnFloatAt = now;
+      const pct = Math.round(Math.min(0.65, nextStacks * 0.08 * e.vulnPotencyMult) * 100);
+      this._addFloatingText(
+        s,
+        e.x,
+        e.y - (isBoss ? 44 : 22),
+        nextStacks >= 5 ? `易伤满层 +${pct}%` : `易伤 +${pct}%`,
+        '#e879f9',
+        nextStacks >= 5 ? 1.06 : 0.96
+      );
+    }
+    return true;
+  }
+
   _damageBarricade(s, rawDmg, label, isTrap = false, color = '#fca5a5', shake = 9) {
     const now = this.simNowMs;
     const lm = s.landmarkBonuses || {};
@@ -1092,19 +1121,17 @@ class BattleArena {
     this._spawnParticles(s, s.vehicleX, BARRICADE_Y - 4, color, 12);
     this._addFloatingText(s, s.vehicleX, BARRICADE_Y - 26, `${label} -${dmg}`, color, 1.18);
 
-    // 荆棘铁壁灵液：受击反震全屏击退 + 反伤
+    // 荆棘铁壁灵液：受击反震全屏易伤 + 反伤
     if (lm.thornsReflect && now >= (s.thornsReflectCooldownUntil || 0)) {
       s.thornsReflectCooldownUntil = now + 1500;
-      s.slashes.push({ kind: 'vine', x: WORLD_W / 2, y: BARRICADE_Y - 40, radius: 195, life: 0.35, maxLife: 0.35 });
+      s.slashes.push({ kind: 'vuln_pulse', x: WORLD_W / 2, y: BARRICADE_Y - 40, radius: 195, life: 0.36, maxLife: 0.36 });
       const reflectDmg = Math.max(40, Math.round(dmg * 1.35 + s.maxBarricadeHp * 0.04));
       s.enemies.forEach((en) => {
-        if (en.kind !== 'boss' && en.kind !== 'miniboss') {
-          en.y = Math.max(30, en.y - 42);
-          en.hp -= reflectDmg;
-          en.hitFlash = 0.8;
-        }
+        en.hp -= reflectDmg;
+        en.hitFlash = 0.8;
+        this._applyEnemyVuln(s, en, 3, now, 4.5);
       });
-      this._addFloatingText(s, s.vehicleX, BARRICADE_Y - 54, '荆棘反震！', '#4ade80', 1.15);
+      this._addFloatingText(s, s.vehicleX, BARRICADE_Y - 54, '荆棘反震 · 易伤!', '#e879f9', 1.15);
     }
 
     // 不朽秘银沙漏：濒死触发无敌与回血
@@ -1126,16 +1153,110 @@ class BattleArena {
     return false;
   }
 
+  _spawnFireLizardFromBrazier(s, tr) {
+    const lane = tr.x < WORLD_W * 0.5 ? 0 : 1;
+    const laneMin = lane === 0 ? ROAD_LEFT + 26 : WORLD_W / 2 + DIVIDER_HALF + 22;
+    const laneMax = lane === 0 ? WORLD_W / 2 - DIVIDER_HALF - 22 : ROAD_RIGHT - 26;
+    const spreadX = (Math.random() - 0.5) * 96;
+    const landX = Math.max(laneMin, Math.min(laneMax, tr.x + spreadX));
+    const landY = Math.min(BARRICADE_Y - 120, tr.y + 52 + Math.random() * 28);
+    // Fire lizard is noticeably tankier (~2.9x base mob HP) and quicker than regular mobs
+    const baseMobHp = Math.round(
+      115 * Math.max(1, this.stage.mobHpMult || 1) * (this.mode === 'dungeon' ? 1.25 : 1)
+    );
+    const hp = Math.max(260, Math.round(baseMobHp * 2.9));
+
+    s.enemies.push({
+      id: s.nextId++,
+      kind: 'mob',
+      species: 'fire_lizard',
+      isFireLizard: true,
+      lane,
+      x: tr.x,
+      y: tr.y,
+      vx: 0,
+      radius: 20,
+      hp,
+      maxHp: hp,
+      coinValue: 10,
+      speed: 78 + Math.random() * 12,
+      hitFlash: 0,
+      age: 0,
+      wobbleOffset: Math.random() * Math.PI * 2,
+      spawnOriginX: tr.x,
+      spawnOriginY: tr.y - 6,
+      spawnLandX: landX,
+      spawnLandY: landY,
+      spawnAnimDuration: 0.52,
+      spawnAnimTimer: 0.52,
+    });
+    this._spawnParticles(s, tr.x, tr.y - 8, '#fb923c', 8);
+    this._spawnParticles(s, tr.x, tr.y - 8, '#fef08a', 5);
+  }
+
+  _spawnDesertHedgehog(s, forcedLane = null) {
+    // Keep at most 2 active hedgehogs so fights stay fair and readable
+    if (s.enemies.filter((en) => en.isHedgehog).length >= 2) return false;
+    const lane = typeof forcedLane === 'number' ? forcedLane : Math.random() < 0.5 ? 0 : 1;
+    const laneX = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+    const x = Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, laneX + (Math.random() - 0.5) * 44));
+    // Hedgehog has 15% of current boss HP (matching the fire brazier)
+    const bossEntity = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
+    const bossRefHp = bossEntity
+      ? Math.max(1, Math.round(bossEntity.maxHp || bossEntity.hp || this.stage.bossHp || 200000))
+      : Math.max(1, Math.round(this.stage.bossHp || 200000));
+    const hp = Math.max(1, Math.round(bossRefHp * 0.15));
+
+    s.enemies.push({
+      id: s.nextId++,
+      kind: 'mob',
+      species: 'desert_hedgehog',
+      isHedgehog: true,
+      hedgehogState: 'normal', // normal | enraged | rebound | stunned
+      hedgehogStunTimer: 0,
+      hedgehogReboundTimer: 0,
+      hedgehogStartY: 0,
+      hedgehogTargetY: 0,
+      lane,
+      x,
+      y: 42,
+      vx: 0,
+      radius: 24,
+      hp,
+      maxHp: hp,
+      coinValue: 28,
+      speed: 34,
+      hitFlash: 0,
+      age: 0,
+      wobbleOffset: Math.random() * Math.PI * 2,
+    });
+    this._spawnParticles(s, x, 54, '#fcd34d', 10);
+    this._addFloatingText(s, x, 74, '沙漠刺猬现身 · 受击狂暴！', '#fbbf24', 1.08);
+    return true;
+  }
+
   _spawnMapTrap(s, forcedKind, opts = null) {
     if (!s.traps) s.traps = [];
-    if (!forcedKind && s.traps.length >= 3) return;
+    if (!forcedKind && s.traps.length >= 2) return;
     const mapId = this.stage.mapId;
     if (mapId < 2) return;
+
+    // Map 3 (stages 11-15): desert_fire_brazier OR desert_hedgehog monster
+    if (!forcedKind && mapId === 3) {
+      const hasBrazier = s.traps.some((x) => x.kind === 'desert_fire_brazier');
+      if (!hasBrazier && Math.random() < 0.58) {
+        forcedKind = 'desert_fire_brazier';
+      } else {
+        if (this._spawnDesertHedgehog(s)) return;
+        if (!hasBrazier) forcedKind = 'desert_fire_brazier';
+        else return;
+      }
+    }
+
     const pools = {
-      3: ['quicksand', 'flame_vent', 'sun_obelisk'],
-      4: ['spore_fog', 'glow_flower', 'thorn_heart'],
-      5: ['deep_pressure', 'thermal_vent', 'sonar_pulse'],
-      6: ['sawblade', 'lightning_punish', 'sun_mirror'],
+      4: ['forest_venom_pod', 'forest_briar_wheel'],
+      5: ['ocean_depth_mine'],
+      6: ['tomb_solar_cannon'],
     };
     const pool = pools[mapId];
     if (!forcedKind && !pool) return;
@@ -1147,26 +1268,58 @@ class BattleArena {
     ) {
       return;
     }
+    if (
+      kind === 'desert_fire_brazier' &&
+      s.traps.some((x) => x.kind === 'desert_fire_brazier')
+    ) {
+      return;
+    }
+    if (
+      !forcedKind &&
+      kind === 'tomb_solar_cannon' &&
+      s.traps.some((x) => x.kind === 'tomb_solar_cannon')
+    ) {
+      return;
+    }
+    const heroLane = s.vehicleX < WORLD_W * 0.5 ? 0 : 1;
     const lane =
-      opts && typeof opts.lane === 'number' ? opts.lane : Math.random() < 0.5 ? 0 : 1;
+      opts && typeof opts.lane === 'number'
+        ? opts.lane
+        : kind === 'tomb_solar_cannon'
+          ? heroLane
+          : Math.random() < 0.5 ? 0 : 1;
     const laneX = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
     const x =
-      kind === 'lightning_punish'
-        ? Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, s.vehicleX))
-        : kind === 'sun_mirror' || kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'heal_bubble'
-          ? laneX
-          : Math.max(ROAD_LEFT + 36, Math.min(ROAD_RIGHT - 36, laneX + (Math.random() - 0.5) * 44));
-    const bossEntity =
-      kind === 'heal_bubble'
-        ? s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss')
-        : null;
+      kind === 'heal_bubble' || kind === 'tomb_solar_cannon'
+        ? laneX
+        : Math.max(ROAD_LEFT + 44, Math.min(ROAD_RIGHT - 44, laneX + (Math.random() - 0.5) * 38));
+
+    const bossEntity = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
     const bossRefHp = bossEntity
       ? Math.max(1, Math.round(bossEntity.maxHp || bossEntity.hp || this.stage.bossHp || 200000))
       : Math.max(1, Math.round(this.stage.bossHp || 200000));
+    const isDestructible =
+      kind === 'heal_bubble' ||
+      kind === 'desert_fire_brazier' ||
+      kind === 'forest_venom_pod' ||
+      kind === 'ocean_depth_mine' ||
+      kind === 'tomb_solar_cannon';
+    // Both heal_bubble and desert_fire_brazier use 15% of boss HP
     const baseHp =
-      kind === 'heal_bubble'
+      kind === 'heal_bubble' || kind === 'desert_fire_brazier'
         ? Math.max(1, Math.round(bossRefHp * 0.15))
-        : Math.round((150 + mapId * 75) * Math.sqrt(Math.max(1, this.stage.mobHpMult)));
+        : Math.round((130 + mapId * 68) * Math.sqrt(Math.max(1, this.stage.mobHpMult)));
+    const isPatrolMine = kind === 'ocean_depth_mine' && Math.random() < 0.45;
+    const maxTimer =
+      kind === 'heal_bubble' || kind === 'desert_fire_brazier'
+        ? 999
+        : kind === 'tomb_solar_cannon'
+          ? 2.85
+          : kind === 'forest_briar_wheel'
+            ? 7.2
+            : kind === 'forest_venom_pod'
+              ? 5.4
+              : 5.8;
 
     const trap = {
       id: s.nextId++,
@@ -1177,62 +1330,98 @@ class BattleArena {
       y:
         kind === 'heal_bubble'
           ? 244 + Math.random() * 44 + ((opts && opts.yOffset) || 0)
-          : kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'sun_mirror'
-            ? 240 + Math.random() * 110
-            : kind === 'sawblade'
-              ? 440 + Math.random() * 80
-              : kind === 'glow_flower' || kind === 'quicksand' || kind === 'thermal_vent'
-                ? 420 + Math.random() * 110
-                : 360,
-      radius: kind === 'spore_fog' || kind === 'quicksand' ? 46 : kind === 'heal_bubble' ? 34 : 26,
-      destructible: kind === 'heal_bubble' || kind === 'sun_obelisk' || kind === 'thorn_heart' || kind === 'sun_mirror',
+          : kind === 'desert_fire_brazier'
+            ? 195 + Math.random() * 48
+            : kind === 'forest_briar_wheel'
+              ? 64 // Always enters from the top so player sees it rolling down early!
+              : kind === 'tomb_solar_cannon'
+                ? 172 + Math.random() * 44
+                : 195 + Math.random() * 68,
+      targetY:
+        kind === 'forest_briar_wheel'
+          ? VEHICLE_Y - 46
+          : 0,
+      enterFromTop: kind === 'forest_briar_wheel',
+      dropInTimer: kind === 'forest_venom_pod' || kind === 'ocean_depth_mine' ? 0.55 : 0,
+      dropInDuration: kind === 'forest_venom_pod' || kind === 'ocean_depth_mine' ? 0.55 : 0,
+      radius:
+        kind === 'heal_bubble'
+          ? 34
+          : kind === 'desert_fire_brazier'
+            ? 36
+            : kind === 'tomb_solar_cannon'
+              ? 36
+              : kind === 'forest_briar_wheel'
+                ? 30
+                : 33,
+      destructible: isDestructible,
       hp: baseHp,
       maxHp: baseHp,
-      phase: 'warn',
-      timer: kind === 'heal_bubble' ? 999 : kind === 'lightning_punish' || kind === 'flame_vent' || kind === 'deep_pressure' ? 1.65 : 7.5,
+      phase: kind === 'forest_briar_wheel' ? 'entering' : 'warn',
+      timer: maxTimer,
+      maxTimer,
       age: 0,
-      tickTimer: kind === 'heal_bubble' ? 1.8 : 0.4,
+      tickTimer: kind === 'heal_bubble' ? 1.8 : 0.1,
+      // Brazier specific: shoots random flame bullets + bursts 3 fire lizards every cycle at 0.5s intervals
+      flameShotTimer: kind === 'desert_fire_brazier' ? 1.45 : 0,
+      lizardCycleTimer: kind === 'desert_fire_brazier' ? 2.8 : 0,
+      lizardCycleMax: 6.5,
+      lizardPending: 0,
+      lizardIntervalTimer: 0,
       stunSec: kind === 'heal_bubble' ? ((opts && opts.stunSec) || 5.0) : 0,
-      vx: kind === 'sawblade' ? (Math.random() < 0.5 ? 115 : -115) : 0,
+      isPatrol: isPatrolMine,
+      vx:
+        kind === 'forest_briar_wheel'
+          ? (Math.random() < 0.5 ? 128 : -128)
+          : isPatrolMine
+            ? (Math.random() < 0.5 ? 72 : -72)
+            : 0,
+      rotAngle: 0,
+      hitFlash: 0,
       speed: 0,
     };
 
     s.traps.push(trap);
+    if (!s.bubbleVfx) s.bubbleVfx = [];
     if (kind === 'heal_bubble') {
-      if (!s.bubbleVfx) s.bubbleVfx = [];
       s.bubbleVfx.push({ kind: 'ring', x: trap.x, y: trap.y, r: 12, maxR: 62, color: '#5eead4', lw: 4, life: 0.55, maxLife: 0.55 });
       s.bubbleVfx.push({ kind: 'ring', x: trap.x, y: trap.y, r: 8, maxR: 46, color: '#fef08a', lw: 2.5, life: 0.42, maxLife: 0.42 });
       this._spawnParticles(s, trap.x, trap.y, '#99f6e4', 14);
       this._spawnParticles(s, trap.x, trap.y, '#e9d5ff', 8);
+    } else if (kind === 'desert_fire_brazier') {
+      s.bubbleVfx.push({ kind: 'ring', x: trap.x, y: trap.y, r: 12, maxR: 62, color: '#fb923c', lw: 4, life: 0.48, maxLife: 0.48 });
+      this._spawnParticles(s, trap.x, trap.y, '#fdba74', 14);
+    } else if (kind === 'forest_venom_pod') {
+      s.bubbleVfx.push({ kind: 'ring', x: trap.x, y: trap.y, r: 10, maxR: 54, color: '#d946ef', lw: 3.5, life: 0.45, maxLife: 0.45 });
+      this._spawnParticles(s, trap.x, trap.y, '#f0abfc', 10);
+    } else if (kind === 'ocean_depth_mine') {
+      s.bubbleVfx.push({ kind: 'ring', x: trap.x, y: trap.y, r: 10, maxR: 54, color: '#38bdf8', lw: 3.5, life: 0.45, maxLife: 0.45 });
+      this._spawnParticles(s, trap.x, trap.y, '#7dd3fc', 10);
+    } else if (kind === 'tomb_solar_cannon') {
+      s.bubbleVfx.push({ kind: 'ring', x: trap.x, y: trap.y, r: 12, maxR: 60, color: '#f43f5e', lw: 4, life: 0.5, maxLife: 0.5 });
+      this._spawnParticles(s, trap.x, trap.y, '#fbbf24', 12);
     }
     const labelMap = {
       heal_bubble: '海妖治愈气泡 · 击破眩晕首领5秒！',
-      quicksand: '流沙陷坑！',
-      flame_vent: '烈焰喷口预警！',
-      sun_obelisk: '祝福石碑！击碎获全队狂暴',
-      spore_fog: '毒雾孢子蔓延！',
-      glow_flower: '荧光花！对齐可获攻速加成',
-      thorn_heart: '枯萎树心！击碎净化毒雾',
-      deep_pressure: '深渊水压锁定！快换路',
-      thermal_vent: '海底热泉！引重甲怪破甲',
-      sonar_pulse: '声呐脉冲！标记增伤',
-      sawblade: '机关飞刃启动！',
-      lightning_punish: '神罚落雷锁定 · 快闪开！',
-      sun_mirror: '太阳聚光镜！击打触发折射激光',
+      desert_fire_brazier: '砂焰火盆！击碎反爆敌群',
+      forest_venom_pod: '剧毒孢囊！击碎反毒敌群',
+      forest_briar_wheel: '荆棘滚轮 · 闪避空隙！',
+      ocean_depth_mine: isPatrolMine ? '巡游水雷！击碎清弹反爆' : '深渊水雷！击碎引爆反伤',
+      tomb_solar_cannon: '王陵日轮炮 · 换道或击碎反制！',
     };
     const colMap = {
       heal_bubble: '#34d399',
-      sun_obelisk: '#fde047',
-      glow_flower: '#86efac',
-      sun_mirror: '#facc15',
-      sonar_pulse: '#38bdf8',
-      thermal_vent: '#fb923c',
+      desert_fire_brazier: '#fb923c',
+      forest_venom_pod: '#e879f9',
+      forest_briar_wheel: '#fb7185',
+      ocean_depth_mine: '#38bdf8',
+      tomb_solar_cannon: '#fde047',
     };
     if (!(opts && opts.quiet)) {
       this._addFloatingText(
         s,
-        Math.max(ROAD_LEFT + 70, Math.min(ROAD_RIGHT - 70, x)),
-        Math.min(BARRICADE_Y - 50, Math.max(88, trap.y - 26)),
+        Math.max(ROAD_LEFT + 76, Math.min(ROAD_RIGHT - 76, x)),
+        Math.min(BARRICADE_Y - 56, Math.max(88, trap.y - 34)),
         (opts && opts.label) || labelMap[kind] || '机关陷阱！',
         colMap[kind] || '#fb7185',
         1.05
@@ -1246,7 +1435,7 @@ class BattleArena {
 
     s.trapSpawnTimer -= dt;
     if (s.trapSpawnTimer <= 0) {
-      s.trapSpawnTimer = Math.max(4.4, 7.6 - this.stage.mapId * 0.45);
+      s.trapSpawnTimer = Math.max(4.6, 7.6 - this.stage.mapId * 0.42);
       this._spawnMapTrap(s);
     }
 
@@ -1255,123 +1444,137 @@ class BattleArena {
       tr.age += dt;
       if (tr.hitFlash > 0) tr.hitFlash = Math.max(0, tr.hitFlash - dt * 6);
 
-      if (tr.kind === 'flame_vent' || tr.kind === 'deep_pressure' || tr.kind === 'lightning_punish') {
+      if (tr.kind === 'desert_fire_brazier') {
+        // 1. Randomly release flame bullets aimed across the barricade line
+        tr.flameShotTimer -= dt;
+        if (tr.flameShotTimer <= 0) {
+          tr.flameShotTimer = 1.65 + Math.random() * 0.85;
+          const targetX = ROAD_LEFT + 34 + Math.random() * (ROAD_RIGHT - ROAD_LEFT - 68);
+          const ang = Math.atan2(BARRICADE_Y - tr.y, targetX - tr.x);
+          const spd = 210 + Math.random() * 45;
+          const dmg = Math.round(58 + this.stage.mapId * 18);
+          s.enemyBullets.push({
+            id: s.nextId++,
+            x: tr.x + (Math.random() - 0.5) * 14,
+            y: tr.y - 8,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            radius: 8,
+            damage: dmg,
+            color: '#fb923c',
+            coreColor: '#fef08a',
+            isTrap: true,
+            age: 0,
+          });
+          this._spawnParticles(s, tr.x, tr.y - 14, '#fb923c', 6);
+        }
+
+        // 2. Periodically leap out 3 fire lizards at 0.5s intervals
+        if ((tr.lizardPending || 0) > 0) {
+          tr.lizardIntervalTimer -= dt;
+          if (tr.lizardIntervalTimer <= 0) {
+            tr.lizardIntervalTimer = 0.5;
+            tr.lizardPending -= 1;
+            this._spawnFireLizardFromBrazier(s, tr);
+          }
+        } else {
+          tr.lizardCycleTimer -= dt;
+          if (tr.lizardCycleTimer <= 0) {
+            tr.lizardCycleTimer = tr.lizardCycleMax || 6.5;
+            tr.lizardPending = 2; // 1 spawns immediately + 2 more every 0.5s = 3 total
+            tr.lizardIntervalTimer = 0.5;
+            this._spawnFireLizardFromBrazier(s, tr);
+            this._addFloatingText(s, tr.x, tr.y - 42, '火蜥蜴涌出！', '#fdba74', 1.02);
+          }
+        }
+      } else if (tr.kind === 'forest_briar_wheel') {
+        if (tr.phase === 'entering') {
+          // Clearly rolls straight down from the top of the screen so player can anticipate and dodge!
+          const fallSpeed = 320;
+          tr.y += fallSpeed * dt;
+          tr.rotAngle = (tr.rotAngle || 0) + (fallSpeed * dt) / 22;
+          if (Math.random() < 0.35) {
+            s.particles.push({
+              x: tr.x + (Math.random() - 0.5) * 20,
+              y: tr.y - 18,
+              vx: (Math.random() - 0.5) * 20,
+              vy: -40 - Math.random() * 20,
+              life: 0.25,
+              maxLife: 0.25,
+              color: '#a3e635',
+              size: 3.4,
+            });
+          }
+          if (tr.y >= (tr.targetY || VEHICLE_Y - 46)) {
+            tr.y = tr.targetY || VEHICLE_Y - 46;
+            tr.phase = 'patrol';
+            s.screenShake = Math.max(s.screenShake || 0, 3.5);
+            this._spawnParticles(s, tr.x, tr.y + 18, '#a3e635', 10);
+          }
+        } else {
+          tr.timer -= dt;
+          tr.x += tr.vx * dt;
+          tr.rotAngle = (tr.rotAngle || 0) + (tr.vx * dt) / 26;
+          if (tr.x < ROAD_LEFT + 32) {
+            tr.x = ROAD_LEFT + 32;
+            tr.vx = Math.abs(tr.vx);
+            this._spawnParticles(s, tr.x - 16, tr.y, '#a3e635', 5);
+          } else if (tr.x > ROAD_RIGHT - 32) {
+            tr.x = ROAD_RIGHT - 32;
+            tr.vx = -Math.abs(tr.vx);
+            this._spawnParticles(s, tr.x + 16, tr.y, '#a3e635', 5);
+          }
+        }
+        tr.tickTimer -= dt;
+        if (tr.tickTimer <= 0 && Math.abs(s.vehicleX - tr.x) < 38 && Math.abs(VEHICLE_Y - 22 - tr.y) < 42) {
+          tr.tickTimer = 1.05;
+          this._spawnParticles(s, s.vehicleX, tr.y + 8, '#fb7185', 12);
+          if (this._damageBarricade(s, 108 + this.stage.mapId * 18, '荆棘割伤', true, '#fb7185', 10)) return;
+        }
+        if (tr.timer <= 0) s.traps.splice(ti, 1);
+      } else if (tr.kind === 'forest_venom_pod' || tr.kind === 'ocean_depth_mine') {
+        if ((tr.dropInTimer || 0) > 0) {
+          tr.dropInTimer = Math.max(0, tr.dropInTimer - dt);
+        }
+        tr.timer -= dt;
+        if (tr.isPatrol && tr.vx) {
+          tr.x += tr.vx * dt;
+          if (tr.x < ROAD_LEFT + 40) {
+            tr.x = ROAD_LEFT + 40;
+            tr.vx = Math.abs(tr.vx);
+          } else if (tr.x > ROAD_RIGHT - 40) {
+            tr.x = ROAD_RIGHT - 40;
+            tr.vx = -Math.abs(tr.vx);
+          }
+        }
+        if (tr.timer <= 0) {
+          if (!s.bubbleVfx) s.bubbleVfx = [];
+          const col = tr.kind === 'forest_venom_pod' ? '#e879f9' : '#f43f5e';
+          const title = tr.kind === 'forest_venom_pod' ? '孢囊爆裂' : '水雷引爆';
+          const dmg = tr.kind === 'forest_venom_pod' ? 135 + this.stage.mapId * 24 : 145 + this.stage.mapId * 25;
+          s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 16, maxR: 120, color: col, lw: 5, life: 0.55, maxLife: 0.55 });
+          this._spawnParticles(s, tr.x, tr.y, col, 20);
+          s.traps.splice(ti, 1);
+          if (this._damageBarricade(s, dmg, title, true, col, 13)) return;
+        }
+      } else if (tr.kind === 'tomb_solar_cannon') {
         tr.timer -= dt;
         if (tr.phase === 'warn' && tr.timer <= 0) {
           tr.phase = 'active';
           tr.timer = 0.55;
-          const hitHalfW = tr.kind === 'deep_pressure' ? 58 : 42;
-          if (Math.abs(s.vehicleX - tr.x) <= hitHalfW) {
-            const raw = 125 + this.stage.mapId * 22;
-            const title =
-              tr.kind === 'flame_vent'
-                ? '烈焰灼烧'
-                : tr.kind === 'deep_pressure'
-                  ? '深渊重压'
-                  : '神罚落雷';
-            if (this._damageBarricade(s, raw, title, true, '#ef4444', 13)) return;
+          tr.destructible = false;
+          s.screenShake = Math.max(s.screenShake || 0, 8);
+          this._spawnParticles(s, tr.x, tr.y + 30, '#f43f5e', 18);
+          this._spawnParticles(s, tr.x, VEHICLE_Y, '#fbbf24', 16);
+          if (Math.abs(s.vehicleX - tr.x) <= 50) {
+            const raw = 165 + this.stage.mapId * 24;
+            if (this._damageBarricade(s, raw, '日轮炮击', true, '#f43f5e', 14)) return;
           } else {
-            this._addFloatingText(s, s.vehicleX, VEHICLE_Y - 48, '完美闪避！', '#86efac', 1.05);
+            this._addFloatingText(s, s.vehicleX, VEHICLE_Y - 48, '完美闪避！', '#86efac', 1.12);
           }
         } else if (tr.phase === 'active' && tr.timer <= 0) {
           s.traps.splice(ti, 1);
         }
-      } else if (tr.kind === 'quicksand') {
-        tr.timer -= dt;
-        if (Math.abs(s.vehicleX - tr.x) < 42) {
-          s.heroSlowUntil = Math.max(s.heroSlowUntil || 0, now + 260);
-        }
-        const map3Research = (this.save && this.save.mistResearchLevels && this.save.mistResearchLevels.map3) || 0;
-        s.enemies.forEach((en) => {
-          if (en.kind !== 'boss' && en.kind !== 'miniboss' && Math.hypot(en.x - tr.x, en.y - tr.y) < tr.radius + 10) {
-            if (map3Research < 2 && !en.burrowUntil) {
-              en.burrowUntil = now + 900;
-            }
-          }
-        });
-        if (tr.timer <= 0) s.traps.splice(ti, 1);
-      } else if (tr.kind === 'spore_fog') {
-        tr.timer -= dt;
-        tr.tickTimer -= dt;
-        if (tr.tickTimer <= 0) {
-          tr.tickTimer = 1.6;
-          if (this._damageBarricade(s, 32 + this.stage.mapId * 8, '毒雾侵蚀', true, '#a855f7', 4)) return;
-        }
-        if (tr.timer <= 0) s.traps.splice(ti, 1);
-      } else if (tr.kind === 'glow_flower') {
-        tr.timer -= dt;
-        if (Math.abs(s.vehicleX - tr.x) < 38) {
-          s.overdriveUntil = Math.max(s.overdriveUntil, now + 3500);
-          this._spawnParticles(s, tr.x, tr.y, '#86efac', 16);
-          this._addFloatingText(s, tr.x, tr.y - 20, '荧光充能 · 攻速狂飙！', '#86efac', 1.2);
-          s.traps.splice(ti, 1);
-          continue;
-        }
-        if (tr.timer <= 0) s.traps.splice(ti, 1);
-      } else if (tr.kind === 'thermal_vent') {
-        tr.timer -= dt;
-        tr.tickTimer -= dt;
-        if (tr.tickTimer <= 0) {
-          tr.tickTimer = 0.5;
-          s.enemies.forEach((en) => {
-            if (Math.hypot(en.x - tr.x, en.y - tr.y) < tr.radius + en.radius) {
-              if ((en.shieldHp || 0) > 0 || (en.armorMult || 0) > 0) {
-                en.shieldHp = 0;
-                en.armorMult = 0;
-                this._addFloatingText(s, en.x, en.y - 22, '热泉破甲！', '#fb923c', 1.05);
-              }
-            }
-          });
-        }
-        if (tr.timer <= 0) s.traps.splice(ti, 1);
-      } else if (tr.kind === 'sonar_pulse') {
-        tr.timer -= dt;
-        tr.tickTimer -= dt;
-        if (tr.tickTimer <= 0) {
-          tr.tickTimer = 1.4;
-          this._spawnParticles(s, tr.x, tr.y, '#38bdf8', 10);
-          s.enemies.forEach((en) => {
-            if (Math.hypot(en.x - tr.x, en.y - tr.y) < 115) {
-              en.markedUntil = now + 4500;
-              en.cloaked = false;
-            }
-          });
-        }
-        if (tr.timer <= 0) s.traps.splice(ti, 1);
-      } else if (tr.kind === 'sawblade') {
-        tr.timer -= dt;
-        tr.x += tr.vx * dt;
-        if (tr.x < ROAD_LEFT + 28) {
-          tr.x = ROAD_LEFT + 28;
-          tr.vx = Math.abs(tr.vx);
-        } else if (tr.x > ROAD_RIGHT - 28) {
-          tr.x = ROAD_RIGHT - 28;
-          tr.vx = -Math.abs(tr.vx);
-        }
-        tr.tickTimer -= dt;
-        if (tr.tickTimer <= 0 && Math.abs(s.vehicleX - tr.x) < 34) {
-          tr.tickTimer = 1.1;
-          if (this._damageBarricade(s, 95 + this.stage.mapId * 14, '飞刃割伤', true, '#ef4444', 9)) return;
-        }
-        if (tr.timer <= 0) s.traps.splice(ti, 1);
-      } else if (tr.kind === 'sun_obelisk' || tr.kind === 'thorn_heart' || tr.kind === 'sun_mirror') {
-        tr.timer -= dt;
-        tr.tickTimer -= dt;
-        if (tr.tickTimer <= 0) {
-          tr.tickTimer = 2.2;
-          if (tr.kind === 'thorn_heart') {
-            s.enemies.forEach((en) => {
-              if (en.kind !== 'boss' && en.kind !== 'miniboss') {
-                en.hp = Math.min(en.maxHp, en.hp + en.maxHp * 0.08);
-              }
-            });
-          } else if (tr.kind === 'sun_obelisk') {
-            s.enemies.forEach((en) => {
-              if (en.kind !== 'boss') en.speedBoostUntil = now + 1800;
-            });
-          }
-        }
-        if (tr.timer <= -6) s.traps.splice(ti, 1);
       } else if (tr.kind === 'heal_bubble') {
         const activeBoss = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
         if (!activeBoss || activeBoss.hp <= 0) {
@@ -1395,6 +1598,7 @@ class BattleArena {
       }
     }
     void applyEnemyHit;
+    void now;
   }
 
   _updateBossChapterMechanics(s, boss, dt, now) {
@@ -1487,13 +1691,17 @@ class BattleArena {
       } else if (mapId === 2 && slot === 'B') {
         forcedTrap = 'heal_bubble';
       } else if (mapId === 3) {
-        forcedTrap = slot === 'A' ? 'quicksand' : slot === 'B' ? 'flame_vent' : 'sun_obelisk';
+        if (slot === 'B') {
+          this._spawnDesertHedgehog(s);
+        } else {
+          forcedTrap = 'desert_fire_brazier';
+        }
       } else if (mapId === 4) {
-        forcedTrap = slot === 'A' ? 'spore_fog' : slot === 'B' ? 'spore_fog' : 'thorn_heart';
+        forcedTrap = slot === 'B' ? 'forest_briar_wheel' : 'forest_venom_pod';
       } else if (mapId === 5) {
-        forcedTrap = slot === 'A' ? 'thermal_vent' : slot === 'B' ? 'deep_pressure' : 'deep_pressure';
+        forcedTrap = 'ocean_depth_mine';
       } else if (mapId === 6) {
-        forcedTrap = slot === 'A' ? 'sawblade' : slot === 'B' ? 'lightning_punish' : (Math.random() < 0.5 ? 'lightning_punish' : 'sun_mirror');
+        forcedTrap = 'tomb_solar_cannon';
       }
       if (forcedTrap) {
         this._spawnMapTrap(s, forcedTrap);
@@ -1509,8 +1717,8 @@ class BattleArena {
     const now = this.simNowMs;
     soundFX.playCrateBreak();
     this._spawnParticles(s, tr.x, tr.y, '#fde047', 18);
+    if (!s.bubbleVfx) s.bubbleVfx = [];
     if (tr.kind === 'heal_bubble') {
-      if (!s.bubbleVfx) s.bubbleVfx = [];
       s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 18, maxR: 92, color: '#5eead4', lw: 5, life: 0.56, maxLife: 0.56 });
       s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 10, maxR: 68, color: '#fef08a', lw: 3.2, life: 0.44, maxLife: 0.44 });
       s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 22, maxR: 112, color: '#d8b4fe', lw: 2.2, life: 0.65, maxLife: 0.65 });
@@ -1555,22 +1763,66 @@ class BattleArena {
           1.28
         );
       }
-    } else if (tr.kind === 'sun_obelisk') {
-      s.overdriveUntil = Math.max(s.overdriveUntil, now + 4500);
-      this._addFloatingText(s, tr.x, tr.y - 22, '石碑赐福 · 全队狂暴！', '#fde047', 1.25);
-    } else if (tr.kind === 'thorn_heart') {
-      if (s.traps) {
-        s.traps = s.traps.filter((x) => x.kind !== 'spore_fog');
+    } else if (tr.kind === 'desert_fire_brazier') {
+      const blastR = 165;
+      const blastDmg = Math.round(tr.maxHp * 1.15);
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 18, maxR: blastR, color: '#fb923c', lw: 5.5, life: 0.5, maxLife: 0.5 });
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 10, maxR: 98, color: '#fef08a', lw: 3.5, life: 0.38, maxLife: 0.38 });
+      this._spawnParticles(s, tr.x, tr.y, '#fb923c', 22);
+      this._spawnParticles(s, tr.x, tr.y, '#fef08a', 14);
+      s.screenShake = Math.max(s.screenShake || 0, 8);
+      for (let ei = s.enemies.length - 1; ei >= 0; ei--) {
+        const en = s.enemies[ei];
+        if (Math.hypot(en.x - tr.x, en.y - tr.y) <= blastR + (en.radius || 18)) {
+          applyEnemyHit(ei, blastDmg, heroId, true);
+        }
       }
-      this._addFloatingText(s, tr.x, tr.y - 22, '枯萎树心破除 · 毒雾净化！', '#4ade80', 1.25);
-    } else if (tr.kind === 'sun_mirror') {
-      const sweepDmg = Math.round(tr.maxHp * 1.15);
-      s.beams.push({ kind: 'laser', x: LEFT_LANE_CENTER, y: tr.y + 80, range: 460, halfAngle: 0, width: 42, life: 0.35, maxLife: 0.35 });
-      s.beams.push({ kind: 'laser', x: RIGHT_LANE_CENTER, y: tr.y + 80, range: 460, halfAngle: 0, width: 42, life: 0.35, maxLife: 0.35 });
+      this._addFloatingText(s, tr.x, tr.y - 26, '火盆反爆！', '#fdba74', 1.25);
+    } else if (tr.kind === 'forest_venom_pod') {
+      const blastR = 175;
+      const blastDmg = Math.round(tr.maxHp * 0.95);
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 16, maxR: blastR, color: '#e879f9', lw: 5, life: 0.52, maxLife: 0.52 });
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 10, maxR: 108, color: '#86efac', lw: 3.2, life: 0.42, maxLife: 0.42 });
+      this._spawnParticles(s, tr.x, tr.y, '#e879f9', 20);
+      this._spawnParticles(s, tr.x, tr.y, '#4ade80', 14);
+      s.screenShake = Math.max(s.screenShake || 0, 7);
+      for (let ei = s.enemies.length - 1; ei >= 0; ei--) {
+        const en = s.enemies[ei];
+        if (Math.hypot(en.x - tr.x, en.y - tr.y) <= blastR + (en.radius || 18)) {
+          en.markedUntil = now + 4500;
+          applyEnemyHit(ei, blastDmg, heroId, true);
+        }
+      }
+      this._addFloatingText(s, tr.x, tr.y - 26, '孢囊反毒 · 敌群易伤！', '#f0abfc', 1.22);
+    } else if (tr.kind === 'ocean_depth_mine') {
+      const blastR = 185;
+      const blastDmg = Math.round(tr.maxHp * 1.25);
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 18, maxR: blastR, color: '#38bdf8', lw: 5.5, life: 0.54, maxLife: 0.54 });
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 10, maxR: 112, color: '#fef08a', lw: 3.5, life: 0.42, maxLife: 0.42 });
+      this._spawnParticles(s, tr.x, tr.y, '#7dd3fc', 24);
+      this._spawnParticles(s, tr.x, tr.y, '#facc15', 12);
+      s.screenShake = Math.max(s.screenShake || 0, 9);
+      // Clear nearby enemy projectiles inside shockwave
+      if (s.enemyBullets && s.enemyBullets.length > 0) {
+        s.enemyBullets = s.enemyBullets.filter((eb) => Math.hypot(eb.x - tr.x, eb.y - tr.y) > blastR);
+      }
+      for (let ei = s.enemies.length - 1; ei >= 0; ei--) {
+        const en = s.enemies[ei];
+        if (Math.hypot(en.x - tr.x, en.y - tr.y) <= blastR + (en.radius || 18)) {
+          applyEnemyHit(ei, blastDmg, heroId, true);
+        }
+      }
+      this._addFloatingText(s, tr.x, tr.y - 26, '水雷引爆 · 震波清弹！', '#7dd3fc', 1.25);
+    } else if (tr.kind === 'tomb_solar_cannon') {
+      const sweepDmg = Math.round(tr.maxHp * 1.2);
+      s.beams.push({ kind: 'laser', x: LEFT_LANE_CENTER, y: tr.y + 80, range: 460, halfAngle: 0, width: 42, life: 0.4, maxLife: 0.4 });
+      s.beams.push({ kind: 'laser', x: RIGHT_LANE_CENTER, y: tr.y + 80, range: 460, halfAngle: 0, width: 42, life: 0.4, maxLife: 0.4 });
+      s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 16, maxR: 130, color: '#facc15', lw: 5, life: 0.52, maxLife: 0.52 });
+      s.screenShake = Math.max(s.screenShake || 0, 10);
       for (let ei = s.enemies.length - 1; ei >= 0; ei--) {
         applyEnemyHit(ei, sweepDmg, heroId, true);
       }
-      this._addFloatingText(s, WORLD_W / 2, tr.y - 24, '聚光镜折射 · 双路光束清屏！', '#facc15', 1.3);
+      this._addFloatingText(s, WORLD_W / 2, tr.y - 26, '日轮反制 · 双路光束清屏！', '#facc15', 1.3);
     }
   }
 
@@ -2261,10 +2513,22 @@ class BattleArena {
         actualDamage *= 1 - mitigated;
       }
       if (e.isPhantom) actualDamage = damage;
+      if ((e.vulnUntil || 0) > now && (e.vulnStacks || 0) > 0) {
+        const vulnPct = Math.min(0.65, e.vulnStacks * 0.08 * (e.vulnPotencyMult || 1));
+        actualDamage *= 1 + vulnPct;
+      }
 
       e.hp -= actualDamage;
       this._applyStage5HpLock(s, e);
       e.hitFlash = 1;
+      // Desert hedgehog enters berserk sprint toward barricade when struck
+      if (e.isHedgehog && e.hp > 0 && e.hedgehogState === 'normal') {
+        e.hedgehogState = 'enraged';
+        s.screenShake = Math.max(s.screenShake || 0, 4);
+        this._spawnParticles(s, e.x, e.y, '#ef4444', 12);
+        this._spawnParticles(s, e.x, e.y, '#fbbf24', 8);
+        this._addFloatingText(s, e.x, e.y - 30, '刺猬狂暴！疾速冲撞！', '#f87171', 1.16);
+      }
       s.heroDamage[heroId] = (s.heroDamage[heroId] || 0) + actualDamage;
       soundFX.playHit();
 
@@ -2289,9 +2553,8 @@ class BattleArena {
           }
         }
       }
-      if (opts && opts.knockback && !isBoss) {
-        const kbMult = ((s.affixFx && s.affixFx.knockbackMult) || 1) + (lm.knockbackMultBonus || 0);
-        e.y = Math.max(24, e.y - opts.knockback * kbMult);
+      if (opts && opts.vuln && e.hp > 0) {
+        this._applyEnemyVuln(s, e, opts.vuln, now, 4.0);
       }
       const affixFx = s.affixFx || {};
       const totalSlowPct = Math.max(affixFx.slowPct || 0, lm.slowPct || 0);
@@ -2334,7 +2597,7 @@ class BattleArena {
 
         s.kills += 1;
         s.heroKills[heroId] = (s.heroKills[heroId] || 0) + 1;
-        s.coins += e.coinValue;
+        s.coins = (Number.isFinite(s.coins) ? s.coins : 0) + (Number.isFinite(e.coinValue) ? e.coinValue : 0);
         const totalKillHeal = (affixFx.killHeal || 0) + (lm.killHealBonus || 0);
         if (totalKillHeal > 0) {
           s.barricadeHp = Math.min(s.maxBarricadeHp, s.barricadeHp + totalKillHeal);
@@ -3113,7 +3376,7 @@ class BattleArena {
         s.kills += 1;
         const creditHero = s.squad[0] || 'needle';
         s.heroKills[creditHero] = (s.heroKills[creditHero] || 0) + 1;
-        s.coins += e.coinValue;
+        s.coins = (Number.isFinite(s.coins) ? s.coins : 0) + (Number.isFinite(e.coinValue) ? e.coinValue : 0);
         soundFX.playPop();
         this._spawnParticles(s, e.x, e.y, isBossUnit ? '#f59e0b' : '#4ade80', isBossUnit ? 30 : 8);
         s.enemies.splice(i, 1);
@@ -3132,7 +3395,7 @@ class BattleArena {
         if (e.hp <= 0) {
           s.kills += 1;
           s.heroKills[e.burnHeroId] = (s.heroKills[e.burnHeroId] || 0) + 1;
-          s.coins += e.coinValue;
+          s.coins = (Number.isFinite(s.coins) ? s.coins : 0) + (Number.isFinite(e.coinValue) ? e.coinValue : 0);
           soundFX.playPop();
           this._spawnParticles(s, e.x, e.y, '#ef4444', isBossUnit ? 30 : 8);
           s.enemies.splice(i, 1);
@@ -3633,6 +3896,25 @@ class BattleArena {
           if (e.spawnAnimTimer <= 0) {
             this._spawnParticles(s, e.x, e.y + 12, '#fde047', 6);
           }
+        } else if (e.isHedgehog && (e.hedgehogState === 'rebound' || e.hedgehogState === 'stunned')) {
+          if (e.hedgehogState === 'rebound') {
+            e.hedgehogReboundTimer = Math.max(0, (e.hedgehogReboundTimer || 0) - dt);
+            const p = 1 - e.hedgehogReboundTimer / 0.42;
+            const easeOut = 1 - Math.pow(1 - p, 2);
+            e.y = e.hedgehogStartY + (e.hedgehogTargetY - e.hedgehogStartY) * easeOut;
+            if (e.hedgehogReboundTimer <= 0) {
+              e.hedgehogState = 'stunned';
+              e.hedgehogStunTimer = 5.0;
+              this._spawnParticles(s, e.x, e.y, '#fde047', 10);
+              this._addFloatingText(s, e.x, e.y - 32, '撞晕 5 秒！', '#fde047', 1.12);
+            }
+          } else {
+            e.hedgehogStunTimer = Math.max(0, (e.hedgehogStunTimer || 0) - dt);
+            if (e.hedgehogStunTimer <= 0) {
+              e.hedgehogState = 'normal';
+              this._addFloatingText(s, e.x, e.y - 26, '恢复清醒', '#fdba74', 0.96);
+            }
+          }
         } else {
           // 钻地行为：周期性潜地 1.4 秒（免伤且加速）
           let burrowSpeedMult = 1;
@@ -3651,8 +3933,21 @@ class BattleArena {
             }
             burrowSpeedMult = (e.burrowUntil || 0) > now ? 1.9 : 1;
           }
+          const hedgehogSpeedMult = e.isHedgehog && e.hedgehogState === 'enraged' ? 3.85 : 1;
           const speedBoostMult = e.speedBoostUntil && e.speedBoostUntil > now ? 1.28 : 1;
-          e.y += e.speed * slowFactor * burrowSpeedMult * speedBoostMult * dt;
+          e.y += e.speed * slowFactor * burrowSpeedMult * speedBoostMult * hedgehogSpeedMult * dt;
+          if (e.isHedgehog && e.hedgehogState === 'enraged' && Math.random() < 0.42) {
+            s.particles.push({
+              x: e.x + (Math.random() - 0.5) * 18,
+              y: e.y - 14,
+              vx: (Math.random() - 0.5) * 26,
+              vy: -38 - Math.random() * 28,
+              life: 0.28,
+              maxLife: 0.28,
+              color: Math.random() < 0.5 ? '#ef4444' : '#fde047',
+              size: 4.2,
+            });
+          }
           if (e.swooper) {
             e.x += Math.sin(e.age * 4.8 + e.wobbleOffset) * 58 * slowFactor * dt;
           } else if (e.kind === 'crab') {
@@ -3783,6 +4078,28 @@ class BattleArena {
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 8);
 
       if (!isBossUnit && e.y + e.radius >= BARRICADE_Y) {
+        if (e.isHedgehog && (e.hedgehogState === 'normal' || e.hedgehogState === 'enraged')) {
+          const ramDmg = Math.min(
+            Math.round(s.maxBarricadeHp * 0.22),
+            Math.round(
+              (e.hedgehogState === 'enraged' ? 145 : 95) *
+                Math.sqrt(Math.max(1, this.stage.mobHpMult)) *
+                (1 + this.stage.mapId * 0.14)
+            )
+          );
+          e.y = BARRICADE_Y - e.radius - 4;
+          e.hedgehogState = 'rebound';
+          e.hedgehogReboundTimer = 0.42;
+          e.hedgehogStartY = e.y;
+          e.hedgehogTargetY = Math.max(185, e.y - 175);
+          s.screenShake = Math.max(s.screenShake || 0, 12);
+          this._spawnParticles(s, e.x, BARRICADE_Y, '#fbbf24', 18);
+          this._spawnParticles(s, e.x, BARRICADE_Y, '#ef4444', 12);
+          if (this._damageBarricade(s, ramDmg, '刺猬冲撞', false, '#fb923c', 12)) {
+            return;
+          }
+          continue;
+        }
         const isExploder = e.trait === 'exploder' && !e.isSplit;
         s.enemies.splice(i, 1);
         if (isChapter2Plus) {

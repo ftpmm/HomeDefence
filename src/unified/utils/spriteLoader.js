@@ -48,6 +48,13 @@ const SPRITE_FILES = {
   mine_crack_overlay: 'assets/sprites/mine_crack_overlay.jpg',
   mist_fog_node: 'assets/mist/mist_fog_node.jpg',
   mist_boss_wisp: 'assets/mist/mist_boss_wisp.jpg',
+  desert_fire_brazier: 'assets/sprites/desert_fire_brazier.jpg',
+  desert_fire_lizard: 'assets/sprites/desert_fire_lizard.jpg',
+  desert_hedgehog: 'assets/sprites/desert_hedgehog.jpg',
+  forest_venom_pod: 'assets/sprites/forest_venom_pod.jpg',
+  forest_briar_wheel: 'assets/sprites/forest_briar_wheel.jpg',
+  ocean_depth_mine: 'assets/sprites/ocean_depth_mine.jpg',
+  tomb_solar_cannon: 'assets/sprites/tomb_solar_cannon.jpg',
 };
 
 const ICON_FILES = {
@@ -173,6 +180,13 @@ const WHITE_KEY_SPRITES = new Set([
   'mine_crack_overlay',
   'mist_fog_node',
   'mist_boss_wisp',
+  'desert_fire_brazier',
+  'desert_fire_lizard',
+  'desert_hedgehog',
+  'forest_venom_pod',
+  'forest_briar_wheel',
+  'ocean_depth_mine',
+  'tomb_solar_cannon',
 ]);
 
 const imageCache = new Map();
@@ -620,7 +634,10 @@ function processSpriteKey(key, img) {
           : isBeetleBossSprite
             ? 384
             : 256;
-    const removeInterior = key === 'wooden_trap_cage' || key === 'mine_crack_overlay';
+    const removeInterior =
+      key === 'wooden_trap_cage' ||
+      key === 'mine_crack_overlay' ||
+      key === 'forest_briar_wheel';
     const processed = buildWhiteKeyCanvas(img, tw, th, removeInterior);
     processedSpriteCache.set(key, processed);
     baseImg = processed;
@@ -988,7 +1005,14 @@ function getBiomeSpriteKeys(bossType) {
     'chest_gold',
     'rescue_cage',
     'wooden_trap_cage',
-    'boss_warning_art'
+    'boss_warning_art',
+    'desert_fire_brazier',
+    'desert_fire_lizard',
+    'desert_hedgehog',
+    'forest_venom_pod',
+    'forest_briar_wheel',
+    'ocean_depth_mine',
+    'tomb_solar_cannon'
   );
   return keys;
 }

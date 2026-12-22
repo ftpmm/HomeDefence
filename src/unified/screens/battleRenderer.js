@@ -7,6 +7,8 @@ import { BARRICADE_Y, ROAD_LEFT, ROAD_RIGHT, VEHICLE_Y, WORLD_H, WORLD_W } from 
 const HERO_DRAW_SIZE = 69;
 
 function getBiomeMobSpriteKey(bossType, species) {
+  if (species === 'fire_lizard') return 'desert_fire_lizard';
+  if (species === 'desert_hedgehog') return 'desert_hedgehog';
   if (bossType === 'bee') {
     if (species === 'agile') return 'monster_forest_wasp';
     if (species === 'armored') return 'monster_forest_beetle';
@@ -149,391 +151,467 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   }
   depthItems.sort((a, b) => a.sortY - b.sortY || a.id - b.id);
 
-  // Pass 0: Chapter 2-6 Traps (ground hazards, strike telegraphs, destructible shrines/nodes)
+  // Pass 0: Chapter 2-6 Hazards (Map 2 heal_bubble + Maps 3-6 illustrated damage hazards)
   if (s.traps && s.traps.length > 0) {
     for (let ti = 0; ti < s.traps.length; ti++) {
       const tr = s.traps[ti];
+      const t = simNowMs * 0.001;
       const pulse = 0.5 + 0.5 * Math.sin(simNowMs * 0.012 + tr.id);
       ctx.save();
-      if (tr.kind === 'flame_vent' || tr.kind === 'deep_pressure' || tr.kind === 'lightning_punish') {
-        const halfW = tr.kind === 'deep_pressure' ? 54 : 38;
-        const strikeCol =
-          tr.kind === 'flame_vent'
-            ? '251, 146, 60'
-              : tr.kind === 'deep_pressure'
-                ? '168, 85, 247'
-                : '250, 204, 21';
-        if (tr.phase === 'warn') {
-          ctx.fillStyle = `rgba(${strikeCol}, ${(0.14 + pulse * 0.16).toFixed(2)})`;
-          ctx.fillRect(tr.x - halfW, 90, halfW * 2, BARRICADE_Y - 64);
-          ctx.strokeStyle = `rgba(${strikeCol}, ${(0.65 + pulse * 0.3).toFixed(2)})`;
-          ctx.lineWidth = 2.5;
-          ctx.setLineDash([8, 6]);
-          ctx.strokeRect(tr.x - halfW, 90, halfW * 2, BARRICADE_Y - 64);
-          ctx.setLineDash([]);
+
+      if (tr.kind === 'forest_briar_wheel') {
+        const sprite = getSprite('forest_briar_wheel');
+        const isEntering = tr.phase === 'entering';
+        // Draw crisp top-to-bottom rolling path telegraph while entering from top
+        if (isEntering) {
+          const destY = tr.targetY || VEHICLE_Y - 46;
+          ctx.save();
+          ctx.strokeStyle = `rgba(251, 113, 133, ${(0.42 + pulse * 0.35).toFixed(2)})`;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([10, 8]);
+          ctx.lineDashOffset = -(simNowMs * 0.14);
           ctx.beginPath();
-          ctx.ellipse(tr.x, VEHICLE_Y, halfW, 14, 0, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.moveTo(tr.x, tr.y + 12);
+          ctx.lineTo(tr.x, destY);
           ctx.stroke();
-          const warnLabel =
-            tr.kind === 'flame_vent'
-              ? '烈焰喷发!'
-                : tr.kind === 'deep_pressure'
-                  ? '深渊重压!'
-                  : '落雷锁定!';
-          drawOutlinedText(ctx, warnLabel, tr.x, VEHICLE_Y - 46, {
-            font: `800 11px ${FONT_STACK}`,
-            fill: '#fef08a',
-            stroke: '#0f172a',
-            lineWidth: 3.5,
-          });
-        } else {
-          const grad = ctx.createLinearGradient(tr.x - halfW, 0, tr.x + halfW, 0);
-          grad.addColorStop(0, `rgba(${strikeCol}, 0)`);
-          grad.addColorStop(0.5, `rgba(${strikeCol}, 0.9)`);
-          grad.addColorStop(1, `rgba(${strikeCol}, 0)`);
-          ctx.fillStyle = grad;
-          ctx.fillRect(tr.x - halfW, 60, halfW * 2, BARRICADE_Y - 30);
-          ctx.fillStyle = 'rgba(255,255,255,0.8)';
-          ctx.fillRect(tr.x - 4, 60, 8, BARRICADE_Y - 30);
+          ctx.setLineDash([]);
+          ctx.fillStyle = `rgba(244, 63, 94, ${(0.18 + pulse * 0.14).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(tr.x, destY + 18, 30, 11, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
-      } else if (tr.kind === 'quicksand' || tr.kind === 'spore_fog' || tr.kind === 'thermal_vent' || tr.kind === 'sonar_pulse' || tr.kind === 'glow_flower') {
-        const r = tr.radius || 42;
+        ctx.save();
         ctx.translate(tr.x, tr.y);
-        const col =
-          tr.kind === 'quicksand'
-            ? '#f59e0b'
-              : tr.kind === 'spore_fog'
-                ? '#c084fc'
-                : tr.kind === 'thermal_vent'
-                  ? '#fb923c'
-                  : tr.kind === 'sonar_pulse'
-                    ? '#22d3ee'
-                    : '#4ade80';
-        ctx.fillStyle = `${col}33`;
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 2.4;
+        // Grounded contact shadow on cobblestone road
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
         ctx.beginPath();
-        ctx.ellipse(0, 0, r, r * 0.56, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 25, 28, 9, 0, 0, Math.PI * 2);
         ctx.fill();
+        // Subtle directional sweep warning chevron ahead of rolling wheel
+        const dir = tr.vx >= 0 ? 1 : -1;
+        ctx.strokeStyle = `rgba(251, 113, 133, ${(0.35 + pulse * 0.35).toFixed(2)})`;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (isEntering) {
+          ctx.moveTo(-8, 30);
+          ctx.lineTo(0, 40);
+          ctx.lineTo(8, 30);
+        } else {
+          ctx.moveTo(dir * 28, -8);
+          ctx.lineTo(dir * 38, 0);
+          ctx.lineTo(dir * 28, 8);
+        }
         ctx.stroke();
 
-        ctx.save();
-        ctx.rotate(simNowMs * -0.002);
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([7, 6]);
+        // Spinning illustrated briar wheel sprite
+        const bounce = isEntering ? 0 : Math.abs(Math.sin(t * 10 + tr.id)) * -3;
+        ctx.translate(0, bounce);
+        ctx.rotate(tr.rotAngle || simNowMs * 0.008);
+        if (sprite) {
+          ctx.drawImage(sprite, -38, -38, 76, 76);
+        }
+        ctx.restore();
+        drawOutlinedText(ctx, isEntering ? '滚轮来袭!' : '闪避滚轮', tr.x, tr.y - 44, {
+          font: `800 10px ${FONT_STACK}`,
+          fill: isEntering ? '#fef08a' : '#fda4af',
+          stroke: '#0f172a',
+          lineWidth: 3.2,
+        });
+      } else if (
+        tr.kind === 'desert_fire_brazier' ||
+        tr.kind === 'forest_venom_pod' ||
+        tr.kind === 'ocean_depth_mine'
+      ) {
+        const isFire = tr.kind === 'desert_fire_brazier';
+        const isVenom = tr.kind === 'forest_venom_pod';
+        const spriteKey = tr.kind;
+        const sprite = getSprite(spriteKey);
+        const hpRatio = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
+        // Fire brazier stays alive until destroyed: its ring tracks next lizard wave spawn
+        const fuseLeft = isFire
+          ? Math.max(
+              0,
+              Math.min(
+                1,
+                (tr.lizardPending || 0) > 0
+                  ? 1
+                  : 1 - (tr.lizardCycleTimer || 0) / Math.max(0.1, tr.lizardCycleMax || 6.5)
+              )
+            )
+          : Math.max(0, Math.min(1, tr.timer / Math.max(0.1, tr.maxTimer || 5.8)));
+        const urgent = isFire ? (tr.lizardPending || 0) > 0 : fuseLeft < 0.34;
+        const accentHex = isFire ? '#fb923c' : isVenom ? '#e879f9' : '#38bdf8';
+        const urgentHex = isFire ? '#fde047' : '#ef4444';
+        const ringColor = urgent ? urgentHex : accentHex;
+        const dropRatio = (tr.dropInDuration || 0) > 0 ? Math.max(0, Math.min(1, (tr.dropInTimer || 0) / tr.dropInDuration)) : 0;
+        const dropOffsetY = -dropRatio * dropRatio * 145;
+        const bob = (isFire ? 0 : isVenom ? Math.sin(t * 4.5 + tr.id) * 1.5 : Math.sin(t * 3.4 + tr.id) * 4.5) + dropOffsetY;
+        const shakeX = urgent ? Math.sin(t * 48 + tr.id) * (isFire ? 1.8 : 2.6 * (1 - fuseLeft)) : 0;
+
+        ctx.translate(tr.x, tr.y);
+
+        // Grounded ambient shadow blended onto road bricks
+        ctx.fillStyle = isFire
+          ? 'rgba(69, 26, 3, 0.42)'
+          : isVenom
+            ? 'rgba(15, 23, 42, 0.44)'
+            : 'rgba(2, 44, 67, 0.42)';
         ctx.beginPath();
-        ctx.ellipse(0, 0, r * 0.65, r * 0.36, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.ellipse(0, isFire ? 28 : isVenom ? 24 : 30, isFire ? 36 : 32, 10.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Radial countdown fuse arc for venom pod & ocean depth mine (hidden on fire brazier per design)
+        if (!isFire) {
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.arc(0, bob, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = ringColor;
+          ctx.lineWidth = urgent ? 4.5 : 3.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(0, bob, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fuseLeft);
+          ctx.stroke();
+        }
+
+        // Soft pulsing glow aura matching biome palette
+        const glowR = (urgent ? 56 : 48) + pulse * 6;
+        const aura = ctx.createRadialGradient(0, bob, 10, 0, bob, glowR);
+        aura.addColorStop(
+          0,
+          urgent && !isFire
+            ? 'rgba(239, 68, 68, 0.42)'
+            : isFire
+              ? 'rgba(251, 146, 60, 0.38)'
+              : isVenom
+                ? 'rgba(232, 121, 249, 0.34)'
+                : 'rgba(56, 189, 248, 0.32)'
+        );
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, bob, glowR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Illustrated hazard sprite with swell + hit flash
+        ctx.save();
+        ctx.translate(shakeX, bob);
+        const swell = (urgent ? 1.05 + pulse * 0.06 : 1 + (isVenom ? Math.sin(t * 5 + tr.id) * 0.045 : 0)) * (tr.hitFlash > 0 ? 1.09 : 1);
+        ctx.scale(swell, swell);
+        const drawSz = isFire ? 82 : 74;
+        if (sprite) {
+          ctx.drawImage(sprite, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+          if (tr.hitFlash > 0) {
+            const flashImg = getFlashSprite(spriteKey);
+            if (flashImg) {
+              ctx.globalAlpha = Math.min(0.85, tr.hitFlash * 0.85);
+              ctx.drawImage(flashImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+            }
+          }
+        }
         ctx.restore();
 
-        if (tr.kind === 'glow_flower') {
-          ctx.fillStyle = '#86efac';
-          ctx.strokeStyle = '#14532d';
-          ctx.lineWidth = 2;
-          for (let pi = 0; pi < 5; pi++) {
-            const ang = (Math.PI * 2 * pi) / 5 + simNowMs * 0.0015;
-            ctx.beginPath();
-            ctx.arc(Math.cos(ang) * 9, Math.sin(ang) * 6, 5.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          }
-          ctx.fillStyle = '#fef08a';
-          ctx.beginPath();
-          ctx.arc(0, 0, 5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        const tag =
-          tr.kind === 'quicksand'
-            ? '流沙陷坑'
-              : tr.kind === 'spore_fog'
-                ? '毒雾侵蚀'
-                : tr.kind === 'thermal_vent'
-                  ? '热泉破甲'
-                  : tr.kind === 'sonar_pulse'
-                    ? '声呐增伤'
-                    : '踩亮攻速+';
-        drawOutlinedText(ctx, tag, 0, -r * 0.65 - 6, {
-          font: `800 10px ${FONT_STACK}`,
-          fill: col,
-          stroke: '#0f172a',
-          lineWidth: 3,
-        });
-      } else if (tr.kind === 'sawblade') {
-        ctx.translate(tr.x, tr.y);
-        ctx.rotate(simNowMs * 0.015);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 2.4;
+        // Rounded capsule HP bar below hazard
+        const bw = isFire ? 62 : 54;
+        const bh = isFire ? 9 : 8;
+        const by = isFire ? 40 : 36;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
         ctx.beginPath();
-        for (let si = 0; si < 12; si++) {
-          const ang = (Math.PI * 2 * si) / 12;
-          const rad = si % 2 === 0 ? 22 : 14;
-          if (si === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-          else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-        }
-        ctx.closePath();
+        ctx.roundRect(-bw / 2, by, bw, bh, 4.5);
         ctx.fill();
+        ctx.strokeStyle = urgent && !isFire ? '#fca5a5' : '#fef3c7';
+        ctx.lineWidth = 1.2;
         ctx.stroke();
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.arc(0, 0, 6, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (tr.destructible) {
-        ctx.translate(tr.x, tr.y);
-        if (tr.kind === 'sun_obelisk') {
-          ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#d97706';
-          ctx.strokeStyle = '#451a03';
-          ctx.lineWidth = 2.6;
+        if (hpRatio > 0) {
+          const fillW = Math.max(4, (bw - 2.4) * hpRatio);
+          ctx.fillStyle = urgent && !isFire ? '#f43f5e' : accentHex;
           ctx.beginPath();
-          ctx.moveTo(0, -28);
-          ctx.lineTo(14, -10);
-          ctx.lineTo(16, 18);
-          ctx.lineTo(-16, 18);
-          ctx.lineTo(-14, -10);
-          ctx.closePath();
+          ctx.roundRect(-bw / 2 + 1.2, by + 1.2, fillW, bh - 2.4, 3);
           ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#fde047';
-          ctx.beginPath();
-          ctx.arc(0, -6, 6 + pulse * 1.5, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (tr.kind === 'thorn_heart') {
-          ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#7e22ce';
-          ctx.strokeStyle = '#14532d';
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.arc(0, 0, 18 + pulse * 2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.strokeStyle = '#4ade80';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, 23, 0, Math.PI * 2);
-          ctx.stroke();
-        } else if (tr.kind === 'heal_bubble') {
-          const hpRatioNow = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
-          const isCracked = hpRatioNow <= 0.5;
-          const t = simNowMs * 0.001;
-          const bob = Math.sin(t * 3.8 + tr.id) * 4.2;
-          const shakeX = isCracked ? Math.sin(t * 38 + tr.id) * (1.8 * (1 - hpRatioNow)) : 0;
-          const shakeY = isCracked ? Math.cos(t * 31 + tr.id) * (1.2 * (1 - hpRatioNow)) : 0;
-
-          // 1. Lush healing energy tether ribbon connecting bubble to Siren boss
-          const bossTarget = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
-          if (bossTarget) {
-            const tx = bossTarget.x - tr.x;
-            const ty = bossTarget.y - tr.y;
-            const dist = Math.hypot(tx, ty) || 1;
-            const nx = -ty / dist;
-            const ny = tx / dist;
-            const wave = Math.sin(t * 4.5 + tr.id) * 14;
-            const cpx = tx * 0.5 + nx * wave;
-            const cpy = ty * 0.5 + ny * wave;
-
-            ctx.save();
-            // Outer soft emerald aura beam
-            ctx.strokeStyle = 'rgba(45, 212, 191, 0.28)';
-            ctx.lineWidth = 13;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(0, bob);
-            ctx.quadraticCurveTo(cpx, cpy, tx, ty);
-            ctx.stroke();
-
-            // Inner glowing aqua stream
-            ctx.strokeStyle = 'rgba(153, 246, 228, 0.72)';
-            ctx.lineWidth = 4.2;
-            ctx.setLineDash([12, 8]);
-            ctx.lineDashOffset = -(simNowMs * 0.065);
-            ctx.beginPath();
-            ctx.moveTo(0, bob);
-            ctx.quadraticCurveTo(cpx, cpy, tx, ty);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            // 3 traveling pearl-energy orbs gliding along the tether into the boss
-            for (let oi = 0; oi < 3; oi++) {
-              const u = (t * 0.72 + oi / 3) % 1;
-              const inv = 1 - u;
-              const ox = inv * inv * 0 + 2 * inv * u * cpx + u * u * tx;
-              const oy = inv * inv * bob + 2 * inv * u * cpy + u * u * ty;
-              const orbGlow = ctx.createRadialGradient(ox, oy, 0, ox, oy, 10);
-              orbGlow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-              orbGlow.addColorStop(0.45, 'rgba(94, 234, 212, 0.75)');
-              orbGlow.addColorStop(1, 'rgba(52, 211, 153, 0)');
-              ctx.fillStyle = orbGlow;
-              ctx.beginPath();
-              ctx.arc(ox, oy, 10, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            ctx.restore();
-          }
-
-          ctx.translate(shakeX, bob + shakeY);
-
-          // 2. Soft breathing iridescent radial aura behind bubble
-          const auraR = 52 + Math.sin(t * 4.2 + tr.id) * 6;
-          const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, auraR);
-          aura.addColorStop(0, isCracked ? 'rgba(110, 231, 183, 0.56)' : 'rgba(94, 234, 212, 0.48)');
-          aura.addColorStop(0.55, isCracked ? 'rgba(216, 180, 254, 0.28)' : 'rgba(56, 189, 248, 0.22)');
-          aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          ctx.fillStyle = aura;
-          ctx.beginPath();
-          ctx.arc(0, 0, auraR, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 3. Rotating back-half tilted water-current halo ring
-          ctx.save();
-          ctx.rotate(-0.34 + Math.sin(t * 1.1 + tr.id) * 0.08);
-          ctx.strokeStyle = 'rgba(153, 246, 228, 0.46)';
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 44, 15, 0, Math.PI, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-
-          // 4. AI-generated Siren Healing Bubble sprite (swaps to cracked variant at <= 50% HP)
-          const bubbleKey = isCracked ? 'siren_heal_bubble_cracked' : 'siren_heal_bubble';
-          const bubbleImg = getSprite(bubbleKey) || getSprite('siren_heal_bubble');
-          const hitScale = tr.hitFlash > 0 ? 1.1 : 1;
-          const sqX = (1 + Math.sin(t * 4.8 + tr.id) * 0.038) * hitScale;
-          const sqY = (1 - Math.sin(t * 4.8 + tr.id) * 0.038) * hitScale;
-          const drawSz = 78;
-
-          if (bubbleImg) {
-            ctx.save();
-            ctx.scale(sqX, sqY);
-            ctx.shadowColor = isCracked ? 'rgba(110, 231, 183, 0.72)' : 'rgba(56, 189, 248, 0.55)';
-            ctx.shadowBlur = 14;
-            ctx.drawImage(bubbleImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
-            if (tr.hitFlash > 0) {
-              const flashImg = getFlashSprite(bubbleKey);
-              if (flashImg) {
-                ctx.globalAlpha = Math.min(0.85, tr.hitFlash * 0.85);
-                ctx.drawImage(flashImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
-              }
-            }
-            ctx.restore();
-          } else {
-            ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : 'rgba(52, 211, 153, 0.78)';
-            ctx.beginPath();
-            ctx.arc(0, 0, 26, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // 5. Front-half shimmering tilted halo arc & 4 orbiting pearl micro-bubbles
-          ctx.save();
-          ctx.rotate(-0.34 + Math.sin(t * 1.1 + tr.id) * 0.08);
-          ctx.strokeStyle = isCracked ? 'rgba(254, 240, 138, 0.65)' : 'rgba(204, 251, 241, 0.75)';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 44, 15, 0, 0, Math.PI);
-          ctx.stroke();
-
-          for (let pi = 0; pi < 4; pi++) {
-            const ang = t * (isCracked ? 3.2 : 2.1) + (pi * Math.PI) / 2 + tr.id;
-            const px = Math.cos(ang) * 44;
-            const py = Math.sin(ang) * 15;
-            const front = Math.sin(ang) >= 0;
-            const pr = front ? 4.2 : 2.8;
-            ctx.globalAlpha = front ? 0.96 : 0.45;
-            ctx.fillStyle = pi % 2 === 0 ? '#ecfeff' : '#fde68a';
-            ctx.beginPath();
-            ctx.arc(px, py, pr, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-
-          // 6. Twinkling 4-point star sparkles around the bubble
-          for (let si = 0; si < 3; si++) {
-            const spPhase = (t * 2.2 + si * 2.1 + tr.id) % (Math.PI * 2);
-            const alpha = Math.max(0, Math.sin(spPhase));
-            if (alpha < 0.08) continue;
-            const sAng = si * 2.1 + 0.45;
-            const sr = 34 + (si % 2) * 8;
-            const sx = Math.cos(sAng) * sr;
-            const sy = Math.sin(sAng) * sr - 4;
-            const sSz = 3.5 + alpha * 5;
-            ctx.save();
-            ctx.translate(sx, sy);
-            ctx.globalAlpha = alpha * 0.95;
-            ctx.fillStyle = si === 1 ? '#fef08a' : '#e0f2fe';
-            ctx.beginPath();
-            ctx.moveTo(0, -sSz);
-            ctx.quadraticCurveTo(0, 0, sSz, 0);
-            ctx.quadraticCurveTo(0, 0, 0, sSz);
-            ctx.quadraticCurveTo(0, 0, -sSz, 0);
-            ctx.quadraticCurveTo(0, 0, 0, -sSz);
-            ctx.fill();
-            ctx.restore();
-          }
-        } else if (tr.kind === 'sun_mirror') {
-          ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : '#38bdf8';
-          ctx.strokeStyle = '#facc15';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(0, -24);
-          ctx.lineTo(19, 0);
-          ctx.lineTo(0, 24);
-          ctx.lineTo(-19, 0);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
         }
+
+        const label = isFire
+          ? (tr.lizardPending || 0) > 0
+            ? '火蜥蜴涌出!'
+            : '击碎反爆敌群'
+          : isVenom
+            ? '击碎反毒'
+            : tr.isPatrol
+              ? '巡游水雷'
+              : '击碎引爆';
+        drawOutlinedText(ctx, !isFire && urgent ? `${label} · ${tr.timer.toFixed(1)}s` : label, 0, isFire ? -50 : -46, {
+          font: `900 10.5px ${FONT_STACK}`,
+          fill: urgent ? '#fef08a' : '#fff7ed',
+          stroke: '#0f172a',
+          lineWidth: 3.4,
+        });
+      } else if (tr.kind === 'tomb_solar_cannon') {
+        const sprite = getSprite('tomb_solar_cannon');
         const hpRatio = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
-        if (tr.kind === 'heal_bubble') {
-          // Polished rounded capsule HP bar below bubble
-          const bw = 54;
+        const beamHalfW = 44;
+
+        // 1. Solar beam warning corridor or active lethal crimson-gold beam down locked lane
+        if (tr.phase === 'warn') {
+          const chargeP = Math.max(0, Math.min(1, 1 - tr.timer / Math.max(0.1, tr.maxTimer || 2.85)));
+          const warnAlpha = 0.14 + chargeP * 0.22 + pulse * 0.08;
+          ctx.fillStyle = `rgba(244, 63, 94, ${warnAlpha.toFixed(2)})`;
+          ctx.fillRect(tr.x - beamHalfW, tr.y + 18, beamHalfW * 2, BARRICADE_Y - tr.y);
+          ctx.strokeStyle = `rgba(251, 191, 36, ${(0.55 + chargeP * 0.4).toFixed(2)})`;
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([10, 7]);
+          ctx.lineDashOffset = -(simNowMs * 0.08);
+          ctx.strokeRect(tr.x - beamHalfW, tr.y + 18, beamHalfW * 2, BARRICADE_Y - tr.y);
+          ctx.setLineDash([]);
+
+          // Inner narrowing focus line showing imminent shot
+          ctx.fillStyle = `rgba(254, 240, 138, ${(0.25 + chargeP * 0.55).toFixed(2)})`;
+          const coreW = 2 + chargeP * 10;
+          ctx.fillRect(tr.x - coreW / 2, tr.y + 18, coreW, BARRICADE_Y - tr.y);
+        } else {
+          const bGrad = ctx.createLinearGradient(tr.x - beamHalfW, 0, tr.x + beamHalfW, 0);
+          bGrad.addColorStop(0, 'rgba(244, 63, 94, 0)');
+          bGrad.addColorStop(0.28, 'rgba(244, 63, 94, 0.85)');
+          bGrad.addColorStop(0.5, 'rgba(254, 249, 195, 0.98)');
+          bGrad.addColorStop(0.72, 'rgba(244, 63, 94, 0.85)');
+          bGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+          ctx.fillStyle = bGrad;
+          ctx.fillRect(tr.x - beamHalfW, tr.y + 18, beamHalfW * 2, BARRICADE_Y - tr.y + 34);
+        }
+
+        // 2. Illustrated Egyptian scarab-sun turret pedestal
+        ctx.translate(tr.x, tr.y);
+        ctx.fillStyle = 'rgba(69, 26, 3, 0.44)';
+        ctx.beginPath();
+        ctx.ellipse(0, 31, 34, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const shakeX = tr.phase === 'warn' ? Math.sin(t * 40 + tr.id) * 1.4 : 0;
+        const sc = tr.hitFlash > 0 ? 1.09 : 1;
+        ctx.save();
+        ctx.translate(shakeX, 0);
+        ctx.scale(sc, sc);
+        if (sprite) {
+          ctx.drawImage(sprite, -42, -42, 84, 84);
+          if (tr.hitFlash > 0) {
+            const flashImg = getFlashSprite('tomb_solar_cannon');
+            if (flashImg) {
+              ctx.globalAlpha = Math.min(0.85, tr.hitFlash * 0.85);
+              ctx.drawImage(flashImg, -42, -42, 84, 84);
+            }
+          }
+        }
+        ctx.restore();
+
+        // 3. Capsule HP bar & crisp counterplay label
+        if (tr.phase === 'warn') {
+          const bw = 58;
           const bh = 8;
-          const by = 33;
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          const by = 40;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
           ctx.beginPath();
           ctx.roundRect(-bw / 2, by, bw, bh, 4);
           ctx.fill();
-          ctx.strokeStyle = '#e0f2fe';
+          ctx.strokeStyle = '#fde047';
           ctx.lineWidth = 1.1;
           ctx.stroke();
           if (hpRatio > 0) {
-            const fillW = Math.max(4, (bw - 2.4) * hpRatio);
-            const hGrad = ctx.createLinearGradient(-bw / 2, by, bw / 2, by);
-            if (hpRatio <= 0.5) {
-              hGrad.addColorStop(0, '#facc15');
-              hGrad.addColorStop(1, '#fb7185');
-            } else {
-              hGrad.addColorStop(0, '#2dd4bf');
-              hGrad.addColorStop(1, '#4ade80');
-            }
-            ctx.fillStyle = hGrad;
+            ctx.fillStyle = '#facc15';
             ctx.beginPath();
-            ctx.roundRect(-bw / 2 + 1.2, by + 1.2, fillW, bh - 2.4, 3);
+            ctx.roundRect(-bw / 2 + 1.2, by + 1.2, Math.max(4, (bw - 2.4) * hpRatio), bh - 2.4, 3);
             ctx.fill();
           }
-          drawOutlinedText(ctx, '击破眩晕5秒', 0, -45, {
-            font: `900 11px ${FONT_STACK}`,
-            fill: '#fef08a',
-            stroke: '#1e1b4b',
+          drawOutlinedText(ctx, `击碎反制 · ${tr.timer.toFixed(1)}s`, 0, -48, {
+            font: `900 10.5px ${FONT_STACK}`,
+            fill: '#fde047',
+            stroke: '#451a03',
             lineWidth: 3.4,
           });
-        } else {
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(-18, 24, 36, 5);
-          ctx.fillStyle = '#fde047';
-          ctx.fillRect(-17, 25, 34 * hpRatio, 3);
-          const dLabel =
-            tr.kind === 'sun_obelisk'
-              ? '击碎狂暴'
-              : tr.kind === 'thorn_heart'
-                ? '击碎净雾'
-                : '击碎光束';
-          drawOutlinedText(ctx, dLabel, 0, -32, {
-            font: `800 10px ${FONT_STACK}`,
-            fill: '#fde047',
-            stroke: '#0f172a',
-            lineWidth: 3,
-          });
         }
+      } else if (tr.kind === 'heal_bubble') {
+        ctx.translate(tr.x, tr.y);
+        const hpRatioNow = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
+        const isCracked = hpRatioNow <= 0.5;
+        const bob = Math.sin(t * 3.8 + tr.id) * 4.2;
+        const shakeX = isCracked ? Math.sin(t * 38 + tr.id) * (1.8 * (1 - hpRatioNow)) : 0;
+        const shakeY = isCracked ? Math.cos(t * 31 + tr.id) * (1.2 * (1 - hpRatioNow)) : 0;
+
+        // 1. Lush healing energy tether ribbon connecting bubble to Siren boss
+        const bossTarget = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
+        if (bossTarget) {
+          const tx = bossTarget.x - tr.x;
+          const ty = bossTarget.y - tr.y;
+          const dist = Math.hypot(tx, ty) || 1;
+          const nx = -ty / dist;
+          const ny = tx / dist;
+          const wave = Math.sin(t * 4.5 + tr.id) * 14;
+          const cpx = tx * 0.5 + nx * wave;
+          const cpy = ty * 0.5 + ny * wave;
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(45, 212, 191, 0.28)';
+          ctx.lineWidth = 13;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(0, bob);
+          ctx.quadraticCurveTo(cpx, cpy, tx, ty);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(153, 246, 228, 0.72)';
+          ctx.lineWidth = 4.2;
+          ctx.setLineDash([12, 8]);
+          ctx.lineDashOffset = -(simNowMs * 0.065);
+          ctx.beginPath();
+          ctx.moveTo(0, bob);
+          ctx.quadraticCurveTo(cpx, cpy, tx, ty);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          for (let oi = 0; oi < 3; oi++) {
+            const u = (t * 0.72 + oi / 3) % 1;
+            const inv = 1 - u;
+            const ox = inv * inv * 0 + 2 * inv * u * cpx + u * u * tx;
+            const oy = inv * inv * bob + 2 * inv * u * cpy + u * u * ty;
+            const orbGlow = ctx.createRadialGradient(ox, oy, 0, ox, oy, 10);
+            orbGlow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+            orbGlow.addColorStop(0.45, 'rgba(94, 234, 212, 0.75)');
+            orbGlow.addColorStop(1, 'rgba(52, 211, 153, 0)');
+            ctx.fillStyle = orbGlow;
+            ctx.beginPath();
+            ctx.arc(ox, oy, 10, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        ctx.translate(shakeX, bob + shakeY);
+
+        const auraR = 52 + Math.sin(t * 4.2 + tr.id) * 6;
+        const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, auraR);
+        aura.addColorStop(0, isCracked ? 'rgba(110, 231, 183, 0.56)' : 'rgba(94, 234, 212, 0.48)');
+        aura.addColorStop(0.55, isCracked ? 'rgba(216, 180, 254, 0.28)' : 'rgba(56, 189, 248, 0.22)');
+        aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.rotate(-0.34 + Math.sin(t * 1.1 + tr.id) * 0.08);
+        ctx.strokeStyle = 'rgba(153, 246, 228, 0.46)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 44, 15, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        const bubbleKey = isCracked ? 'siren_heal_bubble_cracked' : 'siren_heal_bubble';
+        const bubbleImg = getSprite(bubbleKey) || getSprite('siren_heal_bubble');
+        const hitScale = tr.hitFlash > 0 ? 1.1 : 1;
+        const sqX = (1 + Math.sin(t * 4.8 + tr.id) * 0.038) * hitScale;
+        const sqY = (1 - Math.sin(t * 4.8 + tr.id) * 0.038) * hitScale;
+        const drawSz = 78;
+
+        if (bubbleImg) {
+          ctx.save();
+          ctx.scale(sqX, sqY);
+          ctx.shadowColor = isCracked ? 'rgba(110, 231, 183, 0.72)' : 'rgba(56, 189, 248, 0.55)';
+          ctx.shadowBlur = 14;
+          ctx.drawImage(bubbleImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+          if (tr.hitFlash > 0) {
+            const flashImg = getFlashSprite(bubbleKey);
+            if (flashImg) {
+              ctx.globalAlpha = Math.min(0.85, tr.hitFlash * 0.85);
+              ctx.drawImage(flashImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+            }
+          }
+          ctx.restore();
+        } else {
+          ctx.fillStyle = tr.hitFlash > 0 ? '#ffffff' : 'rgba(52, 211, 153, 0.78)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.rotate(-0.34 + Math.sin(t * 1.1 + tr.id) * 0.08);
+        ctx.strokeStyle = isCracked ? 'rgba(254, 240, 138, 0.65)' : 'rgba(204, 251, 241, 0.75)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 44, 15, 0, 0, Math.PI);
+        ctx.stroke();
+
+        for (let pi = 0; pi < 4; pi++) {
+          const ang = t * (isCracked ? 3.2 : 2.1) + (pi * Math.PI) / 2 + tr.id;
+          const px = Math.cos(ang) * 44;
+          const py = Math.sin(ang) * 15;
+          const front = Math.sin(ang) >= 0;
+          const pr = front ? 4.2 : 2.8;
+          ctx.globalAlpha = front ? 0.96 : 0.45;
+          ctx.fillStyle = pi % 2 === 0 ? '#ecfeff' : '#fde68a';
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        for (let si = 0; si < 3; si++) {
+          const spPhase = (t * 2.2 + si * 2.1 + tr.id) % (Math.PI * 2);
+          const alpha = Math.max(0, Math.sin(spPhase));
+          if (alpha < 0.08) continue;
+          const sAng = si * 2.1 + 0.45;
+          const sr = 34 + (si % 2) * 8;
+          const sx = Math.cos(sAng) * sr;
+          const sy = Math.sin(sAng) * sr - 4;
+          const sSz = 3.5 + alpha * 5;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.globalAlpha = alpha * 0.95;
+          ctx.fillStyle = si === 1 ? '#fef08a' : '#e0f2fe';
+          ctx.beginPath();
+          ctx.moveTo(0, -sSz);
+          ctx.quadraticCurveTo(0, 0, sSz, 0);
+          ctx.quadraticCurveTo(0, 0, 0, sSz);
+          ctx.quadraticCurveTo(0, 0, -sSz, 0);
+          ctx.quadraticCurveTo(0, 0, 0, -sSz);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        const bw = 54;
+        const bh = 8;
+        const by = 33;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.beginPath();
+        ctx.roundRect(-bw / 2, by, bw, bh, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        if (hpRatioNow > 0) {
+          const fillW = Math.max(4, (bw - 2.4) * hpRatioNow);
+          const hGrad = ctx.createLinearGradient(-bw / 2, by, bw / 2, by);
+          if (hpRatioNow <= 0.5) {
+            hGrad.addColorStop(0, '#facc15');
+            hGrad.addColorStop(1, '#fb7185');
+          } else {
+            hGrad.addColorStop(0, '#2dd4bf');
+            hGrad.addColorStop(1, '#4ade80');
+          }
+          ctx.fillStyle = hGrad;
+          ctx.beginPath();
+          ctx.roundRect(-bw / 2 + 1.2, by + 1.2, fillW, bh - 2.4, 3);
+          ctx.fill();
+        }
+        drawOutlinedText(ctx, '击破眩晕5秒', 0, -45, {
+          font: `900 11px ${FONT_STACK}`,
+          fill: '#fef08a',
+          stroke: '#1e1b4b',
+          lineWidth: 3.4,
+        });
       }
       ctx.restore();
     }
@@ -732,12 +810,20 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     } else {
       const species = e.species || (e.kind === 'crab' ? 'armored' : 'primary');
       const isElite = species === 'armored' || e.kind === 'crab';
-      const drawSize = isElite ? 58 : species === 'agile' ? 50 : 48;
+      const drawSize = e.isHedgehog
+        ? 68
+        : e.isFireLizard
+          ? 56
+          : isElite
+            ? 58
+            : species === 'agile'
+              ? 50
+              : 48;
       const isSpawning = (e.spawnAnimTimer || 0) > 0 && (e.spawnAnimDuration || 0) > 0;
       const spawnP = isSpawning ? 1 - (e.spawnAnimTimer || 0) / (e.spawnAnimDuration || 0.45) : 1;
-      const spawnArcY = isSpawning ? -Math.sin(spawnP * Math.PI) * 34 : 0;
-      const stepPhase = e.age * (species === 'agile' ? 11 : 7.5) + e.wobbleOffset;
-      const hopY = isSpawning ? spawnArcY : -Math.abs(Math.sin(stepPhase)) * (species === 'agile' ? 3.5 : 2.2);
+      const spawnArcY = isSpawning ? -Math.sin(spawnP * Math.PI) * (e.isFireLizard ? 54 : 34) : 0;
+      const stepPhase = e.age * (e.hedgehogState === 'enraged' ? 18 : species === 'agile' ? 11 : 7.5) + e.wobbleOffset;
+      const hopY = isSpawning ? spawnArcY : e.hedgehogState === 'stunned' ? 0 : -Math.abs(Math.sin(stepPhase)) * (species === 'agile' ? 3.5 : 2.2);
 
       ctx.translate(e.x, e.y + hopY);
       const shadowAlpha = isSpawning ? 0.16 + 0.14 * spawnP : 0.3;
@@ -1226,6 +1312,17 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.fillRect(-bossBarW / 2 + 2, bossBarY + 1.2, Math.max(0, fillW - 2), 1.6);
       }
 
+      if ((e.vulnUntil || 0) > simNowMs && (e.vulnStacks || 0) > 0) {
+        const vPct = Math.round(Math.min(0.65, e.vulnStacks * 0.08 * (e.vulnPotencyMult || 1)) * 100);
+        drawOutlinedText(ctx, `易伤 +${vPct}%`, bossBarW / 2 + 4, bossBarY + bossBarH * 0.55, {
+          font: `900 9.5px ${FONT_STACK}`,
+          fill: '#f0abfc',
+          stroke: '#3b0764',
+          lineWidth: 2.8,
+          align: 'left',
+        });
+      }
+
       const roleTag =
         s.scriptedLossPhase >= 2
           ? '狂暴碾压'
@@ -1271,29 +1368,57 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     } else {
       const species = e.species || (e.kind === 'crab' ? 'armored' : 'primary');
       const isElite = species === 'armored' || e.kind === 'crab';
-      const drawSize = isElite ? 58 : species === 'agile' ? 50 : 48;
+      const drawSize = e.isHedgehog
+        ? 68
+        : e.isFireLizard
+          ? 56
+          : isElite
+            ? 58
+            : species === 'agile'
+              ? 50
+              : 48;
       const mobKey = getBiomeMobSpriteKey(mapCfg.bossType, species);
       const isSpawning = (e.spawnAnimTimer || 0) > 0 && (e.spawnAnimDuration || 0) > 0;
       const spawnP = isSpawning ? 1 - (e.spawnAnimTimer || 0) / (e.spawnAnimDuration || 0.45) : 1;
-      const spawnArcY = isSpawning ? -Math.sin(spawnP * Math.PI) * 34 : 0;
+      const spawnArcY = isSpawning ? -Math.sin(spawnP * Math.PI) * (e.isFireLizard ? 54 : 34) : 0;
       const spawnScale = isSpawning
         ? spawnP < 0.72
           ? 0.25 + (spawnP / 0.72) * 0.92
           : 1.17 - ((spawnP - 0.72) / 0.28) * 0.17
         : 1;
 
-      const stepPhase = e.age * (species === 'agile' ? 11 : 7.5) + e.wobbleOffset;
-      const hopY = isSpawning ? spawnArcY : -Math.abs(Math.sin(stepPhase)) * (species === 'agile' ? 3.5 : 2.2);
+      const isEnragedHedgehog = e.isHedgehog && e.hedgehogState === 'enraged';
+      const isStunnedHedgehog = e.isHedgehog && e.hedgehogState === 'stunned';
+      const stepPhase = e.age * (isEnragedHedgehog ? 18 : species === 'agile' ? 11 : 7.5) + e.wobbleOffset;
+      const hopY = isSpawning
+        ? spawnArcY
+        : isStunnedHedgehog
+          ? 0
+          : -Math.abs(Math.sin(stepPhase)) * (isEnragedHedgehog ? 4.5 : species === 'agile' ? 3.5 : 2.2);
       const walkTilt = isSpawning
         ? (1 - spawnP) * (e.wobbleOffset % 2 === 0 ? -0.35 : 0.35)
-        : Math.max(
-            -0.12,
-            Math.min(0.12, Math.sin(stepPhase) * 0.07 + (e.vx || 0) * 0.0018)
-          );
-      const squashY = (1 + Math.sin(stepPhase * 2) * 0.045) * spawnScale;
-      const squashX = (1 - Math.sin(stepPhase * 2) * 0.045) * spawnScale;
+        : isStunnedHedgehog
+          ? Math.sin(simNowMs * 0.012 + e.id) * 0.08
+          : Math.max(
+              -0.12,
+              Math.min(0.12, Math.sin(stepPhase) * (isEnragedHedgehog ? 0.11 : 0.07) + (e.vx || 0) * 0.0018)
+            );
+      const squashY = (1 + Math.sin(stepPhase * 2) * (isEnragedHedgehog ? 0.08 : 0.045)) * spawnScale;
+      const squashX = (1 - Math.sin(stepPhase * 2) * (isEnragedHedgehog ? 0.08 : 0.045)) * spawnScale;
 
       ctx.translate(e.x, e.y + hopY);
+
+      // Berserk crimson pulsing aura behind enraged desert hedgehog
+      if (isEnragedHedgehog) {
+        const rageAura = ctx.createRadialGradient(0, 0, 10, 0, 0, 44);
+        rageAura.addColorStop(0, 'rgba(239, 68, 68, 0.56)');
+        rageAura.addColorStop(0.6, 'rgba(251, 146, 60, 0.28)');
+        rageAura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = rageAura;
+        ctx.beginPath();
+        ctx.arc(0, 0, 44, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.save();
       if (isSpawning) {
@@ -1321,7 +1446,35 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       }
       ctx.restore();
 
-      if (e.variantLabel && (e.healer || e.shooter || e.cloaked || e.canRevive || e.devourer || (e.armorMult || 0) > 0)) {
+      // Spinning stun stars & countdown above stunned desert hedgehog
+      if (isStunnedHedgehog) {
+        const starT = simNowMs * 0.0055 + e.id;
+        for (let si = 0; si < 3; si++) {
+          const ang = starT + (si * Math.PI * 2) / 3;
+          const sx = Math.cos(ang) * 24;
+          const sy = -drawSize * 0.44 + Math.sin(ang) * 6;
+          ctx.fillStyle = '#fde047';
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        drawOutlinedText(ctx, `眩晕 ${(e.hedgehogStunTimer || 0).toFixed(1)}s`, 0, -drawSize * 0.52 - 12, {
+          font: `900 10.5px ${FONT_STACK}`,
+          fill: '#fef08a',
+          stroke: '#451a03',
+          lineWidth: 3.2,
+        });
+      } else if (isEnragedHedgehog) {
+        drawOutlinedText(ctx, '狂暴冲撞!', 0, -drawSize * 0.5 - 6, {
+          font: `900 10.5px ${FONT_STACK}`,
+          fill: '#fca5a5',
+          stroke: '#450a0a',
+          lineWidth: 3.2,
+        });
+      } else if (e.variantLabel && (e.healer || e.shooter || e.cloaked || e.canRevive || e.devourer || (e.armorMult || 0) > 0)) {
         const tagCol = e.healer
           ? '#86efac'
           : e.shooter
@@ -1339,23 +1492,43 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         });
       }
 
-      if (e.hp < e.maxHp) {
-        const barW = isElite ? 34 : 30;
+      if (e.hp < e.maxHp || e.isHedgehog) {
+        const barW = e.isHedgehog ? 48 : e.isFireLizard ? 38 : isElite ? 34 : 30;
+        const barH = e.isHedgehog ? 7 : 5;
         const barY = drawSize * 0.45 + 2;
         ctx.fillStyle = 'rgba(15,23,42,0.88)';
         ctx.beginPath();
-        ctx.roundRect(-barW / 2, barY, barW, 5, 2.5);
+        ctx.roundRect(-barW / 2, barY, barW, barH, barH / 2);
         ctx.fill();
-        ctx.fillStyle = isElite ? '#c084fc' : '#22c55e';
+        ctx.fillStyle = e.isHedgehog
+          ? isEnragedHedgehog
+            ? '#ef4444'
+            : '#f59e0b'
+          : e.isFireLizard
+            ? '#fb923c'
+            : isElite
+              ? '#c084fc'
+              : '#22c55e';
         ctx.beginPath();
         ctx.roundRect(
           -barW / 2 + 1,
           barY + 1,
           Math.max(0, (barW - 2) * Math.max(0, e.hp / e.maxHp)),
-          3,
-          1.5
+          barH - 2,
+          (barH - 2) / 2
         );
         ctx.fill();
+      }
+      // 易伤状态标识（叠加后显示紫色易伤百分比徽标）
+      if ((e.vulnUntil || 0) > simNowMs && (e.vulnStacks || 0) > 0) {
+        const vPct = Math.round(Math.min(0.65, e.vulnStacks * 0.08 * (e.vulnPotencyMult || 1)) * 100);
+        const tagY = drawSize * 0.45 + (e.hp < e.maxHp || e.isHedgehog ? (e.isHedgehog ? 16 : 13) : 6);
+        drawOutlinedText(ctx, `易伤+${vPct}%`, 0, tagY, {
+          font: `900 8.5px ${FONT_STACK}`,
+          fill: '#f0abfc',
+          stroke: '#3b0764',
+          lineWidth: 2.6,
+        });
       }
     }
     ctx.restore();
@@ -1431,7 +1604,19 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.save();
     const alpha = Math.max(0, sl.life / sl.maxLife);
     ctx.globalAlpha = alpha;
-    if (sl.kind === 'battery') {
+    if (sl.kind === 'vuln_pulse') {
+      const expand = 1.0 - alpha * 0.65;
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 4.5 * alpha + 1.5;
+      ctx.beginPath();
+      ctx.arc(sl.x, sl.y, sl.radius * expand, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#f5d0fe';
+      ctx.lineWidth = 2 * alpha + 0.5;
+      ctx.beginPath();
+      ctx.arc(sl.x, sl.y, sl.radius * expand * 0.78, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (sl.kind === 'battery') {
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 4;
       ctx.beginPath();

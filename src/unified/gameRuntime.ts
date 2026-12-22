@@ -843,6 +843,10 @@ function sanitizeSaveObject(parsed: any): any {
   return syncDailyCounters(
     {
       ...prelimSave,
+      coins:
+        Number.isFinite(Number(prelimSave.coins)) && Number(prelimSave.coins) >= 0
+          ? Math.floor(Number(prelimSave.coins))
+          : 0,
       stage5LostPending: reconciledStage5Pending,
       stage3VictoryGuidePending:
         Boolean(prelimSave.stage3VictoryGuidePending) && !prelimSave.clearedStages.includes(4),
@@ -1358,7 +1362,9 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
             const nextBaseSave = applyTimedStaminaRegen(
               applyShardUnlocks({
                 ...prev,
-                coins: prev.coins + result.coinsEarned,
+                coins:
+                  (Number.isFinite(Number(prev.coins)) ? Number(prev.coins) : 0) +
+                  (Number.isFinite(Number(result.coinsEarned)) ? Number(result.coinsEarned) : 0),
                 gems: prev.gems + result.gemsEarned,
                 materials: nextMaterials,
                 totalKills: prev.totalKills + result.kills,
@@ -1568,7 +1574,11 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
                 : prev.mineActivityClears || 0;
             return applyTimedStaminaRegen({
               ...prev,
-              coins: prev.coins + Number((result && result.coinsEarned) || 0),
+              coins:
+                (Number.isFinite(Number(prev.coins)) ? Number(prev.coins) : 0) +
+                (Number.isFinite(Number(result && result.coinsEarned))
+                  ? Number(result && result.coinsEarned)
+                  : 0),
               gems: prev.gems + Number((result && result.gemsEarned) || 0),
               materials: nextMaterials,
               minePoints: nextPoints,

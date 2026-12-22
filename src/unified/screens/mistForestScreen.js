@@ -44,7 +44,11 @@ const DAILY_MIST_LIMIT = 100;
 const DAILY_MIST_FREE = 100;
 const MIST_STAMINA_COST = 3;
 const MAX_OFFLINE_SEC = 8 * 3600;
-const ROAD_LENGTH = 800; // Total horizontal journey length in meters
+const FIRST_EVENT_DIST = 230; // Distance from camp to the first road encounter (was 100m)
+const EVENT_GAP_MIN = 215; // Minimum distance between consecutive road encounters (was ~79m, avg 95m)
+const EVENT_GAP_RANGE = 40; // Random extra meters per gap (215..255m, avg 235m)
+const BOSS_GAP_DIST = 280; // Extra approach stretch before the Boss (was ~130m)
+const ROAD_LENGTH = FIRST_EVENT_DIST + 6 * (EVENT_GAP_MIN + EVENT_GAP_RANGE / 2) + BOSS_GAP_DIST;
 const PX_PER_METER = 2.65; // Single source of truth locking road background, props, monsters & dust puffs
 
 // Road squad maps directly onto existing persistent save.mistNpcAssign fields (no schema break)
@@ -929,20 +933,25 @@ class MistForestScreen {
     const chosen = [...mandatory, ...extras].sort(() => Math.random() - 0.5);
     const mobKeys = ['monster_forest', 'monster_forest_wasp', 'monster_forest_beetle'];
 
+    let cursor = FIRST_EVENT_DIST + Math.round(Math.random() * 20);
     chosen.forEach((kind, i) => {
+      if (i > 0) {
+        cursor += EVENT_GAP_MIN + Math.round(Math.random() * EVENT_GAP_RANGE);
+      }
       events.push({
         id: `ev_${i}`,
         kind,
-        dist: 100 + i * 95 + Math.round((Math.random() - 0.5) * 16),
+        dist: cursor,
         spriteKey: kind === 'monster' ? mobKeys[i % mobKeys.length] : kind,
         triggered: false,
         resolved: false,
       });
     });
+    const bossDist = cursor + BOSS_GAP_DIST;
     events.push({
       id: 'ev_boss',
       kind: 'boss',
-      dist: ROAD_LENGTH,
+      dist: bossDist,
       spriteKey: 'mist_boss_wisp',
       triggered: false,
       resolved: false,
@@ -985,7 +994,7 @@ class MistForestScreen {
     this.run = {
       depth,
       dist: 0,
-      length: ROAD_LENGTH,
+      length: bossDist,
       startScrollX: this.roadScrollX,
       departT: 0,
       departFrom: {
