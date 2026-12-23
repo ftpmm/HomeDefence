@@ -149,6 +149,27 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     }
     depthItems.push({ kind: 'villager', sortY: cageFootY, id: -1 });
   }
+  if (s.traps && s.traps.length > 0) {
+    for (let i = 0; i < s.traps.length; i++) {
+      const tr = s.traps[i];
+      if (
+        tr.kind === 'desert_fire_brazier' ||
+        tr.kind === 'forest_venom_pod' ||
+        tr.kind === 'ocean_depth_mine' ||
+        tr.kind === 'tomb_solar_cannon'
+      ) {
+        const footOffset =
+          tr.kind === 'desert_fire_brazier'
+            ? 30
+            : tr.kind === 'tomb_solar_cannon'
+              ? 31
+              : tr.kind === 'forest_venom_pod'
+                ? 24
+                : 28;
+        depthItems.push({ kind: 'trap', sortY: tr.y + footOffset, id: tr.id, trap: tr });
+      }
+    }
+  }
   depthItems.sort((a, b) => a.sortY - b.sortY || a.id - b.id);
 
   // Pass 0: Chapter 2-6 Hazards (Map 2 heal_bubble + Maps 3-6 illustrated damage hazards)
@@ -219,142 +240,10 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           stroke: '#0f172a',
           lineWidth: 3.2,
         });
-      } else if (
-        tr.kind === 'desert_fire_brazier' ||
-        tr.kind === 'forest_venom_pod' ||
-        tr.kind === 'ocean_depth_mine'
-      ) {
-        const isFire = tr.kind === 'desert_fire_brazier';
-        const isVenom = tr.kind === 'forest_venom_pod';
-        const spriteKey = tr.kind;
-        const sprite = getSprite(spriteKey);
-        const hpRatio = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
-        // Fire brazier stays alive until destroyed: its ring tracks next lizard wave spawn
-        const fuseLeft = isFire
-          ? Math.max(
-              0,
-              Math.min(
-                1,
-                (tr.lizardPending || 0) > 0
-                  ? 1
-                  : 1 - (tr.lizardCycleTimer || 0) / Math.max(0.1, tr.lizardCycleMax || 6.5)
-              )
-            )
-          : Math.max(0, Math.min(1, tr.timer / Math.max(0.1, tr.maxTimer || 5.8)));
-        const urgent = isFire ? (tr.lizardPending || 0) > 0 : fuseLeft < 0.34;
-        const accentHex = isFire ? '#fb923c' : isVenom ? '#e879f9' : '#38bdf8';
-        const urgentHex = isFire ? '#fde047' : '#ef4444';
-        const ringColor = urgent ? urgentHex : accentHex;
-        const dropRatio = (tr.dropInDuration || 0) > 0 ? Math.max(0, Math.min(1, (tr.dropInTimer || 0) / tr.dropInDuration)) : 0;
-        const dropOffsetY = -dropRatio * dropRatio * 145;
-        const bob = (isFire ? 0 : isVenom ? Math.sin(t * 4.5 + tr.id) * 1.5 : Math.sin(t * 3.4 + tr.id) * 4.5) + dropOffsetY;
-        const shakeX = urgent ? Math.sin(t * 48 + tr.id) * (isFire ? 1.8 : 2.6 * (1 - fuseLeft)) : 0;
-
-        ctx.translate(tr.x, tr.y);
-
-        // Grounded ambient shadow blended onto road bricks
-        ctx.fillStyle = isFire
-          ? 'rgba(69, 26, 3, 0.42)'
-          : isVenom
-            ? 'rgba(15, 23, 42, 0.44)'
-            : 'rgba(2, 44, 67, 0.42)';
-        ctx.beginPath();
-        ctx.ellipse(0, isFire ? 28 : isVenom ? 24 : 30, isFire ? 36 : 32, 10.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Radial countdown fuse arc for venom pod & ocean depth mine (hidden on fire brazier per design)
-        if (!isFire) {
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-          ctx.lineWidth = 4.5;
-          ctx.beginPath();
-          ctx.arc(0, bob, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2);
-          ctx.stroke();
-
-          ctx.strokeStyle = ringColor;
-          ctx.lineWidth = urgent ? 4.5 : 3.5;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.arc(0, bob, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fuseLeft);
-          ctx.stroke();
-        }
-
-        // Soft pulsing glow aura matching biome palette
-        const glowR = (urgent ? 56 : 48) + pulse * 6;
-        const aura = ctx.createRadialGradient(0, bob, 10, 0, bob, glowR);
-        aura.addColorStop(
-          0,
-          urgent && !isFire
-            ? 'rgba(239, 68, 68, 0.42)'
-            : isFire
-              ? 'rgba(251, 146, 60, 0.38)'
-              : isVenom
-                ? 'rgba(232, 121, 249, 0.34)'
-                : 'rgba(56, 189, 248, 0.32)'
-        );
-        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(0, bob, glowR, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Illustrated hazard sprite with swell + hit flash
-        ctx.save();
-        ctx.translate(shakeX, bob);
-        const swell = (urgent ? 1.05 + pulse * 0.06 : 1 + (isVenom ? Math.sin(t * 5 + tr.id) * 0.045 : 0)) * (tr.hitFlash > 0 ? 1.09 : 1);
-        ctx.scale(swell, swell);
-        const drawSz = isFire ? 82 : 74;
-        if (sprite) {
-          ctx.drawImage(sprite, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
-          if (tr.hitFlash > 0) {
-            const flashImg = getFlashSprite(spriteKey);
-            if (flashImg) {
-              ctx.globalAlpha = Math.min(0.85, tr.hitFlash * 0.85);
-              ctx.drawImage(flashImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
-            }
-          }
-        }
-        ctx.restore();
-
-        // Rounded capsule HP bar below hazard
-        const bw = isFire ? 62 : 54;
-        const bh = isFire ? 9 : 8;
-        const by = isFire ? 40 : 36;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-        ctx.beginPath();
-        ctx.roundRect(-bw / 2, by, bw, bh, 4.5);
-        ctx.fill();
-        ctx.strokeStyle = urgent && !isFire ? '#fca5a5' : '#fef3c7';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        if (hpRatio > 0) {
-          const fillW = Math.max(4, (bw - 2.4) * hpRatio);
-          ctx.fillStyle = urgent && !isFire ? '#f43f5e' : accentHex;
-          ctx.beginPath();
-          ctx.roundRect(-bw / 2 + 1.2, by + 1.2, fillW, bh - 2.4, 3);
-          ctx.fill();
-        }
-
-        const label = isFire
-          ? (tr.lizardPending || 0) > 0
-            ? '火蜥蜴涌出!'
-            : '击碎反爆敌群'
-          : isVenom
-            ? '击碎反毒'
-            : tr.isPatrol
-              ? '巡游水雷'
-              : '击碎引爆';
-        drawOutlinedText(ctx, !isFire && urgent ? `${label} · ${tr.timer.toFixed(1)}s` : label, 0, isFire ? -50 : -46, {
-          font: `900 10.5px ${FONT_STACK}`,
-          fill: urgent ? '#fef08a' : '#fff7ed',
-          stroke: '#0f172a',
-          lineWidth: 3.4,
-        });
       } else if (tr.kind === 'tomb_solar_cannon') {
-        const sprite = getSprite('tomb_solar_cannon');
-        const hpRatio = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
         const beamHalfW = 44;
 
-        // 1. Solar beam warning corridor or active lethal crimson-gold beam down locked lane
+        // Ground-layer solar beam warning corridor or active lethal crimson-gold beam down locked lane
         if (tr.phase === 'warn') {
           const chargeP = Math.max(0, Math.min(1, 1 - tr.timer / Math.max(0.1, tr.maxTimer || 2.85)));
           const warnAlpha = 0.14 + chargeP * 0.22 + pulse * 0.08;
@@ -380,56 +269,6 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           bGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
           ctx.fillStyle = bGrad;
           ctx.fillRect(tr.x - beamHalfW, tr.y + 18, beamHalfW * 2, BARRICADE_Y - tr.y + 34);
-        }
-
-        // 2. Illustrated Egyptian scarab-sun turret pedestal
-        ctx.translate(tr.x, tr.y);
-        ctx.fillStyle = 'rgba(69, 26, 3, 0.44)';
-        ctx.beginPath();
-        ctx.ellipse(0, 31, 34, 10, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        const shakeX = tr.phase === 'warn' ? Math.sin(t * 40 + tr.id) * 1.4 : 0;
-        const sc = tr.hitFlash > 0 ? 1.09 : 1;
-        ctx.save();
-        ctx.translate(shakeX, 0);
-        ctx.scale(sc, sc);
-        if (sprite) {
-          ctx.drawImage(sprite, -42, -42, 84, 84);
-          if (tr.hitFlash > 0) {
-            const flashImg = getFlashSprite('tomb_solar_cannon');
-            if (flashImg) {
-              ctx.globalAlpha = Math.min(0.85, tr.hitFlash * 0.85);
-              ctx.drawImage(flashImg, -42, -42, 84, 84);
-            }
-          }
-        }
-        ctx.restore();
-
-        // 3. Capsule HP bar & crisp counterplay label
-        if (tr.phase === 'warn') {
-          const bw = 58;
-          const bh = 8;
-          const by = 40;
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-          ctx.beginPath();
-          ctx.roundRect(-bw / 2, by, bw, bh, 4);
-          ctx.fill();
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 1.1;
-          ctx.stroke();
-          if (hpRatio > 0) {
-            ctx.fillStyle = '#facc15';
-            ctx.beginPath();
-            ctx.roundRect(-bw / 2 + 1.2, by + 1.2, Math.max(4, (bw - 2.4) * hpRatio), bh - 2.4, 3);
-            ctx.fill();
-          }
-          drawOutlinedText(ctx, `击碎反制 · ${tr.timer.toFixed(1)}s`, 0, -48, {
-            font: `900 10.5px ${FONT_STACK}`,
-            fill: '#fde047',
-            stroke: '#451a03',
-            lineWidth: 3.4,
-          });
         }
       } else if (tr.kind === 'heal_bubble') {
         ctx.translate(tr.x, tr.y);
@@ -620,7 +459,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   // Pass 1: Shadows, Halos & Telegraphs
   for (let idx = 0; idx < depthItems.length; idx++) {
     const item = depthItems[idx];
-    if (item.kind === 'villager') continue;
+    if (item.kind === 'villager' || item.kind === 'trap') continue;
     if (item.kind === 'crate') {
       const c = item.crate;
       const drawW = c.isGolden ? 78 : 74;
@@ -883,6 +722,185 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     const item = depthItems[idx];
     if (item.kind === 'villager') {
       drawBossVillagerSequence();
+      continue;
+    }
+    if (item.kind === 'trap') {
+      const tr = item.trap;
+      const t = simNowMs * 0.001;
+      const pulse = 0.5 + 0.5 * Math.sin(simNowMs * 0.012 + tr.id);
+      ctx.save();
+      if (tr.kind === 'tomb_solar_cannon') {
+        const sprite = getSprite('tomb_solar_cannon');
+        const hpRatio = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
+        ctx.translate(tr.x, tr.y);
+        ctx.fillStyle = 'rgba(69, 26, 3, 0.44)';
+        ctx.beginPath();
+        ctx.ellipse(0, 31, 34, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const shakeX = tr.phase === 'warn' ? Math.sin(t * 40 + tr.id) * 1.4 : 0;
+        const sc = tr.hitFlash > 0 ? 1.09 : 1;
+        ctx.save();
+        ctx.translate(shakeX, 0);
+        ctx.scale(sc, sc);
+        if (sprite) {
+          ctx.drawImage(sprite, -42, -42, 84, 84);
+          if (tr.hitFlash > 0) {
+            const flashImg = getFlashSprite('tomb_solar_cannon');
+            if (flashImg) {
+              ctx.globalAlpha = Math.min(0.85, tr.hitFlash * 0.85);
+              ctx.drawImage(flashImg, -42, -42, 84, 84);
+            }
+          }
+        }
+        ctx.restore();
+
+        if (tr.phase === 'warn') {
+          const bw = 58;
+          const bh = 8;
+          const by = 40;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.beginPath();
+          ctx.roundRect(-bw / 2, by, bw, bh, 4);
+          ctx.fill();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+          if (hpRatio > 0) {
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.roundRect(-bw / 2 + 1.2, by + 1.2, Math.max(4, (bw - 2.4) * hpRatio), bh - 2.4, 3);
+            ctx.fill();
+          }
+          drawOutlinedText(ctx, `击碎反制 · ${tr.timer.toFixed(1)}s`, 0, -48, {
+            font: `900 10.5px ${FONT_STACK}`,
+            fill: '#fde047',
+            stroke: '#451a03',
+            lineWidth: 3.4,
+          });
+        }
+      } else {
+        const isFire = tr.kind === 'desert_fire_brazier';
+        const isVenom = tr.kind === 'forest_venom_pod';
+        const spriteKey = tr.kind;
+        const sprite = getSprite(spriteKey);
+        const hpRatio = Math.max(0, Math.min(1, tr.hp / Math.max(1, tr.maxHp)));
+        const fuseLeft = isFire
+          ? Math.max(
+              0,
+              Math.min(
+                1,
+                (tr.lizardPending || 0) > 0
+                  ? 1
+                  : 1 - (tr.lizardCycleTimer || 0) / Math.max(0.1, tr.lizardCycleMax || 6.5)
+              )
+            )
+          : Math.max(0, Math.min(1, tr.timer / Math.max(0.1, tr.maxTimer || 5.8)));
+        const urgent = isFire ? (tr.lizardPending || 0) > 0 : fuseLeft < 0.34;
+        const accentHex = isFire ? '#fb923c' : isVenom ? '#e879f9' : '#38bdf8';
+        const urgentHex = isFire ? '#fde047' : '#ef4444';
+        const ringColor = urgent ? urgentHex : accentHex;
+        const dropRatio = (tr.dropInDuration || 0) > 0 ? Math.max(0, Math.min(1, (tr.dropInTimer || 0) / tr.dropInDuration)) : 0;
+        const dropOffsetY = -dropRatio * dropRatio * 145;
+        const bob = (isFire ? 0 : isVenom ? Math.sin(t * 4.5 + tr.id) * 1.5 : Math.sin(t * 3.4 + tr.id) * 4.5) + dropOffsetY;
+        const shakeX = urgent ? Math.sin(t * 48 + tr.id) * (isFire ? 1.8 : 2.6 * (1 - fuseLeft)) : 0;
+
+        ctx.translate(tr.x, tr.y);
+
+        ctx.fillStyle = isFire
+          ? 'rgba(69, 26, 3, 0.42)'
+          : isVenom
+            ? 'rgba(15, 23, 42, 0.44)'
+            : 'rgba(2, 44, 67, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(0, isFire ? 28 : isVenom ? 24 : 30, isFire ? 36 : 32, 10.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!isFire) {
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.arc(0, bob, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = ringColor;
+          ctx.lineWidth = urgent ? 4.5 : 3.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(0, bob, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fuseLeft);
+          ctx.stroke();
+        }
+
+        const glowR = (urgent ? 56 : 48) + pulse * 6;
+        const aura = ctx.createRadialGradient(0, bob, 10, 0, bob, glowR);
+        aura.addColorStop(
+          0,
+          urgent && !isFire
+            ? 'rgba(239, 68, 68, 0.42)'
+            : isFire
+              ? 'rgba(251, 146, 60, 0.38)'
+              : isVenom
+                ? 'rgba(232, 121, 249, 0.34)'
+                : 'rgba(56, 189, 248, 0.32)'
+        );
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, bob, glowR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(shakeX, bob);
+        const swell = (urgent ? 1.05 + pulse * 0.06 : 1 + (isVenom ? Math.sin(t * 5 + tr.id) * 0.045 : 0)) * (tr.hitFlash > 0 ? 1.09 : 1);
+        ctx.scale(swell, swell);
+        const drawSz = isFire ? 82 : 74;
+        if (sprite) {
+          ctx.drawImage(sprite, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+          if (tr.hitFlash > 0) {
+            const flashImg = getFlashSprite(spriteKey);
+            if (flashImg) {
+              ctx.globalAlpha = Math.min(0.85, tr.hitFlash * 0.85);
+              ctx.drawImage(flashImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+            }
+          }
+        }
+        ctx.restore();
+
+        const bw = isFire ? 62 : 54;
+        const bh = isFire ? 9 : 8;
+        const by = isFire ? 40 : 36;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.beginPath();
+        ctx.roundRect(-bw / 2, by, bw, bh, 4.5);
+        ctx.fill();
+        ctx.strokeStyle = urgent && !isFire ? '#fca5a5' : '#fef3c7';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        if (hpRatio > 0) {
+          const fillW = Math.max(4, (bw - 2.4) * hpRatio);
+          ctx.fillStyle = urgent && !isFire ? '#f43f5e' : accentHex;
+          ctx.beginPath();
+          ctx.roundRect(-bw / 2 + 1.2, by + 1.2, fillW, bh - 2.4, 3);
+          ctx.fill();
+        }
+
+        const label = isFire
+          ? (tr.lizardPending || 0) > 0
+            ? '火蜥蜴涌出!'
+            : '击碎反爆敌群'
+          : isVenom
+            ? '击碎反毒'
+            : tr.isPatrol
+              ? '巡游水雷'
+              : '击碎引爆';
+        drawOutlinedText(ctx, !isFire && urgent ? `${label} · ${tr.timer.toFixed(1)}s` : label, 0, isFire ? -50 : -46, {
+          font: `900 10.5px ${FONT_STACK}`,
+          fill: urgent ? '#fef08a' : '#fff7ed',
+          stroke: '#0f172a',
+          lineWidth: 3.4,
+        });
+      }
+      ctx.restore();
       continue;
     }
     if (item.kind === 'crate') {

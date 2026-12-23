@@ -1194,9 +1194,24 @@ class BattleArena {
     this._spawnParticles(s, tr.x, tr.y - 8, '#fef08a', 5);
   }
 
-  _spawnDesertHedgehog(s, forcedLane = null) {
-    // Keep at most 2 active hedgehogs so fights stay fair and readable
-    if (s.enemies.filter((en) => en.isHedgehog).length >= 2) return false;
+  _spawnDesertHedgehog(s, forcedLane = null, opts = null) {
+    const stageNum = this.stage.globalStage;
+    const hasBoss = s.enemies.some((en) => en.kind === 'boss' || en.kind === 'miniboss');
+    // Strict Map 3 stage rules:
+    // Stages 11-13: no hedgehog; Stage 14 during Boss: no hedgehog
+    if (this.stage.mapId === 3) {
+      if (stageNum === 11 || stageNum === 12 || stageNum === 13) return false;
+      if (stageNum === 14 && hasBoss) return false;
+    }
+    // Keep at most 1 active hedgehog on screen for fair readability
+    if (s.enemies.some((en) => en.isHedgehog)) return false;
+
+    const now = this.simNowMs || 0;
+    const bypassLimits = Boolean(opts && opts.bypassLimits);
+    if (!bypassLimits) {
+      if (now < (s.hedgehogNextSpawnAt || 0)) return false;
+    }
+
     const lane = typeof forcedLane === 'number' ? forcedLane : Math.random() < 0.5 ? 0 : 1;
     const laneX = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
     const x = Math.max(ROAD_LEFT + 34, Math.min(ROAD_RIGHT - 34, laneX + (Math.random() - 0.5) * 44));
@@ -1206,6 +1221,9 @@ class BattleArena {
       ? Math.max(1, Math.round(bossEntity.maxHp || bossEntity.hp || this.stage.bossHp || 200000))
       : Math.max(1, Math.round(this.stage.bossHp || 200000));
     const hp = Math.max(1, Math.round(bossRefHp * 0.15));
+
+    s.hedgehogSpawnedCount = (s.hedgehogSpawnedCount || 0) + 1;
+    s.hedgehogNextSpawnAt = now + 11000;
 
     s.enemies.push({
       id: s.nextId++,
@@ -1231,8 +1249,34 @@ class BattleArena {
       wobbleOffset: Math.random() * Math.PI * 2,
     });
     this._spawnParticles(s, x, 54, '#fcd34d', 10);
-    this._addFloatingText(s, x, 74, '沙漠刺猬现身 · 受击狂暴！', '#fbbf24', 1.08);
+    this._addFloatingText(
+      s,
+      x,
+      74,
+      (opts && opts.label) || '沙漠刺猬现身 · 受击狂暴！',
+      '#fbbf24',
+      1.08
+    );
     return true;
+  }
+
+  _spawnBrazierPair(s, spawnHedgehogOnClear = false) {
+    const waveId = (s.brazierWaveId || 0) + 1;
+    s.brazierWaveId = waveId;
+    this._spawnMapTrap(s, 'desert_fire_brazier', {
+      lane: 0,
+      maxBraziers: 2,
+      waveId,
+      spawnHedgehogOnClear,
+      label: spawnHedgehogOnClear ? '双火盆！全毁后刺猬现身' : '双砂焰火盆！击碎反爆',
+    });
+    this._spawnMapTrap(s, 'desert_fire_brazier', {
+      lane: 1,
+      maxBraziers: 2,
+      waveId,
+      spawnHedgehogOnClear,
+      quiet: true,
+    });
   }
 
   _spawnMapTrap(s, forcedKind, opts = null) {
@@ -1240,17 +1284,42 @@ class BattleArena {
     if (!forcedKind && s.traps.length >= 2) return;
     const mapId = this.stage.mapId;
     if (mapId < 2) return;
+    const stageNum = this.stage.globalStage;
+    const hasBoss = s.enemies.some((en) => en.kind === 'boss' || en.kind === 'miniboss');
 
-    // Map 3 (stages 11-15): desert_fire_brazier OR desert_hedgehog monster
+    // Map 3 (stages 11-15) strict per-stage rules
     if (!forcedKind && mapId === 3) {
-      const hasBrazier = s.traps.some((x) => x.kind === 'desert_fire_brazier');
-      if (!hasBrazier && Math.random() < 0.58) {
+      const brazierCount = s.traps.filter((x) => x.kind === 'desert_fire_brazier').length;
+      if (stageNum === 11 || stageNum === 12) {
+        if (brazierCount >= 1) return;
         forcedKind = 'desert_fire_brazier';
+      } else if (stageNum === 13) {
+        if (brazierCount >= 1) return;
+        this._spawnBrazierPair(s, false);
+        return;
+      } else if (stageNum === 14) {
+        if (brazierCount >= 1) return;
+        if (!hasBoss && s.enemies.some((en) => en.isHedgehog)) return;
+        this._spawnBrazierPair(s, !hasBoss);
+        return;
+      } else if (stageNum === 15) {
+        if (hasBoss) {
+          // Stage 15 Boss phase: no braziers, only desert hedgehog
+          this._spawnDesertHedgehog(s, null, { bypassLimits: true });
+          return;
+        }
+        if (brazierCount >= 1 || s.enemies.some((en) => en.isHedgehog)) return;
+        this._spawnBrazierPair(s, true);
+        return;
       } else {
-        if (this._spawnDesertHedgehog(s)) return;
-        if (!hasBrazier) forcedKind = 'desert_fire_brazier';
-        else return;
+        if (brazierCount >= 1) return;
+        forcedKind = 'desert_fire_brazier';
       }
+    }
+
+    // Never allow braziers during Stage 15 Boss phase
+    if (mapId === 3 && stageNum === 15 && hasBoss && forcedKind === 'desert_fire_brazier') {
+      return;
     }
 
     const pools = {
@@ -1268,9 +1337,10 @@ class BattleArena {
     ) {
       return;
     }
+    const maxBraziers = (opts && opts.maxBraziers) || 1;
     if (
       kind === 'desert_fire_brazier' &&
-      s.traps.some((x) => x.kind === 'desert_fire_brazier')
+      s.traps.filter((x) => x.kind === 'desert_fire_brazier').length >= maxBraziers
     ) {
       return;
     }
@@ -1365,6 +1435,8 @@ class BattleArena {
       // Brazier specific: shoots random flame bullets + bursts 3 fire lizards every cycle at 0.5s intervals
       flameShotTimer: kind === 'desert_fire_brazier' ? 1.45 : 0,
       lizardCycleTimer: kind === 'desert_fire_brazier' ? 2.8 : 0,
+      waveId: opts && typeof opts.waveId === 'number' ? opts.waveId : null,
+      spawnHedgehogOnClear: Boolean(opts && opts.spawnHedgehogOnClear),
       lizardCycleMax: 6.5,
       lizardPending: 0,
       lizardIntervalTimer: 0,
@@ -1435,7 +1507,26 @@ class BattleArena {
 
     s.trapSpawnTimer -= dt;
     if (s.trapSpawnTimer <= 0) {
-      s.trapSpawnTimer = Math.max(4.6, 7.6 - this.stage.mapId * 0.42);
+      const stNum = this.stage.globalStage;
+      if (this.stage.mapId === 3) {
+        const hasBossNow = s.enemies.some((en) => en.kind === 'boss' || en.kind === 'miniboss');
+        s.trapSpawnTimer =
+          stNum === 11
+            ? 8.5
+            : stNum === 12
+              ? 4.6
+              : stNum === 13
+                ? 7.2
+                : stNum === 14
+                  ? 7.4
+                  : stNum === 15
+                    ? hasBossNow
+                      ? 11.5
+                      : 7.4
+                    : 6.4;
+      } else {
+        s.trapSpawnTimer = Math.max(4.6, 7.6 - this.stage.mapId * 0.42);
+      }
       this._spawnMapTrap(s);
     }
 
@@ -1691,8 +1782,16 @@ class BattleArena {
       } else if (mapId === 2 && slot === 'B') {
         forcedTrap = 'heal_bubble';
       } else if (mapId === 3) {
-        if (slot === 'B') {
-          this._spawnDesertHedgehog(s);
+        const stNum = this.stage.globalStage;
+        if (stNum === 11 || stNum === 12) {
+          forcedTrap = 'desert_fire_brazier';
+        } else if (stNum === 13 || stNum === 14) {
+          if (!s.traps.some((x) => x.kind === 'desert_fire_brazier')) {
+            this._spawnBrazierPair(s, false);
+          }
+        } else if (stNum === 15) {
+          // Stage 15 Boss phase: no braziers, spawn desert hedgehog
+          this._spawnDesertHedgehog(s, null, { bypassLimits: true });
         } else {
           forcedTrap = 'desert_fire_brazier';
         }
@@ -1778,6 +1877,19 @@ class BattleArena {
         }
       }
       this._addFloatingText(s, tr.x, tr.y - 26, '火盆反爆！', '#fdba74', 1.25);
+      // Stages 14-15 (non-boss): once BOTH braziers in this wave are destroyed, spawn 1 desert hedgehog
+      if (tr.spawnHedgehogOnClear && tr.waveId !== null && tr.waveId !== undefined) {
+        const stillUp = s.traps.some(
+          (x) => x.kind === 'desert_fire_brazier' && x.waveId === tr.waveId
+        );
+        const hasBossNow = s.enemies.some((en) => en.kind === 'boss' || en.kind === 'miniboss');
+        if (!stillUp && !hasBossNow) {
+          this._spawnDesertHedgehog(s, null, {
+            bypassLimits: true,
+            label: '双火盆已毁 · 沙漠刺猬现身！',
+          });
+        }
+      }
     } else if (tr.kind === 'forest_venom_pod') {
       const blastR = 175;
       const blastDmg = Math.round(tr.maxHp * 0.95);
@@ -4047,6 +4159,25 @@ class BattleArena {
               slowFactor,
               dt
             );
+          }
+
+          if (s.traps && s.traps.length > 0) {
+            for (let ti = 0; ti < s.traps.length; ti++) {
+              const tr = s.traps[ti];
+              let box = null;
+              if (tr.kind === 'desert_fire_brazier') {
+                box = { x: tr.x, y: tr.y + 4, halfW: 28, halfH: 24 };
+              } else if (tr.kind === 'tomb_solar_cannon') {
+                box = { x: tr.x, y: tr.y + 4, halfW: 28, halfH: 26 };
+              } else if (tr.kind === 'forest_venom_pod') {
+                box = { x: tr.x, y: tr.y + 2, halfW: 24, halfH: 20 };
+              } else if (tr.kind === 'ocean_depth_mine' && !tr.isPatrol) {
+                box = { x: tr.x, y: tr.y + 2, halfW: 24, halfH: 20 };
+              }
+              if (box) {
+                pushEnemyOutOfSolidObstacle(e, box, laneMin, laneMax, slowFactor, dt);
+              }
+            }
           }
         }
 
