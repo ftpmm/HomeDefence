@@ -104,7 +104,7 @@ export function renderMistForestModal(ctx, W, H, hits, lobby) {
   const dailyUsed = save.mistDailyFreeUsed || 0;
   const dailyMax = 4;
   const dailyLeft = Math.max(0, dailyMax - dailyUsed);
-  const dailyFreeLeft = Math.max(0, 3 - dailyUsed);
+  const dailyStaminaLeft = Math.max(0, 2 - dailyUsed);
 
   hits.pans.length = 0;
   ctx.fillStyle = 'rgba(6, 24, 22, 0.84)';
@@ -302,16 +302,17 @@ export function renderMistForestModal(ctx, W, H, hits, lobby) {
       ctx.fillText('采集草药与各章节怪物样本 · 避开或硬抗毒荆陷阱', bx + bw / 2, by + 130);
       ctx.fillText('可随时「安全撤离」带回 100% 战利品用于研究与炼药', bx + bw / 2, by + 150);
 
-      const costStamina = dailyFreeLeft > 0 ? 0 : 3;
+      const costStamina = dailyStaminaLeft > 0 ? 3 : 0;
+      const costGems = dailyStaminaLeft > 0 ? 0 : 20;
       const canEnter = dailyLeft > 0;
       const startY = by + cardH - 52;
       const startPy = draw3DButton(ctx, bx + 16, startY, bw - 32, 40, {
         radius: 11,
-        topColor: !canEnter ? '#94a3b8' : '#10b981',
-        bottomColor: !canEnter ? '#64748b' : '#047857',
-        borderColor: '#064e3b',
+        topColor: !canEnter ? '#94a3b8' : costGems > 0 ? '#3b82f6' : '#10b981',
+        bottomColor: !canEnter ? '#64748b' : costGems > 0 ? '#1d4ed8' : '#047857',
+        borderColor: costGems > 0 ? '#1e3a8a' : '#064e3b',
         borderWidth: 2,
-        lipColor: '#064e3b',
+        lipColor: costGems > 0 ? '#1e3a8a' : '#064e3b',
         lipDepth: 3,
         gloss: canEnter,
       });
@@ -319,15 +320,15 @@ export function renderMistForestModal(ctx, W, H, hits, lobby) {
         ctx,
         !canEnter
           ? `今日迷雾探险已达上限 (${dailyUsed}/${dailyMax}) · 明日刷新`
-          : dailyFreeLeft > 0
-            ? `免费进入迷雾探险（今日剩余 ${dailyLeft}/${dailyMax} · 免费${dailyFreeLeft}）`
-            : `消耗 3 体力进入迷雾（今日末次 ${dailyLeft}/${dailyMax}）`,
+          : costStamina > 0
+            ? `消耗 ${costStamina} 体力进入迷雾（剩余 ${dailyLeft}/${dailyMax}）`
+            : `消耗 ${costGems} 钻石进入迷雾（剩余 ${dailyLeft}/${dailyMax}）`,
         bx + bw / 2,
         startPy + 22,
         {
           font: `800 12px ${FONT_STACK}`,
           fill: '#ffffff',
-          stroke: '#064e3b',
+          stroke: costGems > 0 ? '#1e3a8a' : '#064e3b',
           lineWidth: 2.6,
         }
       );
@@ -337,13 +338,20 @@ export function renderMistForestModal(ctx, W, H, hits, lobby) {
           return;
         }
         if (costStamina > 0 && (save.stamina || 0) < costStamina) {
-          lobby.showToast(`体力不足（需 ${costStamina} 点体力）`);
+          lobby.showToast(`第 ${dailyUsed + 1} 次冒险需要 ${costStamina} 点体力！`);
+          return;
+        }
+        if (costGems > 0 && (save.gems || 0) < costGems) {
+          lobby.showToast(`第 ${dailyUsed + 1} 次冒险需要 ${costGems} 钻石！`);
           return;
         }
         soundFX.playClick();
         hs.mistExpedition = createMistExpedition(save.maxUnlockedStage || 10);
         lobby.onUpdateSave((prev) => {
           const next = costStamina > 0 ? spendBattleStamina(prev, costStamina) : { ...prev };
+          if (costGems > 0) {
+            next.gems = Math.max(0, (Number.isFinite(Number(prev.gems)) ? Number(prev.gems) : 0) - costGems);
+          }
           next.mistDailyFreeUsed = (prev.mistDailyFreeUsed || 0) + 1;
           return next;
         });

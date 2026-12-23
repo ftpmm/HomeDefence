@@ -2292,8 +2292,8 @@ export const MINE_PICKAXE_TIERS: MinePickaxeTierConfig[] = [
   {
     tier: 2,
     name: '精钢动力钻',
-    subtitle: '每日 6 次配额 · 稳定高产绿材与蓝材',
-    dailyLimit: 6,
+    subtitle: '每日 4 次（前2体力后2钻）· 稳定高产绿材与蓝材',
+    dailyLimit: 4,
     unlockBossCoreId: 'stage5_bee',
     unlockBossCoreName: '蜂王核心',
     unlockBossStage: 5,
@@ -2313,8 +2313,8 @@ export const MINE_PICKAXE_TIERS: MinePickaxeTierConfig[] = [
   {
     tier: 3,
     name: '秘银破壁钻',
-    subtitle: '每日 8 次配额 · 解锁高阶紫晶与深层圣晶',
-    dailyLimit: 8,
+    subtitle: '每日 4 次（前2体力后2钻）· 解锁高阶紫晶与深层圣晶',
+    dailyLimit: 4,
     unlockBossCoreId: 'stage10_puffer',
     unlockBossCoreName: '深海晶核',
     unlockBossStage: 10,
@@ -2343,20 +2343,36 @@ export function getNextPickaxeTierConfig(tier?: number): MinePickaxeTierConfig |
   return MINE_PICKAXE_TIERS.find((p) => p.tier === clamped + 1) || null;
 }
 
+export const ACTIVITY_DAILY_LIMIT = 4;
+export const ACTIVITY_STAMINA_LIMIT = 2;
+export const ACTIVITY_STAMINA_COST = 3;
+export const ACTIVITY_GEM_COST = 20;
+
+export function getActivityEntryCost(usedToday?: number) {
+  const used = Math.max(0, Math.floor(Number(usedToday) || 0));
+  const limit = ACTIVITY_DAILY_LIMIT;
+  const remaining = Math.max(0, limit - used);
+  const canEnter = remaining > 0;
+  const staminaCost = canEnter && used < ACTIVITY_STAMINA_LIMIT ? ACTIVITY_STAMINA_COST : 0;
+  const gemCost = canEnter && used >= ACTIVITY_STAMINA_LIMIT ? ACTIVITY_GEM_COST : 0;
+  return { used, limit, remaining, canEnter, staminaCost, gemCost };
+}
+
 export function getDailyMineQuotaStatus(
   save: Pick<PlayerSaveData, 'dailyDate' | 'mineDailyRunsUsed' | 'minePickaxeTier'>,
   todayKey: string
 ) {
   const pickaxe = getPickaxeTierConfig(save.minePickaxeTier);
   const used = save.dailyDate === todayKey ? Math.max(0, Math.floor(save.mineDailyRunsUsed || 0)) : 0;
-  const limit = pickaxe.dailyLimit;
-  const remaining = Math.max(0, limit - used);
+  const cost = getActivityEntryCost(used);
   return {
     pickaxe,
-    used,
-    limit,
-    remaining,
-    canEnter: remaining > 0,
+    used: cost.used,
+    limit: cost.limit,
+    remaining: cost.remaining,
+    canEnter: cost.canEnter,
+    staminaCost: cost.staminaCost,
+    gemCost: cost.gemCost,
   };
 }
 
@@ -3400,7 +3416,7 @@ export const ALTAR_COLOR_META: Record<
   },
 };
 
-export const ALTAR_DAILY_EXPLORE_LIMIT = 6;
+export const ALTAR_DAILY_EXPLORE_LIMIT = ACTIVITY_DAILY_LIMIT;
 
 export const ALTAR_AFFIX_META: Record<
   AltarRuneAffixType,

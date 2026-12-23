@@ -1,11 +1,14 @@
 import {
+  ACTIVITY_DAILY_LIMIT,
   GAME_IMAGES,
   NPCS,
   PIER_FISH_SPECIES,
   PIER_RELICS,
   PIER_VOYAGE_ROUTES,
+  getActivityEntryCost,
 } from '../data/gameData';
 import { soundFX } from '../utils/sound';
+import { spendBattleStamina } from '../utils/staminaSystem';
 import {
   getHeroClassAvatarImage,
   getHeroClassChibiImage,
@@ -31,8 +34,7 @@ import {
   pickRandomWalkablePoint,
 } from '../utils/walkableArea';
 
-const DAILY_FISH_LIMIT = 8;
-const DAILY_FISH_FREE = 3;
+const DAILY_FISH_LIMIT = ACTIVITY_DAILY_LIMIT;
 const DAILY_VOYAGE_LIMIT = 3;
 const DAILY_BEACH_LIMIT = 3;
 
@@ -305,24 +307,28 @@ class CreekPierScreen {
   }
 
   _castLineAt(ripple) {
-    const fishUsed = this.save.pierDailyFishFreeUsed || 0;
-    const needBait = fishUsed >= DAILY_FISH_FREE;
-    if (fishUsed >= DAILY_FISH_LIMIT) {
-      this.showToast(`今日海湾渔汛已尽 (${fishUsed}/${DAILY_FISH_LIMIT})，明日涨潮再来！`);
+    const quota = getActivityEntryCost(this.save.pierDailyFishFreeUsed || 0);
+    if (!quota.canEnter) {
+      this.showToast(`今日海湾渔汛已尽 (${quota.used}/${quota.limit})，明日涨潮再来！`);
       return;
     }
-    if (needBait && (this.save.pierBaitCount || 0) <= 0) {
-      this.showToast('免费杆已用完，在栈桥补给点用海洋币购饵继续抛竿！');
+    if (quota.staminaCost > 0 && (this.save.stamina || 0) < quota.staminaCost) {
+      this.showToast(`体力不足（本次抛竿需 ${quota.staminaCost} 点体力）`);
       return;
     }
-    const sp = rollPierFish(needBait);
+    const gems = Number.isFinite(Number(this.save.gems)) ? Number(this.save.gems) : 0;
+    if (quota.gemCost > 0 && gems < quota.gemCost) {
+      this.showToast(`钻石不足（本次抛竿需 ${quota.gemCost} 钻石）`);
+      return;
+    }
+    const sp = rollPierFish(false);
     this.activeStation = null;
     this.fishState = {
       ripple,
       phase: 'waiting',
       waitTimer: 1.2 + Math.random() * 0.9,
       species: sp,
-      usedBait: needBait,
+      usedBait: false,
       barPos: 0.48,
       targetPos: 0.5,
       targetWidth: sp.rarity === 'mythic' ? 0.22 : sp.rarity === 'rare' ? 0.27 : 0.34,
@@ -340,12 +346,16 @@ class CreekPierScreen {
     const relicCfg = gotRelic ? PIER_RELICS.find((r) => r.id === gotRelic) : null;
 
     this.onUpdateSave((prev) => {
+      const quota = getActivityEntryCost(prev.pierDailyFishFreeUsed || 0);
       const nextRelics = { ...(prev.pierRelics || {}) };
       if (gotRelic) {
         nextRelics[gotRelic] = Math.min(5, (nextRelics[gotRelic] || 0) + 1);
       }
+      const nextBase = quota.staminaCost > 0 ? spendBattleStamina(prev, quota.staminaCost) : prev;
+      const curGems = Number.isFinite(Number(nextBase.gems)) ? Number(nextBase.gems) : 0;
       return {
-        ...prev,
+        ...nextBase,
+        gems: quota.gemCost > 0 ? Math.max(0, curGems - quota.gemCost) : curGems,
         pierDailyFishFreeUsed: (prev.pierDailyFishFreeUsed || 0) + 1,
         pierBaitCount: usedBait ? Math.max(0, (prev.pierBaitCount || 0) - 1) : prev.pierBaitCount || 0,
         pierSeaCoins: (prev.pierSeaCoins || 0) + sp.seaCoins,
@@ -1002,7 +1012,7 @@ class CreekPierScreen {
     ctx.fillText('购鲜虾鱼饵×3 (35币)', lx, py + 18);
     hits.add(lx - 68, ly + 6, 136, 40, () => {
       if (!ok) {
-        this.showToast('海洋币不足 35（先点下方浅滩水波免费垂钓或去沙滩捡贝壳）');
+        this.showToast('海洋币不足 35（先点下方浅滩水波垂钓或去沙滩捡贝壳）');
         return;
       }
       soundFX.playUpgrade?.() || soundFX.playClick();

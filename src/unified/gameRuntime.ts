@@ -1514,18 +1514,26 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
           ...battleOptions,
           onReplayMine: (tierId: number) => {
             const today = getTodayKey();
-            const cost = MINE_ACTIVITY_TIERS.find((t) => t.id === tierId)?.staminaCost || BATTLE_STAMINA_COST;
             const current = syncDailyCounters(applyTimedStaminaRegen(save), today);
             const quota = getDailyMineQuotaStatus(current, today);
-            if ((current.stamina || 0) < cost || !quota.canEnter) {
+            const curGems = Number.isFinite(Number(current.gems)) ? Number(current.gems) : 0;
+            if (
+              !quota.canEnter ||
+              (quota.staminaCost > 0 && (current.stamina || 0) < quota.staminaCost) ||
+              (quota.gemCost > 0 && curGems < quota.gemCost)
+            ) {
               lobbyForcedTab = 'IDLE';
               enterScreen('LOBBY');
               return;
             }
             updateSave((prev) => {
               const synced = syncDailyCounters(prev, today);
+              const prevQuota = getDailyMineQuotaStatus(synced, today);
+              const nextBase = prevQuota.staminaCost > 0 ? spendBattleStamina(synced, prevQuota.staminaCost) : synced;
+              const prevGems = Number.isFinite(Number(nextBase.gems)) ? Number(nextBase.gems) : 0;
               return {
-                ...spendBattleStamina(synced, cost),
+                ...nextBase,
+                gems: prevQuota.gemCost > 0 ? Math.max(0, prevGems - prevQuota.gemCost) : prevGems,
                 mineActivitySelectedTier: tierId,
                 mineDailyRunsUsed: (synced.mineDailyRunsUsed || 0) + 1,
               };
@@ -1589,19 +1597,26 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
         },
         (tierId: number) => {
           const today = getTodayKey();
-          const cost =
-            MINE_ACTIVITY_TIERS.find((t) => t.id === tierId)?.staminaCost || BATTLE_STAMINA_COST;
           const current = syncDailyCounters(applyTimedStaminaRegen(save), today);
           const quota = getDailyMineQuotaStatus(current, today);
-          if ((current.stamina || 0) < cost || !quota.canEnter) {
+          const curGems = Number.isFinite(Number(current.gems)) ? Number(current.gems) : 0;
+          if (
+            !quota.canEnter ||
+            (quota.staminaCost > 0 && (current.stamina || 0) < quota.staminaCost) ||
+            (quota.gemCost > 0 && curGems < quota.gemCost)
+          ) {
             lobbyForcedTab = 'IDLE';
             enterScreen('LOBBY');
             return;
           }
           updateSave((prev) => {
             const synced = syncDailyCounters(prev, today);
+            const prevQuota = getDailyMineQuotaStatus(synced, today);
+            const nextBase = prevQuota.staminaCost > 0 ? spendBattleStamina(synced, prevQuota.staminaCost) : synced;
+            const prevGems = Number.isFinite(Number(nextBase.gems)) ? Number(nextBase.gems) : 0;
             return {
-              ...spendBattleStamina(synced, cost),
+              ...nextBase,
+              gems: prevQuota.gemCost > 0 ? Math.max(0, prevGems - prevQuota.gemCost) : prevGems,
               mineActivitySelectedTier: tierId,
               mineDailyRunsUsed: (synced.mineDailyRunsUsed || 0) + 1,
             };

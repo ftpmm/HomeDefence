@@ -1473,24 +1473,25 @@ class LobbyScreen {
     if (!quota.canEnter) {
       soundFX.playDamage();
       if (this.homelandState) this.homelandState.mineGuideStep = null;
-      const nextPick = getNextPickaxeTierConfig(quota.pickaxe.tier);
-      this.showToast(
-        nextPick
-          ? `今日「${quota.pickaxe.name}」配额已满 (${quota.used}/${quota.limit})，升阶至「${nextPick.name}」可增加每日次数！`
-          : `今日采掘配额已满 (${quota.used}/${quota.limit})，请明日重置后再来！`
-      );
+      this.showToast(`今日采掘次数已满 (${quota.used}/${quota.limit})，请明日重置后再来！`);
       return;
     }
-    const cost = tier.staminaCost || MINE_STAMINA_COST;
-    if (this.save.stamina < cost) {
+    const curGems = Number.isFinite(Number(this.save.gems)) ? Number(this.save.gems) : 0;
+    if (quota.staminaCost > 0 && this.save.stamina < quota.staminaCost) {
       soundFX.playDamage();
       if (this.homelandState) this.homelandState.mineGuideStep = null;
       const regen = getStaminaRegenStatus(this.save, Date.now());
       this.showToast(
         regen.isFullOrOver
-          ? `体力不足（下矿探险需 ${cost} 点体力）`
-          : `体力不足（需 ${cost} 点）· ${regen.nextLabel} 后回复 +1`
+          ? `体力不足（下矿探险需 ${quota.staminaCost} 点体力）`
+          : `体力不足（需 ${quota.staminaCost} 点）· ${regen.nextLabel} 后回复 +1`
       );
+      return;
+    }
+    if (quota.gemCost > 0 && curGems < quota.gemCost) {
+      soundFX.playDamage();
+      if (this.homelandState) this.homelandState.mineGuideStep = null;
+      this.showToast(`钻石不足（下矿探险需 ${quota.gemCost} 钻石）`);
       return;
     }
     soundFX.playChestUnlock();
@@ -1502,8 +1503,12 @@ class LobbyScreen {
     this.onUpdateSave((prev) => {
       const sameDay = prev.dailyDate === today;
       const usedToday = sameDay ? Math.max(0, prev.mineDailyRunsUsed || 0) : 0;
+      const prevQuota = getDailyMineQuotaStatus(prev, today);
+      const nextBase = prevQuota.staminaCost > 0 ? spendBattleStamina(prev, prevQuota.staminaCost) : prev;
+      const prevGems = Number.isFinite(Number(nextBase.gems)) ? Number(nextBase.gems) : 0;
       return {
-        ...spendBattleStamina(prev, cost),
+        ...nextBase,
+        gems: prevQuota.gemCost > 0 ? Math.max(0, prevGems - prevQuota.gemCost) : prevGems,
         dailyDate: today,
         dailyShopBought: sameDay ? prev.dailyShopBought || {} : {},
         idleQuickUsedToday: sameDay ? prev.idleQuickUsedToday || 0 : 0,

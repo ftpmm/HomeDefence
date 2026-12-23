@@ -32,8 +32,9 @@ import {
 } from '../utils/canvasUi';
 
 const DAILY_TRIAL_LIMIT = 4;
-const DAILY_FREE_LIMIT = 3;
+const DAILY_STAMINA_LIMIT = 2;
 const TRIAL_STAMINA_COST = 3;
+const TRIAL_GEM_COST = 20;
 
 function randInt(min, max) {
   return min + Math.floor(Math.random() * Math.max(1, max - min + 1));
@@ -61,7 +62,7 @@ function getTeamCombatSummary(save) {
   );
 }
 
-function grantFloorRewards(lobby, floorCfg, isFirstClear, deductQuota, costStamina) {
+function grantFloorRewards(lobby, floorCfg, isFirstClear, deductQuota, costStamina, costGems = 0) {
   const dustGain =
     randInt(floorCfg.rewardDust[0], floorCfg.rewardDust[1]) +
     (isFirstClear ? floorCfg.firstClearDust : 0);
@@ -75,7 +76,10 @@ function grantFloorRewards(lobby, floorCfg, isFirstClear, deductQuota, costStami
   const coreGain = rolledCore + (isFirstClear ? floorCfg.firstClearCores : 0);
 
   lobby.onUpdateSave((prev) => {
-    let next = deductQuota && costStamina > 0 ? spendBattleStamina(prev, costStamina) : { ...prev };
+    const next = deductQuota && costStamina > 0 ? spendBattleStamina(prev, costStamina) : { ...prev };
+    if (deductQuota && costGems > 0) {
+      next.gems = Math.max(0, (Number.isFinite(Number(prev.gems)) ? Number(prev.gems) : 0) - costGems);
+    }
     const prevShards = prev.altarShards || { red: 0, blue: 0, gold: 0 };
     const nextShards = {
       red: Math.max(0, Math.floor(prevShards.red || 0)),
@@ -234,9 +238,10 @@ export function updateAltarTrial(lobby, dt) {
       run.claimed = true;
       const save = lobby.save;
       const dailyUsed = save.altarDailyFreeUsed || 0;
-      const costStamina = dailyUsed >= DAILY_FREE_LIMIT ? TRIAL_STAMINA_COST : 0;
+      const costStamina = dailyUsed < DAILY_STAMINA_LIMIT ? TRIAL_STAMINA_COST : 0;
+      const costGems = dailyUsed >= DAILY_STAMINA_LIMIT ? TRIAL_GEM_COST : 0;
       const isFirst = run.floor > (save.altarDeepestFloor || 0);
-      const rw = grantFloorRewards(lobby, run.floorCfg, isFirst, true, costStamina);
+      const rw = grantFloorRewards(lobby, run.floorCfg, isFirst, true, costStamina, costGems);
       run.resultSummary = { ...rw, isFirst };
       soundFX.playChestUnlock?.() || soundFX.playVictory?.() || soundFX.playClick();
     }
@@ -700,8 +705,8 @@ function renderTrialSelectTab(ctx, bx, by, bw, contentBottom, hits, lobby) {
   const combat = getTeamCombatSummary(save);
   const dailyUsed = save.altarDailyFreeUsed || 0;
   const dailyLeft = Math.max(0, DAILY_TRIAL_LIMIT - dailyUsed);
-  const dailyFreeLeft = Math.max(0, DAILY_FREE_LIMIT - dailyUsed);
-  const costStamina = dailyFreeLeft > 0 ? 0 : TRIAL_STAMINA_COST;
+  const costStamina = dailyUsed < DAILY_STAMINA_LIMIT ? TRIAL_STAMINA_COST : 0;
+  const costGems = dailyUsed >= DAILY_STAMINA_LIMIT ? TRIAL_GEM_COST : 0;
   const isFloorUnlocked = selFloorNum <= deepest + 1;
   const isFloorCleared = selFloorNum <= deepest;
 
@@ -784,7 +789,11 @@ function renderTrialSelectTab(ctx, bx, by, bw, contentBottom, hits, lobby) {
     ctx.font = `800 10.5px ${FONT_STACK}`;
     ctx.fillStyle = '#ffffff';
     ctx.fillText(
-      costStamina > 0 ? `扫荡 (${costStamina}体)` : '一键扫荡',
+      !dailyLeft
+        ? '今日已满'
+        : costGems > 0
+          ? `扫荡 (${costGems}钻)`
+          : `扫荡 (${costStamina}体)`,
       bx + 10 + halfW / 2,
       swPy + 18
     );
@@ -794,11 +803,15 @@ function renderTrialSelectTab(ctx, bx, by, bw, contentBottom, hits, lobby) {
         return;
       }
       if (costStamina > 0 && (save.stamina || 0) < costStamina) {
-        lobby.showToast(`体力不足（需 ${costStamina} 点）`);
+        lobby.showToast(`第 ${dailyUsed + 1} 次扫荡需要 ${costStamina} 点体力！`);
+        return;
+      }
+      if (costGems > 0 && (save.gems || 0) < costGems) {
+        lobby.showToast(`第 ${dailyUsed + 1} 次扫荡需要 ${costGems} 钻石！`);
         return;
       }
       soundFX.playChestUnlock?.() || soundFX.playClick();
-      const rw = grantFloorRewards(lobby, floorCfg, false, true, costStamina);
+      const rw = grantFloorRewards(lobby, floorCfg, false, true, costStamina, costGems);
       lobby.showToast(
         `扫荡第${floorCfg.floor}层：碎+${rw.mainShards + rw.sideShards} · 粉尘+${rw.dustGain}${rw.coreGain > 0 ? ` · 古石+${rw.coreGain}` : ''}`
       );
@@ -823,7 +836,11 @@ function renderTrialSelectTab(ctx, bx, by, bw, contentBottom, hits, lobby) {
         return;
       }
       if (costStamina > 0 && (save.stamina || 0) < costStamina) {
-        lobby.showToast(`体力不足（需 ${costStamina} 点）`);
+        lobby.showToast(`第 ${dailyUsed + 1} 次试炼需要 ${costStamina} 点体力！`);
+        return;
+      }
+      if (costGems > 0 && (save.gems || 0) < costGems) {
+        lobby.showToast(`第 ${dailyUsed + 1} 次试炼需要 ${costGems} 钻石！`);
         return;
       }
       soundFX.playClick();
@@ -848,9 +865,9 @@ function renderTrialSelectTab(ctx, bx, by, bw, contentBottom, hits, lobby) {
         ? `请先通关第 ${selFloorNum - 1} 层解锁`
         : !dailyLeft
           ? `今日试炼已满 (${dailyUsed}/${DAILY_TRIAL_LIMIT})`
-          : costStamina > 0
-            ? `消耗 ${costStamina} 体力挑战守卫（末次）`
-            : `免费挑战第 ${selFloorNum} 层（今日余 ${dailyLeft}/${DAILY_TRIAL_LIMIT}）`,
+          : costGems > 0
+            ? `消耗 ${costGems} 钻石挑战守卫（余 ${dailyLeft}/${DAILY_TRIAL_LIMIT}）`
+            : `消耗 ${costStamina} 体力挑战守卫（余 ${dailyLeft}/${DAILY_TRIAL_LIMIT}）`,
       bx + bw / 2,
       chPy + 18
     );
@@ -864,7 +881,11 @@ function renderTrialSelectTab(ctx, bx, by, bw, contentBottom, hits, lobby) {
         return;
       }
       if (costStamina > 0 && (save.stamina || 0) < costStamina) {
-        lobby.showToast(`体力不足（需 ${costStamina} 点）`);
+        lobby.showToast(`第 ${dailyUsed + 1} 次试炼需要 ${costStamina} 点体力！`);
+        return;
+      }
+      if (costGems > 0 && (save.gems || 0) < costGems) {
+        lobby.showToast(`第 ${dailyUsed + 1} 次试炼需要 ${costGems} 钻石！`);
         return;
       }
       soundFX.playClick();

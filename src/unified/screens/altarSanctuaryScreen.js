@@ -56,8 +56,9 @@ import {
 } from '../utils/altarGuide';
 
 const DAILY_TRIAL_LIMIT = 4;
-const DAILY_FREE_LIMIT = 3;
+const DAILY_STAMINA_LIMIT = 2;
 const TRIAL_STAMINA_COST = 3;
+const TRIAL_GEM_COST = 20;
 
 const LANDMARKS = [
   {
@@ -767,6 +768,16 @@ class AltarSanctuaryScreen {
       this.showToast(`今日遗迹地图探索次数已满 (${used}/${ALTAR_DAILY_EXPLORE_LIMIT})，明日刷新！`);
       return;
     }
+    const costStamina = used < DAILY_STAMINA_LIMIT ? TRIAL_STAMINA_COST : 0;
+    const costGems = used >= DAILY_STAMINA_LIMIT ? TRIAL_GEM_COST : 0;
+    if (costStamina > 0 && (this.save.stamina || 0) < costStamina) {
+      this.showToast(`第 ${used + 1} 次遗迹探索需要 ${costStamina} 点体力！`);
+      return;
+    }
+    if (costGems > 0 && (this.save.gems || 0) < costGems) {
+      this.showToast(`第 ${used + 1} 次遗迹探索需要 ${costGems} 钻石！`);
+      return;
+    }
     if (this.trialBoss) {
       this.showToast('请先击败或撤退当前守卫首领');
       return;
@@ -831,10 +842,15 @@ class AltarSanctuaryScreen {
     soundFX.playChestUnlock?.() || soundFX.playClick();
 
     this.onUpdateSave((prev) => {
+      const usedNow = prev.altarExploreUsedToday || 0;
+      const stCost = usedNow < DAILY_STAMINA_LIMIT ? TRIAL_STAMINA_COST : 0;
+      const gmCost = usedNow >= DAILY_STAMINA_LIMIT ? TRIAL_GEM_COST : 0;
+      const base = stCost > 0 ? spendBattleStamina(prev, stCost) : { ...prev };
       const prevShards = prev.altarShards || { red: 0, blue: 0, gold: 0 };
       return {
-        ...prev,
-        altarExploreUsedToday: (prev.altarExploreUsedToday || 0) + 1,
+        ...base,
+        gems: gmCost > 0 ? Math.max(0, (Number.isFinite(Number(prev.gems)) ? Number(prev.gems) : 0) - gmCost) : base.gems,
+        altarExploreUsedToday: usedNow + 1,
         altarDust: (prev.altarDust || 0) + dustAmt,
         altarCores: (prev.altarCores || 0) + (coreAmt || 0),
         altarShards: {
@@ -851,7 +867,7 @@ class AltarSanctuaryScreen {
     }
   }
 
-  _grantTrialRewards(floorCfg, isFirstClear, deductQuota, costStamina) {
+  _grantTrialRewards(floorCfg, isFirstClear, deductQuota, costStamina, costGems = 0) {
     const dustGain =
       randInt(floorCfg.rewardDust[0], floorCfg.rewardDust[1]) +
       (isFirstClear ? floorCfg.firstClearDust : 0);
@@ -866,6 +882,9 @@ class AltarSanctuaryScreen {
 
     this.onUpdateSave((prev) => {
       const next = deductQuota && costStamina > 0 ? spendBattleStamina(prev, costStamina) : { ...prev };
+      if (deductQuota && costGems > 0) {
+        next.gems = Math.max(0, (Number.isFinite(Number(prev.gems)) ? Number(prev.gems) : 0) - costGems);
+      }
       const prevShards = prev.altarShards || { red: 0, blue: 0, gold: 0 };
       const nextShards = {
         red: Math.max(0, Math.floor(prevShards.red || 0)),
@@ -1275,9 +1294,10 @@ class AltarSanctuaryScreen {
 
     if (boss.hp <= 0) {
       const dailyUsed = this.save.altarDailyFreeUsed || 0;
-      const costStamina = dailyUsed >= DAILY_FREE_LIMIT ? TRIAL_STAMINA_COST : 0;
+      const costStamina = dailyUsed < DAILY_STAMINA_LIMIT ? TRIAL_STAMINA_COST : 0;
+      const costGems = dailyUsed >= DAILY_STAMINA_LIMIT ? TRIAL_GEM_COST : 0;
       const isFirst = boss.floor > (this.save.altarDeepestFloor || 0);
-      const rw = this._grantTrialRewards(boss.floorCfg, isFirst, true, costStamina);
+      const rw = this._grantTrialRewards(boss.floorCfg, isFirst, true, costStamina, costGems);
       this._emitSparks(boss.xPct, boss.yPct, '#fde047', 18);
       const msg = `击破第${boss.floor}层${isFirst ? '（首通!）' : ''}！碎+${rw.mainShards + rw.sideShards} · 尘+${rw.dustGain}${rw.coreGain ? ` · 古石+${rw.coreGain}` : ''}`;
       this.floaters.push({ text: msg, color: '#fde047', xPct: boss.xPct, yPct: boss.yPct - 6, life: 2.2 });
@@ -2707,7 +2727,8 @@ class AltarSanctuaryScreen {
     const floorCfg = ALTAR_TRIAL_FLOORS[selFloorNum - 1] || ALTAR_TRIAL_FLOORS[0];
     const dailyUsed = this.save.altarDailyFreeUsed || 0;
     const dailyLeft = Math.max(0, DAILY_TRIAL_LIMIT - dailyUsed);
-    const costStamina = dailyUsed >= DAILY_FREE_LIMIT ? TRIAL_STAMINA_COST : 0;
+    const costStamina = dailyUsed < DAILY_STAMINA_LIMIT ? TRIAL_STAMINA_COST : 0;
+    const costGems = dailyUsed >= DAILY_STAMINA_LIMIT ? TRIAL_GEM_COST : 0;
     const isCleared = selFloorNum <= deepest;
     const isUnlocked = selFloorNum <= deepest + 1;
     const guardianImg = getArt(GAME_IMAGES.ruinsGuardianEmblem);
@@ -2908,7 +2929,11 @@ class AltarSanctuaryScreen {
       });
       drawOutlinedText(
         ctx,
-        !dailyLeft ? '今日已满(0/4)' : costStamina > 0 ? `召唤(${costStamina}体)` : `召唤守卫(${dailyLeft}/4)`,
+        !dailyLeft
+          ? '今日已满(0/4)'
+          : costGems > 0
+            ? `召唤(${costGems}钻)`
+            : `召唤(${costStamina}体)`,
         bx1 + bw / 2,
         btnY + btnH / 2,
         { font: `900 12px ${FONT_STACK}`, fill: '#fffbeb', stroke: '#291708', lineWidth: 2.5 }
@@ -2919,7 +2944,11 @@ class AltarSanctuaryScreen {
           return;
         }
         if (costStamina > 0 && (this.save.stamina || 0) < costStamina) {
-          this.showToast(`体力不足（末次需 ${costStamina} 点）`);
+          this.showToast(`第 ${dailyUsed + 1} 次试炼需要 ${costStamina} 点体力！`);
+          return;
+        }
+        if (costGems > 0 && (this.save.gems || 0) < costGems) {
+          this.showToast(`第 ${dailyUsed + 1} 次试炼需要 ${costGems} 钻石！`);
           return;
         }
         soundFX.playClick();
@@ -2934,7 +2963,11 @@ class AltarSanctuaryScreen {
       });
       drawOutlinedText(
         ctx,
-        costStamina > 0 ? `圣门扫荡(${costStamina}体)` : '圣门扫荡',
+        !dailyLeft
+          ? '今日已满'
+          : costGems > 0
+            ? `圣门扫荡(${costGems}钻)`
+            : `圣门扫荡(${costStamina}体)`,
         bx2 + bw / 2,
         btnY + btnH / 2,
         { font: `900 12px ${FONT_STACK}`, fill: '#fffbeb', stroke: '#291708', lineWidth: 2.5 }
@@ -2945,11 +2978,15 @@ class AltarSanctuaryScreen {
           return;
         }
         if (costStamina > 0 && (this.save.stamina || 0) < costStamina) {
-          this.showToast(`体力不足（需 ${costStamina} 点）`);
+          this.showToast(`第 ${dailyUsed + 1} 次扫荡需要 ${costStamina} 点体力！`);
+          return;
+        }
+        if (costGems > 0 && (this.save.gems || 0) < costGems) {
+          this.showToast(`第 ${dailyUsed + 1} 次扫荡需要 ${costGems} 钻石！`);
           return;
         }
         soundFX.playChestUnlock?.() || soundFX.playClick();
-        const rw = this._grantTrialRewards(floorCfg, false, true, costStamina);
+        const rw = this._grantTrialRewards(floorCfg, false, true, costStamina, costGems);
         this._emitSparks(75, 27, '#38bdf8', 12);
         this.showToast(
           `扫荡第${floorCfg.floor}层：碎+${rw.mainShards + rw.sideShards} · 尘+${rw.dustGain}${rw.coreGain ? ` · 古石+${rw.coreGain}` : ''}`
@@ -2966,7 +3003,11 @@ class AltarSanctuaryScreen {
       });
       drawOutlinedText(
         ctx,
-        !dailyLeft ? '今日已满(0/4)' : costStamina > 0 ? `召唤守卫(${costStamina}体)` : `召唤守卫(${dailyLeft}/4)`,
+        !dailyLeft
+          ? '今日已满(0/4)'
+          : costGems > 0
+            ? `召唤守卫(${costGems}钻)`
+            : `召唤守卫(${costStamina}体)`,
         bx1 + bw / 2,
         btnY + btnH / 2,
         { font: `900 12.5px ${FONT_STACK}`, fill: '#fffbeb', stroke: '#291708', lineWidth: 2.6 }
@@ -2977,7 +3018,11 @@ class AltarSanctuaryScreen {
           return;
         }
         if (costStamina > 0 && (this.save.stamina || 0) < costStamina) {
-          this.showToast(`体力不足（末次需 ${costStamina} 点）`);
+          this.showToast(`第 ${dailyUsed + 1} 次试炼需要 ${costStamina} 点体力！`);
+          return;
+        }
+        if (costGems > 0 && (this.save.gems || 0) < costGems) {
+          this.showToast(`第 ${dailyUsed + 1} 次试炼需要 ${costGems} 钻石！`);
           return;
         }
         soundFX.playClick();

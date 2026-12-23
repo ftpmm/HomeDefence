@@ -1,9 +1,15 @@
 import {
+  ACTIVITY_DAILY_LIMIT,
+  ACTIVITY_GEM_COST,
+  ACTIVITY_STAMINA_COST,
+  ACTIVITY_STAMINA_LIMIT,
   PIER_FISH_SPECIES,
   PIER_RELICS,
   PIER_VOYAGE_ROUTES,
+  getActivityEntryCost,
 } from '../data/gameData';
 import { soundFX } from '../utils/sound';
+import { spendBattleStamina } from '../utils/staminaSystem';
 import {
   FONT_NUM,
   FONT_STACK,
@@ -64,9 +70,10 @@ export function renderCreekPierModal(ctx, W, H, hits, lobby) {
   const seaCoins = save.pierSeaCoins || 0;
   const bait = save.pierBaitCount ?? 5;
   const fishUsedToday = save.pierDailyFishFreeUsed || 0;
-  const fishMaxDaily = 8;
-  const fishLeftToday = Math.max(0, fishMaxDaily - fishUsedToday);
-  const freeCastLeft = Math.max(0, 3 - fishUsedToday);
+  const fishQuota = getActivityEntryCost(fishUsedToday);
+  const fishMaxDaily = fishQuota.limit;
+  const fishLeftToday = fishQuota.remaining;
+  const curGems = Number.isFinite(Number(save.gems)) ? Number(save.gems) : 0;
 
   const dailyBought = lobby.dailyBought || {};
   const voyagesUsedToday = dailyBought.pier_voyage || 0;
@@ -317,7 +324,7 @@ export function renderCreekPierModal(ctx, W, H, hits, lobby) {
       ctx.font = `600 11px ${FONT_STACK}`;
       ctx.fillStyle = '#bae6fd';
       ctx.fillText(
-        `每日垂钓上限 ${fishUsedToday}/${fishMaxDaily} 杆（前3杆免鱼饵） · 当前鱼饵 ${bait}`,
+        `每日垂钓 ${fishUsedToday}/${fishMaxDaily}（前${ACTIVITY_STAMINA_LIMIT}次${ACTIVITY_STAMINA_COST}体，后${ACTIVITY_DAILY_LIMIT - ACTIVITY_STAMINA_LIMIT}次${ACTIVITY_GEM_COST}钻）`,
         bx + bw / 2,
         by + 122,
         bw - 20
@@ -354,12 +361,16 @@ export function renderCreekPierModal(ctx, W, H, hits, lobby) {
         lobby.showToast('购入 3 枚深海鱼饵！');
       });
 
-      const canCast = fishLeftToday > 0 && (freeCastLeft > 0 || bait > 0);
+      const hasEnoughCost =
+        fishQuota.staminaCost > 0
+          ? (save.stamina || 0) >= fishQuota.staminaCost
+          : curGems >= fishQuota.gemCost;
+      const canCast = fishQuota.canEnter && hasEnoughCost;
       const castY = by + pondH - 46;
       const castPy = draw3DButton(ctx, bx + 16, castY, bw - 32, 36, {
         radius: 10,
-        topColor: canCast ? '#22d3ee' : '#64748b',
-        bottomColor: canCast ? '#0284c7' : '#475569',
+        topColor: !canCast ? '#64748b' : fishQuota.gemCost > 0 ? '#8b5cf6' : '#22d3ee',
+        bottomColor: !canCast ? '#475569' : fishQuota.gemCost > 0 ? '#6d28d9' : '#0284c7',
         borderColor: '#082f49',
         borderWidth: 2,
         lipColor: '#082f49',
@@ -368,13 +379,11 @@ export function renderCreekPierModal(ctx, W, H, hits, lobby) {
       });
       drawOutlinedText(
         ctx,
-        fishLeftToday <= 0
+        !fishQuota.canEnter
           ? `今日垂钓已达上限 (${fishUsedToday}/${fishMaxDaily})`
-          : freeCastLeft > 0
-            ? `免费抛竿垂钓（今日剩余 ${fishLeftToday}/${fishMaxDaily}）`
-            : bait > 0
-              ? `消耗 1 鱼饵抛竿（今日 ${fishUsedToday}/${fishMaxDaily}）`
-              : '鱼饵不足 · 购买鱼饵或远航补给',
+          : fishQuota.gemCost > 0
+            ? `消耗 ${fishQuota.gemCost} 钻石抛竿（余 ${fishLeftToday}/${fishMaxDaily}）`
+            : `消耗 ${fishQuota.staminaCost} 体力抛竿（余 ${fishLeftToday}/${fishMaxDaily}）`,
         bx + bw / 2,
         castPy + 20,
         {
@@ -385,12 +394,16 @@ export function renderCreekPierModal(ctx, W, H, hits, lobby) {
         }
       );
       hits.add(bx + 16, castY, bw - 32, 38, () => {
-        if (fishLeftToday <= 0) {
-          lobby.showToast('今日垂钓次数已满，明日再来碧海湾！');
+        if (!fishQuota.canEnter) {
+          lobby.showToast(`今日垂钓次数已满 (${fishUsedToday}/${fishMaxDaily})，明日再来碧海湾！`);
           return;
         }
-        if (freeCastLeft <= 0 && bait <= 0) {
-          lobby.showToast('鱼饵不足，可花费 35 海币购入或派遣商船！');
+        if (fishQuota.staminaCost > 0 && (save.stamina || 0) < fishQuota.staminaCost) {
+          lobby.showToast(`体力不足（本次抛竿需 ${fishQuota.staminaCost} 点体力）`);
+          return;
+        }
+        if (fishQuota.gemCost > 0 && curGems < fishQuota.gemCost) {
+          lobby.showToast(`钻石不足（本次抛竿需 ${fishQuota.gemCost} 钻石）`);
           return;
         }
         soundFX.playClick();
@@ -409,11 +422,16 @@ export function renderCreekPierModal(ctx, W, H, hits, lobby) {
           lastTick: Date.now(),
           resultText: '',
         };
-        lobby.onUpdateSave((prev) => ({
-          ...prev,
-          pierDailyFishFreeUsed: (prev.pierDailyFishFreeUsed || 0) + 1,
-          pierBaitCount: freeCastLeft > 0 ? prev.pierBaitCount ?? 5 : Math.max(0, (prev.pierBaitCount ?? 5) - 1),
-        }));
+        lobby.onUpdateSave((prev) => {
+          const prevQuota = getActivityEntryCost(prev.pierDailyFishFreeUsed || 0);
+          const nextBase = prevQuota.staminaCost > 0 ? spendBattleStamina(prev, prevQuota.staminaCost) : prev;
+          const prevGems = Number.isFinite(Number(nextBase.gems)) ? Number(nextBase.gems) : 0;
+          return {
+            ...nextBase,
+            gems: prevQuota.gemCost > 0 ? Math.max(0, prevGems - prevQuota.gemCost) : prevGems,
+            pierDailyFishFreeUsed: (prev.pierDailyFishFreeUsed || 0) + 1,
+          };
+        });
       });
     } else if (fs.phase === 'waiting') {
       ctx.textAlign = 'center';

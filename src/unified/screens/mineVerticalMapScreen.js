@@ -657,20 +657,29 @@ class MineVerticalMapScreen {
     const quota = getDailyMineQuotaStatus(this.save, today);
     if (!quota.canEnter) {
       soundFX.playDamage?.() || soundFX.playClick();
-      this.showToast(`今日矿具配额已满 (${quota.used}/${quota.limit})，升阶矿镐或明日再来！`);
+      this.showToast(`今日采掘次数已满 (${quota.used}/${quota.limit})，明日再来！`);
       return;
     }
-    const cost = tier.staminaCost || MINE_STAMINA_COST;
-    if ((this.save.stamina || 0) < cost) {
+    const curGems = Number.isFinite(Number(this.save.gems)) ? Number(this.save.gems) : 0;
+    if (quota.staminaCost > 0 && (this.save.stamina || 0) < quota.staminaCost) {
       soundFX.playDamage?.() || soundFX.playClick();
-      this.showToast(`下井掘进需要 ${cost} 点体力！`);
+      this.showToast(`下井掘进需要 ${quota.staminaCost} 点体力！`);
+      return;
+    }
+    if (quota.gemCost > 0 && curGems < quota.gemCost) {
+      soundFX.playDamage?.() || soundFX.playClick();
+      this.showToast(`下井掘进需要 ${quota.gemCost} 钻石！`);
       return;
     }
 
     this.onUpdateSave((prev) => {
       const sameDay = prev.dailyDate === today;
+      const prevQuota = getDailyMineQuotaStatus(prev, today);
+      const nextBase = prevQuota.staminaCost > 0 ? spendBattleStamina(prev, prevQuota.staminaCost) : prev;
+      const prevGems = Number.isFinite(Number(nextBase.gems)) ? Number(nextBase.gems) : 0;
       return {
-        ...spendBattleStamina(prev, cost),
+        ...nextBase,
+        gems: prevQuota.gemCost > 0 ? Math.max(0, prevGems - prevQuota.gemCost) : prevGems,
         dailyDate: today,
         mineDailyRunsUsed: (sameDay ? Math.max(0, prev.mineDailyRunsUsed || 0) : 0) + 1,
         mineActivityGuidePending: false,
@@ -3759,11 +3768,13 @@ class MineVerticalMapScreen {
     });
 
     const activeTier = MINE_ACTIVITY_TIERS.find((t) => t.id === this.selectedTierId) || MINE_ACTIVITY_TIERS[0];
-    const ok = quota.canEnter && (this.save.stamina || 0) >= activeTier.staminaCost;
-    const btnW = 158;
+    const curGems = Number.isFinite(Number(this.save.gems)) ? Number(this.save.gems) : 0;
+    const costOk = quota.staminaCost > 0 ? (this.save.stamina || 0) >= quota.staminaCost : curGems >= quota.gemCost;
+    const ok = quota.canEnter && costOk;
+    const btnW = 166;
     drawImagePlankButton(ctx, plankImg, lx - btnW / 2, ly + 12, btnW, 40, {
       radius: 10,
-      tintColor: ok ? '#16a34a' : '#d97706',
+      tintColor: !ok ? '#d97706' : quota.gemCost > 0 ? '#7c3aed' : '#16a34a',
       tintAlpha: 0.36,
       active: ok,
     });
@@ -3771,7 +3782,9 @@ class MineVerticalMapScreen {
       ctx,
       !quota.canEnter
         ? `今日配额已满(0/${quota.limit})`
-        : `乘梯下井(${activeTier.staminaCost}体 · ${quota.remaining}/${quota.limit})`,
+        : quota.gemCost > 0
+          ? `乘梯下井(${quota.gemCost}钻 · ${quota.remaining}/${quota.limit})`
+          : `乘梯下井(${quota.staminaCost}体 · ${quota.remaining}/${quota.limit})`,
       lx,
       ly + 32,
       {

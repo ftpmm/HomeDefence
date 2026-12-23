@@ -3388,13 +3388,15 @@ function renderMineActivityModal(ctx, W, H, hits, lobby) {
 
   const ctaY = my + mh - 54;
   const ctaH = 42;
-  const canAffordStamina = (save.stamina || 0) >= selectedTier.staminaCost;
-  const canLaunchMine = canAffordStamina && quota.canEnter;
+  const curGems = Number.isFinite(Number(save.gems)) ? Number(save.gems) : 0;
+  const canAffordMineCost =
+    quota.staminaCost > 0 ? (save.stamina || 0) >= quota.staminaCost : curGems >= quota.gemCost;
+  const canLaunchMine = canAffordMineCost && quota.canEnter;
   const drawLaunchBtn = () => {
     const py = draw3DButton(ctx, bx, ctaY, bw, ctaH, {
       radius: 13,
-      topColor: canLaunchMine ? '#4ade80' : '#fbbf24',
-      bottomColor: canLaunchMine ? '#16a34a' : '#d97706',
+      topColor: !canLaunchMine ? '#fbbf24' : quota.gemCost > 0 ? '#a78bfa' : '#4ade80',
+      bottomColor: !canLaunchMine ? '#d97706' : quota.gemCost > 0 ? '#6d28d9' : '#16a34a',
       borderColor: '#3b1e0a',
       borderWidth: 2.4,
       lipColor: '#3b1e0a',
@@ -3402,13 +3404,15 @@ function renderMineActivityModal(ctx, W, H, hits, lobby) {
       gloss: true,
     });
     const ctaText = !quota.canEnter
-      ? `今日矿具配额已用尽 (${quota.used}/${quota.limit}) · 升阶或明日再来`
-      : `消耗 ${selectedTier.staminaCost} 体力 + 1 矿具耐久 · 深入「${selectedTier.name}」`;
-    drawResourceIcon(ctx, 'meat', bx + 24, py + ctaH / 2, 19);
+      ? `今日采掘已达上限 (${quota.used}/${quota.limit}) · 明日再来`
+      : quota.gemCost > 0
+        ? `消耗 ${quota.gemCost} 钻石 · 深入「${selectedTier.name}」（余${quota.remaining}/${quota.limit}）`
+        : `消耗 ${quota.staminaCost} 体力 · 深入「${selectedTier.name}」（余${quota.remaining}/${quota.limit}）`;
+    drawResourceIcon(ctx, quota.gemCost > 0 ? 'gem' : 'meat', bx + 24, py + ctaH / 2, 19);
     drawOutlinedText(ctx, ctaText, bx + bw / 2 + 8, py + ctaH / 2 + 0.5, {
       font: `800 12px ${FONT_STACK}`,
       fill: '#ffffff',
-      stroke: canLaunchMine ? '#14532d' : '#78350f',
+      stroke: !canLaunchMine ? '#78350f' : quota.gemCost > 0 ? '#4c1d95' : '#14532d',
       lineWidth: 2.8,
       maxWidth: bw - 44,
     });
@@ -3765,7 +3769,7 @@ function renderMineActivityModal(ctx, W, H, hits, lobby) {
       const tipBody =
         guideStep === 0
           ? '你将在地下岩层用矿镐逐格掘进；岩壁间暗藏高危地底怪物，踏中便会自动交锋，英雄战力越高胜率越高！'
-          : `下矿消耗 ${MINE_STAMINA_COST} 体力与 1 次矿具配额（当前 ${quota.remaining}/${quota.limit} 次）。击败大 Boss 掉落晶核即可升阶矿具，解锁每日更多次数与高阶矿产！`;
+          : `每日限 ${quota.limit} 次（前 2 次各耗 ${MINE_STAMINA_COST} 体力，后 2 次各耗 20 钻石，当前余 ${quota.remaining}/${quota.limit} 次）。击败大 Boss 掉落晶核即可升阶矿具，解锁高阶矿产！`;
 
       ctx.font = `700 11.5px ${FONT_STACK}`;
       const tipLines = wrapLines(ctx, tipBody, tipW - 28);

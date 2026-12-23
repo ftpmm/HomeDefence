@@ -40,9 +40,10 @@ import {
   drawVectorIcon,
 } from '../utils/canvasUi';
 
-const DAILY_MIST_LIMIT = 100;
-const DAILY_MIST_FREE = 100;
+const DAILY_MIST_LIMIT = 4;
+const DAILY_MIST_STAMINA_LIMIT = 2; // First 2 runs cost stamina, last 2 runs cost gems
 const MIST_STAMINA_COST = 3;
+const MIST_GEM_COST = 20;
 const MAX_OFFLINE_SEC = 8 * 3600;
 const FIRST_EVENT_DIST = 230; // Distance from camp to the first road encounter (was 100m)
 const EVENT_GAP_MIN = 215; // Minimum distance between consecutive road encounters (was ~79m, avg 95m)
@@ -913,9 +914,14 @@ class MistForestScreen {
       this.showToast(`今日远征次数已满 (${used}/${DAILY_MIST_LIMIT})，明日刷新！`);
       return;
     }
-    const needStamina = used >= DAILY_MIST_FREE ? MIST_STAMINA_COST : 0;
+    const needStamina = used < DAILY_MIST_STAMINA_LIMIT ? MIST_STAMINA_COST : 0;
+    const needGems = used >= DAILY_MIST_STAMINA_LIMIT ? MIST_GEM_COST : 0;
     if (needStamina > 0 && (this.save.stamina || 0) < needStamina) {
-      this.showToast(`第 4 次冒险需要 ${needStamina} 点体力！`);
+      this.showToast(`第 ${used + 1} 次冒险需要 ${needStamina} 点体力！`);
+      return;
+    }
+    if (needGems > 0 && (this.save.gems || 0) < needGems) {
+      this.showToast(`第 ${used + 1} 次冒险需要 ${needGems} 钻石！`);
       return;
     }
     const depthMax = Math.max(1, Number(this.save.mistDepthUnlocked || 1));
@@ -959,6 +965,9 @@ class MistForestScreen {
 
     this.onUpdateSave((prev) => {
       const next = needStamina > 0 ? spendBattleStamina(prev, needStamina) : { ...prev };
+      if (needGems > 0) {
+        next.gems = Math.max(0, (Number.isFinite(Number(prev.gems)) ? Number(prev.gems) : 0) - needGems);
+      }
       next.mistDailyFreeUsed = (prev.mistDailyFreeUsed || 0) + 1;
       return next;
     });
@@ -3101,7 +3110,8 @@ class MistForestScreen {
     const depthSel = Math.max(1, Math.min(depthMax, Number(this.save.mistDepthSelected || 1)));
     const used = this.save.mistDailyFreeUsed || 0;
     const left = Math.max(0, DAILY_MIST_LIMIT - used);
-    const needStamina = used >= DAILY_MIST_FREE ? MIST_STAMINA_COST : 0;
+    const needStamina = used < DAILY_MIST_STAMINA_LIMIT ? MIST_STAMINA_COST : 0;
+    const needGems = used >= DAILY_MIST_STAMINA_LIMIT ? MIST_GEM_COST : 0;
     const ok = left > 0;
 
     const btnW = Math.min(228, W - 72);
@@ -3128,9 +3138,13 @@ class MistForestScreen {
     });
     drawOutlinedText(
       ctx,
-      !ok ? '今日次数已满' : needStamina > 0 ? `出发冒险 · L${depthSel} (${needStamina}体力)` : '出发冒险',
+      !ok
+        ? '今日次数已满'
+        : needGems > 0
+          ? `出发冒险 · L${depthSel} (${needGems}钻石)`
+          : `出发冒险 · L${depthSel} (${needStamina}体力)`,
       bx + btnW / 2, by + btnH / 2,
-      { font: `900 15.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#291708', lineWidth: 3 }
+      { font: `900 15px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#291708', lineWidth: 3 }
     );
     if (hits) hits.add(bx, by, btnW, btnH, () => this._startRoadTrip());
   }
