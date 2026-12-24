@@ -1,4 +1,4 @@
-import { CAMP_STATIONS, EXPLORATION_LANDMARKS, FEATURE_UNLOCK_CONFIGS, GAME_IMAGES, HERO_CLASSES, HEROES, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_IDLE_HOURS, MINE_ACTIVITY_TIERS, MINE_RELICS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, NPC_ORDER, NPC_WELCOME_DIALOGUES, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroCombatStats, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getHeroDefaultWeapon, hasAnyHeroUpgradeAvailable, hasAnyWeaponUpgradeAvailable, isDefaultHeroWeapon } from "../data/gameData";
+import { CAMP_STATIONS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, FEATURE_UNLOCK_CONFIGS, GAME_IMAGES, HERO_CLASSES, HEROES, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_IDLE_HOURS, MINE_ACTIVITY_TIERS, MINE_RELICS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, NPC_ORDER, NPC_WELCOME_DIALOGUES, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroCombatStats, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getHeroDefaultWeapon, hasAnyHeroUpgradeAvailable, hasAnyWeaponUpgradeAvailable, isDefaultHeroWeapon, pickWeaponByChestOdds } from "../data/gameData";
 import { getTodayKey } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import { calculateAccumulatedIdleRewards, getNpcRarityLabel } from "../utils/idleSystem";
@@ -652,11 +652,18 @@ function createSurpriseBonus(npcId, save) {
     };
   }
   if (roll < 0.36) {
-    // H5: filter out default weapons; fallback to equippable pool
+    // 武器碎片严格跟随普通宝箱商店等级与品质概率限制
+    const shopLevel = Math.max(1, Math.floor((save && save.shopLevel) || 1));
     const equippablePool = (save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
+    const allowedUnlocked = getChestAllowedWeaponPool('normal', shopLevel, equippablePool);
+    const allowedFallback = getChestAllowedWeaponPool('normal', shopLevel, EQUIPPABLE_WEAPON_ORDER);
     const pool =
-      equippablePool.length > 0 ? equippablePool : ['needle', 'sausage', 'wukong'];
-    const heroId = pool[Math.floor(Math.random() * pool.length)];
+      allowedUnlocked.length > 0
+        ? allowedUnlocked
+        : allowedFallback.length > 0
+          ? allowedFallback
+          : ['needle', 'wukong'];
+    const heroId = pickWeaponByChestOdds('normal', shopLevel, pool) || pool[0];
     const heroName = (HEROES[heroId] && HEROES[heroId].name) || '武器';
     return {
       type: 'weaponShard',
@@ -1726,74 +1733,78 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
 
       const lmInfo = getLandmarkUnlockInfo(lm.id, save);
       const isLmUnlocked = lmInfo.unlocked;
-      const accentRgb =
-        lm.id === 'ruins'
-          ? '245, 158, 11'
-          : lm.id === 'mist_forest'
-            ? '52, 211, 153'
-            : lm.id === 'creek_pier'
-              ? '56, 189, 248'
-              : '251, 191, 36';
-      if (isLmUnlocked) {
-        const pulse = 0.5 + 0.5 * Math.sin(lobby.animTime * 4.5);
-        ctx.save();
-        const ringR = (26 + pulse * 10) * zoom;
-        const glow = ctx.createRadialGradient(lx, ly + 8, 4, lx, ly + 8, ringR * 1.5);
-        glow.addColorStop(0, `rgba(${accentRgb}, ${0.42 + pulse * 0.25})`);
-        glow.addColorStop(1, `rgba(${accentRgb}, 0)`);
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(lx, ly + 8, ringR * 1.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = lm.accentColor || '#fde047';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(lx, ly + 8, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      const labelText = isLmUnlocked ? `${lm.name} · ${lmInfo.actionTag}` : `${lm.name}`;
-      ctx.font = `800 11px ${FONT_STACK}`;
-      const pillW = Math.max(isLmUnlocked ? 104 : 76, Math.round(ctx.measureText(labelText).width + 34));
-      const pillH = 24;
-      const px = lx - pillW / 2;
-      const py = ly - 18;
+      const themeMap = {
+        mine: {
+          topColor: '#5c3415',
+          bottomColor: '#3a1f0b',
+          borderColor: '#fbbf24',
+          lipColor: '#241306',
+          iconColor: '#fde047',
+        },
+        ruins: {
+          topColor: '#5b3a12',
+          bottomColor: '#362109',
+          borderColor: '#f59e0b',
+          lipColor: '#211305',
+          iconColor: '#fcd34d',
+        },
+        mist_forest: {
+          topColor: '#0f4c3a',
+          bottomColor: '#082c22',
+          borderColor: '#34d399',
+          lipColor: '#041a14',
+          iconColor: '#6ee7b7',
+        },
+        creek_pier: {
+          topColor: '#0f4364',
+          bottomColor: '#08263b',
+          borderColor: '#38bdf8',
+          lipColor: '#041624',
+          iconColor: '#7dd3fc',
+        },
+      };
+      const theme = themeMap[lm.id] || themeMap.mine;
+      const btnSize = Math.round(42 * Math.max(0.88, Math.min(1.08, zoom)));
+      const bx = Math.round(lx - btnSize / 2);
+      const by = Math.round(ly - btnSize / 2 - 4);
+      const isNewGuide =
+        (lm.id === 'ruins' && isLmUnlocked && !save.altarGuideCompleted) ||
+        (lm.id === 'mist_forest' && isLmUnlocked && !save.mistGuideCompleted);
 
       ctx.save();
-      ctx.fillStyle = isLmUnlocked ? 'rgba(30, 20, 12, 0.96)' : 'rgba(42, 23, 11, 0.92)';
-      ctx.strokeStyle = isLmUnlocked ? (lm.accentColor || '#fde047') : 'rgba(252, 211, 77, 0.8)';
-      ctx.lineWidth = isLmUnlocked ? 2.2 : 1.8;
-      ctx.beginPath();
-      ctx.roundRect(px, py, pillW, pillH, 10);
-      ctx.fill();
-      ctx.stroke();
+      draw3DButton(ctx, bx, by, btnSize, btnSize, {
+        radius: 12,
+        topColor: isLmUnlocked ? theme.topColor : '#3c2a1b',
+        bottomColor: isLmUnlocked ? theme.bottomColor : '#271a10',
+        borderColor: isNewGuide
+          ? '#fde047'
+          : isLmUnlocked
+            ? theme.borderColor
+            : 'rgba(252, 211, 77, 0.72)',
+        borderWidth: isNewGuide ? 2.6 : 2.1,
+        lipColor: isLmUnlocked ? theme.lipColor : '#191009',
+        lipDepth: 3,
+      });
 
       drawVectorIcon(
         ctx,
         isLmUnlocked ? lmInfo.icon : 'lock',
-        px + 13,
-        py + pillH / 2,
-        13,
-        isLmUnlocked ? (lm.accentColor || '#fde047') : '#fcd34d',
-        2.1
+        bx + btnSize / 2,
+        by + btnSize / 2,
+        Math.round(btnSize * 0.48),
+        isLmUnlocked ? theme.iconColor : '#fcd34d',
+        2.2
       );
-      ctx.font = `800 11px ${FONT_STACK}`;
-      ctx.fillStyle = isLmUnlocked ? '#fef9c3' : '#fef3c7';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(labelText, px + 24, py + pillH / 2 + 0.5);
 
       if (isLmUnlocked) {
         ctx.fillStyle = '#22c55e';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(px + pillW - 4, py + 4, 4.5, 0, Math.PI * 2);
+        ctx.arc(bx + btnSize - 2, by + 2, 4.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
-
       ctx.restore();
 
       if (
@@ -1805,7 +1816,7 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
         !hs.mistIntroCutscene &&
         !activeSpotlightTarget
       ) {
-        drawTutorialGuideArrow(ctx, lx, py - 4, '新解锁 · 符文指引', lobby.animTime || 0, {
+        drawTutorialGuideArrow(ctx, lx, by - 4, '新解锁 · 符文指引', lobby.animTime || 0, {
           maxW: W,
         });
       }
@@ -1818,13 +1829,13 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
         !hs.mineIntroCutscene &&
         !activeSpotlightTarget
       ) {
-        drawTutorialGuideArrow(ctx, lx, py - 4, '新解锁 · 迷雾远征', lobby.animTime || 0, {
+        drawTutorialGuideArrow(ctx, lx, by - 4, '新解锁 · 迷雾远征', lobby.animTime || 0, {
           maxW: W,
         });
       }
 
       if (!hs.mineIntroCutscene && !hs.ruinsIntroCutscene && !hs.mistIntroCutscene) {
-        addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
+        addMapHit(bx - 6, by - 6, btnSize + 12, btnSize + 12, () => {
           soundFX.playClick();
           if (lm.id === 'mine' && isLmUnlocked && lobby.onEnterMineMap) {
             lobby.onEnterMineMap();

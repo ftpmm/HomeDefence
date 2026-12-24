@@ -1,4 +1,4 @@
-import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, MINE_ACTIVITY_TIERS, MINE_BOSS_CORES, MINE_PICKAXE_TIERS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getPickaxeTierConfig, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
+import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, MINE_ACTIVITY_TIERS, MINE_BOSS_CORES, MINE_PICKAXE_TIERS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getPickaxeTierConfig, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon, pickWeaponByChestOdds } from "../data/gameData";
 import { getTodayKey, createCanvasElement } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import * as cloudSave from "../utils/cloudSave";
@@ -350,7 +350,11 @@ class LobbyScreen {
   }
 
   _applyIdleRewardBundle(rewards, title, subtitle, extraUpdate) {
-    const shardDist = rollWeaponShardDistribution(rewards.weaponShards, this.save.unlockedHeroes);
+    const shardDist = rollWeaponShardDistribution(
+      rewards.weaponShards,
+      this.save.unlockedHeroes,
+      this.shopLevel
+    );
     soundFX.playChestUnlock();
     this.onUpdateSave((prev) => {
       const nextShards = { ...(prev.weaponShards || {}) };
@@ -1075,43 +1079,33 @@ class LobbyScreen {
     const coinBonus = variant === 'normal' ? 220 + this.shopLevel * 40 : 520 + this.shopLevel * 80;
     const ticketBonus = variant === 'normal' ? 1 : 3;
 
+    const shopLv = this.shopLevel;
     const lockedPool = EQUIPPABLE_WEAPON_ORDER.filter(
       (id) => !this.save.unlockedHeroes.includes(id)
     );
-    const lockedBluePurplePool = lockedPool.filter(
-      (id) =>
-        HEROES[id].rarity === 'common' ||
-        HEROES[id].rarity === 'uncommon' ||
-        HEROES[id].rarity === 'epic'
-    );
-    const lockedRarePool = lockedPool.filter((id) => HEROES[id].rarity === 'rare');
-    const lockedMythicPool = lockedPool.filter((id) => HEROES[id].rarity === 'mythic');
+    const allowedLockedPool = getChestAllowedWeaponPool(variant, shopLv, lockedPool);
 
     let unlockedWeapon = null;
-    if (variant === 'normal' && Math.random() < 0.35) {
-      const pool = lockedBluePurplePool.length > 0 ? lockedBluePurplePool : lockedRarePool;
-      if (pool.length > 0) unlockedWeapon = pool[Math.floor(Math.random() * pool.length)];
-    } else if (variant === 'epic' && lockedPool.length > 0) {
-      const wantMythic = lockedMythicPool.length > 0 && Math.random() < 0.35;
-      const pool = wantMythic
-        ? lockedMythicPool
-        : lockedRarePool.length > 0
-          ? lockedRarePool
-          : lockedBluePurplePool.length > 0
-            ? lockedBluePurplePool
-            : lockedPool;
-      if (Math.random() < 0.65) unlockedWeapon = pool[Math.floor(Math.random() * pool.length)];
+    const directUnlockChance = variant === 'normal' ? 0.35 : 0.65;
+    if (allowedLockedPool.length > 0 && Math.random() < directUnlockChance) {
+      unlockedWeapon = pickWeaponByChestOdds(variant, shopLv, allowedLockedPool);
     }
 
     const equippablePool = (this.save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id));
-    const shardPool = equippablePool.length > 0 ? equippablePool : ['needle', 'sausage', 'wukong', 'pea'];
-    const shardPick1 = shardPool[Math.floor(Math.random() * shardPool.length)];
+    const allowedUnlockedPool = getChestAllowedWeaponPool(variant, shopLv, equippablePool);
+    const allowedAllPool = getChestAllowedWeaponPool(variant, shopLv, EQUIPPABLE_WEAPON_ORDER);
+    const shardPool =
+      allowedUnlockedPool.length > 0
+        ? allowedUnlockedPool
+        : allowedAllPool.length > 0
+          ? allowedAllPool
+          : ['needle', 'wukong'];
+    const shardPick1 = pickWeaponByChestOdds(variant, shopLv, shardPool) || shardPool[0];
     const shardAmt1 = variant === 'epic' ? 12 + Math.floor(Math.random() * 8) : 5 + Math.floor(Math.random() * 5);
-    const shardPick2Pool = EQUIPPABLE_WEAPON_ORDER.filter((id) =>
-      variant === 'epic' ? HEROES[id].rarity !== 'common' : HEROES[id].rarity !== 'mythic'
-    );
     const shardPick2 =
-      unlockedWeapon || shardPick2Pool[Math.floor(Math.random() * shardPick2Pool.length)] || 'wukong';
+      unlockedWeapon ||
+      pickWeaponByChestOdds(variant, shopLv, allowedAllPool.length > 0 ? allowedAllPool : shardPool) ||
+      shardPick1;
     const shardAmt2 = variant === 'epic' ? 8 + Math.floor(Math.random() * 6) : 3 + Math.floor(Math.random() * 4);
     const today = this.todayKey;
 
@@ -2383,6 +2377,7 @@ class LobbyScreen {
     ctx.fillText('?', W - 24, y + 11.5);
     hitIfVisible(W - 36, y - 1, 26, 26, () => {
       soundFX.playClick();
+      if (this.shopHelpTab !== 'epic') this.shopHelpTab = 'normal';
       this.modal = 'SHOP_HELP';
     });
     y += lvH + 10;

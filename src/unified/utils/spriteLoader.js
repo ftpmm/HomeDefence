@@ -20,6 +20,9 @@ const SPRITE_FILES = {
   wooden_trap_cage: 'assets/sprites/wooden_trap_cage_q.jpg',
   boss_warning_art: 'assets/sprites/boss_warning_art.jpg',
   reward_ribbon_header: 'assets/sprites/reward_ribbon_header.jpg',
+  reward_showcase_header: 'assets/sprites/reward_showcase_header.jpg',
+  reward_stage_scroll: 'assets/sprites/reward_stage_scroll.jpg',
+  reward_prize_pedestal: 'assets/sprites/reward_prize_pedestal.jpg',
   homeland_yield_btn: 'assets/sprites/homeland_yield_btn.jpg',
   monster_forest: 'assets/sprites/monster_forest.png',
   monster_forest_wasp: 'assets/sprites/monster_forest_wasp.png',
@@ -161,6 +164,9 @@ const WHITE_KEY_SPRITES = new Set([
   'wooden_trap_cage',
   'boss_warning_art',
   'reward_ribbon_header',
+  'reward_showcase_header',
+  'reward_stage_scroll',
+  'reward_prize_pedestal',
   'homeland_yield_btn',
   'mine_mob_mole',
   'mine_mob_spore',
@@ -619,7 +625,7 @@ function processSpriteKey(key, img) {
       key === 'boss_ocean_emperor' ||
       key === 'mist_boss_wisp';
     const tw =
-      key === 'reward_ribbon_header'
+      key === 'reward_ribbon_header' || key === 'reward_showcase_header' || key === 'reward_stage_scroll'
         ? 768
         : key === 'boss_warning_art'
           ? 640
@@ -627,13 +633,15 @@ function processSpriteKey(key, img) {
             ? 384
             : 256;
     const th =
-      key === 'reward_ribbon_header'
+      key === 'reward_ribbon_header' || key === 'reward_showcase_header'
         ? 432
-        : key === 'boss_warning_art'
-          ? 360
-          : isBeetleBossSprite
-            ? 384
-            : 256;
+        : key === 'reward_stage_scroll'
+          ? 576
+          : key === 'boss_warning_art'
+            ? 360
+            : isBeetleBossSprite
+              ? 384
+              : 256;
     const removeInterior =
       key === 'wooden_trap_cage' ||
       key === 'mine_crack_overlay' ||
@@ -1075,7 +1083,7 @@ function getAllImageTaskEntries(options = {}) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }
   });
-  ['reward_ribbon_header', 'homeland_yield_btn'].forEach((key) => {
+  ['reward_ribbon_header', 'reward_showcase_header', 'reward_stage_scroll', 'reward_prize_pedestal', 'homeland_yield_btn'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }

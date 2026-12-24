@@ -1,4 +1,4 @@
-import { ADS_ENABLED, CHECK_IN_REWARDS, EQUIPPABLE_WEAPON_ORDER, GAME_IMAGES, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MATERIAL_TIERS, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, NPCS, NPC_ORDER, STAMINA_REGEN_MINUTES, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
+import { ADS_ENABLED, CHECK_IN_REWARDS, EQUIPPABLE_WEAPON_ORDER, GAME_IMAGES, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MATERIAL_TIERS, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, NPCS, NPC_ORDER, STAMINA_REGEN_MINUTES, getChestTierInfo, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
 import { getStaminaRegenStatus } from "../utils/staminaSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, getHeroClassAvatarImage, getHeroClassPoseImage, getNpcHeadIcon, getShopGraphic, getSprite } from "../utils/spriteLoader";
@@ -851,57 +851,27 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     chapterLines = wrapLines(ctx, mapCfg.description, preBw - 24);
     chapterBoxH = Math.max(40, chapterLines.length * 18 + 20);
     desiredH = 72 + chapterBoxH + 12 + 118 + 18;
-  } else if (modal === 'SHOP_HELP' || modal === 'WEAPON_HELP') {
-    const rawBlocks =
-      modal === 'SHOP_HELP'
-        ? [
-            {
-              title: `当前商店等级：Lv.${shopLevel}（${shopExp}/${shopExpMax}）`,
-              text: '每次开启普通宝箱可获得 +100 商店经验，开启史诗宝箱可获得 +300 商店经验。商店等级越高，宝箱内开出的金币数量越多！',
-              bg: 'rgba(30, 41, 59, 0.9)',
-              border: '#475569',
-              tc: '#6ee7b7',
-              padTop: 32,
-            },
-            {
-              title: '普通宝箱 · 必出优秀补给',
-              text: ADS_ENABLED
-                ? '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费开启 1 次，另可看广告开启 3 次）。'
-                : '开启可得金币、试炼入场券及多款武器碎片，并有概率直接解锁稀有金色武器（每日可免费领取开启 1 次）。',
-              bg: 'rgba(8, 47, 73, 0.55)',
-              border: 'rgba(14, 165, 233, 0.45)',
-              tc: '#7dd3fc',
-              padTop: 32,
-            },
-            {
-              title: '史诗宝箱 · 必出精良强化',
-              text: ADS_ENABLED
-                ? '开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器（每日可免费看广告开启 2 次）。'
-                : '开启可得海量金币、试炼券与高阶武器碎片，并有高概率直接解锁稀有或神话红色武器。',
-              bg: 'rgba(59, 7, 100, 0.55)',
-              border: 'rgba(168, 85, 247, 0.45)',
-              tc: '#d8b4fe',
-              padTop: 32,
-            },
-          ]
-        : [
-            {
-              title: '上阵槽位与「首发」规则',
-              text: '英雄共可配置 4 把上阵武器。开局进入战斗时，系统会优先派出 1 号位（首发）武器作战；只有稳定直射型武器可担任首发，召唤、光束、横扫与控场类武器需配置在 2~4 号位，局内击碎黄金宝箱即可陆续召唤助战！',
-              bg: 'rgba(30, 41, 59, 0.9)',
-              border: '#475569',
-              tc: '#fcd34d',
-              padTop: 34,
-            },
-            {
-              title: '伤害增强加成来源',
-              text: '解锁更多武器图鉴与提升武器等级都会永久提升全队 伤害增强%。点击任意武器卡即可使用武器碎片 + 金币升级，提升穿透数、范围或并发弹幕数量。',
-              bg: 'rgba(59, 7, 100, 0.48)',
-              border: 'rgba(192, 132, 252, 0.45)',
-              tc: '#d8b4fe',
-              padTop: 34,
-            },
-          ];
+  } else if (modal === 'SHOP_HELP') {
+    desiredH = 396;
+  } else if (modal === 'WEAPON_HELP') {
+    const rawBlocks = [
+      {
+        title: '上阵槽位与「首发」规则',
+        text: '英雄共可配置 4 把上阵武器。开局进入战斗时，系统会优先派出 1 号位（首发）武器作战；只有稳定直射型武器可担任首发，召唤、光束、横扫与控场类武器需配置在 2~4 号位，局内击碎黄金宝箱即可陆续召唤助战！',
+        bg: 'rgba(30, 41, 59, 0.9)',
+        border: '#475569',
+        tc: '#fcd34d',
+        padTop: 34,
+      },
+      {
+        title: '伤害增强加成来源',
+        text: '解锁更多武器图鉴与提升武器等级都会永久提升全队 伤害增强%。点击任意武器卡即可使用武器碎片 + 金币升级，提升穿透数、范围或并发弹幕数量。',
+        bg: 'rgba(59, 7, 100, 0.48)',
+        border: 'rgba(192, 132, 252, 0.45)',
+        tc: '#d8b4fe',
+        padTop: 34,
+      },
+    ];
     ctx.font = `500 11px ${FONT_STACK}`;
     let blocksH = 0;
     helpBlocksMeasured = rawBlocks.map((b) => {
@@ -962,7 +932,7 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     CHAPTER_INFO: `${mapCfg.name} · 第 ${currentStage.globalStage} 关`,
     CODEX: `全${HERO_ORDER.length}款武器图鉴`,
     PROFILE: '指挥官战绩',
-    SHOP_HELP: '宝箱与商店等级说明',
+    SHOP_HELP: '宝箱产出概率',
     WEAPON_HELP: '上阵武器与伤害增强说明',
   };
   ctx.font = `900 16px ${FONT_STACK}`;
@@ -1882,7 +1852,167 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       cy += infoH + rowGap;
     });
 
-  } else if ((modal === 'SHOP_HELP' || modal === 'WEAPON_HELP') && helpBlocksMeasured) {
+  } else if (modal === 'SHOP_HELP') {
+    const activeTab = lobby.shopHelpTab === 'epic' ? 'epic' : 'normal';
+    const tier = getChestTierInfo(activeTab, shopLevel);
+
+    // 1. Segmented tabs: 普通宝箱 / 史诗宝箱
+    const tabGap = 8;
+    const tabW = (bw - tabGap) / 2;
+    const tabH = 38;
+    const tabY = by;
+    [
+      {
+        id: 'normal',
+        label: '普通宝箱',
+        activeBg: '#0284c7',
+        activeBorder: '#38bdf8',
+      },
+      {
+        id: 'epic',
+        label: '史诗宝箱',
+        activeBg: '#9333ea',
+        activeBorder: '#c084fc',
+      },
+    ].forEach((tab, idx) => {
+      const tx = bx + idx * (tabW + tabGap);
+      const isActive = activeTab === tab.id;
+      ctx.fillStyle = isActive ? tab.activeBg : '#efe2c6';
+      ctx.strokeStyle = isActive ? '#3d2312' : '#c9ad82';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(tx, tabY, tabW, tabH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      if (isActive) {
+        ctx.strokeStyle = tab.activeBorder;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(tx + 2, tabY + 2, tabW - 4, tabH - 4, 10);
+        ctx.stroke();
+      }
+
+      ctx.font = `900 13px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (isActive) {
+        drawOutlinedText(ctx, tab.label, tx + tabW / 2, tabY + tabH / 2 + 0.5, '#ffffff', '#2b180c', 3);
+      } else {
+        ctx.fillStyle = '#6b4226';
+        ctx.fillText(tab.label, tx + tabW / 2, tabY + tabH / 2 + 0.5);
+      }
+
+      hits.add(tx, tabY, tabW, tabH, () => {
+        if (lobby.shopHelpTab !== tab.id) {
+          soundFX.playClick();
+          lobby.shopHelpTab = tab.id;
+        }
+      });
+    });
+
+    // 2. Compact shop level bar row
+    const infoY = tabY + tabH + 10;
+    const infoH = 30;
+    ctx.fillStyle = '#efe2c6';
+    ctx.strokeStyle = '#c9ad82';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, infoY, bw, infoH, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = `800 11px ${FONT_STACK}`;
+    ctx.fillStyle = '#4a2b13';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`当前商店 Lv.${shopLevel}（${tier.tierLabel}）`, bx + 11, infoY + infoH / 2);
+    ctx.font = `700 11px ${FONT_NUM}`;
+    ctx.fillStyle = '#7c4d25';
+    ctx.textAlign = 'right';
+    ctx.fillText(`经验 ${shopExp}/${shopExpMax}`, bx + bw - 11, infoY + infoH / 2);
+
+    // 3. Vertical rarity probability list
+    const rarityMeta = {
+      common: { badge: '#57534e', bar: '#84cc16', text: '#ffffff' },
+      uncommon: { badge: '#059669', bar: '#0ea5e9', text: '#ffffff' },
+      epic: { badge: '#9333ea', bar: '#a855f7', text: '#ffffff' },
+      rare: { badge: '#d97706', bar: '#f59e0b', text: '#ffffff' },
+      mythic: { badge: '#e11d48', bar: '#f43f5e', text: '#ffffff' },
+    };
+    let rowY = infoY + infoH + 12;
+    const availListH = Math.max(200, my + mh - rowY - 14);
+    const rowGap = 8;
+    const rowH = Math.min(44, Math.floor((availListH - rowGap * 4) / 5));
+
+    tier.rows.forEach((row) => {
+      const meta = rarityMeta[row.rarity] || rarityMeta.common;
+      const isZero = row.pct <= 0;
+
+      ctx.fillStyle = isZero ? '#e9dec7' : '#fffdf7';
+      ctx.strokeStyle = isZero ? '#ccb899' : '#b79263';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, rowY, bw, rowH, 11);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rarity badge
+      const badgeW = 54;
+      const badgeH = Math.min(26, rowH - 12);
+      const badgeX = bx + 10;
+      const badgeY = rowY + (rowH - badgeH) / 2;
+      ctx.fillStyle = isZero ? '#a8a29e' : meta.badge;
+      ctx.beginPath();
+      ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 7);
+      ctx.fill();
+      ctx.font = `900 11px ${FONT_STACK}`;
+      ctx.fillStyle = meta.text;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(row.label, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+
+      // Middle bar or lock label
+      const barX = badgeX + badgeW + 12;
+      const pctReserveW = 54;
+      const barW = Math.max(60, bx + bw - 12 - pctReserveW - barX);
+      const barH = 12;
+      const barY = rowY + (rowH - barH) / 2;
+
+      if (row.locked) {
+        ctx.fillStyle = 'rgba(120, 113, 108, 0.22)';
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 6);
+        ctx.fill();
+        ctx.font = `800 11px ${FONT_STACK}`;
+        ctx.fillStyle = '#78716c';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`Lv.${row.unlockLevel} 解锁`, barX + barW / 2, rowY + rowH / 2 + 0.5);
+      } else {
+        ctx.fillStyle = 'rgba(92, 54, 24, 0.14)';
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 6);
+        ctx.fill();
+        const fillRatio = Math.max(0, Math.min(1, row.pct / 100));
+        if (fillRatio > 0) {
+          ctx.fillStyle = meta.bar;
+          ctx.beginPath();
+          ctx.roundRect(barX, barY, Math.max(8, barW * fillRatio), barH, 6);
+          ctx.fill();
+        }
+      }
+
+      // Right percentage
+      const pctStr = Number.isInteger(row.pct) ? `${row.pct}%` : `${row.pct.toFixed(1)}%`;
+      ctx.font = `900 13px ${FONT_NUM}`;
+      ctx.fillStyle = isZero ? '#78716c' : '#3d2312';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pctStr, bx + bw - 12, rowY + rowH / 2 + 0.5);
+
+      rowY += rowH + rowGap;
+    });
+  } else if (modal === 'WEAPON_HELP' && helpBlocksMeasured) {
     const viewY = by - 2;
     const viewH = Math.max(80, my + mh - by - 12);
     const totalBlocksH = helpBlocksMeasured.reduce((acc, b) => acc + b.bh + 10, 0);
@@ -2157,206 +2287,385 @@ function renderAdModal(ctx, W, H, hits, lobby) {
 
 function renderRewardShowcaseModal(ctx, W, H, hits, lobby) {
   const rs = lobby.rewardShowcase;
+  const safeTop = (lobby._layoutBounds && lobby._layoutBounds.safeTop) || 0;
   const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
   const giverCfg = rs.giverNpcId ? NPCS[rs.giverNpcId] : null;
-  const itemCount = (rs.items && rs.items.length) || 0;
-  const isCompactGrid = itemCount >= 5;
+  const items = Array.isArray(rs.items) ? rs.items : [];
+  const itemCount = items.length;
+  const t = lobby.animTime || 0;
+  if (typeof rs._openTime !== 'number') rs._openTime = t;
+  const age = Math.max(0, t - rs._openTime);
 
-  // Translucent scrim — tap anywhere to dismiss
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+  // Warm cozy dark scrim — tap anywhere to close
+  ctx.fillStyle = 'rgba(24, 13, 6, 0.62)';
   ctx.fillRect(0, 0, W, H);
   hits.add(0, 0, W, H, () => {
     soundFX.playClick();
     lobby.dismissRewardShowcase();
   });
 
-  // Compute total vertical stack height so showcase stays centered comfortably above NPC presenter
-  const bannerW = Math.min(304, Math.round(W * 0.86));
-  const bannerH = Math.round((bannerW * 9) / 16);
-  const perRowMax = isCompactGrid ? 4 : 3;
+  // Grid geometry tailored so prizes stay HUGE and front-and-center
+  const isCompactGrid = itemCount >= 5;
+  const perRowMax = itemCount <= 3 ? Math.max(1, itemCount) : isCompactGrid ? 4 : 3;
   const rows = Math.max(1, Math.ceil(itemCount / perRowMax));
-  const cardW = isCompactGrid ? 66 : itemCount <= 2 ? 88 : 74;
-  const cardH = isCompactGrid ? 62 : 70;
-  const cardGap = isCompactGrid ? 8 : 12;
-  const gridH = rows * cardH + Math.max(0, rows - 1) * cardGap;
 
-  const extraSubH = rs.subtitle ? 26 : 0;
-  const extraChestH = rs.chestTier ? 54 : 0;
-  const stackH = bannerH + extraSubH + extraChestH + gridH + 44;
-  const bottomReserve = giverCfg ? 94 + safeBottom : 24 + safeBottom;
-  const availCenterY = Math.round((H - bottomReserve) * 0.5);
-  const startY = Math.max(24, Math.round(availCenterY - stackH * 0.5));
+  // Header chest+ribbon dimensions (16:9 sprite)
+  const headerW = Math.min(338, Math.round(W * 0.88));
+  const headerH = Math.round((headerW * 9) / 16);
 
-  // Soft warm golden ambient glow directly over scene
+  // Carved oak & sunlit sunburst plaque dimensions
+  const stageW = Math.min(360, W - 12);
+  const innerPadX = Math.round(stageW * 0.13);
+  const innerW = stageW - innerPadX * 2;
+  const gapX = isCompactGrid ? 6 : 10;
+  const gapY = isCompactGrid ? 8 : 10;
+  const maxSlotByRow = Math.floor((innerW - gapX * (perRowMax - 1)) / perRowMax);
+  const slotSize = isCompactGrid
+    ? Math.min(60, Math.max(46, maxSlotByRow))
+    : itemCount === 1
+      ? 94
+      : itemCount === 2
+        ? 82
+        : Math.min(72, Math.max(58, maxSlotByRow));
+  const labelH = isCompactGrid ? 16 : 18;
+  const cellH = slotSize + labelH;
+  const totalGridH = rows * cellH + Math.max(0, rows - 1) * gapY;
+  const subRowH = rs.subtitle ? 22 : 0;
+
+  // Give stage generous height so the 4:3 oak scroll plaque stays beautifully proportioned
+  const minStageH = Math.round(stageW * 0.56);
+  const contentNeededH = Math.round((totalGridH + subRowH + 22) / 0.62);
+  const bottomReserve = giverCfg ? 132 + safeBottom + 34 : 26 + safeBottom + 34;
+  const topReserve = safeTop + 10;
+  const maxTotalH = Math.max(260, H - topReserve - bottomReserve);
+  const overlapY = Math.round(headerH * 0.24);
+  const maxStageH = Math.max(175, maxTotalH - headerH + overlapY);
+  const stageH = Math.min(maxStageH, Math.max(minStageH, contentNeededH));
+
+  const stackH = headerH - overlapY + stageH;
+  const availMidY = topReserve + (H - topReserve - bottomReserve) / 2;
+  const headerY = Math.max(topReserve, Math.round(availMidY - stackH / 2));
+  const stageX = Math.round((W - stageW) / 2);
+  const stageY = headerY + headerH - overlapY;
+
+  // 1. Soft rotating golden sunburst celebration aura behind the entire reward display
+  const auraCx = W / 2;
+  const auraCy = stageY + stageH * 0.34;
+  const auraR = Math.min(W, H) * 0.58;
   ctx.save();
-  const glowCy = startY + bannerH * 0.56 + extraSubH + gridH * 0.42;
-  const rg = ctx.createRadialGradient(W / 2, glowCy, 10, W / 2, glowCy, 155);
-  rg.addColorStop(0, 'rgba(253, 224, 71, 0.3)');
-  rg.addColorStop(0.5, 'rgba(251, 191, 36, 0.09)');
-  rg.addColorStop(1, 'rgba(251, 191, 36, 0)');
-  ctx.fillStyle = rg;
+  ctx.translate(auraCx, auraCy);
+  const glowGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, auraR * 0.92);
+  glowGrad.addColorStop(0, 'rgba(253, 224, 71, 0.44)');
+  glowGrad.addColorStop(0.45, 'rgba(251, 191, 36, 0.16)');
+  glowGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+  ctx.fillStyle = glowGrad;
   ctx.beginPath();
-  ctx.arc(W / 2, glowCy, 155, 0, Math.PI * 2);
+  ctx.arc(0, 0, auraR * 0.92, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.rotate(t * 0.18);
+  const rayCount = 12;
+  for (let i = 0; i < rayCount; i++) {
+    const a0 = (i / rayCount) * Math.PI * 2;
+    const a1 = a0 + Math.PI / (rayCount * 1.45);
+    const rg = ctx.createRadialGradient(0, 0, 14, 0, 0, auraR);
+    rg.addColorStop(0, 'rgba(254, 240, 138, 0.24)');
+    rg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, auraR, a0, a1);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.restore();
 
-  // AI-Generated Q-Style Gift Box + Plump Coral-Red Ribbon Header
-  const bannerX = Math.round((W - bannerW) / 2);
-  const bannerY = startY;
-  const ribbonImg = getSprite('reward_ribbon_header');
-  if (ribbonImg) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetY = 6;
-    ctx.drawImage(ribbonImg, bannerX, bannerY, bannerW, bannerH);
-    ctx.restore();
+  // 2. AI-generated carved oak & sunlit sunburst plaque (main prize stage)
+  const stageImg = getSprite('reward_stage_scroll');
+  const stagePop = Math.min(1, age / 0.18);
+  const stageEase = 1 - Math.pow(1 - stagePop, 3);
+  ctx.save();
+  ctx.translate(W / 2, stageY + stageH / 2);
+  ctx.scale(0.92 + 0.08 * stageEase, 0.92 + 0.08 * stageEase);
+  if (stageImg) {
+    ctx.shadowColor = 'rgba(20, 10, 4, 0.48)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 8;
+    ctx.drawImage(stageImg, -stageW / 2, -stageH / 2, stageW, stageH);
   } else {
-    draw3DButton(ctx, bannerX + 24, bannerY + bannerH * 0.48, bannerW - 48, bannerH * 0.34, {
+    ctx.fillStyle = '#fff3d1';
+    ctx.strokeStyle = '#5c3618';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-stageW / 2 + 12, -stageH / 2 + 12, stageW - 24, stageH - 24, 22);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 3. AI-generated open treasure chest & amber-gold curved ribbon banner floating over the top edge
+  const headerBob = Math.sin(t * 2.6) * 2.2;
+  const headerPop = Math.min(1, age / 0.22);
+  const hScale = 0.85 + 0.15 * (1 - Math.pow(1 - headerPop, 3));
+  const headerImg = getSprite('reward_showcase_header');
+  ctx.save();
+  ctx.translate(W / 2, headerY + headerH * 0.55 + headerBob);
+  ctx.scale(hScale, hScale);
+  if (headerImg) {
+    ctx.shadowColor = 'rgba(20, 10, 4, 0.42)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 5;
+    ctx.drawImage(headerImg, -headerW / 2, -headerH * 0.55, headerW, headerH);
+  } else {
+    draw3DButton(ctx, -headerW * 0.42, headerH * 0.12, headerW * 0.84, headerH * 0.28, {
       radius: 14,
-      topColor: '#fb7185',
-      midColor: '#ef4444',
-      bottomColor: '#b91c1c',
-      borderColor: '#450a0a',
+      topColor: '#fde68a',
+      bottomColor: '#f59e0b',
+      borderColor: '#4a2b13',
       borderWidth: 2.5,
-      lipColor: '#7f1d1d',
+      lipColor: '#92400e',
       lipDepth: 4,
     });
   }
+  ctx.restore();
 
-  // Title centered strictly inside coral-red ribbon band (52.5%..76%)
-  drawOutlinedText(ctx, rs.title, W / 2, bannerY + bannerH * 0.642, {
-    font: `800 18px ${FONT_STACK}`,
-    fill: '#fef08a',
-    stroke: '#0b0d14',
-    lineWidth: 3.8,
-    maxWidth: bannerW * 0.58,
+  // Title centered strictly inside the curved blank cream parchment ribbon
+  drawOutlinedText(ctx, rs.title || '获得奖励', W / 2, headerY + headerH * 0.77 + headerBob, {
+    font: `900 ${headerW >= 310 ? 18 : 16}px ${FONT_STACK}`,
+    fill: '#4a2b13',
+    stroke: '#fffbeb',
+    lineWidth: 2.8,
+    maxWidth: headerW * 0.52,
   });
 
-  let cy = bannerY + bannerH - 2;
+  // 4. Inner prize showcase area strictly inside the oak scroll sunburst window
+  const innerX = stageX + innerPadX;
+  const innerTop = stageY + Math.round(stageH * 0.2);
+  const innerBot = stageY + Math.round(stageH * 0.81);
 
-  // Subtitle translucent dark pill
+  let curY = innerTop;
   if (rs.subtitle) {
     ctx.save();
-    ctx.font = `800 11px ${FONT_STACK}`;
-    const subW = Math.min(W - 36, Math.round(ctx.measureText(rs.subtitle).width + 24));
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.38)';
+    ctx.font = `800 10.5px ${FONT_STACK}`;
+    const pillW = Math.min(innerW + 18, Math.round(ctx.measureText(rs.subtitle).width + 20));
+    ctx.fillStyle = 'rgba(124, 77, 37, 0.14)';
+    ctx.strokeStyle = 'rgba(124, 77, 37, 0.34)';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.roundRect((W - subW) / 2, cy, subW, 21, 10.5);
+    ctx.roundRect(W / 2 - pillW / 2, curY + 1, pillW, 18, 9);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#fef3c7';
+    ctx.fillStyle = '#5c3618';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(rs.subtitle, W / 2, cy + 10.8, subW - 16);
+    ctx.fillText(rs.subtitle, W / 2, curY + 10.5, pillW - 12);
     ctx.restore();
-    cy += 27;
+    curY += subRowH;
   }
 
-  // Optional animated floating chest icon
-  if (rs.chestTier) {
-    const floatY = Math.sin(lobby.animTime * 3.5) * 3;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 5;
-    drawChestGraphic(ctx, rs.chestTier, W / 2, cy + 22 + floatY, 44);
-    ctx.restore();
-    cy += 52;
-  } else {
-    cy += 6;
-  }
+  const gridAreaH = Math.max(cellH, innerBot - curY);
+  if (!lobby.rewardScroll) lobby.rewardScroll = { offset: 0, maxScroll: 0 };
+  const maxScroll = Math.max(0, totalGridH - gridAreaH);
+  const scrollOff = maxScroll > 0 ? Math.max(0, Math.min(maxScroll, lobby.rewardScroll.offset || 0)) : 0;
+  lobby.rewardScroll.offset = scrollOff;
+  lobby.rewardScroll.maxScroll = maxScroll;
 
-  // Compact Q-style translucent rounded reward item bubbles (centered per row)
+  const pedestalImg = getSprite('reward_prize_pedestal');
+  const gridStartY =
+    curY + (maxScroll === 0 ? Math.max(0, Math.floor((gridAreaH - totalGridH) / 2)) : 0) - scrollOff;
+
+  const amountColors = {
+    coin: { fill: '#fef08a', stroke: '#4a2b13' },
+    gem: { fill: '#a7f3d0', stroke: '#064e3b' },
+    meat: { fill: '#fed7aa', stroke: '#7c2d12' },
+    ticket: { fill: '#fef9c3', stroke: '#713f12' },
+    hero: { fill: '#f5d0fe', stroke: '#4c1d95' },
+  };
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(innerX - 10, curY - 8, innerW + 20, gridAreaH + 16);
+  ctx.clip();
+
   for (let row = 0; row < rows; row++) {
     const startIdx = row * perRowMax;
-    const rowItems = rs.items.slice(startIdx, startIdx + perRowMax);
-    const rowW = rowItems.length * cardW + Math.max(0, rowItems.length - 1) * cardGap;
-    const rowStartX = Math.round((W - rowW) / 2);
-    const iy = cy + row * (cardH + cardGap);
+    const rowItems = items.slice(startIdx, startIdx + perRowMax);
+    const rowW = rowItems.length * slotSize + Math.max(0, rowItems.length - 1) * gapX;
+    const rowStartX = Math.round(W / 2 - rowW / 2);
+    const iy = gridStartY + row * (cellH + gapY);
 
     rowItems.forEach((it, col) => {
-      const ix = rowStartX + col * (cardW + cardGap);
-      const tColor =
-        it.type === 'coin'
-          ? '#fcd34d'
-          : it.type === 'gem'
-            ? '#6ee7b7'
-            : it.type === 'meat'
-              ? '#fdba74'
-              : it.type === 'ticket'
-                ? '#fef08a'
-                : it.type === 'material'
-                  ? ((MATERIAL_TIERS[it.tier] && MATERIAL_TIERS[it.tier].color) || '#4ade80')
-                  : '#67e8f9';
+      const idx = startIdx + col;
+      const ix = rowStartX + col * (slotSize + gapX);
+      const cx = ix + slotSize / 2;
+      const cy = iy + slotSize / 2;
 
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 4;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
-      ctx.strokeStyle = 'rgba(253, 230, 138, 0.52)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.roundRect(ix, iy, cardW, cardH, 20);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      // Staggered spring pop-in for each prize
+      const itemAge = Math.max(0, age - 0.08 - idx * 0.055);
+      const p = Math.min(1, itemAge / 0.24);
+      const bounceScale = p >= 1 ? 1 : 0.4 + 0.6 * (1 - Math.pow(1 - p, 3)) + Math.sin(p * Math.PI) * 0.14;
 
-      const iconY = iy + (isCompactGrid ? 25 : 29);
+      const isUnlock = it.type === 'hero' && (it.amountText || '').includes('解锁');
       const shardReward =
         it.type === 'hero' &&
+        !isUnlock &&
         ((it.label || '').includes('碎片') ||
           (it.amountText || '').includes('碎片') ||
           /^\+/.test(it.amountText || ''));
 
-      if (shardReward) {
-        // 碎片作为背景底，再叠加对应武器图标
-        ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-        ctx.shadowBlur = 6;
-        drawShardIcon(ctx, ix + cardW / 2, iconY, isCompactGrid ? 42 : 50);
-        ctx.restore();
-        if (it.heroId) {
-          drawHeroIcon(ctx, it.heroId, ix + cardW / 2, iconY, isCompactGrid ? 24 : 28);
-        }
-      } else if (it.type === 'material') {
-        drawMaterialIcon(ctx, it.tier || 'green', ix + cardW / 2, iconY, isCompactGrid ? 26 : 32);
-      } else if (it.type === 'hero' && it.heroId) {
-        drawHeroIcon(ctx, it.heroId, ix + cardW / 2, iconY, isCompactGrid ? 30 : 36);
-      } else if (it.type !== 'hero') {
-        drawResourceIcon(ctx, it.type, ix + cardW / 2, iconY, isCompactGrid ? 26 : 32);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(bounceScale, bounceScale);
+
+      // Extra golden celebration halo for newly unlocked weapons
+      if (isUnlock) {
+        const uPulse = 0.6 + 0.4 * Math.sin(t * 5 + idx);
+        const ug = ctx.createRadialGradient(0, 0, slotSize * 0.18, 0, 0, slotSize * 0.78);
+        ug.addColorStop(0, `rgba(253, 224, 71, ${0.55 * uPulse})`);
+        ug.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = ug;
+        ctx.beginPath();
+        ctx.arc(0, 0, slotSize * 0.78, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      drawOutlinedText(ctx, it.amountText, ix + cardW / 2, iy + cardH - 11, {
-        font: `800 ${isCompactGrid ? 12 : 13.5}px ${FONT_NUM}`,
-        fill: tColor,
-        stroke: '#020617',
-        lineWidth: 2.8,
-        maxWidth: cardW - 8,
+      // Soft contact shadow directly under the pedestal
+      ctx.fillStyle = 'rgba(74, 43, 19, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, slotSize * 0.48, slotSize * 0.42, slotSize * 0.08, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // AI-generated golden riveted loot pedestal frame
+      if (pedestalImg) {
+        const drawSz = Math.round(slotSize / 0.75);
+        ctx.drawImage(pedestalImg, -drawSz / 2, -drawSz / 2, drawSz, drawSz);
+      } else {
+        ctx.fillStyle = '#fff8db';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-slotSize / 2, -slotSize / 2, slotSize, slotSize, 14);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // HERO PRIZE ICON (large, crisp, slightly lifted for maximum visual impact)
+      const iconY = -Math.round(slotSize * 0.04);
+      if (shardReward) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(59, 30, 10, 0.35)';
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 2;
+        drawShardIcon(ctx, 0, iconY, Math.round(slotSize * 0.72));
+        ctx.restore();
+        if (it.heroId) {
+          drawHeroIcon(ctx, it.heroId, 0, iconY, Math.round(slotSize * 0.42));
+        }
+      } else if (it.type === 'material') {
+        drawMaterialIcon(ctx, it.tier || 'green', 0, iconY, Math.round(slotSize * 0.56));
+      } else if (it.type === 'hero' && it.heroId) {
+        drawHeroIcon(ctx, it.heroId, 0, iconY, Math.round(slotSize * 0.62));
+      } else if (it.type !== 'hero') {
+        drawResourceIcon(ctx, it.type, 0, iconY, Math.round(slotSize * 0.56));
+      }
+
+      // Outlined bold quantity text perched across bottom rim of the pedestal
+      const ac = isUnlock
+        ? { fill: '#fef08a', stroke: '#7c2d12' }
+        : it.type === 'material'
+          ? { fill: '#ffffff', stroke: '#3b1e0a' }
+          : amountColors[it.type] || amountColors.coin;
+      drawOutlinedText(ctx, it.amountText || '', 0, Math.round(slotSize * 0.36), {
+        font: `900 ${isCompactGrid ? 11.5 : slotSize >= 80 ? 15 : 13}px ${isUnlock ? FONT_STACK : FONT_NUM}`,
+        fill: ac.fill,
+        stroke: ac.stroke,
+        lineWidth: 3.4,
+        maxWidth: slotSize + 8,
       });
+
+      // Tiny corner sparkle on newly unlocked weapons or rare items
+      if (isUnlock || idx === 0) {
+        const sp = 0.5 + 0.5 * Math.sin(t * 5.2 + idx * 1.7);
+        const sr = 3.5 + sp * 3.5;
+        ctx.save();
+        ctx.translate(slotSize * 0.36, -slotSize * 0.34);
+        ctx.fillStyle = '#fef9c3';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -sr);
+        ctx.lineTo(sr * 0.32, -sr * 0.32);
+        ctx.lineTo(sr, 0);
+        ctx.lineTo(sr * 0.32, sr * 0.32);
+        ctx.lineTo(0, sr);
+        ctx.lineTo(-sr * 0.32, sr * 0.32);
+        ctx.lineTo(-sr, 0);
+        ctx.lineTo(-sr * 0.32, -sr * 0.32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // Clean dark-ink prize name below pedestal
+      if (it.label) {
+        ctx.font = `800 ${isCompactGrid ? 9.5 : 10.5}px ${FONT_STACK}`;
+        ctx.fillStyle = '#4a2b13';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(it.label, cx, iy + slotSize + labelH * 0.52, slotSize + (isCompactGrid ? 6 : 12));
+      }
     });
   }
+  ctx.restore();
 
-  // "轻触任意位置收下" gentle pulsing pill
-  const hintY = cy + gridH + 16;
-  const hintAlpha = 0.65 + Math.sin(lobby.animTime * 4) * 0.35;
+  if (maxScroll > 0) {
+    hits.addScroll(innerX, curY, innerW, gridAreaH, lobby.rewardScroll, maxScroll);
+  }
+
+  // 5. Floating golden four-point celebration sparkles around the frame
+  [
+    { x: stageX + 26, y: headerY + headerH * 0.38, s: 5.5, ph: 0.2 },
+    { x: stageX + stageW - 28, y: headerY + headerH * 0.44, s: 6.2, ph: 1.9 },
+    { x: stageX + 16, y: stageY + stageH * 0.46, s: 4.5, ph: 3.1 },
+    { x: stageX + stageW - 18, y: stageY + stageH * 0.52, s: 4.8, ph: 4.4 },
+  ].forEach((sp) => {
+    const twinkle = 0.45 + 0.55 * Math.sin(t * 4.2 + sp.ph);
+    const r = sp.s * twinkle;
+    const dy = Math.sin(t * 2.2 + sp.ph) * 4;
+    ctx.save();
+    ctx.translate(sp.x, sp.y + dy);
+    ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.lineTo(r * 0.3, -r * 0.3);
+    ctx.lineTo(r, 0);
+    ctx.lineTo(r * 0.3, r * 0.3);
+    ctx.lineTo(0, r);
+    ctx.lineTo(-r * 0.3, r * 0.3);
+    ctx.lineTo(-r, 0);
+    ctx.lineTo(-r * 0.3, -r * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // 6. Zero buttons — gentle pulsing tap-anywhere-to-close hint tucked cleanly below the oak frame
+  const hintY = stageY + Math.round(stageH * 0.94);
+  const hintAlpha = 0.65 + Math.sin(t * 4) * 0.35;
   ctx.save();
   ctx.globalAlpha = hintAlpha;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.52)';
-  ctx.strokeStyle = 'rgba(253, 230, 138, 0.38)';
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.roundRect(W / 2 - 64, hintY, 128, 22, 11);
-  ctx.fill();
-  ctx.stroke();
-  ctx.font = `800 11px ${FONT_STACK}`;
-  ctx.fillStyle = '#fde68a';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('轻触任意位置收下', W / 2, hintY + 11.5);
+  drawOutlinedText(ctx, '点击任意位置关闭', W / 2, hintY, {
+    font: `800 12.5px ${FONT_STACK}`,
+    fill: '#fef3c7',
+    stroke: '#3b1e0a',
+    lineWidth: 3.2,
+  });
   ctx.restore();
 
   // Persistent NPC Presenter Anchored at Bottom-Left When Gift Comes From Villager

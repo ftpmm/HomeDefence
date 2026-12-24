@@ -10,7 +10,9 @@ import {
   NPC_ORDER,
   NPC_RARITY_LABELS,
   NPC_RARITY_WEIGHTS,
+  getChestAllowedWeaponPool,
   isDefaultHeroWeapon,
+  pickWeaponByChestOdds,
 } from '../data/gameData';
 import { HeroId, IdleRewardBundle, NpcId, NpcRarity, PlayerSaveData } from '../types/game';
 
@@ -354,18 +356,27 @@ export function pickStageRescueNpc(
 
 export function rollWeaponShardDistribution(
   totalShards: number,
-  unlockedHeroes: HeroId[]
+  unlockedHeroes: HeroId[],
+  shopLevel: number = 1
 ): Partial<Record<HeroId, number>> {
   const out: Partial<Record<HeroId, number>> = {};
   if (totalShards <= 0) return out;
-  const pool: HeroId[] =
+  const lv = Math.max(1, Math.floor(shopLevel || 1));
+  const unlockedEquippable: HeroId[] =
     unlockedHeroes && unlockedHeroes.length > 0
       ? unlockedHeroes.filter((id) => id in HEROES && !isDefaultHeroWeapon(id))
-      : (EQUIPPABLE_WEAPON_ORDER.slice(0, 4) as HeroId[]);
-  const safePool: HeroId[] = pool.length > 0 ? pool : ['needle', 'sausage', 'wukong', 'pea'];
+      : [];
+  const allowedUnlocked = getChestAllowedWeaponPool('normal', lv, unlockedEquippable);
+  const allowedFallback = getChestAllowedWeaponPool('normal', lv, EQUIPPABLE_WEAPON_ORDER);
+  const safePool: HeroId[] =
+    allowedUnlocked.length > 0
+      ? allowedUnlocked
+      : allowedFallback.length > 0
+        ? allowedFallback
+        : (['needle', 'wukong'] as HeroId[]);
 
   for (let i = 0; i < totalShards; i++) {
-    const pick = safePool[Math.floor(Math.random() * safePool.length)];
+    const pick = pickWeaponByChestOdds('normal', lv, safePool) || safePool[0];
     out[pick] = (out[pick] || 0) + 1;
   }
   return out;

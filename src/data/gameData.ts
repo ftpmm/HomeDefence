@@ -2776,6 +2776,194 @@ export const NPC_RARITY_LABELS: Record<NpcRarity, string> = {
   mythic: '神话',
 };
 
+export const CHEST_RARITY_ORDER: WeaponRarity[] = [
+  'common',
+  'uncommon',
+  'epic',
+  'rare',
+  'mythic',
+];
+
+export const CHEST_RARITY_LABELS: Record<WeaponRarity, string> = {
+  common: '普通',
+  uncommon: '精良',
+  epic: '史诗',
+  rare: '稀有',
+  mythic: '神话',
+};
+
+export type ChestVariant = 'normal' | 'epic';
+
+export interface ChestProbabilityTier {
+  minLevel: number;
+  maxLevel: number;
+  label: string;
+  maxRarity: WeaponRarity;
+  probs: Record<WeaponRarity, number>;
+}
+
+export const CHEST_PROBABILITY_TIERS: Record<ChestVariant, ChestProbabilityTier[]> = {
+  normal: [
+    {
+      minLevel: 1,
+      maxLevel: 5,
+      label: 'Lv.1-5',
+      maxRarity: 'uncommon',
+      probs: { common: 75, uncommon: 25, epic: 0, rare: 0, mythic: 0 },
+    },
+    {
+      minLevel: 6,
+      maxLevel: 10,
+      label: 'Lv.6-10',
+      maxRarity: 'epic',
+      probs: { common: 55, uncommon: 33, epic: 12, rare: 0, mythic: 0 },
+    },
+    {
+      minLevel: 11,
+      maxLevel: 15,
+      label: 'Lv.11-15',
+      maxRarity: 'rare',
+      probs: { common: 45, uncommon: 33, epic: 17, rare: 5, mythic: 0 },
+    },
+    {
+      minLevel: 16,
+      maxLevel: Infinity,
+      label: 'Lv.16+',
+      maxRarity: 'mythic',
+      probs: { common: 40, uncommon: 32, epic: 19, rare: 7.5, mythic: 1.5 },
+    },
+  ],
+  epic: [
+    {
+      minLevel: 1,
+      maxLevel: 5,
+      label: 'Lv.1-5',
+      maxRarity: 'epic',
+      probs: { common: 15, uncommon: 55, epic: 30, rare: 0, mythic: 0 },
+    },
+    {
+      minLevel: 6,
+      maxLevel: 10,
+      label: 'Lv.6-10',
+      maxRarity: 'rare',
+      probs: { common: 10, uncommon: 42, epic: 36, rare: 12, mythic: 0 },
+    },
+    {
+      minLevel: 11,
+      maxLevel: 15,
+      label: 'Lv.11-15',
+      maxRarity: 'mythic',
+      probs: { common: 5, uncommon: 34, epic: 39, rare: 17, mythic: 5 },
+    },
+    {
+      minLevel: 16,
+      maxLevel: Infinity,
+      label: 'Lv.16+',
+      maxRarity: 'mythic',
+      probs: { common: 0, uncommon: 26, epic: 42, rare: 22, mythic: 10 },
+    },
+  ],
+};
+
+export interface ChestProbabilityRow {
+  rarity: WeaponRarity;
+  label: string;
+  pct: number;
+  unlockLevel: number;
+  locked: boolean;
+}
+
+export interface ChestTierInfo {
+  variant: ChestVariant;
+  tierLabel: string;
+  maxRarity: WeaponRarity;
+  maxRarityIdx: number;
+  rows: ChestProbabilityRow[];
+}
+
+export function getChestRarityUnlockLevel(variant: ChestVariant, rarity: WeaponRarity): number {
+  const tiers = CHEST_PROBABILITY_TIERS[variant] || CHEST_PROBABILITY_TIERS.normal;
+  for (const tier of tiers) {
+    if ((tier.probs[rarity] || 0) > 0) return tier.minLevel;
+  }
+  return 1;
+}
+
+export function getChestTierInfo(variant: ChestVariant, shopLevel: number): ChestTierInfo {
+  const lv = Math.max(1, Math.floor(shopLevel || 1));
+  const tiers = CHEST_PROBABILITY_TIERS[variant] || CHEST_PROBABILITY_TIERS.normal;
+  const matched =
+    tiers.find((t) => lv >= t.minLevel && lv <= t.maxLevel) || tiers[tiers.length - 1];
+  const maxRarityIdx = Math.max(0, CHEST_RARITY_ORDER.indexOf(matched.maxRarity));
+  const rows: ChestProbabilityRow[] = CHEST_RARITY_ORDER.map((rarity) => {
+    const pct = matched.probs[rarity] || 0;
+    const unlockLevel = getChestRarityUnlockLevel(variant, rarity);
+    return {
+      rarity,
+      label: CHEST_RARITY_LABELS[rarity],
+      pct,
+      unlockLevel,
+      locked: pct <= 0 && lv < unlockLevel,
+    };
+  });
+  return {
+    variant,
+    tierLabel: matched.label,
+    maxRarity: matched.maxRarity,
+    maxRarityIdx,
+    rows,
+  };
+}
+
+export function rollChestRarity(variant: ChestVariant, shopLevel: number): WeaponRarity {
+  const tier = getChestTierInfo(variant, shopLevel);
+  const total = tier.rows.reduce((sum, r) => sum + (r.pct > 0 ? r.pct : 0), 0);
+  if (total <= 0) return tier.maxRarity;
+  let roll = Math.random() * total;
+  let lastValid: WeaponRarity = tier.rows[0].rarity;
+  for (const row of tier.rows) {
+    if (row.pct <= 0) continue;
+    lastValid = row.rarity;
+    if (roll < row.pct) return row.rarity;
+    roll -= row.pct;
+  }
+  return lastValid;
+}
+
+export function getChestAllowedWeaponPool(
+  variant: ChestVariant,
+  shopLevel: number,
+  candidates: HeroId[] = EQUIPPABLE_WEAPON_ORDER
+): HeroId[] {
+  const tier = getChestTierInfo(variant, shopLevel);
+  const allowedSet = new Set<WeaponRarity>(CHEST_RARITY_ORDER.slice(0, tier.maxRarityIdx + 1));
+  return candidates.filter((id) => {
+    const hero = HEROES[id];
+    return Boolean(hero && allowedSet.has(hero.rarity));
+  });
+}
+
+export function pickWeaponByChestOdds(
+  variant: ChestVariant,
+  shopLevel: number,
+  candidates: HeroId[]
+): HeroId | null {
+  const allowedPool = getChestAllowedWeaponPool(variant, shopLevel, candidates);
+  if (allowedPool.length === 0) return null;
+  const rolledRarity = rollChestRarity(variant, shopLevel);
+  const exactPool = allowedPool.filter((id) => HEROES[id]?.rarity === rolledRarity);
+  if (exactPool.length > 0) {
+    return exactPool[Math.floor(Math.random() * exactPool.length)];
+  }
+  const rolledIdx = CHEST_RARITY_ORDER.indexOf(rolledRarity);
+  const lowerPool = allowedPool.filter((id) => {
+    const idx = CHEST_RARITY_ORDER.indexOf(HEROES[id].rarity);
+    return idx >= 0 && idx <= rolledIdx;
+  });
+  const fallbackPool = lowerPool.length > 0 ? lowerPool : allowedPool;
+  return fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+}
+
 export function getNpcShardsRequired(level: number): number {
   const table = [2, 4, 6, 9, 12, 16, 20, 25, 30];
   return table[Math.min(table.length - 1, Math.max(0, level - 1))] || 30;

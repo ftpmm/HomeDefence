@@ -1045,6 +1045,26 @@ function drawVectorIcon(ctx, name, cx, cy, size = 18, color = '#ffffff', lineWid
       ctx.lineTo(15, 9.5);
       ctx.stroke();
       break;
+    case 'leaf':
+      ctx.beginPath();
+      ctx.moveTo(5.5, 18.5);
+      ctx.bezierCurveTo(4.5, 10.5, 10.5, 4.5, 19.5, 4.5);
+      ctx.bezierCurveTo(19.5, 13.5, 13.5, 19.5, 5.5, 18.5);
+      ctx.closePath();
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.fill();
+      ctx.restore();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4, 20);
+      ctx.quadraticCurveTo(10, 14, 15.5, 8.5);
+      ctx.moveTo(10.2, 13.8);
+      ctx.lineTo(9.8, 9.8);
+      ctx.moveTo(12.2, 11.8);
+      ctx.lineTo(15.6, 12.2);
+      ctx.stroke();
+      break;
     default:
       break;
   }
