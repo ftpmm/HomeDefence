@@ -64,6 +64,7 @@ class LobbyScreen {
       npcWelcomeCutscene: null,
       mineIntroCutscene: null,
       ruinsIntroCutscene: null,
+      mistIntroCutscene: null,
       mineGuideStep: null,
       mineSelectedTierId: null,
       mineModalTab: 'explore',
@@ -111,6 +112,7 @@ class LobbyScreen {
             hs.npcWelcomeCutscene ||
             hs.mineIntroCutscene ||
             hs.ruinsIntroCutscene ||
+            hs.mistIntroCutscene ||
             (hs.unlockAnim &&
               (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING'))))
     );
@@ -1418,6 +1420,37 @@ class LobbyScreen {
     }
     if (this.onEnterAltarMap) {
       this.onEnterAltarMap();
+    }
+  }
+
+  handleCompleteMistIntroDialogue() {
+    const hs = this.homelandState;
+    const wasPendingGift = !this.save.mistStarterGranted;
+    soundFX.playChestUnlock();
+    this.onUpdateSave((prev) => {
+      const herbs = { ...(prev.mistHerbs || { moonleaf: 0, sunspore: 0, abyssmoss: 0 }) };
+      if (!prev.mistStarterGranted) {
+        herbs.moonleaf = (herbs.moonleaf || 0) + 6;
+        herbs.sunspore = (herbs.sunspore || 0) + 2;
+      }
+      return {
+        ...prev,
+        mistHerbs: herbs,
+        mistEssence: (prev.mistEssence || 0) + (prev.mistStarterGranted ? 0 : 30),
+        mistGuidePending: false,
+        mistGuideCompleted: true,
+        mistStarterGranted: true,
+      };
+    });
+    if (hs) {
+      hs.mistIntroCutscene = null;
+      hs.inspectLandmark = null;
+    }
+    if (wasPendingGift) {
+      this.showToast('获赠月光叶×6 + 耀阳菇×2 + 迷雾精华×30！');
+    }
+    if (this.onEnterMistMap) {
+      this.onEnterMistMap();
     }
   }
 

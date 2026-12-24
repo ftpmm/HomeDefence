@@ -2234,6 +2234,9 @@ export const DEFAULT_SAVE: PlayerSaveData = {
   mistEquippedPotion: null,
   mistExpeditionsCleared: 0,
   mistDailyFreeUsed: 0,
+  mistGuidePending: false,
+  mistGuideCompleted: false,
+  mistStarterGranted: false,
   mistEssence: 0,
   mistDepthUnlocked: 1,
   mistDepthSelected: 1,
@@ -2686,7 +2689,7 @@ export const FEATURE_UNLOCK_CONFIGS: Record<UnlockableFeatureId, FeatureUnlockCo
       '战地医护「雪梨」回到城镇后整理好了每日补给签到表，每天登录都能领取金币、钻石与体力！',
     npcId: 'npc_medic',
     unlockStage: 4,
-    guideText: '点此每日签到领好礼！',
+    guideText: '点击签到亭领每日好礼！',
     accentColor: '#fb7185',
   },
   shop: {
@@ -2697,7 +2700,7 @@ export const FEATURE_UNLOCK_CONFIGS: Record<UnlockableFeatureId, FeatureUnlockCo
       '珍珠商贩「贝拉」获救归来，把镇上的珍宝商铺重新开张！现在可以开启宝箱抽武器碎片并购买每日特惠补给。',
     npcId: 'npc_pearl',
     unlockStage: 5,
-    guideText: '点此进入商店抽卡补给！',
+    guideText: '点击商铺抽卡补给！',
     accentColor: '#f43f5e',
   },
 };

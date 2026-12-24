@@ -778,6 +778,9 @@ function sanitizeSaveObject(parsed: any): any {
             : null,
         mistExpeditionsCleared: Math.max(0, Math.floor(parsed.mistExpeditionsCleared || 0)),
         mistDailyFreeUsed: Math.max(0, Math.floor(parsed.mistDailyFreeUsed || 0)),
+        mistGuidePending: Boolean(parsed.mistGuidePending),
+        mistGuideCompleted: Boolean(parsed.mistGuideCompleted),
+        mistStarterGranted: Boolean(parsed.mistStarterGranted),
         mistEssence: Math.max(0, Math.floor(parsed.mistEssence || 0)),
         mistDepthUnlocked: Math.max(1, Math.floor(parsed.mistDepthUnlocked || 1)),
         mistDepthSelected: Math.max(
@@ -1469,6 +1472,18 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
               ? true
               : Boolean(prev.altarGuidePending);
 
+            const isFirstStage10Victory =
+              !isMineMode &&
+              battleMode === 'normal' &&
+              result.globalStage === 10 &&
+              result.victory &&
+              !prev.mistGuideCompleted &&
+              !prev.mistStarterGranted &&
+              !prev.mistGuidePending;
+            const nextMistGuidePending = isFirstStage10Victory
+              ? true
+              : Boolean(prev.mistGuidePending);
+
             return {
               ...refundedBaseSave,
               stage5LostPending: nextStage5LostPending,
@@ -1478,6 +1493,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
               mineActivityClears: nextMineClears,
               mineBossCores: nextMineBossCores,
               altarGuidePending: nextAltarGuidePending,
+              mistGuidePending: nextMistGuidePending,
             };
           });
         },

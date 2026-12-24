@@ -492,6 +492,9 @@ export interface PlayerSaveData {
   mistEquippedPotion?: ForestPotionId | null;
   mistExpeditionsCleared?: number;
   mistDailyFreeUsed?: number;
+  mistGuidePending?: boolean;
+  mistGuideCompleted?: boolean;
+  mistStarterGranted?: boolean;
   mistEssence?: number;
   mistDepthUnlocked?: number;
   mistDepthSelected?: number;

@@ -243,7 +243,7 @@ const START_ROAD_NODES = [
   'street_sw_fork',
 ];
 
-// 新家园地图（homeland_village_map_v5_outpaint）劳作落点：站在建筑门前的可站立路面，不压在建筑/菜地上
+// 新家园地图（homeland_village_map）劳作落点：站在建筑门前的可站立路面，不压在建筑/菜地上
 const STATION_ANCHORS = {
   forge: { x: 24, y: 46, gateNode: 'street_forge_door' },
   watchtower: { x: 53, y: 34, gateNode: 'lane_n_gate' },
@@ -252,6 +252,219 @@ const STATION_ANCHORS = {
   alchemy: { x: 80, y: 66, gateNode: 'street_herb_door' },
   market: { x: 51, y: 74, gateNode: 'market_apron_mid' },
 };
+
+// 四大核心功能对应的家园地图建筑按钮与 NPC 引导落点（与新生成地图地标一一对应）
+const VILLAGE_HUBS = [
+  {
+    id: 'upgrade',
+    label: '武装工坊',
+    icon: 'shield',
+    xPct: 26.5,
+    yPct: 33.0,
+    focusXPct: 28,
+    focusYPct: 40,
+    roadNode: 'street_forge_door',
+    stopX: 33.5,
+    stopY: 45.5,
+    facingLeft: true,
+    npcId: 'npc_tinker',
+    topColor: '#3b2563',
+    bottomColor: '#2b1b47',
+    borderColor: 'rgba(196, 181, 253, 0.85)',
+    lipColor: '#160b29',
+    iconColor: '#fcd34d',
+    sparkColor: '#fde047',
+    chatter: '指挥官，武装工坊准备好了！',
+    arriveChatter: '就是这里！',
+  },
+  {
+    id: 'checkin',
+    label: '每日签到',
+    icon: 'calendar',
+    xPct: 76.5,
+    yPct: 31.5,
+    focusXPct: 74,
+    focusYPct: 39,
+    roadNode: 'street_med_front',
+    stopX: 70.5,
+    stopY: 47.0,
+    facingLeft: false,
+    npcId: 'npc_medic',
+    topColor: '#1e293b',
+    bottomColor: '#0f172a',
+    borderColor: 'rgba(251, 113, 133, 0.85)',
+    lipColor: '#020617',
+    iconColor: '#fda4af',
+    sparkColor: '#fda4af',
+    chatter: '指挥官，签到亭整理好啦！',
+    arriveChatter: '来这儿领补给！',
+  },
+  {
+    id: 'roster',
+    label: '家园伙伴',
+    icon: 'users',
+    xPct: 80.5,
+    yPct: 51.0,
+    focusXPct: 79,
+    focusYPct: 58,
+    roadNode: 'street_herb_door',
+    stopX: 79.0,
+    stopY: 66.0,
+    facingLeft: false,
+    npcId: 'npc_scout',
+    topColor: '#3a2110',
+    bottomColor: '#2a170b',
+    borderColor: 'rgba(251, 191, 36, 0.85)',
+    lipColor: '#1e0e04',
+    iconColor: '#fcd34d',
+    sparkColor: '#fcd34d',
+    chatter: '大伙都在营地等您呢！',
+    arriveChatter: '伙伴都在这里！',
+  },
+  {
+    id: 'shop',
+    label: '珍宝商店',
+    icon: 'shop',
+    xPct: 50.5,
+    yPct: 62.5,
+    focusXPct: 50,
+    focusYPct: 69,
+    roadNode: 'market_apron_mid',
+    stopX: 50.5,
+    stopY: 74.5,
+    facingLeft: false,
+    npcId: 'npc_pearl',
+    topColor: '#4f212f',
+    bottomColor: '#381822',
+    borderColor: 'rgba(253, 164, 175, 0.85)',
+    lipColor: '#1f0a11',
+    iconColor: '#fda4af',
+    sparkColor: '#fde047',
+    chatter: '指挥官，商铺开张啦！',
+    arriveChatter: '快进来看看！',
+  },
+];
+
+function getVillageHub(id) {
+  return VILLAGE_HUBS.find((h) => h.id === id) || null;
+}
+
+function getCutsceneRunnerNpcIds(hs) {
+  const extras = [];
+  if (hs.mineIntroCutscene) extras.push('npc_tinker');
+  if (hs.ruinsIntroCutscene && hs.ruinsIntroCutscene.npcId) extras.push(hs.ruinsIntroCutscene.npcId);
+  if (hs.mistIntroCutscene && hs.mistIntroCutscene.npcId) extras.push(hs.mistIntroCutscene.npcId);
+  if (hs.featureCutscene && hs.featureCutscene.npcId) extras.push(hs.featureCutscene.npcId);
+  if (hs.hubFocusGuide && hs.hubFocusGuide.npcId) extras.push(hs.hubFocusGuide.npcId);
+  return extras;
+}
+
+function panCameraTowardMapPoint(hs, focusXPct, focusYPct, dt, opts = {}) {
+  const viewW = hs.pan.viewW || 390;
+  const viewH = hs.pan.viewH || 844;
+  const baseW =
+    hs.pan.baseMapW || Math.max(Math.round(viewW * 1.85), Math.round(viewH * 1.55 * 0.75));
+  const baseH = hs.pan.baseMapH || Math.round((baseW * 4) / 3);
+  const floorZ = hs.pan.zoomFloor || Math.min(1, Math.max(viewW / baseW, viewH / baseH));
+  const targetZoom = Math.min(1, Math.max(floorZ, opts.targetZoom || 0.9));
+  if (!hs.pan.initialized) {
+    const curZoom = hs.pan.zoom || floorZ;
+    const curMapW = Math.round(baseW * curZoom);
+    const curMapH = Math.round(baseH * curZoom);
+    hs.pan.x = Math.round((viewW - curMapW) / 2);
+    hs.pan.y = Math.round((viewH - curMapH) / 2);
+    hs.pan.zoomDefaulted = true;
+    hs.pan.initialized = true;
+  }
+  const lerpK = Math.min(1, dt * (opts.speed || 4.8));
+  const curZoom = typeof hs.pan.zoom === 'number' ? hs.pan.zoom : targetZoom;
+  hs.pan.zoom = curZoom + (targetZoom - curZoom) * lerpK;
+  const mapW = Math.round(baseW * hs.pan.zoom);
+  const mapH = Math.round(baseH * hs.pan.zoom);
+  const sx = typeof opts.screenXRatio === 'number' ? opts.screenXRatio : 0.5;
+  const sy = typeof opts.screenYRatio === 'number' ? opts.screenYRatio : 0.36;
+  const targetX = Math.max(viewW - mapW, Math.min(0, Math.round(viewW * sx - (focusXPct / 100) * mapW)));
+  const targetY = Math.max(viewH - mapH, Math.min(0, Math.round(viewH * sy - (focusYPct / 100) * mapH)));
+  hs.pan.x += (targetX - hs.pan.x) * lerpK;
+  hs.pan.y += (targetY - hs.pan.y) * lerpK;
+  const settled =
+    Math.hypot(hs.pan.x - targetX, hs.pan.y - targetY) < 7 &&
+    Math.abs(hs.pan.zoom - targetZoom) < 0.015;
+  return { settled, targetX, targetY, targetZoom };
+}
+
+function stepNpcSprintToPoint(hs, npcId, targetCfg, dtMs, modeKey) {
+  const npc = npcId && hs.simPositions && hs.simPositions[npcId];
+  if (!npc) return true;
+  const runMode = `${modeKey}_RUN`;
+  const waitMode = `${modeKey}_WAIT`;
+  if (npc.mode !== runMode && npc.mode !== waitMode) {
+    const startNode = findNearestRoadNode(npc.x, npc.y);
+    const roadPath = findRoadPath(startNode, targetCfg.roadNode);
+    npc.mode = runMode;
+    npc.nodeId = startNode;
+    npc.pathQueue = [...roadPath, { x: targetCfg.stopX, y: targetCfg.stopY }];
+    npc.moving = false;
+    npc.nextActionMs = hs.simClockMs;
+    npc.surprise = null;
+    npc.restEmoji = null;
+    npc.chatter = targetCfg.chatter || '跟我来！';
+  }
+  if (npc.mode === waitMode) return true;
+  if (npc.moving && npc.moveDurationMs > 0) {
+    npc.moveElapsedMs = Math.min(npc.moveDurationMs, (npc.moveElapsedMs || 0) + dtMs);
+    const prog = Math.min(1, npc.moveElapsedMs / npc.moveDurationMs);
+    npc.x = npc.fromX + (npc.toX - npc.fromX) * prog;
+    npc.y = npc.fromY + (npc.toY - npc.fromY) * prog;
+  }
+  if (hs.simClockMs >= npc.nextActionMs) {
+    if (npc.moving) {
+      npc.x = npc.toX;
+      npc.y = npc.toY;
+      npc.fromX = npc.toX;
+      npc.fromY = npc.toY;
+    }
+    if (npc.pathQueue && npc.pathQueue.length > 0) {
+      const nextStep = npc.pathQueue.shift();
+      const targetPt = typeof nextStep === 'string' ? CAMP_ROAD_GRAPH[nextStep] : nextStep;
+      if (typeof nextStep === 'string') npc.nodeId = nextStep;
+      const tx = targetPt.x;
+      const ty = targetPt.y;
+      const dist = Math.hypot(tx - npc.x, (ty - npc.y) * 1.33);
+      const dur = Math.max(170, Math.min(460, Math.round(dist * 28)));
+      npc.fromX = npc.x;
+      npc.fromY = npc.y;
+      npc.toX = tx;
+      npc.toY = ty;
+      npc.facingLeft = Math.abs(tx - npc.x) > 0.3 ? tx < npc.x : Boolean(targetCfg.facingLeft);
+      npc.moving = true;
+      npc.moveElapsedMs = 0;
+      npc.moveDurationMs = dur;
+      npc.nextActionMs = hs.simClockMs + dur;
+    } else {
+      npc.moving = false;
+      npc.facingLeft = Boolean(targetCfg.facingLeft);
+      npc.mode = waitMode;
+      npc.chatter = targetCfg.arriveChatter || '就是这里！';
+      return true;
+    }
+  }
+  return false;
+}
+
+function snapNpcToHub(hs, npcId, targetCfg, keepChatter = false) {
+  const npc = npcId && hs.simPositions && hs.simPositions[npcId];
+  if (!npc) return;
+  npc.x = targetCfg.stopX;
+  npc.y = targetCfg.stopY;
+  npc.fromX = targetCfg.stopX;
+  npc.fromY = targetCfg.stopY;
+  npc.toX = targetCfg.stopX;
+  npc.toY = targetCfg.stopY;
+  npc.moving = false;
+  npc.facingLeft = Boolean(targetCfg.facingLeft);
+  if (!keepChatter) npc.chatter = null;
+}
 
 const STATION_MULTI_OFFSETS = [
   { dx: 0, dy: 0 },
@@ -520,9 +733,9 @@ function createInitialSimEntry(npcId, idx, stIdx, simClockMs) {
 function ensureSimPositions(hs, unlockedNpcs) {
   if (!hs.simPositions) hs.simPositions = {};
   const list = [...(unlockedNpcs || [])];
-  if (hs.mineIntroCutscene && !list.includes('npc_tinker')) {
-    list.push('npc_tinker');
-  }
+  getCutsceneRunnerNpcIds(hs).forEach((runnerId) => {
+    if (runnerId && !list.includes(runnerId)) list.push(runnerId);
+  });
   const activeTownNpcs = list.filter((id) => id in NPCS);
   const stationCountMap = {};
   const activeSet = new Set(activeTownNpcs);
@@ -638,7 +851,7 @@ function updateHomelandState(lobby, dt) {
       hs.inspectLandmark
   );
 
-  // Trigger NPC rescue speech-bubble cutscene -> feature unlock animation -> post-unlock guidance
+  // Trigger NPC rescue speech-bubble cutscene -> camera pan & NPC sprint to building -> unlock animation -> guide
   const pendingHead =
     save.tutorialStep === 'DONE' &&
     !hasOtherOverlay &&
@@ -649,10 +862,19 @@ function updateHomelandState(lobby, dt) {
     save.pendingFeatureUnlocks[0];
   if (pendingHead && FEATURE_UNLOCK_CONFIGS[pendingHead]) {
     soundFX.playPop();
+    const hub = getVillageHub(pendingHead);
+    const runnerNpcId =
+      (FEATURE_UNLOCK_CONFIGS[pendingHead] && FEATURE_UNLOCK_CONFIGS[pendingHead].npcId) ||
+      (hub && hub.npcId) ||
+      (save.unlockedNpcs && save.unlockedNpcs[0]) ||
+      'npc_scout';
     hs.featureCutscene = {
       featureId: pendingHead,
-      stage: 'PRE_BUBBLE',
+      stage: hub ? 'PAN_TO_HUB' : 'PRE_BUBBLE',
       bubbleIdx: 0,
+      elapsed: 0,
+      arrived: false,
+      npcId: runnerNpcId,
     };
   }
 
@@ -711,10 +933,53 @@ function updateHomelandState(lobby, dt) {
     Boolean(getLandmarkUnlockInfo('ruins', save).unlocked && save.altarGuidePending);
   if (hasPendingAltarGuide) {
     soundFX.playPop();
+    const unlocked = Array.isArray(save.unlockedNpcs) ? save.unlockedNpcs : [];
+    const ruinsNpcId = unlocked.includes('npc_archaeologist')
+      ? 'npc_archaeologist'
+      : unlocked.includes('npc_scout')
+        ? 'npc_scout'
+        : unlocked[0] || 'npc_scout';
     hs.ruinsIntroCutscene = {
       phase: 'PAN_TO_RUINS',
       elapsed: 0,
       dialogueIdx: 0,
+      arrived: false,
+      npcId: ruinsNpcId,
+    };
+  }
+
+  const hasPendingMistGuide =
+    save.tutorialStep === 'DONE' &&
+    !pendingHead &&
+    !pendingWelcome &&
+    !hasOtherOverlay &&
+    !hs.featureCutscene &&
+    !hs.unlockAnim &&
+    !hs.npcWelcomeCutscene &&
+    !hs.mineIntroCutscene &&
+    !hs.ruinsIntroCutscene &&
+    !hs.mistIntroCutscene &&
+    Boolean(
+      getLandmarkUnlockInfo('mist_forest', save).unlocked &&
+        (save.mistGuidePending ||
+          (!save.mistGuideCompleted &&
+            !save.mistStarterGranted &&
+            (save.mistExpeditionsCleared || 0) === 0))
+    );
+  if (hasPendingMistGuide) {
+    soundFX.playPop();
+    const unlocked = Array.isArray(save.unlockedNpcs) ? save.unlockedNpcs : [];
+    const mistNpcId = unlocked.includes('npc_forager')
+      ? 'npc_forager'
+      : unlocked.includes('npc_scout')
+        ? 'npc_scout'
+        : unlocked[0] || 'npc_scout';
+    hs.mistIntroCutscene = {
+      phase: 'PAN_TO_MIST',
+      elapsed: 0,
+      dialogueIdx: 0,
+      arrived: false,
+      npcId: mistNpcId,
     };
   }
 
@@ -876,46 +1141,167 @@ function updateHomelandState(lobby, dt) {
     }
   }
 
-  // Advance Ruins Altar Intro Cutscene: camera pan/zoom to southwest ancient altar
+  // Advance Feature Unlock Cutscene: camera pan/zoom to village building + NPC sprint to door
+  if (hs.featureCutscene && hs.featureCutscene.stage === 'PAN_TO_HUB') {
+    const fc = hs.featureCutscene;
+    const hub = getVillageHub(fc.featureId);
+    if (!hub) {
+      fc.stage = fc.skipPreBubble ? 'UNLOCK_ANIM' : 'PRE_BUBBLE';
+    } else {
+      fc.elapsed = (fc.elapsed || 0) + dt;
+      const runnerId = fc.npcId || hub.npcId;
+      const cam = panCameraTowardMapPoint(hs, hub.focusXPct, hub.focusYPct, dt, {
+        targetZoom: 0.9,
+        screenXRatio: 0.5,
+        screenYRatio: 0.36,
+      });
+      const arrived = stepNpcSprintToPoint(hs, runnerId, hub, dtMs, `HUB_${fc.featureId.toUpperCase()}`);
+      if (arrived) fc.arrived = true;
+      if ((cam.settled && fc.arrived) || fc.elapsed >= 2.8) {
+        snapNpcToHub(hs, runnerId, hub, false);
+        hs.pan.x = cam.targetX;
+        hs.pan.y = cam.targetY;
+        fc.arrived = true;
+        if (fc.skipPreBubble) {
+          fc.stage = 'UNLOCK_ANIM';
+          hs.unlockAnim = {
+            featureId: fc.featureId,
+            phase: 'POPUP',
+            elapsed: 0,
+            targetX: null,
+            targetY: null,
+          };
+          soundFX.playChestUnlock();
+        } else {
+          fc.stage = 'PRE_BUBBLE';
+          fc.bubbleIdx = 0;
+          soundFX.playPop();
+        }
+      }
+    }
+  }
+
+  // Advance Ruins Altar Intro Cutscene: camera pan/zoom to southwest ancient altar + NPC run
   if (hs.ruinsIntroCutscene) {
     const rc = hs.ruinsIntroCutscene;
     rc.elapsed = (rc.elapsed || 0) + dt;
     if (rc.phase === 'PAN_TO_RUINS') {
-      const viewW = hs.pan.viewW || 390;
-      const viewH = hs.pan.viewH || 844;
-      const baseW =
-        hs.pan.baseMapW || Math.max(Math.round(viewW * 1.85), Math.round(viewH * 1.55 * 0.75));
-      const baseH = hs.pan.baseMapH || Math.round((baseW * 4) / 3);
-      const floorZ = hs.pan.zoomFloor || Math.min(1, Math.max(viewW / baseW, viewH / baseH));
-      const targetZoom = Math.min(1, Math.max(floorZ, 0.9));
-      if (!hs.pan.initialized) {
-        const curZoom = hs.pan.zoom || floorZ;
-        const curMapW = Math.round(baseW * curZoom);
-        const curMapH = Math.round(baseH * curZoom);
-        hs.pan.x = Math.round((viewW - curMapW) / 2);
-        hs.pan.y = Math.round((viewH - curMapH) / 2);
-        hs.pan.zoomDefaulted = true;
-        hs.pan.initialized = true;
-      }
-      const lerpK = Math.min(1, dt * 4.5);
-      const curZoom = typeof hs.pan.zoom === 'number' ? hs.pan.zoom : targetZoom;
-      hs.pan.zoom = curZoom + (targetZoom - curZoom) * lerpK;
-      const mapW = Math.round(baseW * hs.pan.zoom);
-      const mapH = Math.round(baseH * hs.pan.zoom);
-      const targetX = Math.max(viewW - mapW, Math.min(0, Math.round(viewW * 0.36 - 0.21 * mapW)));
-      const targetY = Math.max(viewH - mapH, Math.min(0, Math.round(viewH * 0.38 - 0.80 * mapH)));
-      hs.pan.x += (targetX - hs.pan.x) * lerpK;
-      hs.pan.y += (targetY - hs.pan.y) * lerpK;
-
-      const camSettled = Math.hypot(hs.pan.x - targetX, hs.pan.y - targetY) < 8;
-      if (camSettled || rc.elapsed >= 2.1) {
-        hs.pan.x = targetX;
-        hs.pan.y = targetY;
+      const ruinsTarget = {
+        roadNode: 'street_sw_south',
+        stopX: 25.0,
+        stopY: 76.5,
+        facingLeft: true,
+        chatter: '古老祭坛苏醒了！',
+        arriveChatter: '快看这边！',
+      };
+      const cam = panCameraTowardMapPoint(hs, 21, 80, dt, {
+        targetZoom: 0.9,
+        screenXRatio: 0.38,
+        screenYRatio: 0.38,
+      });
+      const arrived = stepNpcSprintToPoint(hs, rc.npcId, ruinsTarget, dtMs, 'RUINS_GUIDE');
+      if (arrived) rc.arrived = true;
+      if ((cam.settled && rc.arrived) || rc.elapsed >= 2.7) {
+        snapNpcToHub(hs, rc.npcId, ruinsTarget, false);
+        hs.pan.x = cam.targetX;
+        hs.pan.y = cam.targetY;
+        rc.arrived = true;
         rc.phase = 'DIALOGUE';
         rc.dialogueIdx = 0;
         soundFX.playPop();
       }
     }
+  }
+
+  // Advance Mist Forest Intro Cutscene: camera pan/zoom to northeast stone arch + NPC sprint
+  if (hs.mistIntroCutscene) {
+    const mc = hs.mistIntroCutscene;
+    mc.elapsed = (mc.elapsed || 0) + dt;
+    if (mc.phase === 'PAN_TO_MIST') {
+      const mistTarget = {
+        roadNode: 'lane_ne_wood',
+        stopX: 70.5,
+        stopY: 28.5,
+        facingLeft: false,
+        chatter: '迷雾深林散开了！',
+        arriveChatter: '快看这边！',
+      };
+      const cam = panCameraTowardMapPoint(hs, 75, 24, dt, {
+        targetZoom: 0.9,
+        screenXRatio: 0.56,
+        screenYRatio: 0.34,
+      });
+      const arrived = stepNpcSprintToPoint(hs, mc.npcId, mistTarget, dtMs, 'MIST_GUIDE');
+      if (arrived) mc.arrived = true;
+      if ((cam.settled && mc.arrived) || mc.elapsed >= 2.7) {
+        snapNpcToHub(hs, mc.npcId, mistTarget, false);
+        hs.pan.x = cam.targetX;
+        hs.pan.y = cam.targetY;
+        mc.arrived = true;
+        mc.phase = 'DIALOGUE';
+        mc.dialogueIdx = 0;
+        soundFX.playPop();
+      }
+    }
+  }
+
+  // Smoothly focus camera onto target map building during spotlight guidance (upgrade / shop / checkin)
+  const guideHubId =
+    !hasOtherOverlay &&
+    !hs.featureCutscene &&
+    !hs.unlockAnim &&
+    !hs.npcWelcomeCutscene &&
+    !hs.mineIntroCutscene &&
+    !hs.ruinsIntroCutscene &&
+    !hs.mistIntroCutscene
+      ? save.guidedFeature && getVillageHub(save.guidedFeature)
+        ? save.guidedFeature
+        : save.tutorialStep === 'HOMELAND_2_EQUIP' && !(save.equippedSlots || []).includes('sausage')
+          ? 'upgrade'
+          : save.tutorialStep === 'FORCE_UPGRADE' && !save.tutorialUpgradedInForce
+            ? 'upgrade'
+            : null
+      : null;
+  if (guideHubId) {
+    const gHub = getVillageHub(guideHubId);
+    const guideKey = `${save.tutorialStep}::${guideHubId}`;
+    if (!hs.hubFocusGuide || hs.hubFocusGuide.key !== guideKey) {
+      const gNpc =
+        (FEATURE_UNLOCK_CONFIGS[guideHubId] && FEATURE_UNLOCK_CONFIGS[guideHubId].npcId) ||
+        gHub.npcId ||
+        (save.unlockedNpcs && save.unlockedNpcs[0]) ||
+        'npc_scout';
+      hs.hubFocusGuide = {
+        key: guideKey,
+        hubId: guideHubId,
+        npcId: gNpc,
+        settled: false,
+      };
+    }
+    if (gHub) {
+      const cam = panCameraTowardMapPoint(hs, gHub.focusXPct, gHub.focusYPct, dt, {
+        targetZoom: 0.9,
+        screenXRatio: 0.5,
+        screenYRatio: 0.37,
+        speed: 5.5,
+      });
+      if (cam.settled) hs.hubFocusGuide.settled = true;
+      if (!hs.hubFocusGuide.arrived) {
+        const arrived = stepNpcSprintToPoint(
+          hs,
+          hs.hubFocusGuide.npcId,
+          gHub,
+          dtMs,
+          `GUIDE_${guideHubId.toUpperCase()}`
+        );
+        if (arrived) {
+          hs.hubFocusGuide.arrived = true;
+          snapNpcToHub(hs, hs.hubFocusGuide.npcId, gHub, false);
+        }
+      }
+    }
+  } else if (hs.hubFocusGuide) {
+    hs.hubFocusGuide = null;
   }
 
   if (activeTownNpcs.length === 0) return;
@@ -949,10 +1335,17 @@ function updateHomelandState(lobby, dt) {
   }
 
   // Smooth linear motion + state machine per villager
+  const lockedRunnerId =
+    (hs.featureCutscene && hs.featureCutscene.stage === 'PAN_TO_HUB' && hs.featureCutscene.npcId) ||
+    (hs.ruinsIntroCutscene && hs.ruinsIntroCutscene.npcId) ||
+    (hs.mistIntroCutscene && hs.mistIntroCutscene.npcId) ||
+    (hs.hubFocusGuide && !hs.hubFocusGuide.arrived && hs.hubFocusGuide.npcId) ||
+    null;
   activeTownNpcs.forEach((id, idx) => {
     const cur = hs.simPositions[id];
     if (!cur) return;
     if (hs.mineIntroCutscene && id === 'npc_tinker') return;
+    if (lockedRunnerId && id === lockedRunnerId) return;
 
     if (cur.moving && cur.moveDurationMs > 0) {
       cur.moveElapsedMs = Math.min(cur.moveDurationMs, (cur.moveElapsedMs || 0) + dtMs);
@@ -1274,19 +1667,17 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
     Boolean(hs.featureCutscene) ||
     Boolean(hs.npcWelcomeCutscene) ||
     Boolean(hs.mineIntroCutscene) ||
-    Boolean(hs.ruinsIntroCutscene);
+    Boolean(hs.ruinsIntroCutscene) ||
+    Boolean(hs.mistIntroCutscene);
 
   const isHomelandUpgradeRevealed =
     (save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3) ||
     save.tutorialStep === 'HOMELAND_3_ENCOURAGE';
   const showTopHudBar =
-    (!inTutorialOverlay || isHomelandUpgradeUnlocking || isHomelandUpgradeRevealed) &&
     !hs.mineIntroCutscene &&
     !hs.ruinsIntroCutscene &&
-    (!hs.featureCutscene ||
-      hs.featureCutscene.stage === 'POST_BUBBLE' ||
-      (hs.featureCutscene.stage === 'UNLOCK_ANIM' &&
-        Boolean(hs.unlockAnim && hs.unlockAnim.phase !== 'POPUP')));
+    !hs.mistIntroCutscene &&
+    !(hs.featureCutscene && hs.featureCutscene.stage === 'PAN_TO_HUB');
   const showBottomActionAndYield = !isAnyCutsceneActive;
   const showMapLabelsAndWell = !isAnyCutsceneActive;
 
@@ -1304,7 +1695,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
     !hs.unlockAnim &&
     !hs.npcWelcomeCutscene &&
     !hs.mineIntroCutscene &&
-    !hs.ruinsIntroCutscene
+    !hs.ruinsIntroCutscene &&
+    !hs.mistIntroCutscene
       ? battleGuideLabel
         ? 'battle'
         : save.guidedFeature
@@ -1322,11 +1714,12 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
     hits.add(hx, hy, hw, hh, fn);
   };
 
-  if (showMapLabelsAndWell || hs.mineIntroCutscene || hs.ruinsIntroCutscene) {
+  if (showMapLabelsAndWell || hs.mineIntroCutscene || hs.ruinsIntroCutscene || hs.mistIntroCutscene) {
     // Exploration Landmarks in Outer Corners (only active beacon stays highlighted during intro cutscenes)
     EXPLORATION_LANDMARKS.forEach((lm) => {
       if (hs.mineIntroCutscene && lm.id !== 'mine') return;
       if (hs.ruinsIntroCutscene && lm.id !== 'ruins') return;
+      if (hs.mistIntroCutscene && lm.id !== 'mist_forest') return;
       const lx = ox + (lm.xPct / 100) * mapW;
       const ly = oy + (lm.yPct / 100) * mapH;
       if (lx < -90 || lx > W + 90 || ly < -60 || ly > H + 60) return;
@@ -1409,14 +1802,28 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
         !save.altarGuideCompleted &&
         !hs.ruinsIntroCutscene &&
         !hs.mineIntroCutscene &&
+        !hs.mistIntroCutscene &&
         !activeSpotlightTarget
       ) {
         drawTutorialGuideArrow(ctx, lx, py - 4, '新解锁 · 符文指引', lobby.animTime || 0, {
           maxW: W,
         });
       }
+      if (
+        lm.id === 'mist_forest' &&
+        isLmUnlocked &&
+        !save.mistGuideCompleted &&
+        !hs.mistIntroCutscene &&
+        !hs.ruinsIntroCutscene &&
+        !hs.mineIntroCutscene &&
+        !activeSpotlightTarget
+      ) {
+        drawTutorialGuideArrow(ctx, lx, py - 4, '新解锁 · 迷雾远征', lobby.animTime || 0, {
+          maxW: W,
+        });
+      }
 
-      if (!hs.mineIntroCutscene && !hs.ruinsIntroCutscene) {
+      if (!hs.mineIntroCutscene && !hs.ruinsIntroCutscene && !hs.mistIntroCutscene) {
         addMapHit(px - 4, py - 4, pillW + 8, pillH + 8, () => {
           soundFX.playClick();
           if (lm.id === 'mine' && isLmUnlocked && lobby.onEnterMineMap) {
@@ -1881,305 +2288,206 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
       }
       const label =
         activeSpotlightTarget === 'upgrade'
-          ? '英雄出阵'
-          : (FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget] &&
+          ? '武装工坊'
+          : (getVillageHub(activeSpotlightTarget) && getVillageHub(activeSpotlightTarget).label) ||
+            (FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget] &&
               FEATURE_UNLOCK_CONFIGS[activeSpotlightTarget].title) ||
             '功能';
       lobby.showToast(
         save.tutorialStep === 'HOMELAND_2_EQUIP'
-          ? '请点击上方高亮的强化入口装备「香肠」'
-          : `请点击上方高亮的「${label}」图标前往使用`
+          ? '请点击地图上高亮的「武装工坊」装备「香肠」'
+          : `请点击地图上高亮的「${label}」按钮前往使用`
       );
     });
   };
 
   let spotlightDrawFn = null;
 
-  // Floating Homeland HUD (revealed during gameplay & unlock FLYING/EMERGING/POST_BUBBLE)
-  if (showTopHudBar) {
-    // HUD 按钮下移，避开体力 pill 下方的恢复倒计时弹窗（弹窗底部约在 78 + safeTop）
-    const hudY = 82 + safeTop;
-    const btnSize = 36;
-    const gap = 6;
-    let lx = 10;
+  // On-map Village Hub Buttons (replaces the 4 floating top-corner HUD buttons)
+  // Positioned directly over their corresponding buildings on the regenerated homeland map.
+  const canShowUpgradeHub =
+    (save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3) ||
+    save.tutorialStep === 'HOMELAND_2_EQUIP' ||
+    save.tutorialStep === 'STAGE_3_LOSS' ||
+    save.tutorialStep === 'HOMELAND_3_ENCOURAGE' ||
+    save.tutorialStep === 'FORCE_UPGRADE' ||
+    save.tutorialStep === 'STAGE_3_REMATCH' ||
+    save.tutorialStep === 'DONE' ||
+    Boolean(hs.unlockAnim && hs.unlockAnim.featureId === 'upgrade') ||
+    Boolean(hs.featureCutscene && hs.featureCutscene.featureId === 'upgrade');
+  const canShowShopHub =
+    lobby.hasShopUnlocked ||
+    Boolean(hs.unlockAnim && hs.unlockAnim.featureId === 'shop') ||
+    Boolean(hs.featureCutscene && hs.featureCutscene.featureId === 'shop');
+  const canShowCheckinHub =
+    lobby.hasCheckinUnlocked ||
+    Boolean(hs.unlockAnim && hs.unlockAnim.featureId === 'checkin') ||
+    Boolean(hs.featureCutscene && hs.featureCutscene.featureId === 'checkin');
+  const canShowRosterHub = save.tutorialStep === 'DONE';
 
-    // Left HUD 1: Upgrade Weapons (HOMELAND_2_EQUIP / FORCE_UPGRADE / STAGE_3_REMATCH / DONE / upgrade unlock)
-    const upgradeUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'upgrade';
-    const upgradeCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'upgrade';
-    if (
-      (save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3) ||
-      save.tutorialStep === 'HOMELAND_2_EQUIP' ||
-      save.tutorialStep === 'STAGE_3_LOSS' ||
-      save.tutorialStep === 'HOMELAND_3_ENCOURAGE' ||
-      save.tutorialStep === 'FORCE_UPGRADE' ||
-      save.tutorialStep === 'STAGE_3_REMATCH' ||
-      save.tutorialStep === 'DONE' ||
-      upgradeUnlocking ||
-      upgradeCutscene
-    ) {
-      const ux = lx;
-      hs.hudAnchors.upgrade = { x: ux + btnSize / 2, y: hudY + btnSize / 2 };
-      const hideBtn =
-        upgradeUnlocking &&
-        (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
-      const isEmerging = upgradeUnlocking && hs.unlockAnim.phase === 'EMERGING';
-      const isPostBubbleGlow =
-        hs.featureCutscene &&
-        hs.featureCutscene.stage === 'POST_BUBBLE' &&
-        hs.featureCutscene.featureId === 'upgrade';
-      const isGuidedUpg = !upgradeUnlocking && activeSpotlightTarget === 'upgrade';
-      const dimmed = Boolean(activeSpotlightTarget && !isGuidedUpg);
-      const showUpgradeRedDot =
+  const hubVisibility = {
+    upgrade: canShowUpgradeHub,
+    shop: canShowShopHub,
+    checkin: canShowCheckinHub,
+    roster: canShowRosterHub,
+  };
+
+  VILLAGE_HUBS.forEach((hub) => {
+    const bx = Math.round(ox + (hub.xPct / 100) * mapW);
+    const by = Math.round(oy + (hub.yPct / 100) * mapH);
+    // Always publish live screen anchor so flying unlock animations hit the exact building spot
+    hs.hudAnchors[hub.id] = { x: bx, y: by };
+
+    if (!hubVisibility[hub.id]) return;
+    if (hs.mineIntroCutscene || hs.ruinsIntroCutscene || hs.mistIntroCutscene) return;
+    if (hs.featureCutscene && hs.featureCutscene.featureId !== hub.id) return;
+    if (inTutorialOverlay && !isHomelandUpgradeUnlocking && !isHomelandUpgradeRevealed) return;
+    if (inTutorialOverlay && hub.id !== 'upgrade') return;
+
+    const isUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === hub.id;
+    const hideBtn =
+      isUnlocking && (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
+    const isEmerging = isUnlocking && hs.unlockAnim.phase === 'EMERGING';
+    const isPanningToThis =
+      hs.featureCutscene &&
+      hs.featureCutscene.stage === 'PAN_TO_HUB' &&
+      hs.featureCutscene.featureId === hub.id;
+    const isPostBubbleGlow =
+      hs.featureCutscene &&
+      hs.featureCutscene.stage === 'POST_BUBBLE' &&
+      hs.featureCutscene.featureId === hub.id;
+    const isGuided =
+      !isUnlocking &&
+      (activeSpotlightTarget === hub.id ||
+        (hub.id !== 'upgrade' && save.guidedFeature === hub.id));
+    const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== hub.id);
+
+    let showRedDot = false;
+    if (hub.id === 'upgrade') {
+      showRedDot =
         (save.tutorialStep === 'HOMELAND_2_EQUIP' && !isSausageEquippedInH2) ||
         hasAnyHeroUpgradeAvailable(save) ||
         hasAnyWeaponUpgradeAvailable(save);
-
-      const drawUpgradeBtn = () => {
-        if (hideBtn) return;
-        const uScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
-        ctx.save();
-        if (dimmed) ctx.globalAlpha = 0.25;
-        ctx.translate(ux + btnSize / 2, hudY + btnSize / 2);
-        ctx.scale(uScale, uScale);
-        draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
-          radius: 10,
-          topColor: '#3b2563',
-          bottomColor: '#2b1b47',
-          borderColor:
-            isEmerging ||
-            isPostBubbleGlow ||
-            isGuidedUpg ||
-            (save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3)
-              ? '#fde047'
-              : 'rgba(196, 181, 253, 0.75)',
-          borderWidth: 2,
-          lipColor: '#160b29',
-          lipDepth: 2,
-        });
-        drawVectorIcon(ctx, 'shield', 0, 0, 18, '#fcd34d', 2.2);
-        // H5: absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-white
-        // 按钮中心为原点；红点圆心相对中心 = (btnSize/2 - 1, -btnSize/2 + 1)，半径 5
-        if (showUpgradeRedDot) {
-          ctx.beginPath();
-          ctx.arc(btnSize / 2 - 1, -btnSize / 2 + 1, 5, 0, Math.PI * 2);
-          ctx.fillStyle = '#ef4444';
-          ctx.fill();
-          ctx.lineWidth = 1;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        if (isEmerging) {
-          drawEmergingSparks(ctx, ux + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fde047');
-        }
-        if (isGuidedUpg && !isBlocking) {
-          drawTutorialGuideArrow(
-            ctx,
-            ux + btnSize / 2,
-            hudY + btnSize + 4,
-            save.tutorialStep === 'HOMELAND_2_EQUIP'
-              ? '点击进入强化装备「香肠」'
-              : '点击进入「英雄出阵」',
-            lobby.animTime,
-            {
-              maxW: W,
-              direction: 'up',
-            }
-          );
-        }
-        if (!isBlocking && !dimmed && !isAnyCutsceneActive) {
-          hits.add(ux, hudY, btnSize, btnSize, () => {
-            soundFX.playClick();
-            lobby._heroDeploy = null; // 对齐 H5：每次打开上阵界面都重置为全新 state（默认 EQUIP）
-            lobby.activeTab = 'UPGRADE';
-          });
-        }
-      };
-
-      if (isGuidedUpg) spotlightDrawFn = drawUpgradeBtn;
-      else drawUpgradeBtn();
-      lx += btnSize + gap;
+    } else if (hub.id === 'shop') {
+      showRedDot = Boolean(lobby.hasFreeShopClaims) && !isUnlocking && !(hs.featureCutscene && hs.featureCutscene.featureId === 'shop');
+    } else if (hub.id === 'checkin') {
+      showRedDot = Boolean(lobby.canCheckIn);
     }
 
-    // Left HUD 2: Shop (unlocked at Stage 5)
-    const shopUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'shop';
-    const shopCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'shop';
-    if (lobby.hasShopUnlocked || shopUnlocking || shopCutscene) {
-      const sx = lx;
-      hs.hudAnchors.shop = { x: sx + btnSize / 2, y: hudY + btnSize / 2 };
-      const hideBtn =
-        shopUnlocking &&
-        (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
-      const isEmerging = shopUnlocking && hs.unlockAnim.phase === 'EMERGING';
-      const isPostBubbleGlow =
-        hs.featureCutscene &&
-        hs.featureCutscene.stage === 'POST_BUBBLE' &&
-        hs.featureCutscene.featureId === 'shop';
-      const isGuided = !shopUnlocking && save.guidedFeature === 'shop';
-      const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'shop');
+    const btnSize = Math.round(42 * Math.max(0.88, Math.min(1.08, zoom)));
+    const drawHubBtn = () => {
+      if (hideBtn || isPanningToThis) return;
+      if (bx < -60 || bx > W + 60 || by < -60 || by > H + 60) return;
 
-      const showShopFreeDot = Boolean(lobby.hasFreeShopClaims) && !shopUnlocking && !shopCutscene;
+      const pulse = 0.5 + 0.5 * Math.sin(lobby.animTime * 4.2 + hub.xPct * 0.1);
+      const bobY = isGuided || isPostBubbleGlow ? -pulse * 4 : Math.sin(lobby.animTime * 2.2 + hub.yPct) * 1.4;
+      const bScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
+      const highlight =
+        isEmerging ||
+        isPostBubbleGlow ||
+        isGuided ||
+        (hub.id === 'upgrade' && save.tutorialStep === 'HOMELAND_2' && hs.tutorialBubbleStep >= 3);
 
-      const drawShopBtn = () => {
-        if (hideBtn) return;
-        const sScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
-        ctx.save();
-        if (dimmed) ctx.globalAlpha = 0.25;
-        ctx.translate(sx + btnSize / 2, hudY + btnSize / 2);
-        ctx.scale(sScale, sScale);
-        draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
-          radius: 10,
-          topColor: '#4f212f',
-          bottomColor: '#381822',
-          borderColor:
-            isEmerging || isPostBubbleGlow || isGuided
-              ? '#fde047'
-              : 'rgba(253, 164, 175, 0.75)',
-          borderWidth: 2,
-          lipColor: '#1f0a11',
-          lipDepth: 2,
-        });
-        drawVectorIcon(ctx, 'shop', 0, 0, 18, '#fda4af', 2.2);
-        if (showShopFreeDot) {
-          ctx.beginPath();
-          ctx.arc(btnSize / 2 - 1, -btnSize / 2 + 1, 5, 0, Math.PI * 2);
-          ctx.fillStyle = '#ef4444';
-          ctx.fill();
-          ctx.lineWidth = 1.2;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        if (isEmerging) {
-          drawEmergingSparks(ctx, sx + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fde047');
-        }
-        if (isGuided && activeSpotlightTarget === 'shop' && !isBlocking) {
-          drawTutorialGuideArrow(
-            ctx,
-            sx + btnSize / 2,
-            hudY + btnSize + 4,
-            FEATURE_UNLOCK_CONFIGS.shop.guideText,
-            lobby.animTime,
-            { maxW: W, direction: 'up' }
-          );
-        }
-        if (!isBlocking && !dimmed) {
-          hits.add(sx, hudY, btnSize, btnSize, () => {
-            soundFX.playClick();
-            if (isGuided) lobby.handleDismissFeatureGuide('shop');
-            lobby.activeTab = 'SHOP';
-          });
-        }
-      };
-
-      if (isGuided && activeSpotlightTarget === 'shop') spotlightDrawFn = drawShopBtn;
-      else drawShopBtn();
-      lx += btnSize + gap;
-    }
-
-    // Left HUD 3: Partner Roster (always visible after tutorial DONE)
-    if (save.tutorialStep === 'DONE') {
-      const dimmed = Boolean(activeSpotlightTarget);
       ctx.save();
       if (dimmed) ctx.globalAlpha = 0.25;
-      draw3DButton(ctx, lx, hudY, btnSize, btnSize, {
-        radius: 10,
-        topColor: '#3a2110',
-        bottomColor: '#2a170b',
-        borderColor: 'rgba(251, 191, 36, 0.75)',
-        borderWidth: 2,
-        lipColor: '#1e0e04',
-        lipDepth: 2,
+      ctx.translate(bx, by + bobY);
+      ctx.scale(bScale, bScale);
+
+      // Soft ambient ground/glow halo so button pops naturally off the building artwork
+      if (highlight) {
+        const rg = ctx.createRadialGradient(0, 0, btnSize * 0.2, 0, 0, btnSize * 1.15);
+        rg.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+        rg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(0, 0, btnSize * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(15, 10, 6, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(0, btnSize / 2 + 12, btnSize * 0.56, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
+        radius: 12,
+        topColor: hub.topColor,
+        bottomColor: hub.bottomColor,
+        borderColor: highlight ? '#fde047' : hub.borderColor,
+        borderWidth: highlight ? 2.6 : 2.1,
+        lipColor: hub.lipColor,
+        lipDepth: 3,
       });
-      drawVectorIcon(ctx, 'users', lx + btnSize / 2, hudY + btnSize / 2, 18, '#fcd34d', 2.2);
+      drawVectorIcon(ctx, hub.icon, 0, 0, Math.round(btnSize * 0.48), hub.iconColor, 2.2);
+
+      if (showRedDot) {
+        ctx.beginPath();
+        ctx.arc(btnSize / 2 - 2, -btnSize / 2 + 2, 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ef4444';
+        ctx.fill();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      }
+
+      // Small crisp building nameplate directly underneath button
+      ctx.font = `800 9.5px ${FONT_STACK}`;
+      const lw = Math.round(ctx.measureText(hub.label).width + 12);
+      const lh = 16;
+      const ly = btnSize / 2 + 2;
+      ctx.fillStyle = highlight ? 'rgba(59, 30, 10, 0.96)' : 'rgba(24, 16, 10, 0.88)';
+      ctx.strokeStyle = highlight ? '#fde047' : hub.borderColor;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-lw / 2, ly, lw, lh, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = highlight ? '#fef08a' : '#fef9c3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(hub.label, 0, ly + lh / 2 + 0.5);
+
       ctx.restore();
-      if (!isBlocking && !dimmed) {
-        hits.add(lx, hudY, btnSize, btnSize, () => {
-          soundFX.playClick();
-          hs.showRosterModal = true;
+
+      if (isEmerging) {
+        drawEmergingSparks(ctx, bx, by, hs.unlockAnim.elapsed, hub.sparkColor);
+      }
+      if (isGuided && activeSpotlightTarget === hub.id && !isBlocking) {
+        const arrowTipY = by + bobY - btnSize / 2 - 6;
+        const guideLabel =
+          hub.id === 'upgrade'
+            ? save.tutorialStep === 'HOMELAND_2_EQUIP'
+              ? '点击「武装工坊」装备香肠'
+              : '点击「武装工坊」强化战力'
+            : (FEATURE_UNLOCK_CONFIGS[hub.id] && FEATURE_UNLOCK_CONFIGS[hub.id].guideText) ||
+              `点击打开「${hub.label}」`;
+        drawTutorialGuideArrow(ctx, bx, arrowTipY, guideLabel, lobby.animTime, {
+          maxW: W,
+          direction: arrowTipY < 96 + safeTop ? 'up' : 'down',
         });
       }
-    }
-
-    // Right HUD Group (from right edge inward): Checkin (Stage 4)
-    let rx = W - 10 - btnSize;
-
-    // Check-in (Stage 4)
-    const checkinUnlocking = hs.unlockAnim && hs.unlockAnim.featureId === 'checkin';
-    const checkinCutscene = hs.featureCutscene && hs.featureCutscene.featureId === 'checkin';
-    if (lobby.hasCheckinUnlocked || checkinUnlocking || checkinCutscene) {
-      const chX = rx;
-      hs.hudAnchors.checkin = { x: chX + btnSize / 2, y: hudY + btnSize / 2 };
-      const hideBtn =
-        checkinUnlocking &&
-        (hs.unlockAnim.phase === 'POPUP' || hs.unlockAnim.phase === 'FLYING');
-      const isEmerging = checkinUnlocking && hs.unlockAnim.phase === 'EMERGING';
-      const isPostBubbleGlow =
-        hs.featureCutscene &&
-        hs.featureCutscene.stage === 'POST_BUBBLE' &&
-        hs.featureCutscene.featureId === 'checkin';
-      const isGuided = !checkinUnlocking && save.guidedFeature === 'checkin';
-      const dimmed = Boolean(activeSpotlightTarget && activeSpotlightTarget !== 'checkin');
-
-      const drawCheckinBtn = () => {
-        if (hideBtn) return;
-        const chScale = isEmerging ? 0.65 + Math.min(1, hs.unlockAnim.elapsed * 2.5) * 0.38 : 1;
-        ctx.save();
-        if (dimmed) ctx.globalAlpha = 0.25;
-        ctx.translate(chX + btnSize / 2, hudY + btnSize / 2);
-        ctx.scale(chScale, chScale);
-        draw3DButton(ctx, -btnSize / 2, -btnSize / 2, btnSize, btnSize, {
-          radius: 10,
-          topColor: '#1e293b',
-          bottomColor: '#0f172a',
-          borderColor:
-            isEmerging || isPostBubbleGlow || isGuided
-              ? '#fde047'
-              : 'rgba(251, 113, 133, 0.65)',
-          borderWidth: 2,
-          lipColor: null,
-          lipDepth: 0,
-        });
-        drawVectorIcon(ctx, 'calendar', 0, 0, 18, '#fda4af', 2.2);
-        ctx.restore();
-
-        if (lobby.canCheckIn) {
-          ctx.fillStyle = '#ef4444';
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.arc(chX + btnSize - 2, hudY + 2, 4.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-        if (isEmerging) {
-          drawEmergingSparks(ctx, chX + btnSize / 2, hudY + btnSize / 2, hs.unlockAnim.elapsed, '#fda4af');
-        }
-        if (isGuided && activeSpotlightTarget === 'checkin' && !isBlocking) {
-          drawTutorialGuideArrow(
-            ctx,
-            chX + btnSize / 2,
-            hudY + btnSize + 4,
-            FEATURE_UNLOCK_CONFIGS.checkin.guideText,
-            lobby.animTime,
-            { maxW: W, direction: 'up' }
-          );
-        }
-        if (!isBlocking && !dimmed) {
-          hits.add(chX, hudY, btnSize, btnSize, () => {
-            soundFX.playClick();
-            if (isGuided) lobby.handleDismissFeatureGuide('checkin');
+      if (!isBlocking && !dimmed && !isAnyCutsceneActive && (isGuided || by >= 64 + safeTop)) {
+        hits.add(bx - btnSize / 2 - 6, by - btnSize / 2 - 6, btnSize + 12, btnSize + 28, () => {
+          soundFX.playClick();
+          if (hub.id === 'upgrade') {
+            lobby._heroDeploy = null;
+            lobby.activeTab = 'UPGRADE';
+          } else if (hub.id === 'shop') {
+            if (save.guidedFeature === 'shop') lobby.handleDismissFeatureGuide('shop');
+            lobby.activeTab = 'SHOP';
+          } else if (hub.id === 'checkin') {
+            if (save.guidedFeature === 'checkin') lobby.handleDismissFeatureGuide('checkin');
             lobby.modal = 'CHECKIN';
-          });
-        }
-      };
+          } else if (hub.id === 'roster') {
+            hs.showRosterModal = true;
+          }
+        });
+      }
+    };
 
-      if (isGuided && activeSpotlightTarget === 'checkin') spotlightDrawFn = drawCheckinBtn;
-      else drawCheckinBtn();
-    }
-  }
+    if (isGuided && activeSpotlightTarget === hub.id) spotlightDrawFn = drawHubBtn;
+    else drawHubBtn();
+  });
 
   // Bottom-Center 出击 (Launch Battle) + Stage < / > Switcher + Bottom-Left Yield Column (hidden during cutscenes)
   if (showBottomActionAndYield) {
@@ -2409,7 +2717,31 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
   ) {
     renderEarlyStageHeroEncourageBubble(ctx, W, H, hits, lobby);
   }
-  if (hs.featureCutscene && hs.featureCutscene.stage !== 'UNLOCK_ANIM' && !hs.unlockAnim) {
+  if (hs.featureCutscene && hs.featureCutscene.stage === 'PAN_TO_HUB' && !hs.unlockAnim) {
+    hits.pans.length = 0;
+    hits.add(0, 0, W, H, () => {});
+    const fc = hs.featureCutscene;
+    const hub = getVillageHub(fc.featureId);
+    const npcCfg = NPCS[fc.npcId] || NPCS.npc_scout;
+    const bannerTxt = `镜头聚焦中 · ${npcCfg.name}正赶往${hub ? hub.label : '目标地点'}...`;
+    ctx.save();
+    ctx.font = `800 12px ${FONT_STACK}`;
+    const bw = Math.min(W - 28, Math.round(ctx.measureText(bannerTxt).width + 32));
+    const bx = Math.round((W - bw) / 2);
+    const by = Math.round(H * 0.12);
+    ctx.fillStyle = 'rgba(59, 30, 10, 0.92)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, 32, 16);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(bannerTxt, W / 2, by + 16.5, bw - 16);
+    ctx.restore();
+  } else if (hs.featureCutscene && hs.featureCutscene.stage !== 'UNLOCK_ANIM' && !hs.unlockAnim) {
     renderFeatureCutsceneBubble(ctx, W, H, hits, lobby);
   }
   if (hs.npcWelcomeCutscene && !hs.featureCutscene && !hs.unlockAnim) {
@@ -2451,7 +2783,8 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
     if (hs.ruinsIntroCutscene.phase === 'PAN_TO_RUINS') {
       hits.pans.length = 0;
       hits.add(0, 0, W, H, () => {});
-      const bannerTxt = '镜头聚焦中 · 古老祭坛封印正在苏醒...';
+      const rNpc = NPCS[hs.ruinsIntroCutscene.npcId] || NPCS.npc_scout;
+      const bannerTxt = `镜头聚焦中 · ${rNpc.name}正赶往古老祭坛...`;
       ctx.save();
       ctx.font = `800 12px ${FONT_STACK}`;
       const bw = Math.min(W - 28, Math.round(ctx.measureText(bannerTxt).width + 32));
@@ -2471,6 +2804,40 @@ function renderHomelandModals(ctx, W, H, hits, lobby) {
       ctx.restore();
     } else if (hs.ruinsIntroCutscene.phase === 'DIALOGUE') {
       renderRuinsIntroDialogueBubble(ctx, W, H, hits, lobby);
+    }
+  }
+  if (
+    hs.mistIntroCutscene &&
+    !hs.featureCutscene &&
+    !hs.unlockAnim &&
+    !hs.npcWelcomeCutscene &&
+    !hs.mineIntroCutscene &&
+    !hs.ruinsIntroCutscene
+  ) {
+    if (hs.mistIntroCutscene.phase === 'PAN_TO_MIST') {
+      hits.pans.length = 0;
+      hits.add(0, 0, W, H, () => {});
+      const mNpc = NPCS[hs.mistIntroCutscene.npcId] || NPCS.npc_scout;
+      const bannerTxt = `镜头聚焦中 · ${mNpc.name}正赶往迷雾深林...`;
+      ctx.save();
+      ctx.font = `800 12px ${FONT_STACK}`;
+      const bw = Math.min(W - 28, Math.round(ctx.measureText(bannerTxt).width + 32));
+      const bx = Math.round((W - bw) / 2);
+      const by = Math.round(H * 0.12);
+      ctx.fillStyle = 'rgba(59, 30, 10, 0.92)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, 32, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bannerTxt, W / 2, by + 16.5, bw - 16);
+      ctx.restore();
+    } else if (hs.mistIntroCutscene.phase === 'DIALOGUE') {
+      renderMistIntroDialogueBubble(ctx, W, H, hits, lobby);
     }
   }
 }
@@ -4283,7 +4650,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
           },
           {
             speaker: 'npc',
-            text: '烤肠飞弹自带穿刺与易伤叠加效果，打中越多伤害越高！我已经为您开放左上角「强化」入口，先把「香肠」装进空槽位吧！',
+            text: '烤肠飞弹自带穿刺与易伤叠加效果，打中越多伤害越高！我已经为您开放地图上的「武装工坊」，快把「香肠」装进空槽位吧！',
             btnLabel: '去装备香肠',
           },
         ]
@@ -4305,7 +4672,7 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
           },
           {
             speaker: 'npc',
-            text: '武器店和强化台都已经修缮完毕啦！快点开左上角「上阵武器」入口，先强化一下火力再去迎战第 4 关吧！',
+            text: '武装工坊和强化台都已经修缮完毕啦！快点开地图上的「武装工坊」按钮，先强化一下火力再去迎战第 4 关吧！',
             btnLabel: '去强化武器！',
           },
         ];
@@ -4331,15 +4698,12 @@ function renderHomelandTutorialBubble(ctx, W, H, hits, lobby) {
           soundFX.playChestUnlock();
           hs.featureCutscene = {
             featureId: 'upgrade',
-            stage: 'UNLOCK_ANIM',
+            stage: 'PAN_TO_HUB',
             bubbleIdx: 0,
-          };
-          hs.unlockAnim = {
-            featureId: 'upgrade',
-            phase: 'POPUP',
             elapsed: 0,
-            targetX: null,
-            targetY: null,
+            arrived: false,
+            skipPreBubble: true,
+            npcId: (save.unlockedNpcs && save.unlockedNpcs[0]) || 'npc_tinker',
           };
           return;
         }
@@ -4402,7 +4766,7 @@ function renderFeatureCutsceneBubble(ctx, W, H, hits, lobby) {
       post: [
         {
           speaker: 'npc',
-          text: '「上阵武器」图标已经在左上角亮起啦！材料全都备齐了，快点开它把武器升一级再去迎战第 4 关吧！',
+          text: '「武装工坊」已经在地图上亮起啦！材料全都备齐了，快点开它把武器升一级再去迎战第 4 关吧！',
         },
       ],
       unlockBtn: '点击继续',
@@ -4420,13 +4784,13 @@ function renderFeatureCutsceneBubble(ctx, W, H, hits, lobby) {
         },
         {
           speaker: 'npc',
-          text: '嘻嘻，我把物资都记在了「七日签到」本上，这就帮您把入口安放好！',
+          text: '嘻嘻，我把物资都记在了「每日签到」本上，这就帮您挂到签到亭的牌子上！',
         },
       ],
       post: [
         {
           speaker: 'npc',
-          text: '诺，「七日签到」图标已经挂到右上角啦！每天点开都能白领金币、钻石和体力，记得常来哦！',
+          text: '诺，「每日签到」按钮已经在签到亭亮起啦！每天点开都能白领金币、钻石和体力，记得常来哦！',
         },
       ],
       unlockBtn: '点击继续',
@@ -4450,7 +4814,7 @@ function renderFeatureCutsceneBubble(ctx, W, H, hits, lobby) {
       post: [
         {
           speaker: 'npc',
-          text: '商铺图标已在左上角亮起啦！里面有普通宝箱、史诗宝箱和每日特惠，快去逛逛挑好货吧！',
+          text: '「珍宝商店」按钮已在集市商铺亮起啦！里面有普通宝箱、史诗宝箱和每日特惠，快去逛逛挑好货吧！',
         },
       ],
       unlockBtn: '点击继续',
@@ -4771,6 +5135,68 @@ function renderRuinsIntroDialogueBubble(ctx, W, H, hits, lobby) {
     text: beat.text,
     progressLabel: `祭坛启蒙 · ${idx + 1}/${storyBeats.length}`,
     btnLabel: isLast ? '前往古老祭坛' : '点击继续',
+    isActionBtnGreen: isLast,
+    safeBottom,
+    scrimAlpha: 0.3,
+    onAdvance: handleAdvance,
+  });
+}
+
+function renderMistIntroDialogueBubble(ctx, W, H, hits, lobby) {
+  const { save } = lobby;
+  const hs = lobby.homelandState;
+  const mc = hs.mistIntroCutscene;
+  if (!mc) return;
+
+  const unlocked = Array.isArray(save.unlockedNpcs) ? save.unlockedNpcs : [];
+  const npcId = mc.npcId || (unlocked.includes('npc_forager') ? 'npc_forager' : 'npc_scout');
+  const npcCfg = NPCS[npcId] || NPCS.npc_scout;
+  const activeHeroClassId = save.activeHeroClass || 'gun';
+  const heroCfg = HERO_CLASSES[activeHeroClassId] || HERO_CLASSES.gun;
+  const playerStarterId =
+    (save.equippedSlots && save.equippedSlots[0]) || getHeroDefaultWeapon(activeHeroClassId);
+  const safeBottom = (lobby._layoutBounds && lobby._layoutBounds.safeBottom) || 0;
+
+  const storyBeats = [
+    {
+      speaker: 'npc',
+      text: '指挥官！恭喜突破第 10 关！您看营地东北方的石拱门——「迷雾深林」的荧光结界已经正式开启啦！',
+    },
+    {
+      speaker: 'player',
+      text: '那片荧光森林看起来神秘极了，里面有什么能帮我们迎战后续强敌的秘宝吗？',
+    },
+    {
+      speaker: 'npc',
+      text: '深林里盛产稀有的荧光草药与魔物生态样本！既能熬制强力炼金魔药，还能研习各章克制专精。先送您一份月光叶、耀阳菇和迷雾精华，快进去一探究竟吧！',
+    },
+  ];
+
+  const idx = Math.min(mc.dialogueIdx || 0, storyBeats.length - 1);
+  const beat = storyBeats[idx];
+  const isLast = idx >= storyBeats.length - 1;
+  const isPlayerBeat = beat.speaker === 'player';
+
+  const handleAdvance = () => {
+    if (!isLast) {
+      soundFX.playClick();
+      mc.dialogueIdx = idx + 1;
+      return;
+    }
+    lobby.handleCompleteMistIntroDialogue();
+  };
+
+  renderComicDialogueBubbleCard(ctx, W, H, hits, {
+    hs,
+    topPillText: '第 10 关解锁 · 迷雾深林开启',
+    isPlayerBeat,
+    speakerName: isPlayerBeat ? heroCfg.name : `${npcCfg.name}（${npcCfg.title}）`,
+    playerStarterId,
+    heroClassId: activeHeroClassId,
+    npcId,
+    text: beat.text,
+    progressLabel: `迷雾启蒙 · ${idx + 1}/${storyBeats.length}`,
+    btnLabel: isLast ? '前往迷雾深林' : '点击继续',
     isActionBtnGreen: isLast,
     safeBottom,
     scrimAlpha: 0.3,

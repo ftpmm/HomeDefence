@@ -525,6 +525,9 @@ export function normalizeCloudSaveData(
         : null,
     mistExpeditionsCleared: Math.max(0, Math.floor(parsed.mistExpeditionsCleared || 0)),
     mistDailyFreeUsed: Math.max(0, Math.floor(parsed.mistDailyFreeUsed || 0)),
+    mistGuidePending: Boolean(parsed.mistGuidePending),
+    mistGuideCompleted: Boolean(parsed.mistGuideCompleted),
+    mistStarterGranted: Boolean(parsed.mistStarterGranted),
     mistEssence: Math.max(0, Math.floor(parsed.mistEssence || 0)),
     mistDepthUnlocked: Math.max(1, Math.floor(parsed.mistDepthUnlocked || 1)),
     mistDepthSelected: Math.max(
