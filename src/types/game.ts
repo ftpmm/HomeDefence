@@ -372,11 +372,25 @@ export type AltarRuneAffixType =
   | 'kill_heal'
   | 'armor_bypass';
 
+export type AltarRuneSetId =
+  | 'fentian'
+  | 'kuangzhan'
+  | 'chiyan'
+  | 'lieshou'
+  | 'jihan'
+  | 'shenyou'
+  | 'bingxin'
+  | 'canglan'
+  | 'shenglei'
+  | 'xingyao'
+  | 'leiji'
+  | 'tianhui';
+
 export interface AltarRuneItem {
   id: string;
   name: string;
   color: AltarRuneColor;
-  shape: AltarRuneShape;
+  shape?: AltarRuneShape;
   rarity: WeaponRarity;
   level: number;
   stars?: number; // 1..5
@@ -387,6 +401,7 @@ export interface AltarRuneItem {
   critPct: number;
   affixType?: AltarRuneAffixType;
   affixValue?: number;
+  setId?: AltarRuneSetId;
 }
 
 export interface AltarPlacedRune {
@@ -394,6 +409,7 @@ export interface AltarPlacedRune {
   x: number; // 0..3
   y: number; // 0..3
   rot?: 0 | 1 | 2 | 3; // 90° clockwise rotation steps
+  nodeId?: string; // optional constellation node id (core_red, core_blue, core_gold, m_top, etc.)
 }
 
 export type MistHerbTier = 'moonleaf' | 'sunspore' | 'abyssmoss';
@@ -467,7 +483,7 @@ export interface PlayerSaveData {
   minePickaxeTier?: 1 | 2 | 3;
   mineDailyRunsUsed?: number;
   mineBossCores?: Partial<Record<string, number>>;
-  // 古老祭坛：遗迹探索地图 + 守卫试炼 + 符文铸造淬炼 + 4x4 符文石板镶嵌
+  // 古老祭坛：遗迹探索地图 + 守卫试炼 + 符文铸造淬炼 + 九星共鸣圣坛
   altarDust?: number;
   altarDailyFreeUsed?: number;
   altarExploreUsedToday?: number;

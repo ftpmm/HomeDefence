@@ -20,12 +20,12 @@ export function getTeamCombatFromSave(save: Partial<PlayerSaveData> | null | und
   );
 }
 
-export function createStarterFlameDotRune(): AltarRuneItem {
+export function createStarterFlameRune(): AltarRuneItem {
   return {
     id: ALTAR_STARTER_FLAME_RUNE_ID,
     name: '微光炎印',
     color: 'red',
-    shape: 'dot',
+    setId: 'fentian',
     rarity: 'uncommon',
     level: 1,
     stars: 1,
@@ -39,12 +39,12 @@ export function createStarterFlameDotRune(): AltarRuneItem {
   };
 }
 
-export function createTutorialFlameH2Rune(): AltarRuneItem {
+export function createTutorialFlameRune(): AltarRuneItem {
   return {
     id: ALTAR_TUTORIAL_FORGED_RUNE_ID,
-    name: '横纹炎印',
+    name: '炽纹炎印',
     color: 'red',
-    shape: 'h2',
+    setId: 'fentian',
     rarity: 'epic',
     level: 1,
     stars: 1,
@@ -68,7 +68,7 @@ export function applyAltarStarterGift(prev: PlayerSaveData): PlayerSaveData {
       : getTeamCombatFromSave(prev).combatPower;
   const prevRunes = Array.isArray(prev.altarRunes) ? prev.altarRunes : [];
   const hasStarter = prevRunes.some((r) => r.id === ALTAR_STARTER_FLAME_RUNE_ID);
-  const nextRunes = hasStarter ? prevRunes : [...prevRunes, createStarterFlameDotRune()];
+  const nextRunes = hasStarter ? prevRunes : [...prevRunes, createStarterFlameRune()];
   const prevShards = prev.altarShards || { red: 0, blue: 0, gold: 0 };
 
   return {

@@ -554,6 +554,8 @@ class BattleArena {
       crates: [],
       particles: [],
       floaters: [],
+      oceanVfx: [],
+      tidalWaves: [],
       nextId: 1,
       waveTimer: 0.5,
       bossSummonTimer: 4.5,
@@ -605,7 +607,8 @@ class BattleArena {
           (species === 'agile' ? 38 : 44) *
             this.stage.mobHpMult *
             openSm.hp *
-            (tpl ? tpl.hpMult : 1)
+            (tpl ? tpl.hpMult : 1) *
+            this._getSmallMobHpScale()
         );
         const openTrait = tpl
           ? tpl.trait
@@ -949,6 +952,8 @@ class BattleArena {
     s.bullets = [];
     s.enemyBullets = [];
     s.traps = [];
+    s.oceanVfx = [];
+    s.tidalWaves = [];
 
     const debris = [];
     for (let i = 0; i < 10; i++) {
@@ -1010,6 +1015,8 @@ class BattleArena {
     s.screenShake = 16;
     s.bullets = [];
     s.enemyBullets = [];
+    s.oceanVfx = [];
+    s.tidalWaves = [];
     soundFX.playExplosion(true);
 
     const debris = [];
@@ -1068,7 +1075,7 @@ class BattleArena {
   _applyEnemyVuln(s, e, stacks, now, durationSec = 4.0) {
     if (!e || e.hp <= 0 || !stacks || stacks <= 0) return false;
     const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
-    if (isBoss && (s.scriptedLossPhase >= 1 || e.y < 36)) return false;
+    if (e.bossInvulnerable || (isBoss && (s.scriptedLossPhase >= 1 || e.y < 36))) return false;
 
     const prevStacks = (e.vulnUntil || 0) > now ? e.vulnStacks || 0 : 0;
     const nextStacks = Math.min(5, prevStacks + stacks);
@@ -1153,6 +1160,15 @@ class BattleArena {
     return false;
   }
 
+  _getSmallMobHpScale() {
+    if (this.mode === 'mine') return 1;
+    const stageNum = this.stage.globalStage;
+    if (stageNum === 6) return 2.5 * 0.85;
+    if (stageNum >= 7 && stageNum <= 10) return 2.5;
+    if (stageNum >= 11 && stageNum <= 13) return 2;
+    return 1;
+  }
+
   _spawnFireLizardFromBrazier(s, tr) {
     const lane = tr.x < WORLD_W * 0.5 ? 0 : 1;
     const laneMin = lane === 0 ? ROAD_LEFT + 26 : WORLD_W / 2 + DIVIDER_HALF + 22;
@@ -1162,7 +1178,10 @@ class BattleArena {
     const landY = Math.min(BARRICADE_Y - 120, tr.y + 52 + Math.random() * 28);
     // Fire lizard is noticeably tankier (~2.9x base mob HP) and quicker than regular mobs
     const baseMobHp = Math.round(
-      115 * Math.max(1, this.stage.mobHpMult || 1) * (this.mode === 'dungeon' ? 1.25 : 1)
+      115 *
+        Math.max(1, this.stage.mobHpMult || 1) *
+        (this.mode === 'dungeon' ? 1.25 : 1) *
+        this._getSmallMobHpScale()
     );
     const hp = Math.max(260, Math.round(baseMobHp * 2.9));
 
@@ -1694,7 +1713,7 @@ class BattleArena {
 
   _updateBossChapterMechanics(s, boss, dt, now) {
     const mapId = this.stage.mapId;
-    if (this.mode === 'mine' || mapId < 2 || boss.isPhantom || boss.bossArchetype === 'beetle') return;
+    if (this.mode === 'mine' || mapId < 2 || boss.isPhantom || boss.bossArchetype === 'beetle' || boss.bossArchetype === 'ocean_diver') return;
     if (s.scriptedLossPhase >= 1 || boss.y < 46) return;
     if ((boss.bossState || 'patrol') === 'stunned') return;
 
@@ -2561,7 +2580,7 @@ class BattleArena {
       const e = s.enemies[enemyIdx];
       if (!e) return { killed: false, bossDefeated: false };
       const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
-      if (isBoss && e.y < 36) return { killed: false, bossDefeated: false };
+      if (e.bossInvulnerable || (isBoss && e.y < 36)) return { killed: false, bossDefeated: false };
 
       if (isBoss && s.scriptedLossPhase >= 1) {
         e.hitFlash = 0.65;
@@ -2905,13 +2924,15 @@ class BattleArena {
       const initLane = Math.random() < 0.5 ? 0 : 1;
       const isBeetleBoss =
         this.stage.globalStage === 1 || this.stage.globalStage === 2;
+      const isOceanDiverBoss =
+        this.mode !== 'mine' && (this.stage.globalStage === 6 || this.stage.globalStage === 7);
       const isOceanSirenBoss =
         this.stage.mapId === 2 && this.stage.bossSlot === 'B';
       const isOceanEmperorBoss =
         this.stage.mapId === 2 && this.stage.bossSlot === 'C';
       const beetleVariant = this.stage.globalStage === 2 ? 2 : 1;
       const startLaneX =
-        isBeetleBoss || this.mapCfg.bossType === 'bee'
+        isBeetleBoss || isOceanDiverBoss || this.mapCfg.bossType === 'bee'
           ? WORLD_W / 2
           : initLane === 0
             ? LEFT_LANE_CENTER
@@ -2922,7 +2943,7 @@ class BattleArena {
         lane: initLane,
         x: startLaneX,
         y: -(s.topOverflow || 0) - 70,
-        radius: this.stage.isMajorBoss ? 48 : isBeetleBoss ? 42 : 36,
+        radius: this.stage.isMajorBoss ? 48 : isBeetleBoss ? 42 : isOceanDiverBoss ? 42 : 36,
         hp: bossHp,
         maxHp: bossHp,
         speed: (this.stage.isMajorBoss ? 14 : 18) * Math.min(1.25, this.stage.mobSpeedMult),
@@ -2933,10 +2954,11 @@ class BattleArena {
         nextActionAt: 3.6,
         vx: 0,
         targetX: startLaneX,
-        targetY: 162,
+        targetY: isOceanDiverBoss ? 166 : 162,
         stepDustTimer: 0.35,
-        bossState: 'patrol',
-        bossArchetype: isBeetleBoss ? 'beetle' : undefined,
+        bossState: isOceanDiverBoss ? 'entering' : 'patrol',
+        bossInvulnerable: isOceanDiverBoss ? true : false,
+        bossArchetype: isBeetleBoss ? 'beetle' : isOceanDiverBoss ? 'ocean_diver' : undefined,
         bossSpriteKey: isBeetleBoss
           ? beetleVariant === 2
             ? 'boss_beetle_cobalt'
@@ -2955,8 +2977,20 @@ class BattleArena {
         stunTimer: 0,
         bossSlot: this.stage.bossSlot || 'A',
         mapId: this.stage.mapId,
-        bossShotTimer: 2.5,
+        bossShotTimer: isOceanDiverBoss ? 0.9 : 2.5,
         bossSkillTimer: 4.8,
+        diverTimer: isOceanDiverBoss ? 2.6 : 0,
+        diverCyclesDone: 0,
+        diverPendingWaveReset: false,
+        diverEmergeMarked: false,
+        diverEmergeX: startLaneX,
+        diverEmergeY: 166,
+        diverSubmergeProgress: 0,
+        diverWaveTotal: this.stage.globalStage === 6 ? 1 : 2,
+        diverWavesLaunched: 0,
+        diverWaveCooldown: 0,
+        diverWaveSide: 0,
+        diverVortexSpawned: false,
       });
       // ===== 七日新鲜感：Boss 登场初始化机制（与 H5 一致）=====
       if (this.stage.globalStage >= 4 && this.stage.mechanic) {
@@ -3027,7 +3061,9 @@ class BattleArena {
         s.bossSummonTimer = reviving ? 4.4 : this.stage.isMajorBoss ? 6.4 : 8.0;
         if (activeMinionCount < (reviving ? 18 : 14)) {
           const summonCount = Math.min(reviving ? 8 : 6, Math.max(3, Math.round((reviving ? 4.5 : 3) * dpsCountScale)));
-          const summonBaseHp = Math.round(92 * this.stage.mobHpMult * dpsHpScale);
+          const summonBaseHp = Math.round(
+            92 * this.stage.mobHpMult * dpsHpScale * this._getSmallMobHpScale()
+          );
           this._spawnParticles(s, activeBoss.x, activeBoss.y + 18, reviving ? '#a78bfa' : '#fbbf24', 16);
           this._addFloatingText(s, activeBoss.x, activeBoss.y - 36, reviving ? '\u4EA1\u7075\u590D\u751F\uFF01' : '首领召唤增援！', reviving ? '#c084fc' : '#fde047', 1.15);
 
@@ -3121,7 +3157,8 @@ class BattleArena {
             this.stage.mobHpMult *
             dpsHpScale *
             wm.hp *
-            (this.mode === 'dungeon' ? 1.25 : 1)
+            (this.mode === 'dungeon' ? 1.25 : 1) *
+            this._getSmallMobHpScale()
         );
 
         const splitLanes = spawnCount >= 9;
@@ -3478,6 +3515,50 @@ class BattleArena {
       }
     }
 
+    // Update Ocean Boss AI VFX (bubble vortexes & splash crowns)
+    if (s.oceanVfx && s.oceanVfx.length > 0) {
+      for (let vi = s.oceanVfx.length - 1; vi >= 0; vi--) {
+        const vf = s.oceanVfx[vi];
+        vf.age += dt;
+        if (vf.age >= vf.life) {
+          s.oceanVfx.splice(vi, 1);
+        }
+      }
+    }
+
+    // Update Ocean Boss Giant Tidal Waves
+    if (s.tidalWaves && s.tidalWaves.length > 0) {
+      for (let wi = s.tidalWaves.length - 1; wi >= 0; wi--) {
+        const wv = s.tidalWaves[wi];
+        wv.y += wv.vy * dt;
+        wv.age += dt;
+        const crestY = wv.y + wv.h * 0.24;
+        if (!wv.hitHero && crestY >= VEHICLE_Y - 20 && wv.y - wv.h * 0.35 <= VEHICLE_Y + 12) {
+          const halfW = wv.w * 0.5;
+          if (s.vehicleX >= wv.x - halfW - 6 && s.vehicleX <= wv.x + halfW + 6) {
+            wv.hitHero = true;
+            s.heroSlowUntil = Math.max(s.heroSlowUntil || 0, now + 1800);
+            s.oceanVfx.push({
+              kind: 'splash',
+              x: s.vehicleX,
+              y: VEHICLE_Y - 10,
+              size: 158,
+              age: 0,
+              life: 0.72,
+              rotation: 0,
+            });
+            soundFX.playDamage();
+            if (this._damageBarricade(s, wv.damage, '巨浪', false, '#38bdf8', 11.5)) {
+              return;
+            }
+          }
+        }
+        if (wv.y - wv.h > WORLD_H + 60) {
+          s.tidalWaves.splice(wi, 1);
+        }
+      }
+    }
+
     // Move enemies & Boss patterns
     for (let i = s.enemies.length - 1; i >= 0; i--) {
       const e = s.enemies[i];
@@ -3530,7 +3611,7 @@ class BattleArena {
         }
         this._updateBossChapterMechanics(s, e, dt, now);
         // ===== 七日新鲜感：Boss 机制每帧 tick（仅真身，与 H5 一致）=====
-        if (!e.isPhantom && this.stage.globalStage >= 4 && this.stage.mechanic) {
+        if (!e.isPhantom && !e.bossInvulnerable && this.stage.globalStage >= 4 && this.stage.mechanic) {
           const bm = this.stage.mechanic.bossMechanic;
           const hpRatio = e.maxHp > 0 ? e.hp / e.maxHp : 1;
           let activeSkill = bm;
@@ -3573,6 +3654,7 @@ class BattleArena {
         const prevX = e.x;
         const bossState = e.bossState || 'patrol';
         const isBeetle = e.bossArchetype === 'beetle';
+        const isOceanDiver = e.bossArchetype === 'ocean_diver';
         const trailColor = isBeetle
           ? '#d6c29a'
           : this.mapCfg.bossType === 'bee'
@@ -3758,6 +3840,221 @@ class BattleArena {
                 e.chargeTargetX = Math.max(ROAD_LEFT + 38, Math.min(ROAD_RIGHT - 38, e.x));
                 this._addFloatingText(s, e.x, e.y - 46, '甲虫蓄力冲撞！', '#fb923c', 1.2);
                 this._spawnParticles(s, e.x, e.y + 10, '#fb923c', 14);
+              }
+            }
+          }
+        } else if (isOceanDiver) {
+          e.vx = 0;
+          const isStage7 = this.stage.globalStage === 7;
+          const spawnOceanVfx = (kind, vx, vy, size, life, extra = {}) => {
+            s.oceanVfx.push({ kind, x: vx, y: vy, size, age: 0, life, rotation: Math.random() * Math.PI * 2, ...extra });
+          };
+          const spawnDiveMinions = (bx, by) => {
+            const count = 3;
+            const mHp = Math.max(100, Math.round(e.maxHp * 0.09));
+            const spread = 46;
+            for (let mi = 0; mi < count; mi++) {
+              const offset = (mi - (count - 1) / 2) * spread;
+              const mx = Math.max(ROAD_LEFT + 28, Math.min(ROAD_RIGHT - 28, bx + offset));
+              const my = Math.min(BARRICADE_Y - 120, by + 18 + (mi % 2) * 20);
+              const tpl = pickChapterMobTemplate(this.stage.mapId, mi % 2 === 0 ? 'agile' : 'primary', s.mobSeq++);
+              const mobKind = tpl ? tpl.kind : mi % 2 === 0 ? 'jelly' : 'puffer';
+              spawnOceanVfx('splash', mx, my + 8, 86, 0.56);
+              s.enemies.push({
+                id: s.nextId++,
+                kind: mobKind,
+                species: tpl ? tpl.species : 'agile',
+                mobVariant: tpl ? tpl.variant : undefined,
+                variantLabel: tpl ? tpl.label : undefined,
+                lane: mx < WORLD_W * 0.5 ? 0 : 1,
+                x: mx,
+                y: my,
+                radius: mobKind === 'crab' ? 21 : 18,
+                hp: mHp,
+                maxHp: mHp,
+                speed: (isStage7 ? 74 : 66) * Math.min(1.25, this.stage.mobSpeedMult || 1),
+                hitFlash: 0.25,
+                wobbleOffset: Math.random() * 4,
+                coinValue: 6,
+                age: 0,
+                nextActionAt: 0,
+                vx: 0,
+                stepDustTimer: 0.3,
+              });
+            }
+          };
+
+          if (bossState === 'entering') {
+            e.bossInvulnerable = true;
+            e.diverSubmergeProgress = 0;
+            e.y += 145 * dt;
+            if (e.y >= 166) {
+              e.y = 166;
+              e.bossState = 'surfaced';
+              e.bossInvulnerable = false;
+              e.diverTimer = 2.4;
+              e.bossShotTimer = 0.85;
+              spawnOceanVfx('vortex', e.x, e.y + 30, 140, 0.85);
+            }
+          } else if (bossState === 'surfaced') {
+            e.bossInvulnerable = false;
+            e.diverSubmergeProgress = 0;
+            e.diverTimer -= dt;
+            e.bossShotTimer = (e.bossShotTimer ?? 1.0) - dt;
+            if (e.bossShotTimer <= 0) {
+              e.bossShotTimer = isStage7 ? 0.95 : 1.15;
+              const muzzleX = e.x;
+              const muzzleY = e.y + 20;
+              const aimAng = Math.atan2(VEHICLE_Y - 8 - muzzleY, s.vehicleX - muzzleX);
+              const speed = isStage7 ? 265 : 242;
+              const dmg = Math.round(isStage7 ? 102 : 88);
+              const offsets = isStage7 ? [-0.18, 0, 0.18] : [-0.14, 0, 0.14];
+              for (const off of offsets) {
+                const ang = aimAng + off;
+                s.enemyBullets.push({
+                  id: s.nextId++,
+                  x: muzzleX,
+                  y: muzzleY,
+                  vx: Math.cos(ang) * speed,
+                  vy: Math.sin(ang) * speed,
+                  radius: 10.5,
+                  damage: dmg,
+                  color: '#38bdf8',
+                  coreColor: '#fef08a',
+                  isOceanOrb: true,
+                  chillShot: false,
+                  age: 0,
+                });
+              }
+              spawnOceanVfx('vortex', muzzleX, muzzleY, 64, 0.34);
+            }
+            if (e.diverTimer <= 0) {
+              if ((e.diverCyclesDone || 0) >= 2) {
+                e.bossState = 'wave_cast';
+                e.diverTimer = 0.72;
+                e.diverWaveTotal = this.stage.globalStage === 6 ? 1 : 2;
+                e.diverWavesLaunched = 0;
+                e.diverWaveCooldown = 0;
+                e.diverWaveSide = Math.random() < 0.5 ? 0 : 1;
+                spawnOceanVfx('vortex', e.x, e.y + 28, 198, 1.35);
+                this._addFloatingText(
+                  s,
+                  e.x,
+                  e.y - 48,
+                  this.stage.globalStage === 6 ? '怒涛巨浪 · 来袭！' : '双连巨浪 · 几乎无法躲避！',
+                  '#38bdf8',
+                  1.22
+                );
+                s.screenShake = Math.max(s.screenShake || 0, 6);
+              } else {
+                e.bossState = 'submerge_warn';
+                e.diverTimer = 0.85;
+                e.diverPendingWaveReset = false;
+                spawnOceanVfx('vortex', e.x, e.y + 30, 168, 1.75);
+                this._addFloatingText(s, e.x, e.y - 46, '气泡翻涌 · 潜入深海！', '#7dd3fc', 1.15);
+              }
+            }
+          } else if (bossState === 'submerge_warn') {
+            e.bossInvulnerable = false;
+            e.diverTimer -= dt;
+            if (e.diverTimer <= 0) {
+              e.bossState = 'submerging';
+              e.bossInvulnerable = true;
+              e.diverTimer = 0.72;
+              e.diverSubmergeProgress = 0;
+              spawnOceanVfx('splash', e.x, e.y + 18, 174, 0.78);
+              spawnOceanVfx('vortex', e.x, e.y + 30, 172, 1.6);
+            }
+          } else if (bossState === 'submerging') {
+            e.bossInvulnerable = true;
+            e.diverTimer -= dt;
+            e.diverSubmergeProgress = Math.max(0, Math.min(1, 1 - e.diverTimer / 0.72));
+            if (e.diverTimer <= 0) {
+              spawnDiveMinions(e.x, e.y + 18);
+              e.bossState = 'submerged';
+              e.bossInvulnerable = true;
+              e.diverSubmergeProgress = 1;
+              e.diverTimer = 5.0;
+              e.diverEmergeMarked = false;
+              this._addFloatingText(s, e.x, e.y - 10, '潜海隐匿 · 召唤海妖兵！', '#67e8f9', 1.12);
+            }
+          } else if (bossState === 'submerged') {
+            e.bossInvulnerable = true;
+            e.diverSubmergeProgress = 1;
+            e.diverTimer -= dt;
+            if (!e.diverEmergeMarked && e.diverTimer <= 1.25) {
+              e.diverEmergeMarked = true;
+              const rx = ROAD_LEFT + 66 + Math.random() * (ROAD_RIGHT - ROAD_LEFT - 132);
+              const ry = 122 + Math.random() * 126;
+              e.diverEmergeX = rx;
+              e.diverEmergeY = ry;
+              spawnOceanVfx('vortex', rx, ry + 30, 182, 2.35, { isEmergeTelegraph: true });
+            }
+            if (e.diverTimer <= 0) {
+              e.x = e.diverEmergeX;
+              e.y = e.diverEmergeY;
+              e.bossState = 'emerging';
+              e.bossInvulnerable = true;
+              e.diverTimer = 1.05;
+              e.diverSubmergeProgress = 1;
+              spawnOceanVfx('splash', e.x, e.y + 18, 188, 0.92);
+              spawnOceanVfx('vortex', e.x, e.y + 30, 168, 1.25);
+              this._addFloatingText(s, e.x, e.y - 44, '破水而出 · 暂不可攻击', '#7dd3fc', 1.1);
+            }
+          } else if (bossState === 'emerging') {
+            e.bossInvulnerable = true;
+            e.diverTimer -= dt;
+            e.diverSubmergeProgress = Math.max(0, Math.min(1, e.diverTimer / 1.05));
+            if (e.diverTimer <= 0) {
+              e.bossState = 'surfaced';
+              e.bossInvulnerable = false;
+              e.diverSubmergeProgress = 0;
+              e.diverTimer = isStage7 ? 3.5 : 3.9;
+              e.bossShotTimer = 0.65;
+              if (e.diverPendingWaveReset) {
+                e.diverCyclesDone = 0;
+                e.diverPendingWaveReset = false;
+              } else {
+                e.diverCyclesDone = (e.diverCyclesDone || 0) + 1;
+              }
+            }
+          } else if (bossState === 'wave_cast') {
+            e.bossInvulnerable = false;
+            e.diverSubmergeProgress = 0;
+            if (e.diverWavesLaunched < e.diverWaveTotal) {
+              e.diverTimer -= dt;
+              if (e.diverTimer <= 0) {
+                const roadW = ROAD_RIGHT - ROAD_LEFT;
+                // 92% road width = tiny 26px gap on one edge (~95% dodge difficulty!)
+                const waveW = Math.round(roadW * 0.92);
+                const side = (e.diverWaveSide + e.diverWavesLaunched) % 2;
+                const waveX = side === 0 ? ROAD_RIGHT - waveW / 2 : ROAD_LEFT + waveW / 2;
+                s.tidalWaves.push({
+                  id: s.nextId++,
+                  x: waveX,
+                  y: e.y + 24,
+                  w: waveW,
+                  h: 112,
+                  vy: isStage7 ? 335 : 295,
+                  damage: Math.round(this.maxBarricadeHp * (isStage7 ? 0.21 : 0.26)),
+                  age: 0,
+                  hitHero: false,
+                });
+                spawnOceanVfx('splash', e.x, e.y + 28, 176, 0.72);
+                s.screenShake = Math.max(s.screenShake || 0, 8.5);
+                soundFX.playExplosion?.(false) || soundFX.playDamage();
+                e.diverWavesLaunched += 1;
+                e.diverTimer = e.diverWavesLaunched < e.diverWaveTotal ? 0.56 : 0.65;
+              }
+            } else {
+              e.diverTimer -= dt;
+              if (e.diverTimer <= 0) {
+                // Immediately dive again & spawn 9%-HP minions at bubble spot, resetting cycle!
+                e.bossState = 'submerge_warn';
+                e.diverTimer = 0.72;
+                e.diverPendingWaveReset = true;
+                spawnOceanVfx('vortex', e.x, e.y + 30, 168, 1.6);
+                this._addFloatingText(s, e.x, e.y - 46, '再次潜海 · 召唤海妖兵！', '#7dd3fc', 1.15);
               }
             }
           }

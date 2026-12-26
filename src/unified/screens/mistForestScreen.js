@@ -33,9 +33,12 @@ import {
 import {
   FONT_NUM,
   FONT_STACK,
+  drawActivityActionButton,
+  drawActivityHeaderPlaque,
+  drawActivityHudBanner,
+  drawActivityModalFrame,
+  drawActivityPanel,
   drawCoverImage,
-  drawImagePanel,
-  drawImagePlankButton,
   drawOutlinedText,
   drawVectorIcon,
 } from '../utils/canvasUi';
@@ -239,55 +242,29 @@ function getArt(path) {
 }
 
 function drawMistPanel(ctx, x, y, w, h, opts = {}) {
-  const { radius = 14, shadow = true } = opts;
-  const panelImg = getArt(GAME_IMAGES.mistUiPanel);
-  ctx.save();
-  if (shadow) {
-    ctx.fillStyle = 'rgba(10, 20, 14, 0.52)';
-    ctx.beginPath();
-    ctx.roundRect(x, y + 4, w, h, radius);
-    ctx.fill();
+  const { radius = 16, shadow = true, ornate = true } = opts;
+  if (ornate && h >= 180) {
+    const mistModalSprite = getSprite('activity_modal_mist');
+    if (!mistModalSprite) getArt(GAME_IMAGES.activityModalMist);
+    drawActivityModalFrame(ctx, mistModalSprite, 'mist', x, y, w, h, { radius });
+    return;
   }
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
-  ctx.clip();
-  if (panelImg && panelImg.width && panelImg.height && h >= 120) {
-    const sx = panelImg.width * 0.068;
-    const sy = panelImg.height * 0.095;
-    const sw = panelImg.width * 0.864;
-    const sh = panelImg.height * 0.81;
-    ctx.drawImage(panelImg, sx, sy, sw, sh, x, y, w, h);
-  } else {
-    const g = ctx.createLinearGradient(x, y, x, y + h);
-    g.addColorStop(0, '#c8a978');
-    g.addColorStop(0.5, '#ede2c9');
-    g.addColorStop(1, '#d3be94');
-    ctx.fillStyle = g;
-    ctx.fillRect(x, y, w, h);
-  }
-  ctx.restore();
-  ctx.strokeStyle = '#3b2410';
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(254, 243, 199, 0.35)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(x + 2, y + 2, w - 4, h - 4, Math.max(4, radius - 2));
-  ctx.stroke();
-  ctx.restore();
+  drawActivityPanel(ctx, 'mist', x, y, w, h, {
+    radius,
+    variant: 'light',
+    borderWidth: 2,
+    shadow,
+  });
 }
 
 function drawParchmentCard(ctx, x, y, w, h, opts = {}) {
-  const { radius = 10, fill = '#f6eedb', border = '#a47e50', active = false } = opts;
+  const { radius = 10, fill = '#fbf4e2', border = '#c09c5a', active = false } = opts;
   ctx.save();
-  ctx.fillStyle = active ? '#fff8e2' : fill;
+  ctx.fillStyle = active ? '#fef3c7' : fill;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, radius);
   ctx.fill();
-  ctx.strokeStyle = active ? '#d97706' : border;
+  ctx.strokeStyle = active ? '#d9a441' : border;
   ctx.lineWidth = active ? 2.2 : 1.4;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, radius);
@@ -296,46 +273,22 @@ function drawParchmentCard(ctx, x, y, w, h, opts = {}) {
 }
 
 function drawMistBanner(ctx, x, y, w, h, title, subtitle) {
-  const img = getArt(GAME_IMAGES.mistUiBanner);
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 11);
-  ctx.clip();
-  if (img && img.width && img.height) {
-    drawCoverImage(ctx, img, x, y, w, h, 1.02);
-  } else {
-    ctx.fillStyle = '#0f3d2e';
-    ctx.fillRect(x, y, w, h);
-  }
-  const grad = ctx.createLinearGradient(x, y, x, y + h);
-  grad.addColorStop(0, 'rgba(6, 28, 22, 0.32)');
-  grad.addColorStop(0.55, 'rgba(6, 28, 22, 0.68)');
-  grad.addColorStop(1, 'rgba(6, 28, 22, 0.86)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(x, y, w, h);
-  ctx.restore();
-  ctx.save();
-  ctx.strokeStyle = '#3b2410';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 11);
-  ctx.stroke();
-  ctx.restore();
+  drawActivityHeaderPlaque(ctx, 'mist', x, y, w, h, { radius: 11, borderWidth: 1.8 });
 
-  drawOutlinedText(ctx, title, x + 14, y + h * 0.41, {
-    font: `900 14px ${FONT_STACK}`,
+  drawOutlinedText(ctx, title, x + 14, y + h * (subtitle ? 0.39 : 0.5), {
+    font: `900 13.5px ${FONT_STACK}`,
     fill: '#fef3c7',
-    stroke: '#1c1208',
-    lineWidth: 3,
+    stroke: '#1b1006',
+    lineWidth: 2.8,
     align: 'left',
     maxWidth: w - 58,
   });
   if (subtitle) {
     drawOutlinedText(ctx, subtitle, x + 14, y + h * 0.74, {
       font: `700 9.5px ${FONT_STACK}`,
-      fill: '#a7f3d0',
-      stroke: '#052e16',
-      lineWidth: 2.2,
+      fill: '#fde68a',
+      stroke: '#1b1006',
+      lineWidth: 2.1,
       align: 'left',
       maxWidth: w - 58,
     });
@@ -632,13 +585,8 @@ class MistForestScreen {
     getArt(GAME_IMAGES.mistSpiritGuide);
     getArt(GAME_IMAGES.mistRoadEventsSheet);
     getArt(GAME_IMAGES.mistRoadHazardsSheet);
-    getArt(GAME_IMAGES.mistUiPanel);
-    getArt(GAME_IMAGES.mistUiBanner);
-    getArt(GAME_IMAGES.mistItemIconsSheet);
-    getArt(GAME_IMAGES.mistPotionIconsSheet);
-    getArt(GAME_IMAGES.mistBossWisp);
-    getArt(GAME_IMAGES.uiStoneTrayPanel);
-    getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    getArt(GAME_IMAGES.activityModalMist);
+    getArt(GAME_IMAGES.activityHudMist);
     preloadAsset('assets/sprites/monster_forest.png');
     preloadAsset('assets/sprites/monster_forest_wasp.png');
     preloadAsset('assets/sprites/monster_forest_beetle.png');
@@ -1851,8 +1799,8 @@ class MistForestScreen {
     const groundY = Math.round(bgY + roadLineFrac * bgH);
     this.lastGroundY = groundY;
 
-    const topBarY = safeTop + 8;
-    const topBarH = 54;
+    const topBarY = safeTop + 14;
+    const topBarH = 58;
     this.lastTopBarBottom = topBarY + topBarH;
     const bottomPad = safeBottom + 12;
     const blocked = this.hasBlockingModal();
@@ -1923,8 +1871,8 @@ class MistForestScreen {
       const ty = this.activeDrawer === 'npc'
         ? this.lastNpcTrayBottom + 8
         : this.run ? topBarY + topBarH + 66 : topBarY + topBarH + 14;
-      drawImagePanel(ctx, getArt(GAME_IMAGES.uiStoneTrayPanel), (W - tw) / 2, ty, tw, 30, {
-        radius: 9, tintColor: '#052e16', tintAlpha: 0.8, borderColor: '#4ade80', borderWidth: 1.6,
+      drawActivityHeaderPlaque(ctx, 'mist', (W - tw) / 2, ty, tw, 30, {
+        radius: 10, borderWidth: 1.6,
       });
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1960,14 +1908,14 @@ class MistForestScreen {
 
     const numText = val >= 10000 ? `${(val / 1000).toFixed(1)}k` : `${val}`;
     drawOutlinedText(ctx, numText, ix + iconSz * 0.5 + 2, iy, {
-      font: `900 10px ${FONT_NUM}`, fill: pRatio > 0 ? '#ffffff' : color, stroke: '#052e16', lineWidth: 2.3, align: 'left',
+      font: `900 10px ${FONT_NUM}`, fill: pRatio > 0 ? '#fef08a' : color, stroke: '#1b1006', lineWidth: 2.3, align: 'left',
     });
 
     if (runAdd > 0) {
       const addLabel = `+${runAdd}`;
       const numW = Math.min(28, numText.length * 6.2);
       drawOutlinedText(ctx, addLabel, ix + iconSz * 0.5 + 3 + numW, iy - 6.5, {
-        font: `900 7.5px ${FONT_NUM}`, fill: '#fde047', stroke: '#052e16', lineWidth: 2.1, align: 'left',
+        font: `900 7.5px ${FONT_NUM}`, fill: '#fde047', stroke: '#1b1006', lineWidth: 2.1, align: 'left',
       });
     }
   }
@@ -1978,46 +1926,45 @@ class MistForestScreen {
     const sampleSum = Object.values(this.save.mistSamples || {}).reduce((s, v) => s + Number(v || 0), 0);
     const runBag = this.run?.bag;
     const runSampleSum = runBag ? Object.values(runBag.samples || {}).reduce((s, v) => s + Number(v || 0), 0) : 0;
-    const barW = W - 16;
+    const barX = 16;
+    const barW = W - 32;
+    const mistHudSprite = getSprite('activity_hud_mist');
+    if (!mistHudSprite) getArt(GAME_IMAGES.activityHudMist);
 
-    ctx.save();
-    ctx.globalAlpha = 0.94;
-    drawImagePanel(ctx, getArt(GAME_IMAGES.uiStoneTrayPanel), 8, y, barW, h, {
-      radius: 12, tintColor: '#052e16', tintAlpha: 0.48, borderColor: '#3b2410', borderWidth: 2,
-    });
-    ctx.restore();
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
-    drawImagePlankButton(ctx, plankImg, 13, y + 7, 58, h - 14, { radius: 8, tintColor: '#ea580c', tintAlpha: 0.36 });
-    drawVectorIcon(ctx, 'arrowLeft', 25, y + h / 2, 12, '#fffbeb', 2.4);
-    drawOutlinedText(ctx, '回村', 34, y + h / 2, { font: `900 10.5px ${FONT_STACK}`, fill: '#fffbeb', stroke: '#291708', lineWidth: 2.3, align: 'left' });
-    hits.add(10, y + 4, 64, h - 8, () => {
+    drawActivityHudBanner(ctx, mistHudSprite, 'mist', barX, y, barW, h);
+    const btnX = barX + 10;
+    const btnW = 54;
+    drawActivityActionButton(ctx, btnX, y + 10, btnW, h - 20, { radius: 9, tone: 'bronze', faceted: true, lipDepth: 1.5 });
+    drawVectorIcon(ctx, 'arrowLeft', btnX + 12, y + h / 2, 11.5, '#fef3c7', 2.4);
+    drawOutlinedText(ctx, '回村', btnX + 21, y + h / 2, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1b1006', lineWidth: 2.3, align: 'left' });
+    hits.add(btnX - 2, y + 6, btnW + 4, h - 12, () => {
       soundFX.playClick();
       if (this.run) this._finishRun(true, '已携带沿途收获回到村庄！', false);
       if (this.onExitToHomeland) this.onExitToHomeland();
     });
 
     const row1 = [
-      { key: 'moonleaf', val: herbs.moonleaf || 0, add: runBag?.herbs?.moonleaf || 0, color: '#bbf7d0' },
-      { key: 'sunspore', val: herbs.sunspore || 0, add: runBag?.herbs?.sunspore || 0, color: '#bae6fd' },
-      { key: 'abyssmoss', val: herbs.abyssmoss || 0, add: runBag?.herbs?.abyssmoss || 0, color: '#e9d5ff' },
+      { key: 'moonleaf', val: herbs.moonleaf || 0, add: runBag?.herbs?.moonleaf || 0, color: '#86efac' },
+      { key: 'sunspore', val: herbs.sunspore || 0, add: runBag?.herbs?.sunspore || 0, color: '#7dd3fc' },
+      { key: 'abyssmoss', val: herbs.abyssmoss || 0, add: runBag?.herbs?.abyssmoss || 0, color: '#d8b4fe' },
       { key: 'essence', val: essence, add: runBag?.essence || 0, color: '#fde047' },
     ];
     const row2 = [
-      { key: 'coins', val: Math.floor(this.save.coins || 0), add: runBag?.coins || 0, color: '#facc15' },
-      { key: 'gems', val: Math.floor(this.save.gems || 0), add: runBag?.gems || 0, color: '#60a5fa' },
-      { key: 'sample', val: sampleSum, add: runSampleSum, color: '#67e8f9' },
-      { key: 'tickets', val: Math.floor(this.save.tickets || 0), add: runBag?.tickets || 0, color: '#f472b6' },
+      { key: 'coins', val: Math.floor(this.save.coins || 0), add: runBag?.coins || 0, color: '#fef08a' },
+      { key: 'gems', val: Math.floor(this.save.gems || 0), add: runBag?.gems || 0, color: '#93c5fd' },
+      { key: 'sample', val: sampleSum, add: runSampleSum, color: '#5eead4' },
+      { key: 'tickets', val: Math.floor(this.save.tickets || 0), add: runBag?.tickets || 0, color: '#fda4af' },
     ];
 
-    const startX = 76;
-    const sw = (barW - 74) / 4;
+    const startX = btnX + btnW + 8;
+    const sw = (barX + barW - 10 - startX) / 4;
     row1.forEach((it, idx) => {
-      const ix = startX + idx * sw + 13;
-      this._drawTopResourceCell(ctx, it.key, it.val, it.add, it.color, ix, y + 17, 16);
+      const ix = startX + idx * sw + 10;
+      this._drawTopResourceCell(ctx, it.key, it.val, it.add, it.color, ix, y + 19, 15.5);
     });
     row2.forEach((it, idx) => {
-      const ix = startX + idx * sw + 13;
-      this._drawTopResourceCell(ctx, it.key, it.val, it.add, it.color, ix, y + 39, 15);
+      const ix = startX + idx * sw + 10;
+      this._drawTopResourceCell(ctx, it.key, it.val, it.add, it.color, ix, y + 40, 14.5);
     });
   }
 
@@ -2039,8 +1986,8 @@ class MistForestScreen {
         const px = 12 - (1 - enter) * 18;
         const py = bannerStartY + idx * 27;
 
-        ctx.fillStyle = 'rgba(8, 26, 18, 0.84)';
-        ctx.strokeStyle = meta.color || '#fde047';
+        ctx.fillStyle = 'rgba(36, 21, 9, 0.90)';
+        ctx.strokeStyle = meta.color || '#d9a441';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.roundRect(px, py, pillW, 23, 11.5);
@@ -2714,43 +2661,37 @@ class MistForestScreen {
       const pX = 12;
       const pW = W - 130;
       const pct = Math.max(0, Math.min(1, this.run.dist / this.run.length));
-      ctx.fillStyle = 'rgba(10, 24, 18, 0.72)';
-      ctx.strokeStyle = '#3b2410';
+      ctx.fillStyle = 'rgba(36, 21, 9, 0.88)';
+      ctx.strokeStyle = '#d9a441';
       ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.roundRect(pX, progY + 2, pW, 22, 11); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#22c55e';
+      ctx.fillStyle = '#d97706';
       ctx.beginPath(); ctx.roundRect(pX + 2, progY + 4, (pW - 4) * pct, 18, 9); ctx.fill();
 
       this.run.events.forEach((ev) => {
         const mx = pX + (ev.dist / this.run.length) * pW;
         const def = ROAD_EVENT_DEFS[ev.kind];
-        ctx.fillStyle = ev.resolved ? '#4ade80' : def?.badgeColor || '#fde047';
+        ctx.fillStyle = ev.resolved ? '#fde047' : def?.badgeColor || '#fef08a';
         ctx.beginPath(); ctx.arc(mx, progY + 13, ev.kind === 'boss' ? 5.5 : 3.6, 0, Math.PI * 2); ctx.fill();
       });
       drawOutlinedText(ctx, `${Math.round(this.run.dist)}/${this.run.length}m · L${this.run.depth}`, pX + pW / 2, progY + 13, {
-        font: `900 9.5px ${FONT_NUM}`, fill: '#fffbeb', stroke: '#052e16', lineWidth: 2.3,
+        font: `900 9.5px ${FONT_NUM}`, fill: '#fef3c7', stroke: '#1b1006', lineWidth: 2.3,
       });
 
-      const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
       const spX = W - 110;
-      drawImagePlankButton(ctx, plankImg, spX, progY, 46, 26, { radius: 7, tintColor: this.marchSpeed === 2 ? '#eab308' : '#334155', tintAlpha: 0.5 });
-      drawOutlinedText(ctx, `×${this.marchSpeed}`, spX + 23, progY + 13, { font: `900 10.5px ${FONT_NUM}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.2 });
+      drawActivityActionButton(ctx, spX, progY, 46, 26, { radius: 8, tone: this.marchSpeed === 2 ? 'gold' : 'bronze', faceted: true, lipDepth: 1.6 });
+      drawOutlinedText(ctx, `×${this.marchSpeed}`, spX + 23, progY + 13, { font: `900 10.5px ${FONT_NUM}`, fill: '#fef3c7', stroke: '#1b1006', lineWidth: 2.2 });
       if (hits && depHudA > 0.5) hits.add(spX, progY - 2, 48, 30, () => { soundFX.playClick(); this.marchSpeed = this.marchSpeed === 1 ? 2 : 1; });
 
       const exX = W - 58;
-      drawImagePlankButton(ctx, plankImg, exX, progY, 46, 26, { radius: 7, tintColor: '#16a34a', tintAlpha: 0.5 });
+      drawActivityActionButton(ctx, exX, progY, 46, 26, { radius: 8, tone: 'emerald', faceted: true, lipDepth: 1.6 });
       drawOutlinedText(ctx, '撤离', exX + 23, progY + 13, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2.2 });
       if (hits && depHudA > 0.5) hits.add(exX, progY - 2, 48, 30, () => { soundFX.playClick(); this._finishRun(true, '已提前撤离，全部收获安全入库！', this.run.bossDefeated); });
 
       // Mini top status pill (exact targets for hp & lantern flying icons!)
       const stY = progY + 30;
       const pillW = 112;
-      ctx.save();
-      ctx.fillStyle = 'rgba(8, 24, 16, 0.72)';
-      ctx.strokeStyle = '#3b2410';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.roundRect(12, stY, pillW, 22, 11); ctx.fill(); ctx.stroke();
-      ctx.restore();
+      drawActivityHeaderPlaque(ctx, 'mist', 12, stY, pillW, 22, { radius: 11, borderWidth: 1.4 });
 
       this._drawTopResourceCell(ctx, 'hp', this.run.hp, 0, '#fca5a5', 26, stY + 11, 14);
       this._drawTopResourceCell(ctx, 'lantern', this.run.lantern, 0, '#fdba74', 76, stY + 11, 14);
@@ -3105,7 +3046,6 @@ class MistForestScreen {
   }
 
   _renderIdleStartButton(ctx, W, H, groundY, safeBottom, hits) {
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
     const depthMax = Math.max(1, Number(this.save.mistDepthUnlocked || 1));
     const depthSel = Math.max(1, Math.min(depthMax, Number(this.save.mistDepthSelected || 1)));
     const used = this.save.mistDailyFreeUsed || 0;
@@ -3123,18 +3063,18 @@ class MistForestScreen {
 
     // Soft glowing warm shadow beneath the solo CTA button so it pops crisply over the mossy ground
     ctx.save();
-    ctx.fillStyle = ok ? 'rgba(234, 88, 12, 0.28)' : 'rgba(15, 23, 42, 0.35)';
+    ctx.fillStyle = ok ? 'rgba(217, 119, 6, 0.28)' : 'rgba(18, 11, 5, 0.35)';
     ctx.beginPath();
     ctx.roundRect(bx - 4, by + 4, btnW + 8, btnH + 2, 16);
     ctx.fill();
     ctx.restore();
 
-    drawImagePlankButton(ctx, plankImg, bx, by, btnW, btnH, {
-      radius: 13,
-      tintColor: ok ? '#ea580c' : '#64748b',
-      tintAlpha: ok ? 0.56 : 0.26,
+    drawActivityActionButton(ctx, bx, by, btnW, btnH, {
+      radius: 14,
+      tone: ok ? 'amber' : 'slate',
+      faceted: true,
       disabled: !ok,
-      lipDepth: 3.5,
+      lipDepth: 2.6,
     });
     drawOutlinedText(
       ctx,
@@ -3144,7 +3084,7 @@ class MistForestScreen {
           ? `出发冒险 · L${depthSel} (${needGems}钻石)`
           : `出发冒险 · L${depthSel} (${needStamina}体力)`,
       bx + btnW / 2, by + btnH / 2,
-      { font: `900 15px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#291708', lineWidth: 3 }
+      { font: `900 15px ${FONT_STACK}`, fill: '#fef3c7', stroke: ok ? '#451a03' : '#1e293b', lineWidth: 3 }
     );
     if (hits) hits.add(bx, by, btnW, btnH, () => this._startRoadTrip());
   }
@@ -3176,8 +3116,8 @@ class MistForestScreen {
 
     const closeX = padX + innerW - 30;
     const closeY = topY + 16;
-    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), closeX, closeY, 24, 24, { radius: 7, tintColor: '#991b1b', tintAlpha: 0.45, lipDepth: 1.5 });
-    drawVectorIcon(ctx, 'x', closeX + 12, closeY + 12, 11, '#fef3c7', 2.4);
+    drawActivityActionButton(ctx, closeX, closeY, 24, 24, { radius: 7, tone: 'rose', lipDepth: 1.5 });
+    drawVectorIcon(ctx, 'x', closeX + 12, closeY + 12, 11, '#fffbeb', 2.4);
     hits.add(closeX - 6, closeY - 6, 36, 36, () => {
       soundFX.playClick();
       this.draggingNpc = null;
@@ -3428,9 +3368,9 @@ class MistForestScreen {
 
     // Gentle bottom-only gradient scrim so the hero, NPCs, and encounter on the road stay crystal clear!
     const scrimG = ctx.createLinearGradient(0, Math.max(0, cardTop - 28), 0, this.viewportH);
-    scrimG.addColorStop(0, 'rgba(6, 18, 12, 0)');
-    scrimG.addColorStop(0.28, 'rgba(6, 18, 12, 0.32)');
-    scrimG.addColorStop(1, 'rgba(6, 18, 12, 0.56)');
+    scrimG.addColorStop(0, 'rgba(18, 11, 5, 0)');
+    scrimG.addColorStop(0.28, 'rgba(18, 11, 5, 0.36)');
+    scrimG.addColorStop(1, 'rgba(18, 11, 5, 0.62)');
     ctx.fillStyle = scrimG;
     ctx.fillRect(0, Math.max(0, cardTop - 28), W, this.viewportH);
 
@@ -3519,7 +3459,7 @@ class MistForestScreen {
     const dw = W - 20;
     const dy = H - safeBottom - 16 - drawerH;
 
-    ctx.fillStyle = 'rgba(6, 20, 14, 0.44)';
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.58)';
     ctx.fillRect(0, safeTop + 56, W, Math.max(0, H - safeTop - 56));
     hits.add(0, safeTop + 56, W, Math.max(0, dy - safeTop - 56), () => { soundFX.playClick(); this.activeDrawer = null; });
     hits.add(dx, dy, dw, drawerH, () => {});
@@ -3538,8 +3478,8 @@ class MistForestScreen {
 
     const closeX = padX + innerW - 32;
     const closeY = bannerY + 12;
-    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), closeX, closeY, 26, 26, { radius: 7, tintColor: '#991b1b', tintAlpha: 0.45, lipDepth: 1.5 });
-    drawVectorIcon(ctx, 'x', closeX + 13, closeY + 13, 12, '#fef3c7', 2.4);
+    drawActivityActionButton(ctx, closeX, closeY, 26, 26, { radius: 8, tone: 'rose', lipDepth: 1.8 });
+    drawVectorIcon(ctx, 'x', closeX + 13, closeY + 13, 12, '#fffbeb', 2.4);
     hits.add(closeX - 4, closeY - 4, 34, 34, () => { soundFX.playClick(); this.activeDrawer = null; });
 
     const bodyY = bannerY + bannerH + 10;
@@ -3550,14 +3490,13 @@ class MistForestScreen {
   }
 
   _renderTreeDrawer(ctx, x, y, w, h, hits) {
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
     const tabs = [{ id: 'research', label: '章节图鉴 (L10)' }, { id: 'perks', label: '林灵共鸣天赋' }];
     const tabW = (w - 8) / 2;
     tabs.forEach((t, i) => {
       const tx = x + i * (tabW + 8);
       const isAct = this.treeSubTab === t.id;
-      drawImagePlankButton(ctx, plankImg, tx, y, tabW, 32, { radius: 9, tintColor: i === 0 ? '#0284c7' : '#16a34a', tintAlpha: isAct ? 0.44 : 0.14, active: isAct });
-      drawOutlinedText(ctx, t.label, tx + tabW / 2, y + 16, { font: `900 10.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.3 });
+      drawActivityActionButton(ctx, tx, y, tabW, 32, { radius: 9, tone: isAct ? (i === 0 ? 'blue' : 'emerald') : 'slate', active: isAct, lipDepth: 2 });
+      drawOutlinedText(ctx, t.label, tx + tabW / 2, y + 16, { font: `900 10.5px ${FONT_STACK}`, fill: '#ffffff', stroke: '#0f172a', lineWidth: 2.3 });
       hits.add(tx, y, tabW, 34, () => { soundFX.playClick(); this.treeSubTab = t.id; this.treeScroll.offset = 0; });
     });
 
@@ -3604,8 +3543,8 @@ class MistForestScreen {
           }
         }
         const bx = x + w - 82; const by = cy + 21;
-        drawImagePlankButton(ctx, plankImg, bx, by, 70, 36, { radius: 9, tintColor: isMax ? '#f59e0b' : canUp ? '#0284c7' : '#64748b', tintAlpha: isMax ? 0.36 : canUp ? 0.42 : 0.16, disabled: !canUp && !isMax });
-        drawOutlinedText(ctx, isMax ? '已满级' : !unlocked ? '未解锁' : '解析+1', bx + 35, by + 18, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.2 });
+        drawActivityActionButton(ctx, bx, by, 70, 36, { radius: 9, tone: isMax ? 'gold' : 'blue', disabled: !canUp && !isMax, lipDepth: 2 });
+        drawOutlinedText(ctx, isMax ? '已满级' : !unlocked ? '未解锁' : '解析+1', bx + 35, by + 18, { font: `900 10px ${FONT_STACK}`, fill: '#ffffff', stroke: isMax ? '#451a03' : '#082f49', lineWidth: 2.2 });
         hits.add(bx, by, 72, 38, () => {
           if (!unlocked || isMax || !canUp) { this.showToast(!unlocked ? `通关第 ${reqStage - 1} 关解锁！` : isMax ? '已满级！' : '材料不足，出发公路冒险获取！'); return; }
           soundFX.playUpgrade?.() || soundFX.playClick();
@@ -3649,8 +3588,8 @@ class MistForestScreen {
           });
         }
         const bx = x + w - 80; const by = cy + 19;
-        drawImagePlankButton(ctx, plankImg, bx, by, 68, 36, { radius: 9, tintColor: isMax ? '#f59e0b' : canUp ? '#16a34a' : '#64748b', tintAlpha: isMax ? 0.36 : canUp ? 0.42 : 0.16, disabled: !canUp && !isMax });
-        drawOutlinedText(ctx, isMax ? '已满级' : '共鸣+1', bx + 34, by + 18, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2.2 });
+        drawActivityActionButton(ctx, bx, by, 68, 36, { radius: 9, tone: isMax ? 'gold' : 'emerald', disabled: !canUp && !isMax, lipDepth: 2 });
+        drawOutlinedText(ctx, isMax ? '已满级' : '共鸣+1', bx + 34, by + 18, { font: `900 10px ${FONT_STACK}`, fill: '#ffffff', stroke: isMax ? '#451a03' : '#052e16', lineWidth: 2.2 });
         hits.add(bx, by, 70, 38, () => {
           if (isMax || !canUp) { this.showToast(isMax ? '已满级！' : '林灵精华或素材不足！'); return; }
           soundFX.playUpgrade?.() || soundFX.playClick();
@@ -3669,7 +3608,6 @@ class MistForestScreen {
   }
 
   _renderCauldronDrawer(ctx, x, y, w, h, hits) {
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
     const unlocked = Array.isArray(this.save.mistUnlockedPotions) ? this.save.mistUnlockedPotions : [];
     const equipped = this.save.mistEquippedPotion || null;
     const potLevels = this.save.mistPotionLevels || {};
@@ -3731,8 +3669,8 @@ class MistForestScreen {
     const canAct = !isMax && ess >= needEss && costEntries.every(([k, v]) => (herbs[k] || 0) >= Number(v || 0));
     const btnY = detY + detH - 42;
     if (!selUnl) {
-      drawImagePlankButton(ctx, plankImg, x + 12, btnY, w - 24, 34, { radius: 9, tintColor: canAct ? '#16a34a' : '#64748b', tintAlpha: canAct ? 0.42 : 0.16, disabled: !canAct });
-      drawOutlinedText(ctx, canAct ? `开炉炼制「${sel.name.slice(0, 4)}」` : '素材不足', x + w / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2.4 });
+      drawActivityActionButton(ctx, x + 12, btnY, w - 24, 34, { radius: 9, tone: 'emerald', disabled: !canAct, lipDepth: 2.2 });
+      drawOutlinedText(ctx, canAct ? `开炉炼制「${sel.name.slice(0, 4)}」` : '素材不足', x + w / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#ffffff', stroke: '#052e16', lineWidth: 2.4 });
       hits.add(x + 12, btnY, w - 24, 36, () => {
         if (!canAct) { this.showToast('材料不足，出发公路冒险收集！'); return; }
         soundFX.playClick();
@@ -3740,11 +3678,11 @@ class MistForestScreen {
       });
     } else {
       const bw = (w - 32) / 2;
-      drawImagePlankButton(ctx, plankImg, x + 12, btnY, bw, 34, { radius: 9, tintColor: selEq ? '#ea580c' : '#16a34a', tintAlpha: 0.38 });
-      drawOutlinedText(ctx, selEq ? '卸下灵液' : '携带出战', x + 12 + bw / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.3 });
+      drawActivityActionButton(ctx, x + 12, btnY, bw, 34, { radius: 9, tone: selEq ? 'amber' : 'emerald', lipDepth: 2.2 });
+      drawOutlinedText(ctx, selEq ? '卸下灵液' : '携带出战', x + 12 + bw / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#ffffff', stroke: selEq ? '#451a03' : '#052e16', lineWidth: 2.3 });
       hits.add(x + 12, btnY, bw, 36, () => { soundFX.playClick(); this.onUpdateSave((p) => ({ ...p, mistEquippedPotion: selEq ? null : sel.id })); });
-      drawImagePlankButton(ctx, plankImg, x + 20 + bw, btnY, bw, 34, { radius: 9, tintColor: isMax ? '#f59e0b' : canAct ? '#0284c7' : '#64748b', tintAlpha: isMax ? 0.32 : canAct ? 0.42 : 0.16, disabled: !canAct && !isMax });
-      drawOutlinedText(ctx, isMax ? '已满级' : `精炼 Lv.${selLv + 1}`, x + 20 + bw + bw / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.3 });
+      drawActivityActionButton(ctx, x + 20 + bw, btnY, bw, 34, { radius: 9, tone: isMax ? 'gold' : 'blue', disabled: !canAct && !isMax, lipDepth: 2.2 });
+      drawOutlinedText(ctx, isMax ? '已满级' : `精炼 Lv.${selLv + 1}`, x + 20 + bw + bw / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#ffffff', stroke: isMax ? '#451a03' : '#082f49', lineWidth: 2.3 });
       hits.add(x + 20 + bw, btnY, bw, 36, () => {
         if (isMax || !canAct) { this.showToast(isMax ? '已满级！' : '林灵精华或素材不足！'); return; }
         const assign = getMistNpcAssign(this.save);
@@ -3763,7 +3701,6 @@ class MistForestScreen {
   }
 
   _renderNpcDrawer(ctx, x, y, w, h, hits) {
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
     const assign = getMistNpcAssign(this.save);
     const unlocked = (Array.isArray(this.save.unlockedNpcs) ? this.save.unlockedNpcs : []).filter((id) => id in NPCS);
     const slotW = (w - 12) / 4;
@@ -3819,8 +3756,8 @@ class MistForestScreen {
         ctx.fillText(`${e.w}%`, x + 73 + ei * 52, cy + 53);
       });
       const bx = x + w - 66;
-      drawImagePlankButton(ctx, plankImg, bx, cy + 17, 56, 32, { radius: 8, tintColor: isHere ? '#ea580c' : '#16a34a', tintAlpha: 0.36 });
-      drawOutlinedText(ctx, isHere ? '撤回' : '出战', bx + 28, cy + 33, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1c1208', lineWidth: 2.2 });
+      drawActivityActionButton(ctx, bx, cy + 17, 56, 32, { radius: 8, tone: isHere ? 'amber' : 'emerald', lipDepth: 2 });
+      drawOutlinedText(ctx, isHere ? '撤回' : '出战', bx + 28, cy + 33, { font: `900 10px ${FONT_STACK}`, fill: '#ffffff', stroke: isHere ? '#451a03' : '#052e16', lineWidth: 2.2 });
       hits.add(bx, cy + 14, 58, 38, () => this._assignNpcToSlot(this.selectedNpcSlot, isHere ? null : npcId));
     });
     ctx.restore();
@@ -3829,18 +3766,18 @@ class MistForestScreen {
   _renderBrewingOverlay(ctx, W, H, hits) {
     const pot = FOREST_POTIONS.find((p) => p.id === this.brewing.potionId);
     if (!pot) { this.brewing = null; return; }
-    ctx.fillStyle = 'rgba(8, 22, 16, 0.66)';
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
     ctx.fillRect(0, 0, W, H);
     hits.add(0, 0, W, H, () => {});
     const pw = Math.min(280, W - 40);
     const ph = 224;
     const px = (W - pw) / 2;
     const py = (H - ph) / 2;
-    drawMistPanel(ctx, px, py, pw, ph, { radius: 16 });
-    drawOutlinedText(ctx, `开炉熬炼 · ${pot.name}`, W / 2, py + 30, { font: `900 14px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#291708', lineWidth: 3 });
-    drawPotionIcon(ctx, pot.id, W / 2, py + 102 + Math.sin(this.animTime * 14) * 5, 82);
-    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), W / 2 - 84, py + 158, 168, 42, { radius: 10, tintColor: pot.accentColor, tintAlpha: 0.42 });
-    drawOutlinedText(ctx, `搅拌激发 (${this.brewing.stirs}/${this.brewing.maxStirs})`, W / 2, py + 179, { font: `900 12px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#291708', lineWidth: 2.6 });
+    drawMistPanel(ctx, px, py, pw, ph, { radius: 18 });
+    drawOutlinedText(ctx, `开炉熬炼 · ${pot.name}`, W / 2, py + 34, { font: `900 14px ${FONT_STACK}`, fill: '#3b2110', stroke: '#fef3c7', lineWidth: 2.2 });
+    drawPotionIcon(ctx, pot.id, W / 2, py + 104 + Math.sin(this.animTime * 14) * 5, 82);
+    drawActivityActionButton(ctx, W / 2 - 84, py + 158, 168, 42, { radius: 11, tone: 'amber', faceted: true, tintColor: pot.accentColor, tintAlpha: 0.25, lipDepth: 2.2 });
+    drawOutlinedText(ctx, `搅拌激发 (${this.brewing.stirs}/${this.brewing.maxStirs})`, W / 2, py + 179, { font: `900 12px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#451a03', lineWidth: 2.6 });
     hits.add(px, py, pw, ph, () => {
       this.brewing.stirs += 1;
       soundFX.playUpgrade?.() || soundFX.playClick();
@@ -3861,7 +3798,7 @@ class MistForestScreen {
   }
 
   _renderRiskChoiceModal(ctx, W, H, hits) {
-    ctx.fillStyle = 'rgba(18, 6, 28, 0.78)';
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
     ctx.fillRect(0, 0, W, H);
     hits.add(0, 0, W, H, () => {});
     const pw = Math.min(336, W - 26);
@@ -3873,13 +3810,13 @@ class MistForestScreen {
 
     const cw = (pw - 44) / 2;
     const cy = py + 86;
-    drawParchmentCard(ctx, px + 16, cy, cw, 146, { radius: 12, fill: '#ecfdf5', border: '#16a34a' });
-    drawVectorIcon(ctx, 'shield', px + 16 + cw / 2, cy + 36, 26, '#16a34a', 2.4);
-    ctx.font = `900 12px ${FONT_STACK}`; ctx.fillStyle = '#14532d'; ctx.textAlign = 'center';
+    drawParchmentCard(ctx, px + 16, cy, cw, 146, { radius: 12, fill: '#fbf4e2', border: '#8b5e2a' });
+    drawVectorIcon(ctx, 'shield', px + 16 + cw / 2, cy + 36, 26, '#059669', 2.4);
+    ctx.font = `900 12px ${FONT_STACK}`; ctx.fillStyle = '#3b2110'; ctx.textAlign = 'center';
     ctx.fillText('见好就收', px + 16 + cw / 2, cy + 72);
-    ctx.font = `700 9.5px ${FONT_STACK}`; ctx.fillStyle = '#166534';
+    ctx.font = `700 9.5px ${FONT_STACK}`; ctx.fillStyle = '#6b451c';
     ctx.fillText('100% 稳妥带走全部战利品', px + 16 + cw / 2, cy + 95, cw - 12);
-    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), px + 28, cy + 108, cw - 24, 28, { radius: 8, tintColor: '#16a34a', tintAlpha: 0.42 });
+    drawActivityActionButton(ctx, px + 28, cy + 108, cw - 24, 28, { radius: 8, tone: 'emerald', faceted: true, lipDepth: 1.8 });
     drawOutlinedText(ctx, '安全结算', px + 16 + cw / 2, cy + 122, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2 });
     hits.add(px + 16, cy, cw, 146, () => {
       this.riskChoice = null;
@@ -3887,14 +3824,14 @@ class MistForestScreen {
     });
 
     const rx = px + 28 + cw;
-    drawParchmentCard(ctx, rx, cy, cw, 146, { radius: 12, fill: '#faf5ff', border: '#9333ea', active: true });
-    drawVectorIcon(ctx, 'flame', rx + cw / 2, cy + 36, 26, '#9333ea', 2.4);
-    ctx.font = `900 12px ${FONT_STACK}`; ctx.fillStyle = '#581c87';
+    drawParchmentCard(ctx, rx, cy, cw, 146, { radius: 12, fill: '#fef3c7', border: '#d9a441', active: true });
+    drawVectorIcon(ctx, 'flame', rx + cw / 2, cy + 36, 26, '#b45309', 2.4);
+    ctx.font = `900 12px ${FONT_STACK}`; ctx.fillStyle = '#4a2b10';
     ctx.fillText('深雾狂潮', rx + cw / 2, cy + 72);
-    ctx.font = `700 9.5px ${FONT_STACK}`; ctx.fillStyle = '#6b21a8';
+    ctx.font = `700 9.5px ${FONT_STACK}`; ctx.fillStyle = '#78350f';
     ctx.fillText('再战狂暴守林灵，全收益×1.6!', rx + cw / 2, cy + 95, cw - 12);
-    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), rx + 12, cy + 108, cw - 24, 28, { radius: 8, tintColor: '#9333ea', tintAlpha: 0.46 });
-    drawOutlinedText(ctx, '迎战狂潮!', rx + cw / 2, cy + 122, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#2e1065', lineWidth: 2 });
+    drawActivityActionButton(ctx, rx + 12, cy + 108, cw - 24, 28, { radius: 8, tone: 'amber', faceted: true, lipDepth: 1.8 });
+    drawOutlinedText(ctx, '迎战狂潮!', rx + cw / 2, cy + 122, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#451a03', lineWidth: 2 });
     hits.add(rx, cy, cw, 146, () => {
       this.riskChoice = null;
       this._startOnRoadBattle({ id: 'ev_frenzy', kind: 'boss', spriteKey: 'mist_boss_wisp' }, true, true);
@@ -3904,7 +3841,7 @@ class MistForestScreen {
   _renderResultCard(ctx, W, H, hits) {
     const r = this.expeditionResult;
     const g = r.gain;
-    ctx.fillStyle = 'rgba(6, 20, 14, 0.78)';
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
     ctx.fillRect(0, 0, W, H);
     hits.add(0, 0, W, H, () => { this.expeditionResult = null; });
     const pw = Math.min(340, W - 24);
@@ -3948,12 +3885,12 @@ class MistForestScreen {
       ctx.fillText(`+${it.val}`, cx + cellW / 2, py + 201);
     });
 
-    drawParchmentCard(ctx, px + 18, py + 224, pw - 36, 32, { radius: 9, fill: '#ecfdf5', border: '#16a34a' });
-    ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = '#14532d'; ctx.textAlign = 'center';
+    drawParchmentCard(ctx, px + 18, py + 224, pw - 36, 32, { radius: 9, fill: '#fbf4e2', border: '#d9a441' });
+    ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = '#4a2b10'; ctx.textAlign = 'center';
     ctx.fillText(`随行同伴熟稔度 +${r.npcExpGain}`, W / 2, py + 240);
 
-    drawImagePlankButton(ctx, getArt(GAME_IMAGES.uiCarvedPlankBtn), W / 2 - 84, py + 268, 168, 42, { radius: 10, tintColor: '#16a34a', tintAlpha: 0.42 });
-    drawOutlinedText(ctx, '收下全部收获', W / 2, py + 289, { font: `900 12.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 2.6 });
+    drawActivityActionButton(ctx, W / 2 - 84, py + 268, 168, 42, { radius: 11, tone: 'amber', faceted: true, lipDepth: 2.2 });
+    drawOutlinedText(ctx, '收下全部收获', W / 2, py + 289, { font: `900 12.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#451a03', lineWidth: 2.6 });
     hits.add(px + 14, py + 264, pw - 28, 52, () => { soundFX.playClick(); this.expeditionResult = null; });
   }
 }

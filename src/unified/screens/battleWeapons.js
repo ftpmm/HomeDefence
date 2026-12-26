@@ -108,7 +108,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
     case 'wukong': {
       if (s.cudgels.length > 0) break;
       const nearest = s.enemies
-        .filter((e) => e.y > 40 && e.y < BARRICADE_Y - 40)
+        .filter((e) => !e.bossInvulnerable && e.y > 40 && e.y < BARRICADE_Y - 40)
         .sort((a, b) => b.y - a.y)[0];
       const targetX = nearest
         ? Math.max(ROAD_LEFT + 36, Math.min(ROAD_RIGHT - 36, nearest.x))
@@ -558,7 +558,7 @@ function fireHeroWeapon(ctxObj, heroId, slotIdx) {
       });
       for (let ei = s.enemies.length - 1; ei >= 0; ei--) {
         const e = s.enemies[ei];
-        if (e.y < baseY && Math.abs(e.x - baseX) <= halfW + e.radius) {
+        if (!e.bossInvulnerable && e.y < baseY && Math.abs(e.x - baseX) <= halfW + e.radius) {
           const res = applyEnemyHit(ei, heroBaseDmg, heroId, false);
           if (res.bossDefeated) return true;
         }
@@ -837,7 +837,7 @@ function updateBulletsAndEffects(ctxObj, dt) {
       let target = null;
       let bestD2 = Infinity;
       for (const e of s.enemies) {
-        if (b.hitIds.has(e.id) || e.y < 20) continue;
+        if (b.hitIds.has(e.id) || e.bossInvulnerable || e.y < 20) continue;
         const d2 = (e.x - b.x) ** 2 + (e.y - b.y) ** 2;
         if (d2 < bestD2) {
           bestD2 = d2;
@@ -938,7 +938,7 @@ function updateBulletsAndEffects(ctxObj, dt) {
       const e = s.enemies[ei];
       if (b.hitIds.has(e.id)) continue;
       const isBossUnit = e.kind === 'boss' || e.kind === 'miniboss';
-      if (isBossUnit && e.y < 36) continue;
+      if (e.bossInvulnerable || (isBossUnit && e.y < 36)) continue;
       const dx = b.x - e.x;
       const dy = b.y - e.y;
       const hitRad = e.radius + b.radius;
@@ -1066,7 +1066,7 @@ function updateBulletsAndEffects(ctxObj, dt) {
             let bestDist = 145 * 145;
             for (let k = 0; k < s.enemies.length; k++) {
               const cand = s.enemies[k];
-              if (jumpedIds.has(cand.id)) continue;
+              if (jumpedIds.has(cand.id) || cand.bossInvulnerable) continue;
               const d2 = (cand.x - curX) ** 2 + (cand.y - curY) ** 2;
               if (d2 < bestDist) {
                 bestDist = d2;

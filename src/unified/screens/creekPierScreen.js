@@ -15,17 +15,21 @@ import {
   getImage,
   getNpcHeadIcon,
   getNpcIcon,
+  getSprite,
   preloadAsset,
 } from '../utils/spriteLoader';
 import {
   FONT_NUM,
   FONT_STACK,
-  draw3DButton,
+  drawActivityActionButton,
+  drawActivityHeaderPlaque,
+  drawActivityHudBanner,
+  drawActivityModalFrame,
+  drawActivityPanel,
   drawCoverImage,
-  drawImagePanel,
-  drawImagePlankButton,
   drawOutlinedText,
   drawVectorIcon,
+  getActivityTheme,
   getRarityColors,
 } from '../utils/canvasUi';
 import {
@@ -208,6 +212,8 @@ class CreekPierScreen {
     this.viewportH = 780;
 
     getArt(GAME_IMAGES.pierWorldMap);
+    getArt(GAME_IMAGES.activityModalPier);
+    getArt(GAME_IMAGES.activityHudPier);
   }
 
   setSave(nextSave) {
@@ -225,7 +231,7 @@ class CreekPierScreen {
   }
 
   hasBlockingModal() {
-    return false;
+    return Boolean(this.activeStation && !this.fishState);
   }
 
   handleBack() {
@@ -564,16 +570,10 @@ class CreekPierScreen {
       ctx.restore();
     }
 
-    // 3. Always-visible Coastal Lighthouse 6 Relic Stone Pedestals!
-    this._renderLighthousePedestalsOnMap(ctx, ox, oy, mapW, mapH, zoom, hits);
-
-    // 4. Water Fish Ripples + Beach Tidepool Shell Spots + Active Fishing Bobber/Line!
+    // 3. Water Fish Ripples + Beach Tidepool Shell Spots + Active Fishing Bobber/Line!
     this._renderWaterAndBeachSpots(ctx, ox, oy, mapW, mapH, zoom, hits);
 
-    // 5. Landmark Beacons & Docked Ship Sailing Controls
-    this._renderLandmarksOnMap(ctx, ox, oy, mapW, mapH, zoom, hits);
-
-    // 6. Visitors, Sparks, Hero & Floaters
+    // 4. Visitors, Sparks, Hero & Floaters
     this._renderVisitors(ctx, ox, oy, mapW, mapH, zoom);
     this.sparks.forEach((s) => {
       const sx = ox + (s.xPct / 100) * mapW;
@@ -600,25 +600,30 @@ class CreekPierScreen {
       ctx.globalAlpha = 1;
     });
 
+    // 5. Coastal Lighthouse Relic Stone Pedestals & Landmark UI Pills (strictly above characters!)
+    this._renderLighthousePedestalsOnMap(ctx, ox, oy, mapW, mapH, zoom, hits);
+    this._renderLandmarksOnMap(ctx, ox, oy, mapW, mapH, zoom, hits);
+
     // 7. Top Resource Bar & Bottom Dock / Tension Reel Bar
     this._renderMapHud(ctx, W, H, safeTop, safeBottom, hits);
 
-    // 8. Full-screen Pan / Pinch-Zoom
-    hits.addPan(0, 0, W, H, this.pan, minX, maxX, minY, maxY);
+    // 8. Full-screen Pan / Pinch-Zoom (only when no station modal is open)
+    if (!this.activeStation || this.fishState) {
+      hits.addPan(0, 0, W, H, this.pan, minX, maxX, minY, maxY);
+    }
+
+    // 9. Ornate Nautical Station Popup Modal (Pier / Ship / Lighthouse — NO wood!)
+    if (this.activeStation && !this.fishState) {
+      this._renderStationModal(ctx, W, H, safeTop, safeBottom, hits);
+    }
 
     if (this.toastMsg) {
       ctx.save();
       ctx.font = `800 11px ${FONT_STACK}`;
       const tw = Math.min(W - 32, Math.max(168, ctx.measureText(this.toastMsg).width + 28));
       const tx = (W - tw) / 2;
-      const ty = safeTop + 66;
-      ctx.fillStyle = 'rgba(12, 39, 59, 0.94)';
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(tx, ty, tw, 30, 10);
-      ctx.fill();
-      ctx.stroke();
+      const ty = safeTop + 82;
+      drawActivityHeaderPlaque(ctx, 'pier', tx, ty, tw, 30, { radius: 10, borderWidth: 1.6 });
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#e0f2fe';
@@ -670,95 +675,6 @@ class CreekPierScreen {
         });
       });
     });
-
-    if (showControls) {
-      const selRelic = PIER_RELICS.find((r) => r.id === this.selectedRelicId) || PIER_RELICS[0];
-      const star = ownedRelics[selRelic.id] || 0;
-      const isEq = equipped.includes(selRelic.id);
-      const seaCoins = this.save.pierSeaCoins || 0;
-      const upgradeCost = 70 + star * 65;
-
-      const lx = ox + 0.26 * mapW;
-      const ly = oy + 0.49 * mapH;
-      ctx.fillStyle = 'rgba(12, 39, 59, 0.94)';
-      ctx.strokeStyle = selRelic.accentColor;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(lx - 102, ly - 8, 204, 58, 10);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.font = `900 10px ${FONT_STACK}`;
-      ctx.fillStyle = '#fde68a';
-      ctx.fillText(
-        star > 0 ? `${selRelic.name} ★${star} (${equipped.length}/4)` : `${selRelic.name} (钓鱼/远航可得)`,
-        lx,
-        ly + 7,
-        192
-      );
-      ctx.font = `700 8.5px ${FONT_STACK}`;
-      ctx.fillStyle = '#bae6fd';
-      ctx.fillText(selRelic.effectDesc(Math.max(1, star)).slice(0, 26), lx, ly + 20, 192);
-
-      if (star > 0) {
-        const eqPy = draw3DButton(ctx, lx - 92, ly + 25, 86, 22, {
-          radius: 6,
-          topColor: isEq ? '#fb923c' : '#22c55e',
-          bottomColor: isEq ? '#c2410c' : '#15803d',
-          borderColor: '#0f172a',
-          borderWidth: 1.2,
-          lipColor: '#0f172a',
-          lipDepth: 1.2,
-        });
-        ctx.textBaseline = 'middle';
-        ctx.font = `900 9px ${FONT_STACK}`;
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(isEq ? '卸下藏品' : '佩戴(最多4)', lx - 49, eqPy + 11);
-        hits.add(lx - 94, ly + 24, 90, 26, () => {
-          soundFX.playClick();
-          if (!isEq && equipped.length >= 4) {
-            this.showToast('最多佩戴 4 件传家藏品，请先卸下 1 件！');
-            return;
-          }
-          this.onUpdateSave((prev) => {
-            const cur = Array.isArray(prev.pierEquippedRelics) ? prev.pierEquippedRelics : [];
-            const next = isEq ? cur.filter((id) => id !== selRelic.id) : [...cur, selRelic.id];
-            return { ...prev, pierEquippedRelics: next };
-          });
-          this.showToast(isEq ? `已卸下「${selRelic.name}」` : `已佩戴「${selRelic.name}」`);
-        });
-
-        const upOk = star < 5 && seaCoins >= upgradeCost;
-        const upPy = draw3DButton(ctx, lx + 6, ly + 25, 86, 22, {
-          radius: 6,
-          topColor: star >= 5 ? '#f59e0b' : upOk ? '#a855f7' : '#64748b',
-          bottomColor: star >= 5 ? '#b45309' : upOk ? '#7e22ce' : '#475569',
-          borderColor: '#0f172a',
-          borderWidth: 1.2,
-          lipColor: '#0f172a',
-          lipDepth: 1.2,
-        });
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(star >= 5 ? '满星 5★' : `打磨(${upgradeCost}币)`, lx + 49, upPy + 11);
-        hits.add(lx + 4, ly + 24, 90, 26, () => {
-          if (star >= 5) return;
-          if (seaCoins < upgradeCost) {
-            this.showToast(`海洋币不足（需 ${upgradeCost}）`);
-            return;
-          }
-          soundFX.playChestUnlock?.() || soundFX.playClick();
-          this._emitSparks(26, 28, selRelic.accentColor, 14);
-          this.onUpdateSave((prev) => {
-            const nextR = { ...(prev.pierRelics || {}) };
-            nextR[selRelic.id] = Math.min(5, (nextR[selRelic.id] || 0) + 1);
-            return { ...prev, pierSeaCoins: (prev.pierSeaCoins || 0) - upgradeCost, pierRelics: nextR };
-          });
-          this.showToast(`「${selRelic.name}」打磨晋升 ★${star + 1}！`);
-        });
-      }
-    }
   }
 
   _renderWaterAndBeachSpots(ctx, ox, oy, mapW, mapH, zoom, hits) {
@@ -981,42 +897,180 @@ class CreekPierScreen {
           });
         });
       }
-
-      if (isAct && !this.fishState) {
-        if (lm.id === 'pier') {
-          this._renderPierBaitBoxOnMap(ctx, lx, ly, hits);
-        } else if (lm.id === 'ship') {
-          this._renderShipVoyageOnMap(ctx, lx, ly, hits);
-        }
-      }
     });
   }
 
-  _renderPierBaitBoxOnMap(ctx, lx, ly, hits) {
-    const seaCoins = this.save.pierSeaCoins || 0;
-    const ok = seaCoins >= 35;
-    const py = draw3DButton(ctx, lx - 66, ly + 8, 132, 36, {
-      radius: 9,
-      topColor: ok ? '#0ea5e9' : '#64748b',
-      bottomColor: ok ? '#0369a1' : '#475569',
-      borderColor: '#0c273b',
-      borderWidth: 1.5,
-      lipColor: '#0c273b',
-      lipDepth: 2,
-      gloss: ok,
+  _renderStationModal(ctx, W, H, safeTop, safeBottom, hits) {
+    const station = this.activeStation;
+    const t = getActivityTheme('pier');
+    const modalSprite = getSprite('activity_modal_pier');
+    if (!modalSprite) getArt(GAME_IMAGES.activityModalPier);
+
+    // Dim backdrop (click outside to dismiss)
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
+    ctx.fillRect(0, 0, W, H);
+    hits.add(0, 0, W, H, () => {
+      soundFX.playClick();
+      this.activeStation = null;
     });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `900 10px ${FONT_STACK}`;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('购鲜虾鱼饵×3 (35币)', lx, py + 18);
-    hits.add(lx - 68, ly + 6, 136, 40, () => {
-      if (!ok) {
-        this.showToast('海洋币不足 35（先点下方浅滩水波垂钓或去沙滩捡贝壳）');
+
+    const cardW = Math.min(358, W - 26);
+    const cardH =
+      station === 'lighthouse'
+        ? Math.min(488, Math.max(400, H - safeTop - safeBottom - 108))
+        : station === 'ship'
+          ? Math.min(436, Math.max(360, H - safeTop - safeBottom - 118))
+          : Math.min(352, Math.max(300, H - safeTop - safeBottom - 130));
+    const cardX = Math.round((W - cardW) / 2);
+    const cardY = Math.round(
+      Math.max(safeTop + 56, Math.min(H - safeBottom - cardH - 36, (H - cardH) / 2 + 12))
+    );
+
+    const inner = drawActivityModalFrame(ctx, modalSprite, 'pier', cardX, cardY, cardW, cardH, {
+      radius: 20,
+    });
+    // Eat taps inside modal card so backdrop doesn't close it
+    hits.add(cardX, cardY, cardW, cardH, () => {});
+
+    const padX = inner.x + 12;
+    const innerW = inner.w - 24;
+
+    const metaMap = {
+      pier: { icon: 'compass', title: '栈桥钓台 · 渔具补给', sub: '选购鲜虾鱼饵 · 提升稀有海鱼咬钩率' },
+      ship: { icon: 'anchor', title: '远航帆船 · 出海寻宝', sub: '派遣商船巡航 · 带回海币与传家藏品' },
+      lighthouse: { icon: 'gem', title: '海岸灯塔 · 传家藏品', sub: '打磨升星海神信物 · 最多佩戴 4 件' },
+    };
+    const meta = metaMap[station] || metaMap.pier;
+
+    // Header plaque inside ornate frame
+    const hdrY = inner.y + 18;
+    const hdrH = 54;
+    drawActivityHeaderPlaque(ctx, 'pier', padX, hdrY, innerW, hdrH, { radius: 13 });
+    // Crest badge
+    drawActivityActionButton(ctx, padX + 8, hdrY + 7, 40, 40, {
+      radius: 10,
+      tone: station === 'ship' ? 'amber' : station === 'lighthouse' ? 'purple' : 'blue',
+      lipDepth: 2,
+    });
+    drawVectorIcon(ctx, meta.icon === 'anchor' ? 'compass' : meta.icon, padX + 28, hdrY + 27, 20, '#fffbeb', 2.2);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    drawOutlinedText(ctx, meta.title, padX + 58, hdrY + 23, {
+      font: `900 14px ${FONT_STACK}`,
+      fill: '#fef3c7',
+      stroke: '#0b2538',
+      lineWidth: 2.8,
+      align: 'left',
+      maxWidth: innerW - 102,
+    });
+    ctx.font = `700 10px ${FONT_STACK}`;
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText(meta.sub, padX + 58, hdrY + 41, innerW - 102);
+
+    // Close button
+    const closeSz = 30;
+    const closeX = padX + innerW - closeSz - 8;
+    const closeY = hdrY + 12;
+    drawActivityActionButton(ctx, closeX, closeY, closeSz, closeSz, {
+      radius: 9,
+      tone: 'rose',
+      lipDepth: 2,
+    });
+    drawVectorIcon(ctx, 'close', closeX + closeSz / 2, closeY + closeSz / 2, 13, '#ffffff', 2.5);
+    hits.add(closeX - 4, closeY - 4, closeSz + 8, closeSz + 8, () => {
+      soundFX.playClick();
+      this.activeStation = null;
+    });
+
+    const seaCoins = this.save.pierSeaCoins || 0;
+    const bait = this.save.pierBaitCount || 0;
+    const fishLeft = Math.max(0, DAILY_FISH_LIMIT - (this.save.pierDailyFishFreeUsed || 0));
+    const equipped = Array.isArray(this.save.pierEquippedRelics) ? this.save.pierEquippedRelics : [];
+
+    // Resource summary strip
+    const resY = hdrY + hdrH + 10;
+    const resH = 34;
+    drawActivityPanel(ctx, 'pier', padX, resY, innerW, resH, { radius: 10, variant: 'card', shadow: false });
+    const kpis = [
+      { label: '海洋币', val: `${seaCoins}`, color: '#b45309' },
+      { label: '鲜虾饵', val: `${bait}`, color: '#0369a1' },
+      { label: '渔汛', val: `${fishLeft}/${DAILY_FISH_LIMIT}`, color: '#047857' },
+      { label: '佩戴', val: `${equipped.length}/4`, color: '#6d28d9' },
+    ];
+    const kw = innerW / kpis.length;
+    kpis.forEach((k, i) => {
+      const kx = padX + kw * i + kw / 2;
+      if (i > 0) {
+        ctx.strokeStyle = t.cardBorder;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padX + kw * i, resY + 7);
+        ctx.lineTo(padX + kw * i, resY + resH - 7);
+        ctx.stroke();
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 10.5px ${FONT_NUM}`;
+      ctx.fillStyle = k.color;
+      ctx.fillText(`${k.label} ${k.val}`, kx, resY + resH / 2 + 0.5, kw - 6);
+    });
+
+    const bodyY = resY + resH + 12;
+    const bodyH = inner.y + inner.h - 22 - bodyY;
+
+    if (station === 'pier') {
+      this._renderPierModalBody(ctx, padX, bodyY, innerW, bodyH, seaCoins, bait, fishLeft, hits);
+    } else if (station === 'ship') {
+      this._renderShipModalBody(ctx, padX, bodyY, innerW, bodyH, seaCoins, hits);
+    } else if (station === 'lighthouse') {
+      this._renderLighthouseModalBody(ctx, padX, bodyY, innerW, bodyH, seaCoins, equipped, hits);
+    }
+  }
+
+  _renderPierModalBody(ctx, x, y, w, h, seaCoins, bait, fishLeft, hits) {
+    const t = getActivityTheme('pier');
+    drawActivityPanel(ctx, 'pier', x, y, w, Math.min(126, h - 54), { radius: 13, variant: 'card', shadow: false });
+    drawActivityActionButton(ctx, x + 12, y + 14, 48, 48, {
+      radius: 12,
+      tone: 'blue',
+      lipDepth: 2,
+    });
+    drawVectorIcon(ctx, 'sparkles', x + 36, y + 38, 22, '#fef08a', 2.2);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `900 13.5px ${FONT_STACK}`;
+    ctx.fillStyle = t.textDark;
+    ctx.fillText('鲜虾鱼饵礼袋 ×3', x + 72, y + 30, w - 84);
+    ctx.font = `700 10px ${FONT_STACK}`;
+    ctx.fillStyle = t.textMuted;
+    ctx.fillText('垂钓时自动消耗 · 显著提高稀有鱼与海神藏品掉率', x + 72, y + 48, w - 84);
+    ctx.font = `800 10px ${FONT_STACK}`;
+    ctx.fillStyle = '#0369a1';
+    ctx.fillText(`当前背包持有鲜虾鱼饵：${bait} 份`, x + 72, y + 66, w - 84);
+
+    const buyOk = seaCoins >= 35;
+    const buyY = y + 80;
+    drawActivityActionButton(ctx, x + 12, buyY, w - 24, 34, {
+      radius: 9,
+      tone: 'blue',
+      disabled: !buyOk,
+      lipDepth: 2.4,
+    });
+    drawOutlinedText(ctx, buyOk ? '购买鲜虾鱼饵 ×3（消耗 35 海币）' : '海洋币不足（需 35 海币）', x + w / 2, buyY + 17, {
+      font: `900 11.5px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: buyOk ? '#082f49' : '#1e293b',
+      lineWidth: 2.4,
+    });
+    hits.add(x + 10, buyY - 2, w - 20, 38, () => {
+      if (!buyOk) {
+        this.showToast('海洋币不足 35（先点浅滩水波垂钓或去沙滩捡贝壳）');
         return;
       }
       soundFX.playUpgrade?.() || soundFX.playClick();
-      this._emitSparks(53, 55, '#38bdf8', 8);
+      this._emitSparks(53, 55, '#38bdf8', 10);
       this.onUpdateSave((prev) => ({
         ...prev,
         pierSeaCoins: Math.max(0, (prev.pierSeaCoins || 0) - 35),
@@ -1024,38 +1078,83 @@ class CreekPierScreen {
       }));
       this.showToast('购得 3 份高爆率鲜虾鱼饵！去点水花甩竿吧！');
     });
+
+    const castY = y + Math.min(126, h - 54) + 12;
+    drawActivityActionButton(ctx, x, castY, w, 40, {
+      radius: 11,
+      tone: fishLeft > 0 ? 'emerald' : 'slate',
+      lipDepth: 2.6,
+    });
+    drawOutlinedText(ctx, fishLeft > 0 ? '前往水波甩竿垂钓' : '前往海湾查看渔场', x + w / 2, castY + 20, {
+      font: `900 12.5px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#052e16',
+      lineWidth: 2.5,
+    });
+    hits.add(x, castY, w, 42, () => {
+      soundFX.playClick();
+      this.activeStation = null;
+      const rp = FISH_RIPPLES[0];
+      if (rp) {
+        this._walkHeroTo(rp.castX, rp.castY, () => {
+          this._castLineAt(rp);
+        });
+      }
+    });
   }
 
-  _renderShipVoyageOnMap(ctx, lx, ly, hits) {
+  _renderShipModalBody(ctx, x, y, w, h, seaCoins, hits) {
+    const t = getActivityTheme('pier');
     const endAt = this.save.pierVoyageEndAt || 0;
     const routeId = this.save.pierVoyageRouteId || null;
     const activeRoute = routeId ? PIER_VOYAGE_ROUTES.find((r) => r.id === routeId) : null;
     const now = Date.now();
     const voyageUsed = Number((this.save.dailyShopBought && this.save.dailyShopBought.pier_voyage) || 0);
     const leftCount = Math.max(0, DAILY_VOYAGE_LIMIT - voyageUsed);
-    const seaCoins = this.save.pierSeaCoins || 0;
 
     if (endAt > 0 && activeRoute) {
       const remSec = Math.max(0, Math.ceil((endAt - now) / 1000));
       const ready = remSec <= 0;
-      const py = draw3DButton(ctx, lx - 66, ly + 10, 132, 38, {
-        radius: 9,
-        topColor: ready ? '#22c55e' : '#0284c7',
-        bottomColor: ready ? '#15803d' : '#0369a1',
-        borderColor: '#0c273b',
-        borderWidth: 1.6,
-        lipColor: '#0c273b',
-        lipDepth: 2,
-        gloss: ready,
-      });
+      drawActivityPanel(ctx, 'pier', x, y, w, Math.min(168, h), { radius: 13, variant: 'card', shadow: false });
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `900 10.5px ${FONT_STACK}`;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(ready ? '验收货舱战利!' : `航行中 剩${remSec}s`, lx, py + 19);
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `900 14px ${FONT_STACK}`;
+      ctx.fillStyle = t.textDark;
+      ctx.fillText(ready ? `「${activeRoute.name}」满载归港！` : `商船正驶往「${activeRoute.name}」`, x + w / 2, y + 36, w - 24);
+      ctx.font = `800 11.5px ${FONT_STACK}`;
+      ctx.fillStyle = ready ? '#047857' : '#0369a1';
+      ctx.fillText(
+        ready
+          ? `预计收益：海币 ${activeRoute.rewardSeaCoins[0]}~${activeRoute.rewardSeaCoins[1]} · 鱼饵+${activeRoute.baitGain}`
+          : `预计返航倒计时：${remSec} 秒`,
+        x + w / 2,
+        y + 62,
+        w - 24
+      );
+      const prog = ready ? 1 : Math.max(0.05, Math.min(1, 1 - remSec / Math.max(1, activeRoute.durationSec)));
+      ctx.fillStyle = '#dbeafe';
+      ctx.beginPath();
+      ctx.roundRect(x + 24, y + 80, w - 48, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = ready ? '#10b981' : '#0284c7';
+      ctx.beginPath();
+      ctx.roundRect(x + 24, y + 80, (w - 48) * prog, 12, 6);
+      ctx.fill();
 
+      drawActivityActionButton(ctx, x + 18, y + 108, w - 36, 40, {
+        radius: 10,
+        tone: ready ? 'emerald' : 'slate',
+        disabled: !ready,
+        lipDepth: 2.6,
+      });
+      drawOutlinedText(ctx, ready ? '验收货舱战利品！' : `航行中（剩 ${remSec}s）`, x + w / 2, y + 128, {
+        font: `900 12.5px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: ready ? '#052e16' : '#1e293b',
+        lineWidth: 2.5,
+      });
       if (ready) {
-        hits.add(lx - 68, ly + 8, 136, 42, () => {
+        hits.add(x + 18, y + 106, w - 36, 44, () => {
           soundFX.playChestUnlock?.() || soundFX.playClick();
           const coinsGain = randInt(activeRoute.rewardSeaCoins[0], activeRoute.rewardSeaCoins[1]);
           const relicDrop = Math.random() < activeRoute.relicChance ? rollPierRelicId() : null;
@@ -1081,27 +1180,59 @@ class CreekPierScreen {
       return;
     }
 
-    // 3 Route Pennants hovering beside the Galleon Mast!
-    PIER_VOYAGE_ROUTES.forEach((rt, idx) => {
-      const rx = lx - 66;
-      const ry = ly + 8 + idx * 34;
-      const ok = leftCount > 0 && seaCoins >= rt.costSeaCoins;
-      const py = draw3DButton(ctx, rx, ry, 132, 30, {
-        radius: 8,
-        topColor: ok ? '#f59e0b' : '#64748b',
-        bottomColor: ok ? '#b45309' : '#475569',
-        borderColor: '#0c273b',
-        borderWidth: 1.4,
-        lipColor: '#0c273b',
-        lipDepth: 1.5,
-      });
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `900 9.5px ${FONT_STACK}`;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(`${rt.name.slice(0, 4)} · ${rt.costSeaCoins}币 (${rt.durationSec}s)`, lx, py + 15, 124);
+    // Header info: Daily sailings left
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `900 11px ${FONT_STACK}`;
+    ctx.fillStyle = t.textMuted;
+    ctx.fillText(`今日剩余船期：${leftCount}/${DAILY_VOYAGE_LIMIT} 次`, x + 4, y + 10);
 
-      hits.add(rx, ry, 132, 32, () => {
+    const cardGap = 9;
+    const cardH = Math.min(72, Math.floor((h - 24 - cardGap * 2) / 3));
+    PIER_VOYAGE_ROUTES.forEach((rt, idx) => {
+      const cy = y + 20 + idx * (cardH + cardGap);
+      const ok = leftCount > 0 && seaCoins >= rt.costSeaCoins;
+      drawActivityPanel(ctx, 'pier', x, cy, w, cardH, {
+        radius: 12,
+        variant: 'card',
+        borderColor: ok ? '#38bdf8' : t.cardBorder,
+        borderWidth: ok ? 1.8 : 1.3,
+        shadow: false,
+      });
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `900 12.5px ${FONT_STACK}`;
+      ctx.fillStyle = t.textDark;
+      ctx.fillText(rt.name, x + 12, cy + 23, w - 118);
+
+      ctx.font = `700 9.5px ${FONT_STACK}`;
+      ctx.fillStyle = t.textMuted;
+      ctx.fillText(
+        `航程 ${rt.durationSec}s · 海币 ${rt.rewardSeaCoins[0]}~${rt.rewardSeaCoins[1]} · 饵+${rt.baitGain}`,
+        x + 12,
+        cy + 41,
+        w - 118
+      );
+      ctx.font = `800 9px ${FONT_STACK}`;
+      ctx.fillStyle = '#6d28d9';
+      ctx.fillText(`藏品掉率 ${Math.round(rt.relicChance * 100)}%`, x + 12, cy + 57, w - 118);
+
+      const bx = x + w - 96;
+      const by = cy + Math.round((cardH - 36) / 2);
+      drawActivityActionButton(ctx, bx, by, 86, 36, {
+        radius: 9,
+        tone: 'amber',
+        disabled: !ok,
+        lipDepth: 2.2,
+      });
+      drawOutlinedText(ctx, `${rt.costSeaCoins}币 启航`, bx + 43, by + 18, {
+        font: `900 10.5px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: ok ? '#451a03' : '#1e293b',
+        lineWidth: 2.3,
+      });
+      hits.add(bx - 2, by - 2, 90, 40, () => {
         if (leftCount <= 0) {
           this.showToast('今日远航船期已满（3/3），明日再启航！');
           return;
@@ -1125,6 +1256,141 @@ class CreekPierScreen {
         this.showToast(`商船已驶往「${rt.name}」（${rt.durationSec}秒后回港）`);
       });
     });
+  }
+
+  _renderLighthouseModalBody(ctx, x, y, w, h, seaCoins, equipped, hits) {
+    const t = getActivityTheme('pier');
+    const ownedRelics = this.save.pierRelics || {};
+
+    // 3x2 grid of ornate pearl-marble relic badges
+    const cols = 3;
+    const gGap = 7;
+    const cw = Math.floor((w - gGap * (cols - 1)) / cols);
+    const ch = 64;
+    PIER_RELICS.slice(0, 6).forEach((r, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const rx = x + col * (cw + gGap);
+      const ry = y + row * (ch + gGap);
+      const star = ownedRelics[r.id] || 0;
+      const isOwned = star > 0;
+      const isEq = equipped.includes(r.id);
+      const isSel = this.selectedRelicId === r.id;
+
+      drawActivityPanel(ctx, 'pier', rx, ry, cw, ch, {
+        radius: 10,
+        variant: isSel ? 'soft' : 'card',
+        borderColor: isSel ? '#0284c7' : isEq ? '#7c3aed' : t.cardBorder,
+        borderWidth: isSel ? 2.2 : isEq ? 1.8 : 1.2,
+        shadow: false,
+      });
+      drawVectorIcon(ctx, isOwned ? 'gem' : 'lock', rx + cw / 2, ry + 21, 18, isOwned ? r.accentColor : '#94a3b8', 2.2);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = `900 9.5px ${FONT_STACK}`;
+      ctx.fillStyle = isOwned ? t.textDark : '#64748b';
+      ctx.fillText(r.name.slice(0, 5), rx + cw / 2, ry + 43, cw - 8);
+      ctx.font = `800 8.5px ${FONT_NUM}`;
+      ctx.fillStyle = isEq ? '#7c3aed' : isOwned ? '#b45309' : '#94a3b8';
+      ctx.fillText(isOwned ? `★${star}${isEq ? ' · 佩戴中' : ''}` : '未获取', rx + cw / 2, ry + 56, cw - 8);
+
+      hits.add(rx, ry, cw, ch, () => {
+        soundFX.playClick();
+        this.selectedRelicId = r.id;
+      });
+    });
+
+    // Selected relic detail + action panel
+    const selRelic = PIER_RELICS.find((r) => r.id === this.selectedRelicId) || PIER_RELICS[0];
+    const star = ownedRelics[selRelic.id] || 0;
+    const isEq = equipped.includes(selRelic.id);
+    const upgradeCost = 70 + star * 65;
+    const detY = y + ch * 2 + gGap * 2 + 6;
+    const detH = Math.max(106, h - (detY - y));
+
+    drawActivityPanel(ctx, 'pier', x, detY, w, detH, {
+      radius: 13,
+      variant: 'card',
+      borderColor: star > 0 ? selRelic.accentColor : t.cardBorder,
+      borderWidth: 1.8,
+      shadow: false,
+    });
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `900 13px ${FONT_STACK}`;
+    ctx.fillStyle = t.textDark;
+    ctx.fillText(
+      star > 0 ? `${selRelic.name} ★${star}` : `${selRelic.name}（未获得）`,
+      x + 12,
+      detY + 24,
+      w - 24
+    );
+    ctx.font = `700 10px ${FONT_STACK}`;
+    ctx.fillStyle = t.textMuted;
+    ctx.fillText(selRelic.effectDesc(Math.max(1, star)), x + 12, detY + 44, w - 24);
+
+    if (star > 0) {
+      const btnY = detY + detH - 46;
+      const bw = Math.floor((w - 32) / 2);
+      drawActivityActionButton(ctx, x + 12, btnY, bw, 34, {
+        radius: 9,
+        tone: isEq ? 'amber' : 'emerald',
+        lipDepth: 2.2,
+      });
+      drawOutlinedText(ctx, isEq ? '卸下藏品' : `佩戴 (${equipped.length}/4)`, x + 12 + bw / 2, btnY + 17, {
+        font: `900 11px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: isEq ? '#451a03' : '#052e16',
+        lineWidth: 2.4,
+      });
+      hits.add(x + 12, btnY, bw, 36, () => {
+        soundFX.playClick();
+        if (!isEq && equipped.length >= 4) {
+          this.showToast('最多佩戴 4 件传家藏品，请先卸下 1 件！');
+          return;
+        }
+        this.onUpdateSave((prev) => {
+          const cur = Array.isArray(prev.pierEquippedRelics) ? prev.pierEquippedRelics : [];
+          const next = isEq ? cur.filter((id) => id !== selRelic.id) : [...cur, selRelic.id];
+          return { ...prev, pierEquippedRelics: next };
+        });
+        this.showToast(isEq ? `已卸下「${selRelic.name}」` : `已佩戴「${selRelic.name}」`);
+      });
+
+      const upOk = star < 5 && seaCoins >= upgradeCost;
+      drawActivityActionButton(ctx, x + 20 + bw, btnY, bw, 34, {
+        radius: 9,
+        tone: star >= 5 ? 'gold' : 'purple',
+        disabled: star < 5 && !upOk,
+        lipDepth: 2.2,
+      });
+      drawOutlinedText(ctx, star >= 5 ? '已满星 5★' : `打磨 (${upgradeCost}币)`, x + 20 + bw + bw / 2, btnY + 17, {
+        font: `900 11px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: star >= 5 ? '#451a03' : upOk ? '#2e1065' : '#1e293b',
+        lineWidth: 2.4,
+      });
+      hits.add(x + 20 + bw, btnY, bw, 36, () => {
+        if (star >= 5) return;
+        if (seaCoins < upgradeCost) {
+          this.showToast(`海洋币不足（需 ${upgradeCost}）`);
+          return;
+        }
+        soundFX.playChestUnlock?.() || soundFX.playClick();
+        this._emitSparks(26, 28, selRelic.accentColor, 14);
+        this.onUpdateSave((prev) => {
+          const nextR = { ...(prev.pierRelics || {}) };
+          nextR[selRelic.id] = Math.min(5, (nextR[selRelic.id] || 0) + 1);
+          return { ...prev, pierSeaCoins: (prev.pierSeaCoins || 0) - upgradeCost, pierRelics: nextR };
+        });
+        this.showToast(`「${selRelic.name}」打磨晋升 ★${star + 1}！`);
+      });
+    } else {
+      ctx.font = `800 10px ${FONT_STACK}`;
+      ctx.fillStyle = '#0284c7';
+      ctx.fillText('可通过「浅滩垂钓」或「远航帆船」随机获取该藏品', x + 12, detY + detH - 22, w - 24);
+    }
   }
 
   _renderVisitors(ctx, ox, oy, mapW, mapH, zoom) {
@@ -1256,79 +1522,82 @@ class CreekPierScreen {
     const equipped = Array.isArray(this.save.pierEquippedRelics) ? this.save.pierEquippedRelics : [];
     const endAt = this.save.pierVoyageEndAt || 0;
     const shipReady = endAt > 0 && Date.now() >= endAt;
-    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const pierHudSprite = getSprite('activity_hud_pier');
+    if (!pierHudSprite) getArt(GAME_IMAGES.activityHudPier);
 
-    const barY = safeTop + 8;
-    const barW = W - 20;
-    drawImagePanel(ctx, trayImg, 10, barY, barW, 56, {
-      radius: 13,
-      tintColor: '#0c4a6e',
-      tintAlpha: 0.22,
-      borderColor: '#0369a1',
-    });
+    const barX = 16;
+    const barY = safeTop + 20;
+    const barW = W - 32;
+    const barH = 56;
+    drawActivityHudBanner(ctx, pierHudSprite, 'pier', barX, barY, barW, barH);
 
-    drawImagePlankButton(ctx, plankImg, 18, barY + 9, 76, 36, {
+    const exitX = barX + 10;
+    const exitW = 66;
+    drawActivityActionButton(ctx, exitX, barY + 11, exitW, 34, {
       radius: 9,
-      tintColor: '#ea580c',
-      tintAlpha: 0.28,
+      tone: 'bronze',
+      faceted: true,
+      lipDepth: 1.5,
     });
-    drawVectorIcon(ctx, 'arrowLeft', 33, barY + 27, 13.5, '#fffbeb', 2.4);
-    drawOutlinedText(ctx, '回村', 44, barY + 27, {
-      font: `900 12px ${FONT_STACK}`,
-      fill: '#fffbeb',
-      stroke: '#291708',
-      lineWidth: 2.5,
+    drawVectorIcon(ctx, 'arrowLeft', exitX + 14, barY + 28, 12, '#fef3c7', 2.4);
+    drawOutlinedText(ctx, '回村', exitX + 25, barY + 28, {
+      font: `900 11px ${FONT_STACK}`,
+      fill: '#fef3c7',
+      stroke: '#1b1006',
+      lineWidth: 2.3,
       align: 'left',
     });
-    hits.add(18, barY + 9, 76, 38, () => {
+    hits.add(exitX, barY + 10, exitW, 36, () => {
       soundFX.playClick();
       if (this.onExitToHomeland) this.onExitToHomeland();
     });
 
-    drawOutlinedText(ctx, '隐秘码头 · 实景海湾', 102, barY + 20, {
-      font: `900 12.5px ${FONT_STACK}`,
-      fill: '#bae6fd',
-      stroke: '#082f49',
-      lineWidth: 2.5,
+    const hudTextX = exitX + exitW + 8;
+    const hudTextW = barX + barW - 10 - hudTextX;
+    drawOutlinedText(ctx, '隐秘码头 · 实景海湾', hudTextX, barY + 20, {
+      font: `900 12px ${FONT_STACK}`,
+      fill: '#fef3c7',
+      stroke: '#1b1006',
+      lineWidth: 2.4,
       align: 'left',
-      maxWidth: barW - 110,
+      maxWidth: hudTextW,
     });
     drawOutlinedText(
       ctx,
       `渔汛${fishLeft}/${DAILY_FISH_LIMIT} · 海币${seaCoins} · 饵${bait} · 佩${equipped.length}/4`,
-      102,
-      barY + 39,
+      hudTextX,
+      barY + 38,
       {
-        font: `800 10.5px ${FONT_NUM}`,
-        fill: '#e0f2fe',
-        stroke: '#082f49',
-        lineWidth: 2.3,
+        font: `800 10px ${FONT_NUM}`,
+        fill: '#fde68a',
+        stroke: '#1b1006',
+        lineWidth: 2.1,
         align: 'left',
-        maxWidth: barW - 110,
+        maxWidth: hudTextW,
       }
     );
 
     const botY = H - safeBottom - 62;
+    const botW = W - 20;
     if (this.fishState) {
       const fs = this.fishState;
-      drawImagePanel(ctx, trayImg, 10, botY - 4, barW, 58, {
-        radius: 13,
-        tintColor: '#0c4a6e',
-        tintAlpha: 0.22,
-        borderColor: '#f59e0b',
+      drawActivityPanel(ctx, 'pier', 10, botY - 4, botW, 58, {
+        radius: 14,
+        variant: 'dark',
+        borderWidth: 2.2,
       });
 
       if (fs.phase === 'reeling') {
-        const reelW = barW - 96;
-        drawImagePlankButton(ctx, plankImg, 18, botY + 6, reelW, 40, {
-          radius: 9,
-          tintColor: '#16a34a',
-          tintAlpha: 0.32,
+        const reelW = botW - 96;
+        drawActivityActionButton(ctx, 18, botY + 6, reelW, 40, {
+          radius: 10,
+          tone: 'emerald',
+          faceted: true,
+          lipDepth: 2.0,
         });
         drawOutlinedText(ctx, `点击拉竿收线！(${Math.round(fs.progress * 100)}%)`, 18 + reelW / 2, botY + 26, {
           font: `900 12.5px ${FONT_STACK}`,
-          fill: '#fffbeb',
+          fill: '#fef3c7',
           stroke: '#052e16',
           lineWidth: 2.6,
         });
@@ -1337,26 +1606,27 @@ class CreekPierScreen {
           soundFX.playClick();
         });
       } else {
-        drawOutlinedText(ctx, '浮漂正在海面晃动，静候鱼儿咬钩…', 20, botY + 26, {
+        drawOutlinedText(ctx, '浮漂正在海面晃动，静候鱼儿咬钩…', 22, botY + 25, {
           font: `900 11.5px ${FONT_STACK}`,
-          fill: '#e0f2fe',
-          stroke: '#082f49',
-          lineWidth: 2.4,
+          fill: '#fef3c7',
+          stroke: '#1b1006',
+          lineWidth: 2.2,
           align: 'left',
-          maxWidth: barW - 94,
+          maxWidth: botW - 98,
         });
       }
 
       const cxBtnX = W - 78;
-      drawImagePlankButton(ctx, plankImg, cxBtnX, botY + 6, 60, 40, {
-        radius: 9,
-        tintColor: '#e11d48',
-        tintAlpha: 0.32,
+      drawActivityActionButton(ctx, cxBtnX, botY + 6, 60, 40, {
+        radius: 10,
+        tone: 'rose',
+        faceted: true,
+        lipDepth: 2.0,
       });
       drawOutlinedText(ctx, '收竿', cxBtnX + 30, botY + 26, {
         font: `900 11.5px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
+        fill: '#fef3c7',
+        stroke: '#4c0519',
         lineWidth: 2.5,
       });
       hits.add(cxBtnX, botY + 4, 62, 44, () => {
@@ -1367,33 +1637,34 @@ class CreekPierScreen {
       return;
     }
 
-    drawImagePanel(ctx, trayImg, 10, botY + 2, barW, 54, {
-      radius: 13,
-      tintColor: '#0c4a6e',
-      tintAlpha: 0.22,
-      borderColor: '#0369a1',
+    drawActivityPanel(ctx, 'pier', 10, botY + 2, botW, 54, {
+      radius: 14,
+      variant: 'dark',
+      borderWidth: 2.2,
     });
 
     const slotGap = 6;
-    const slotW = (barW - 16 - slotGap * 2) / 3;
+    const slotW = (botW - 16 - slotGap * 2) / 3;
     LANDMARKS.forEach((lm, li) => {
       const sx = 18 + li * (slotW + slotGap);
       const sy = botY + 10;
       const isAct = this.activeStation === lm.id;
-      drawImagePlankButton(ctx, plankImg, sx, sy, slotW, 38, {
-        radius: 9,
-        tintColor: lm.id === 'ship' && shipReady ? '#22c55e' : lm.accent,
-        tintAlpha: isAct || (lm.id === 'ship' && shipReady) ? 0.38 : 0.16,
+      const tone = lm.id === 'ship' && shipReady ? 'emerald' : isAct ? 'amber' : 'bronze';
+      drawActivityActionButton(ctx, sx, sy, slotW, 38, {
+        radius: 10,
+        tone,
+        faceted: true,
         active: isAct || (lm.id === 'ship' && shipReady),
+        lipDepth: 1.8,
       });
-      drawVectorIcon(ctx, lm.icon, sx + 15, sy + 19, 13, lm.accent, 2.2);
-      drawOutlinedText(ctx, lm.id === 'ship' && shipReady ? '商船回港!' : lm.name, sx + 26, sy + 19, {
+      drawVectorIcon(ctx, lm.icon, sx + 16, sy + 19, 13, isAct || (lm.id === 'ship' && shipReady) ? '#fef3c7' : '#fde68a', 2.2);
+      drawOutlinedText(ctx, lm.id === 'ship' && shipReady ? '商船回港!' : lm.name, sx + 28, sy + 19, {
         font: `900 11px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
+        fill: '#fef3c7',
+        stroke: '#1b1006',
         lineWidth: 2.4,
         align: 'left',
-        maxWidth: slotW - 30,
+        maxWidth: slotW - 34,
       });
 
       hits.add(sx, sy, slotW, 40, () => {

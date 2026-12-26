@@ -272,7 +272,7 @@ function drawImagePlankButton(ctx, img, x, y, w, h, opts = {}) {
   ctx.roundRect(x, y, w, h, radius);
   ctx.clip();
   if (img && img.width && img.height) {
-    // Crop strictly inside ui_carved_plank_btn.jpg to remove outer sandstone edge
+    // Crop strictly inside the plank texture to remove outer border edge
     const sx = img.width * 0.068;
     const sy = img.height * 0.165;
     const sw = img.width * 0.867;
@@ -315,7 +315,7 @@ function drawImageHeaderPlank(ctx, img, x, y, w, h, opts = {}) {
   ctx.roundRect(x, y, w, h, radius);
   ctx.clip();
   if (img && img.width && img.height) {
-    // Crop strictly inside ruins_hud_plank.jpg stone/wood banner frame
+    // Crop strictly inside the header banner texture frame
     const sx = img.width * 0.08;
     const sy = img.height * 0.205;
     const sw = img.width * 0.84;
@@ -687,6 +687,14 @@ function drawVectorIcon(ctx, name, cx, cy, size = 18, color = '#ffffff', lineWid
       ctx.lineTo(6, 18);
       ctx.stroke();
       break;
+    case 'plus':
+      ctx.beginPath();
+      ctx.moveTo(12, 5.5);
+      ctx.lineTo(12, 18.5);
+      ctx.moveTo(5.5, 12);
+      ctx.lineTo(18.5, 12);
+      ctx.stroke();
+      break;
     case 'video':
       ctx.beginPath();
       ctx.roundRect(3, 6.5, 13, 11, 2);
@@ -917,6 +925,39 @@ function drawVectorIcon(ctx, name, cx, cy, size = 18, color = '#ffffff', lineWid
       ctx.beginPath();
       ctx.moveTo(14, 10);
       ctx.lineTo(5.5, 18.5);
+      ctx.stroke();
+      break;
+    case 'anvil':
+      ctx.beginPath();
+      ctx.moveTo(3, 10.5);
+      ctx.lineTo(17.5, 10.5);
+      ctx.lineTo(21, 8.2);
+      ctx.lineTo(21, 10.8);
+      ctx.quadraticCurveTo(19, 13.5, 15.8, 13.8);
+      ctx.lineTo(16.5, 17.5);
+      ctx.lineTo(19, 19.2);
+      ctx.lineTo(19, 20.5);
+      ctx.lineTo(5.2, 20.5);
+      ctx.lineTo(5.2, 19.2);
+      ctx.lineTo(7.8, 17.5);
+      ctx.lineTo(8.5, 14);
+      ctx.quadraticCurveTo(4.2, 13.4, 3, 10.5);
+      ctx.closePath();
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.fill();
+      ctx.restore();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(10, 4.2);
+      ctx.lineTo(15.2, 4.2);
+      ctx.lineTo(15.2, 7.2);
+      ctx.lineTo(10, 7.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(12.6, 7.2);
+      ctx.lineTo(12.6, 10.2);
       ctx.stroke();
       break;
     case 'eye':
@@ -1740,6 +1781,492 @@ function drawBossCoreIcon(ctx, coreId, cx, cy, size = 34) {
   ctx.restore();
 }
 
+/**
+ * Draw an Ancient Altar style dark-bronze antique-gold double-bezel HUD banner.
+ */
+function drawAltarCornerDiamonds(ctx, x, y, w, h, inset = 7, size = 2.6, color = '#f5d07a') {
+  ctx.fillStyle = color;
+  const corners = [
+    [x + inset, y + inset],
+    [x + w - inset, y + inset],
+    [x + inset, y + h - inset],
+    [x + w - inset, y + h - inset],
+  ];
+  for (const [cx, cy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - size);
+    ctx.lineTo(cx + size, cy);
+    ctx.lineTo(cx, cy + size);
+    ctx.lineTo(cx - size, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawActivityHudBanner(ctx, _spriteImg, theme, x, y, w, h) {
+  const t = getActivityTheme(theme);
+  const r = Math.min(14, h * 0.28);
+  ctx.save();
+  // Soft grounding shadow beneath the dark-bronze top bar
+  ctx.fillStyle = 'rgba(12, 7, 3, 0.36)';
+  ctx.beginPath();
+  ctx.roundRect(x + 1, y + 4, w - 2, h, r);
+  ctx.fill();
+
+  const barGrad = ctx.createLinearGradient(x, y, x, y + h);
+  barGrad.addColorStop(0, t.headerBgTop);
+  barGrad.addColorStop(0.55, '#2b190b');
+  barGrad.addColorStop(1, t.headerBgBot);
+  ctx.fillStyle = barGrad;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+
+  // Subtle top warm highlight inside the bronze bezel
+  ctx.fillStyle = 'rgba(245, 208, 122, 0.10)';
+  ctx.beginPath();
+  ctx.roundRect(x + 3, y + 2.5, Math.max(0, w - 6), Math.max(6, h * 0.38), Math.max(4, r - 3));
+  ctx.fill();
+
+  // Outer antique-gold bezel
+  ctx.strokeStyle = t.trim;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.stroke();
+
+  // Crisp inner gold highlight line
+  ctx.strokeStyle = 'rgba(245, 208, 122, 0.42)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x + 3, y + 3, Math.max(0, w - 6), Math.max(0, h - 6), Math.max(3, r - 3));
+  ctx.stroke();
+
+  // Four small antique-gold corner diamonds
+  drawAltarCornerDiamonds(ctx, x, y, w, h, 8, 2.2, t.trimHighlight);
+  ctx.restore();
+}
+
+const ACTIVITY_THEMES = {
+  mine: {
+    // Unified Ancient Altar dark-bronze, antique-gold & sunlit ivory parchment
+    outerFrame: '#3a220e',
+    outerFrameDark: '#1f1208',
+    outerBorder: '#160c04',
+    trim: '#d9a441',
+    trimHighlight: '#f5d07a',
+    panelBg: '#f3e5c3',
+    panelBgAlt: '#dfc896',
+    panelBorder: '#8b5e2a',
+    cardBg: '#fbf4e2',
+    cardBgSoft: '#ead8ad',
+    cardBorder: '#c09c5a',
+    headerBgTop: '#3a220e',
+    headerBgBot: '#1f1208',
+    textDark: '#3b2110',
+    textMuted: '#6b451c',
+    accent: '#d97706',
+    accentSoft: '#fef3c7',
+    sprite: {
+      frameX0: 0.140,
+      frameX1: 0.860,
+      innerY0: 0.215,
+      innerY1: 0.818,
+      artX0: 0.015,
+      artX1: 0.985,
+      topY0: 0.015,
+      topY1: 0.245,
+      botY0: 0.785,
+      botY1: 0.980,
+      topOverlapIn: 0.030,
+      botOverlapIn: 0.033,
+    },
+  },
+  mist: {
+    // Unified Ancient Altar dark-bronze, antique-gold & sunlit ivory parchment (subtle emerald accent)
+    outerFrame: '#3a220e',
+    outerFrameDark: '#1f1208',
+    outerBorder: '#160c04',
+    trim: '#d9a441',
+    trimHighlight: '#f5d07a',
+    panelBg: '#f3e5c3',
+    panelBgAlt: '#dfc896',
+    panelBorder: '#8b5e2a',
+    cardBg: '#fbf4e2',
+    cardBgSoft: '#ead8ad',
+    cardBorder: '#c09c5a',
+    headerBgTop: '#3a220e',
+    headerBgBot: '#1f1208',
+    textDark: '#3b2110',
+    textMuted: '#6b451c',
+    accent: '#10b981',
+    accentSoft: '#fef3c7',
+    sprite: {
+      frameX0: 0.155,
+      frameX1: 0.845,
+      innerY0: 0.242,
+      innerY1: 0.790,
+      artX0: 0.025,
+      artX1: 0.975,
+      topY0: 0.015,
+      topY1: 0.268,
+      botY0: 0.760,
+      botY1: 0.955,
+      topOverlapIn: 0.026,
+      botOverlapIn: 0.030,
+    },
+  },
+  pier: {
+    // Unified Ancient Altar dark-bronze, antique-gold & sunlit ivory parchment (subtle cerulean accent)
+    outerFrame: '#3a220e',
+    outerFrameDark: '#1f1208',
+    outerBorder: '#160c04',
+    trim: '#d9a441',
+    trimHighlight: '#f5d07a',
+    panelBg: '#f3e5c3',
+    panelBgAlt: '#dfc896',
+    panelBorder: '#8b5e2a',
+    cardBg: '#fbf4e2',
+    cardBgSoft: '#ead8ad',
+    cardBorder: '#c09c5a',
+    headerBgTop: '#3a220e',
+    headerBgBot: '#1f1208',
+    textDark: '#3b2110',
+    textMuted: '#6b451c',
+    accent: '#0284c7',
+    accentSoft: '#fef3c7',
+    sprite: {
+      frameX0: 0.125,
+      frameX1: 0.875,
+      innerY0: 0.198,
+      innerY1: 0.822,
+      artX0: 0.030,
+      artX1: 0.970,
+      topY0: 0.020,
+      topY1: 0.252,
+      botY0: 0.785,
+      botY1: 0.975,
+      topOverlapIn: 0.054,
+      botOverlapIn: 0.037,
+    },
+  },
+  altar: {
+    // Reference Ancient Altar dark-bronze, antique-gold & sunlit ivory parchment
+    outerFrame: '#3a220e',
+    outerFrameDark: '#1f1208',
+    outerBorder: '#160c04',
+    trim: '#d9a441',
+    trimHighlight: '#f5d07a',
+    panelBg: '#f3e5c3',
+    panelBgAlt: '#dfc896',
+    panelBorder: '#8b5e2a',
+    cardBg: '#fbf4e2',
+    cardBgSoft: '#ead8ad',
+    cardBorder: '#c09c5a',
+    headerBgTop: '#3a220e',
+    headerBgBot: '#1f1208',
+    textDark: '#3b2110',
+    textMuted: '#6b451c',
+    accent: '#b45309',
+    accentSoft: '#fef3c7',
+    sprite: {
+      frameX0: 0.115,
+      frameX1: 0.885,
+      innerY0: 0.195,
+      innerY1: 0.855,
+      artX0: 0.015,
+      artX1: 0.985,
+      topY0: 0.020,
+      topY1: 0.238,
+      botY0: 0.820,
+      botY1: 0.985,
+      topOverlapIn: 0.043,
+      botOverlapIn: 0.035,
+    },
+  },
+};
+
+function getActivityTheme(theme) {
+  return ACTIVITY_THEMES[theme] || ACTIVITY_THEMES.mine;
+}
+
+/**
+ * Draw an Ancient Altar style panel (dark-bronze gold bezel or warm sunlit ivory parchment).
+ */
+function drawActivityPanel(ctx, theme, x, y, w, h, opts = {}) {
+  const t = getActivityTheme(theme);
+  const {
+    radius = 12,
+    variant = 'light', // 'light' | 'dark' | 'soft' | 'card'
+    borderColor = null,
+    borderWidth = 1.6,
+    shadow = true,
+    tintColor = null,
+    tintAlpha = 0,
+  } = opts;
+  ctx.save();
+  if (shadow) {
+    ctx.fillStyle = 'rgba(18, 10, 4, 0.28)';
+    ctx.beginPath();
+    ctx.roundRect(x, y + 3, w, h, radius);
+    ctx.fill();
+  }
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  if (variant === 'dark') {
+    grad.addColorStop(0, t.headerBgTop);
+    grad.addColorStop(1, t.headerBgBot);
+  } else if (variant === 'card') {
+    grad.addColorStop(0, '#fcf6e8');
+    grad.addColorStop(1, t.cardBgSoft);
+  } else if (variant === 'soft') {
+    grad.addColorStop(0, '#f0e1be');
+    grad.addColorStop(1, t.panelBgAlt);
+  } else {
+    grad.addColorStop(0, t.panelBg);
+    grad.addColorStop(1, t.panelBgAlt);
+  }
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+
+  if (tintColor && tintAlpha > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.clip();
+    ctx.fillStyle = tintColor;
+    ctx.globalAlpha = tintAlpha;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  // Crisp warm antique-gold / ivory inner bevel sheen
+  ctx.strokeStyle = variant === 'dark' ? 'rgba(245, 208, 122, 0.34)' : 'rgba(255, 250, 232, 0.68)';
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.roundRect(x + 1.8, y + 1.8, Math.max(0, w - 3.6), Math.max(0, h - 3.6), Math.max(2, radius - 1.8));
+  ctx.stroke();
+
+  if (borderWidth > 0) {
+    ctx.strokeStyle = borderColor || (variant === 'dark' ? t.trim : variant === 'card' ? t.cardBorder : t.panelBorder);
+    ctx.lineWidth = borderWidth;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.stroke();
+  }
+
+  if (variant === 'dark' && w >= 64 && h >= 28) {
+    drawAltarCornerDiamonds(ctx, x, y, w, h, 6, 1.8, t.trimHighlight);
+  }
+  ctx.restore();
+  return y;
+}
+
+/**
+ * Draw an Ancient Altar style dark-bronze header plaque with antique-gold double bezel.
+ */
+function drawActivityHeaderPlaque(ctx, theme, x, y, w, h, opts = {}) {
+  const t = getActivityTheme(theme);
+  const { radius = 10, borderColor = t.trim, borderWidth = 1.8 } = opts;
+  return drawActivityPanel(ctx, theme, x, y, w, h, {
+    radius,
+    variant: 'dark',
+    borderColor,
+    borderWidth,
+    shadow: true,
+  });
+}
+
+/**
+ * Draw a crisp, glossy Ancient Altar crystal/enamel action button with optional faceted ends.
+ */
+function drawActivityActionButton(ctx, x, y, w, h, opts = {}) {
+  const {
+    radius = 10,
+    tone = 'gold', // 'gold' | 'emerald' | 'blue' | 'cyan' | 'amber' | 'purple' | 'rose' | 'bronze' | 'slate' | 'ivory' | 'dark'
+    disabled = false,
+    active = false,
+    faceted = false,
+    lipDepth = 2.0,
+    borderColor = null,
+    tintColor = null,
+    tintAlpha = 0,
+  } = opts;
+
+  const palettes = {
+    gold: { top: '#fef08a', mid: '#eab308', bot: '#a16207', lip: '#713f12', edge: active ? '#fffbeb' : '#fde68a' },
+    amber: { top: '#fcd34d', mid: '#d97706', bot: '#92400e', lip: '#451a03', edge: active ? '#fffbeb' : '#fde68a' },
+    emerald: { top: '#6ee7b7', mid: '#10b981', bot: '#047857', lip: '#064e3b', edge: active ? '#fef08a' : '#a7f3d0' },
+    blue: { top: '#7dd3fc', mid: '#0ea5e9', bot: '#0369a1', lip: '#0c4a6e', edge: active ? '#fef08a' : '#bae6fd' },
+    cyan: { top: '#7dd3fc', mid: '#0ea5e9', bot: '#0369a1', lip: '#0c4a6e', edge: active ? '#fef08a' : '#bae6fd' },
+    purple: { top: '#d8b4fe', mid: '#9333ea', bot: '#581c87', lip: '#2e1065', edge: active ? '#fef08a' : '#e9d5ff' },
+    rose: { top: '#fca5a5', mid: '#c2410c', bot: '#7f1d1d', lip: '#450a0a', edge: active ? '#fef08a' : '#fed7aa' },
+    bronze: { top: '#5a391b', mid: '#3b2410', bot: '#241508', lip: '#1b0f06', edge: active ? '#fde047' : '#d4a346' },
+    slate: { top: '#64748b', mid: '#475569', bot: '#334155', lip: '#1e293b', edge: active ? '#fde047' : '#94a3b8' },
+    ivory: { top: '#fcf6e8', mid: '#efe0bb', bot: '#d9c08e', lip: '#8b5e2a', edge: active ? '#d9a441' : '#8b5e2a' },
+    dark: { top: '#4d2e14', mid: '#331d0c', bot: '#1f1208', lip: '#120903', edge: active ? '#fde047' : '#d4a346' },
+  };
+  const pal = disabled
+    ? { top: '#64748b', mid: '#475569', bot: '#334155', lip: '#1e293b', edge: '#94a3b8' }
+    : palettes[tone] || palettes.amber;
+
+  const cut = faceted ? Math.min(10, h * 0.34) : 0;
+  const makePath = (dy = 0) => {
+    ctx.beginPath();
+    if (cut > 0) {
+      ctx.moveTo(x + cut, y + dy);
+      ctx.lineTo(x + w - cut, y + dy);
+      ctx.lineTo(x + w, y + h / 2 + dy);
+      ctx.lineTo(x + w - cut, y + h + dy);
+      ctx.lineTo(x + cut, y + h + dy);
+      ctx.lineTo(x, y + h / 2 + dy);
+      ctx.closePath();
+    } else {
+      ctx.roundRect(x, y + dy, w, h, radius);
+    }
+  };
+
+  ctx.save();
+  if (lipDepth > 0) {
+    ctx.fillStyle = pal.lip;
+    makePath(lipDepth);
+    ctx.fill();
+  }
+
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, pal.top);
+  grad.addColorStop(0.46, pal.mid);
+  grad.addColorStop(1, pal.bot);
+  makePath(0);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  if (!disabled && tintColor && tintAlpha > 0) {
+    ctx.save();
+    makePath(0);
+    ctx.clip();
+    ctx.fillStyle = tintColor;
+    ctx.globalAlpha = tintAlpha;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  // Top crystalline highlight facet
+  if (!disabled) {
+    ctx.save();
+    makePath(0);
+    ctx.clip();
+    ctx.fillStyle =
+      tone === 'bronze' || tone === 'dark' ? 'rgba(253, 224, 71, 0.14)' : 'rgba(255, 255, 255, 0.24)';
+    ctx.fillRect(x, y, w, h * 0.44);
+    ctx.restore();
+  }
+
+  makePath(0);
+  ctx.strokeStyle = borderColor || pal.edge;
+  ctx.lineWidth = active ? 2.1 : 1.5;
+  ctx.stroke();
+
+  if (active) {
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.48)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    if (cut > 0) {
+      const c2 = cut + 1.5;
+      ctx.moveTo(x + c2 - 1.5, y - 1.5);
+      ctx.lineTo(x + w - c2 + 1.5, y - 1.5);
+      ctx.lineTo(x + w + 1.8, y + h / 2);
+      ctx.lineTo(x + w - c2 + 1.5, y + h + 1.5);
+      ctx.lineTo(x + c2 - 1.5, y + h + 1.5);
+      ctx.lineTo(x - 1.8, y + h / 2);
+      ctx.closePath();
+    } else {
+      ctx.roundRect(x - 1.5, y - 1.5, w + 3, h + 3, radius + 1.5);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  return y;
+}
+
+/**
+ * Draw a unified Ancient Altar modal frame: dark-bronze antique-gold double-bezel outer shell,
+ * gold corner diamonds, and a crisp sunlit warm ivory parchment interior for high-legibility content.
+ */
+function drawActivityModalFrame(ctx, _spriteImg, theme, x, y, w, h, opts = {}) {
+  const t = getActivityTheme(theme);
+  const { radius = 20 } = opts;
+
+  ctx.save();
+  // Grounding layered warm shadows (no shadowBlur)
+  ctx.fillStyle = 'rgba(10, 6, 2, 0.42)';
+  ctx.beginPath();
+  ctx.roundRect(x - 4, y + 10, w + 8, h + 2, radius + 6);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(14, 8, 3, 0.28)';
+  ctx.beginPath();
+  ctx.roundRect(x + 2, y + 5, w - 4, h + 2, radius + 3);
+  ctx.fill();
+
+  // Dark bronze outer body shell
+  const railW = Math.max(8, Math.min(12, w * 0.03));
+  const frameGrad = ctx.createLinearGradient(x, y, x, y + h);
+  frameGrad.addColorStop(0, '#3a220e');
+  frameGrad.addColorStop(0.5, '#271709');
+  frameGrad.addColorStop(1, '#1a0f06');
+  ctx.fillStyle = frameGrad;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+
+  // Sunlit warm ivory parchment interior content plate
+  const ix = x + railW;
+  const iy = y + railW;
+  const iwn = Math.max(10, w - railW * 2);
+  const ihn = Math.max(10, h - railW * 2);
+  const bgGrad = ctx.createLinearGradient(ix, iy, ix, iy + ihn);
+  bgGrad.addColorStop(0, t.panelBg);
+  bgGrad.addColorStop(1, t.panelBgAlt);
+  ctx.fillStyle = bgGrad;
+  ctx.beginPath();
+  ctx.roundRect(ix, iy, iwn, ihn, Math.max(8, radius - railW + 1));
+  ctx.fill();
+
+  // Warm gold interior lip
+  ctx.strokeStyle = t.panelBorder;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(ix, iy, iwn, ihn, Math.max(8, radius - railW + 1));
+  ctx.stroke();
+
+  // Subtle top warm highlight inside parchment plate
+  ctx.strokeStyle = 'rgba(255, 250, 232, 0.56)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.roundRect(ix + 1.5, iy + 1.5, Math.max(0, iwn - 3), Math.max(0, ihn - 3), Math.max(6, radius - railW));
+  ctx.stroke();
+
+  // Outer antique-gold double bezel (matches drawAltarModalFrame)
+  ctx.strokeStyle = t.trim;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(245, 208, 122, 0.50)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x + 3.5, y + 3.5, Math.max(0, w - 7), Math.max(0, h - 7), Math.max(6, radius - 3.5));
+  ctx.stroke();
+
+  // Subtle bronze side rivets / gold corner diamonds
+  drawAltarCornerDiamonds(ctx, x, y, w, h, railW * 0.5 + 3, 2.5, t.trimHighlight);
+
+  ctx.restore();
+  return { x: ix, y: iy, w: iwn, h: ihn, theme: t };
+}
+
 export {
   FONT_STACK,
   FONT_NUM,
@@ -1751,6 +2278,12 @@ export {
   drawImagePanel,
   drawImagePlankButton,
   drawImageHeaderPlank,
+  drawActivityHudBanner,
+  getActivityTheme,
+  drawActivityPanel,
+  drawActivityHeaderPlaque,
+  drawActivityActionButton,
+  drawActivityModalFrame,
   getRarityColors,
   drawResourceIcon,
   drawHeroIcon,

@@ -1,11 +1,10 @@
-import { CAMP_STATIONS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, FEATURE_UNLOCK_CONFIGS, GAME_IMAGES, HERO_CLASSES, HEROES, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_IDLE_HOURS, MINE_ACTIVITY_TIERS, MINE_RELICS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, NPC_ORDER, NPC_WELCOME_DIALOGUES, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroCombatStats, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getHeroDefaultWeapon, hasAnyHeroUpgradeAvailable, hasAnyWeaponUpgradeAvailable, isDefaultHeroWeapon, pickWeaponByChestOdds } from "../data/gameData";
+import { CAMP_STATIONS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, FEATURE_UNLOCK_CONFIGS, GAME_IMAGES, HERO_CLASSES, HEROES, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_IDLE_HOURS, MINE_ACTIVITY_TIERS, MINE_RELICS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, NPC_ORDER, NPC_WELCOME_DIALOGUES, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroCombatStats, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getHeroDefaultWeapon, hasAnyHeroUpgradeAvailable, hasAnyWeaponUpgradeAvailable, hasUnequippedWeaponWithEmptySlot, isDefaultHeroWeapon, pickWeaponByChestOdds } from "../data/gameData";
 import { getTodayKey } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import { calculateAccumulatedIdleRewards, getNpcRarityLabel } from "../utils/idleSystem";
 import { getImage, getSprite, getHeroClassAvatarImage, preloadAsset } from "../utils/spriteLoader";
 import { FONT_NUM, FONT_STACK, computeModalBox, draw3DButton, drawCoverImage, drawHeroIcon, drawMaterialIcon, drawNpcIcon, drawNpcHeadIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawTutorialGuideArrow, drawVectorIcon, getLobbyModalBounds, getRarityColors, makeLinearGradient, wrapLines } from "../utils/canvasUi";
 import { advanceTypewriter, completeTypewriter, createTypewriterState, sliceQuotedWrappedLines } from "../utils/typewriter";
-import { renderAltarModal, updateAltarTrial } from "./altarModal";
 import { renderMistForestModal } from "./mistForestModal";
 import { renderCreekPierModal } from "./creekPierModal";
 
@@ -809,7 +808,6 @@ function updateHomelandState(lobby, dt) {
   const save = lobby.save;
   const dtMs = dt * 1000;
   hs.simClockMs = (hs.simClockMs || 0) + dtMs;
-  updateAltarTrial(lobby, dt);
 
   if (hs._dialogueRenderedThisFrame && hs.dialogueTypewriter && !hs.dialogueTypewriter.completed) {
     advanceTypewriter(hs.dialogueTypewriter, dt, {
@@ -1857,8 +1855,6 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
           if (lm.id === 'mine') {
             hs.mineSelectedTierId = save.mineActivitySelectedTier || 1;
             hs.mineModalTab = 'explore';
-          } else if (lm.id === 'ruins') {
-            hs.altarModalTab = hs.altarModalTab || 'trial';
           } else if (lm.id === 'mist_forest') {
             hs.mistModalTab = hs.mistModalTab || 'explore';
           } else if (lm.id === 'creek_pier') {
@@ -2378,7 +2374,8 @@ function renderHomelandTab(ctx, W, H, safeTop, safeBottom, hits, lobby, renderTo
       showRedDot =
         (save.tutorialStep === 'HOMELAND_2_EQUIP' && !isSausageEquippedInH2) ||
         hasAnyHeroUpgradeAvailable(save) ||
-        hasAnyWeaponUpgradeAvailable(save);
+        hasAnyWeaponUpgradeAvailable(save) ||
+        hasUnequippedWeaponWithEmptySlot(save);
     } else if (hub.id === 'shop') {
       showRedDot = Boolean(lobby.hasFreeShopClaims) && !isUnlocking && !(hs.featureCutscene && hs.featureCutscene.featureId === 'shop');
     } else if (hub.id === 'checkin') {
@@ -3426,7 +3423,8 @@ function renderInspectLandmarkModal(ctx, W, H, hits, lobby) {
     return;
   }
   if (lm.id === 'ruins' && lmInfo.unlocked) {
-    renderAltarModal(ctx, W, H, hits, lobby);
+    hs.inspectLandmark = null;
+    if (lobby.onEnterAltarMap) lobby.onEnterAltarMap();
     return;
   }
   if (lm.id === 'mist_forest' && lmInfo.unlocked) {
@@ -5117,7 +5115,7 @@ function renderRuinsIntroDialogueBubble(ctx, W, H, hits, lobby) {
     },
     {
       speaker: 'npc',
-      text: '没错！祭坛里能「铸造符文」、在 4×4 石板「连线共鸣」，还能挑战守卫刷碎片。先送您一枚【微光炎印】和锻造材料，快进去体验战力飙升吧！',
+      text: '没错！祭坛里能「铸造符文」、在「九星共鸣圣坛」镶嵌凑齐套装，还能挑战守卫刷碎片。先送您一枚【微光炎印】和锻造材料，快进去体验战力飙升吧！',
     },
   ];
 

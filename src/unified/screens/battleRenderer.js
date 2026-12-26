@@ -3,6 +3,14 @@ import { soundFX } from "../utils/sound";
 import { getDarkSprite, getFlashSprite, getHeroClassAvatarImage, getHeroIcon, getImage, getSprite } from "../utils/spriteLoader";
 import { FONT_NUM, FONT_STACK, draw3DButton, drawBossCoreIcon, drawCoverImage, drawHeroIcon, drawNpcIcon, drawMaterialIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawVectorIcon, drawTutorialGuideArrow, getRarityColors, makeLinearGradient, wrapLines, computeModalBox } from "../utils/canvasUi";
 import { BARRICADE_Y, ROAD_LEFT, ROAD_RIGHT, VEHICLE_Y, WORLD_H, WORLD_W } from "./battleWeapons";
+import {
+  drawBossWaterCollar,
+  drawOceanOrb,
+  drawOceanSplash,
+  drawOceanTidalWave,
+  drawOceanVortexBubbles,
+  drawOceanVortexPool,
+} from "../utils/oceanBossVfx";
 
 const HERO_DRAW_SIZE = 69;
 
@@ -171,6 +179,15 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     }
   }
   depthItems.sort((a, b) => a.sortY - b.sortY || a.id - b.id);
+
+  // Pass -0.5: Ocean Boss ground-hugging rounded cartoon whirlpool pools (under boss & mobs)
+  if (s.oceanVfx && s.oceanVfx.length > 0) {
+    for (let vi = 0; vi < s.oceanVfx.length; vi++) {
+      const vf = s.oceanVfx[vi];
+      if (vf.kind !== 'vortex') continue;
+      drawOceanVortexPool(ctx, vf, simNowMs);
+    }
+  }
 
   // Pass 0: Chapter 2-6 Hazards (Map 2 heal_bubble + Maps 3-6 illustrated damage hazards)
   if (s.traps && s.traps.length > 0) {
@@ -499,40 +516,56 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     if (e.kind === 'boss' || e.kind === 'miniboss') {
       const isMajor = e.kind === 'boss';
       const isBeetle = e.bossArchetype === 'beetle';
+      const isOceanDiver = e.bossArchetype === 'ocean_diver';
       const drawSize = isMajor ? 124 : isBeetle ? 108 : 90;
-      const isFlyingBoss = !isBeetle && mapCfg.bossType === 'bee';
+      const isFlyingBoss = !isBeetle && !isOceanDiver && mapCfg.bossType === 'bee';
       const bossState = e.bossState || 'patrol';
+      if (isOceanDiver && bossState === 'submerged') {
+        ctx.restore();
+        continue;
+      }
+      const submergeP = isOceanDiver
+        ? Math.max(0, Math.min(1, e.diverSubmergeProgress || 0))
+        : 0;
       const stepPhase = e.age * (isFlyingBoss ? 9 : 6) + e.wobbleOffset;
       const hoverBob = isBeetle
         ? 0
-        : bossState === 'stunned'
-          ? Math.sin(simNowMs * 0.018) * 1.5
-          : bossState === 'charge' || bossState === 'charge_warn'
+        : isOceanDiver
+          ? bossState === 'submerging' || bossState === 'emerging'
             ? 0
-            : bossState === 'sieging'
-              ? Math.sin(stepPhase * 0.7) * 2
-              : bossState === 'returning'
-                ? Math.sin(stepPhase * 1.4) * 3
-                : isFlyingBoss
-                  ? Math.sin(stepPhase) * 4.5
-                  : -Math.abs(Math.sin(stepPhase)) * 4.5;
+            : Math.sin(e.age * 3.0) * 2.5
+          : bossState === 'stunned'
+            ? Math.sin(simNowMs * 0.018) * 1.5
+            : bossState === 'charge' || bossState === 'charge_warn'
+              ? 0
+              : bossState === 'sieging'
+                ? Math.sin(stepPhase * 0.7) * 2
+                : bossState === 'returning'
+                  ? Math.sin(stepPhase * 1.4) * 3
+                  : isFlyingBoss
+                    ? Math.sin(stepPhase) * 4.5
+                    : -Math.abs(Math.sin(stepPhase)) * 4.5;
       const retP =
         bossState === 'returning'
           ? Math.min(1, (e.returnElapsed || 0) / (isBeetle ? 1.35 : 1.65))
           : 0;
-      const altArc = !isBeetle && bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
+      const altArc = !isBeetle && !isOceanDiver && bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
 
       const shadowOffsetY = isBeetle
         ? drawSize * 0.3
-        : (isFlyingBoss ? drawSize * 0.48 - hoverBob * 0.7 : drawSize * 0.36) + altArc * 44;
+        : isOceanDiver
+          ? drawSize * 0.34
+          : (isFlyingBoss ? drawSize * 0.48 - hoverBob * 0.7 : drawSize * 0.36) + altArc * 44;
       const shadowScale = isBeetle
         ? bossState === 'charge_warn'
           ? 1.05
           : bossState === 'charge'
             ? 0.94
             : 1.0
-        : (isFlyingBoss ? 0.88 - hoverBob * 0.012 : 1.0 - Math.abs(hoverBob) * 0.015) *
-          (1 - altArc * 0.34);
+        : isOceanDiver
+          ? Math.max(0.2, 1 - submergeP * 0.8)
+          : (isFlyingBoss ? 0.88 - hoverBob * 0.012 : 1.0 - Math.abs(hoverBob) * 0.015) *
+            (1 - altArc * 0.34);
 
       ctx.translate(e.x, e.y + hoverBob - altArc * 16);
       if (isBeetle) {
@@ -561,18 +594,23 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         );
         ctx.fill();
       } else {
-        ctx.fillStyle = `rgba(15, 23, 42, ${(0.34 * (1 - altArc * 0.35)).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.ellipse(
-          0,
-          shadowOffsetY,
-          e.radius * 0.92 * shadowScale,
-          e.radius * 0.3 * shadowScale,
-          0,
-          0,
-          Math.PI * 2
-        );
-        ctx.fill();
+        const shadowAlpha = isOceanDiver
+          ? 0.32 * Math.max(0, 1 - submergeP)
+          : 0.34 * (1 - altArc * 0.35);
+        if (shadowAlpha > 0.01) {
+          ctx.fillStyle = `rgba(15, 23, 42, ${shadowAlpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(
+            0,
+            shadowOffsetY,
+            e.radius * 0.92 * shadowScale,
+            e.radius * 0.3 * shadowScale,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
       }
 
       if (bossState === 'charge_warn') {
@@ -1091,31 +1129,43 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     if (e.kind === 'boss' || e.kind === 'miniboss') {
       const isMajor = e.kind === 'boss';
       const isBeetle = e.bossArchetype === 'beetle';
+      const isOceanDiver = e.bossArchetype === 'ocean_diver';
       const activeBossSpriteKey = e.bossSpriteKey || bossSpriteKey;
       const activeBossSprite = getSprite(activeBossSpriteKey) || bossSprite;
       const drawSize = isMajor ? 124 : isBeetle ? 108 : 90;
-      const isFlyingBoss = !isBeetle && mapCfg.bossType === 'bee';
+      const isFlyingBoss = !isBeetle && !isOceanDiver && mapCfg.bossType === 'bee';
       const bossState = e.bossState || 'patrol';
+      if (isOceanDiver && bossState === 'submerged') {
+        ctx.restore();
+        continue;
+      }
+      const submergeP = isOceanDiver
+        ? Math.max(0, Math.min(1, e.diverSubmergeProgress || 0))
+        : 0;
       const stepPhase = e.age * (isFlyingBoss ? 9 : 6) + e.wobbleOffset;
       const hoverBob = isBeetle
         ? 0
-        : bossState === 'stunned'
-          ? Math.sin(simNowMs * 0.018) * 1.5
-          : bossState === 'charge' || bossState === 'charge_warn'
+        : isOceanDiver
+          ? bossState === 'submerging' || bossState === 'emerging'
             ? 0
-            : bossState === 'sieging'
-              ? Math.sin(stepPhase * 0.7) * 2
-              : bossState === 'returning'
-                ? Math.sin(stepPhase * 1.4) * 3
-                : isFlyingBoss
-                  ? Math.sin(stepPhase) * 4.5
-                  : -Math.abs(Math.sin(stepPhase)) * 4.5;
+            : Math.sin(e.age * 3.0) * 2.5
+          : bossState === 'stunned'
+            ? Math.sin(simNowMs * 0.018) * 1.5
+            : bossState === 'charge' || bossState === 'charge_warn'
+              ? 0
+              : bossState === 'sieging'
+                ? Math.sin(stepPhase * 0.7) * 2
+                : bossState === 'returning'
+                  ? Math.sin(stepPhase * 1.4) * 3
+                  : isFlyingBoss
+                    ? Math.sin(stepPhase) * 4.5
+                    : -Math.abs(Math.sin(stepPhase)) * 4.5;
 
       const retP =
         bossState === 'returning'
           ? Math.min(1, (e.returnElapsed || 0) / (isBeetle ? 1.35 : 1.65))
           : 0;
-      const altArc = !isBeetle && bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
+      const altArc = !isBeetle && !isOceanDiver && bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
       const returnScale = 1 + altArc * 0.24;
 
       let siegeStretchX = 1;
@@ -1138,48 +1188,56 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           siegeStretchX = 1.09;
           siegeStretchY = 0.91;
         }
+      } else if (isOceanDiver && bossState === 'wave_cast') {
+        const castPulse = Math.sin(simNowMs * 0.018);
+        siegeStretchX = 1.05 + castPulse * 0.035;
+        siegeStretchY = 0.95 - castPulse * 0.035;
       }
 
-      const leanTilt = isBeetle
-        ? bossState === 'stunned'
-          ? Math.sin(simNowMs * 0.018) * 0.08
-          : bossState === 'charge'
-            ? 0
-            : bossState === 'charge_warn'
-              ? Math.sin(simNowMs * 0.045) * 0.04
-              : bossState === 'returning'
-                ? Math.sin(simNowMs * 0.032) * 0.085
-                : Math.max(
-                    -0.08,
-                    Math.min(0.08, (e.vx || 0) * 0.001 + Math.sin(stepPhase * 1.35) * 0.045)
+      const leanTilt = isOceanDiver
+        ? 0
+        : isBeetle
+          ? bossState === 'stunned'
+            ? Math.sin(simNowMs * 0.018) * 0.08
+            : bossState === 'charge'
+              ? 0
+              : bossState === 'charge_warn'
+                ? Math.sin(simNowMs * 0.045) * 0.04
+                : bossState === 'returning'
+                  ? Math.sin(simNowMs * 0.032) * 0.085
+                  : Math.max(
+                      -0.08,
+                      Math.min(0.08, (e.vx || 0) * 0.001 + Math.sin(stepPhase * 1.35) * 0.045)
+                    )
+          : bossState === 'stunned'
+            ? Math.sin(simNowMs * 0.016) * 0.14
+            : bossState === 'charge'
+              ? 0
+              : Math.max(
+                  -0.18,
+                  Math.min(
+                    0.18,
+                    (e.vx || 0) * 0.0018 + Math.sin(stepPhase) * (isFlyingBoss ? 0.03 : 0.05)
                   )
-        : bossState === 'stunned'
-          ? Math.sin(simNowMs * 0.016) * 0.14
-          : bossState === 'charge'
+                );
+      const crawlOsc = isOceanDiver
+        ? 0
+        : isBeetle
+          ? bossState === 'returning'
+            ? Math.sin(simNowMs * 0.064) * 0.035
+            : bossState === 'patrol'
+              ? Math.sin(stepPhase * 2.7) * 0.025
+              : 0
+          : isFlyingBoss
             ? 0
-            : Math.max(
-                -0.18,
-                Math.min(
-                  0.18,
-                  (e.vx || 0) * 0.0018 + Math.sin(stepPhase) * (isFlyingBoss ? 0.03 : 0.05)
-                )
-              );
-      const crawlOsc = isBeetle
-        ? bossState === 'returning'
-          ? Math.sin(simNowMs * 0.064) * 0.035
-          : bossState === 'patrol'
-            ? Math.sin(stepPhase * 2.7) * 0.025
-            : 0
-        : isFlyingBoss
-          ? 0
-          : Math.sin(stepPhase * 2) * 0.035;
+            : Math.sin(stepPhase * 2) * 0.035;
       const stretchY = (1 + crawlOsc) * siegeStretchY * returnScale;
       const stretchX = (1 - crawlOsc) * siegeStretchX * returnScale;
 
       ctx.translate(e.x, e.y + hoverBob - altArc * 16);
 
       const showDashGhost =
-        activeBossSprite && (bossState === 'charge' || (!isBeetle && bossState === 'returning'));
+        activeBossSprite && !isOceanDiver && (bossState === 'charge' || (!isBeetle && bossState === 'returning'));
       if (showDashGhost) {
         const ghostStepY = bossState === 'charge' ? -18 : 16;
         for (const ghostIdx of [2, 1]) {
@@ -1202,6 +1260,14 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       }
 
       ctx.save();
+      if (isOceanDiver && (bossState === 'submerging' || bossState === 'emerging' || submergeP > 0.01)) {
+        // Clip above the swirling waterline so the boss visibly plunges beneath & rises out of the vortex
+        ctx.beginPath();
+        ctx.rect(-drawSize, -drawSize * 1.4, drawSize * 2, drawSize * 1.4 + 34);
+        ctx.clip();
+        ctx.translate(0, submergeP * 88);
+        ctx.globalAlpha = Math.max(0.25, 1 - submergeP * 0.38);
+      }
       if (isBeetle) {
         const groundPivotY = drawSize * 0.3;
         ctx.translate(0, groundPivotY);
@@ -1222,6 +1288,11 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.stroke();
       }
       ctx.restore();
+
+      // Dynamic bouncy foam collar hugging boss waterline while submerging/emerging
+      if (isOceanDiver && (bossState === 'submerging' || bossState === 'emerging' || submergeP > 0.01)) {
+        drawBossWaterCollar(ctx, drawSize * 0.42, 30, submergeP, simNowMs);
+      }
 
       // Dizzy orbiting stars above boss head during 3s stun
       if (bossState === 'stunned') {
@@ -1288,9 +1359,13 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       }
 
       // 与 H5 一致：跟随 Boss 的血条和角色标签放在单位上方，顶部 HUD 不再绘制 Boss 血量
+      if (isOceanDiver && submergeP >= 0.72) {
+        ctx.restore();
+        continue;
+      }
       const bossBarW = isMajor ? 76 : 64;
       const bossBarH = 7;
-      const bossBarY = Math.max(-e.y + 18, -drawSize / 2 - 11);
+      const bossBarY = Math.max(-e.y + 18, -drawSize / 2 - 11 + submergeP * 38);
       const hpRatio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
 
       ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -1308,6 +1383,11 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           barFill = makeLinearGradient(ctx, -bossBarW / 2, bossBarY, bossBarW / 2, bossBarY, [
             [0, '#f59e0b'],
             [1, '#fef08a'],
+          ]);
+        } else if (isOceanDiver && e.bossInvulnerable) {
+          barFill = makeLinearGradient(ctx, -bossBarW / 2, bossBarY, bossBarW / 2, bossBarY, [
+            [0, '#0284c7'],
+            [1, '#bae6fd'],
           ]);
         } else if (isMajor) {
           barFill = makeLinearGradient(ctx, -bossBarW / 2, bossBarY, bossBarW / 2, bossBarY, [
@@ -1346,37 +1426,49 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
           ? '狂暴碾压'
           : s.scriptedLossPhase === 1
             ? '狂暴护甲 · 免疫'
-            : e.y < 36
-              ? '登场护盾'
-              : bossState === 'stunned'
-                ? `眩晕 ${Math.max(0, e.stunTimer || 0).toFixed(1)}s`
-                : bossState === 'charge_warn'
-                  ? '蓄力冲撞！'
-                  : bossState === 'charge'
-                    ? '高速冲撞！'
-                    : bossState === 'sieging'
-                      ? '强攻防线'
-                      : bossState === 'returning'
-                        ? isBeetle
-                          ? '爬回上方'
-                          : '升空归位'
-                        : isMajor
-                          ? '大Boss'
-                          : '小Boss';
+            : isOceanDiver && e.bossInvulnerable
+              ? '潜海无敌'
+              : isOceanDiver && bossState === 'wave_cast'
+                ? '怒涛蓄力！'
+                : isOceanDiver && bossState === 'submerge_warn'
+                  ? '气泡翻涌！'
+                  : e.y < 36
+                    ? '登场护盾'
+                    : bossState === 'stunned'
+                      ? `眩晕 ${Math.max(0, e.stunTimer || 0).toFixed(1)}s`
+                      : bossState === 'charge_warn'
+                        ? '蓄力冲撞！'
+                        : bossState === 'charge'
+                          ? '高速冲撞！'
+                          : bossState === 'sieging'
+                            ? '强攻防线'
+                            : bossState === 'returning'
+                              ? isBeetle
+                                ? '爬回上方'
+                                : '升空归位'
+                              : isMajor
+                                ? '大Boss'
+                                : '小Boss';
       const roleColor =
         s.scriptedLossPhase >= 1
           ? '#fda4af'
-          : bossState === 'stunned'
-            ? '#fde047'
-            : bossState === 'charge'
-              ? '#ef4444'
-              : bossState === 'charge_warn' || bossState === 'sieging'
-                ? '#fb923c'
-                : bossState === 'returning'
-                  ? '#7dd3fc'
-                  : isMajor
-                    ? '#fde047'
-                    : '#7dd3fc';
+          : isOceanDiver && e.bossInvulnerable
+            ? '#7dd3fc'
+            : isOceanDiver && bossState === 'wave_cast'
+              ? '#38bdf8'
+              : isOceanDiver && bossState === 'submerge_warn'
+                ? '#7dd3fc'
+                : bossState === 'stunned'
+                  ? '#fde047'
+                  : bossState === 'charge'
+                    ? '#ef4444'
+                    : bossState === 'charge_warn' || bossState === 'sieging'
+                      ? '#fb923c'
+                      : bossState === 'returning'
+                        ? '#7dd3fc'
+                        : isMajor
+                          ? '#fde047'
+                          : '#7dd3fc';
       drawOutlinedText(ctx, roleTag, 0, bossBarY - 4, {
         font: `800 10px ${FONT_STACK}`,
         fill: roleColor,
@@ -2185,10 +2277,14 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     ctx.restore();
   }
 
-  // Enemy / Beetle Boss Projectiles
+  // Enemy / Beetle / Ocean Diver Boss Projectiles
   if (s.enemyBullets && s.enemyBullets.length > 0) {
     for (let i = 0; i < s.enemyBullets.length; i++) {
       const eb = s.enemyBullets[i];
+      if (eb.isOceanOrb) {
+        drawOceanOrb(ctx, eb, simNowMs, i);
+        continue;
+      }
       const r = eb.radius || 8;
       const ang = Math.atan2(eb.vy, eb.vx);
       ctx.save();
@@ -2219,6 +2315,26 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       ctx.arc(1.5, -1, r * 0.46, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+  }
+
+  // Ocean Boss rising glossy spherical bubbles & bouncy cel-shaded splash crowns
+  if (s.oceanVfx && s.oceanVfx.length > 0) {
+    for (let vi = 0; vi < s.oceanVfx.length; vi++) {
+      const vf = s.oceanVfx[vi];
+      if (vf.kind === 'vortex') {
+        drawOceanVortexBubbles(ctx, vf, simNowMs);
+      } else if (vf.kind === 'splash') {
+        drawOceanSplash(ctx, vf);
+      }
+    }
+  }
+
+  // Ocean Boss Giant Tidal Waves (chunky, rounded, undulating cartoon tsunami)
+  if (s.tidalWaves && s.tidalWaves.length > 0) {
+    const laneEndY = BARRICADE_Y + 26;
+    for (let wi = 0; wi < s.tidalWaves.length; wi++) {
+      drawOceanTidalWave(ctx, s.tidalWaves[wi], simNowMs, laneEndY);
     }
   }
 
@@ -2973,7 +3089,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     for (let i = 0; i < s.enemies.length; i++) {
       const e = s.enemies[i];
       const isBoss = e.kind === 'boss' || e.kind === 'miniboss';
-      if (isBoss && !e.isPhantom && s.mech.bossShieldHp > 0) {
+      if (isBoss && !e.isPhantom && !e.bossInvulnerable && s.mech.bossShieldHp > 0) {
         const pulse = 0.55 + 0.25 * Math.sin(nowMs * 0.006);
         ctx.save();
         ctx.strokeStyle = `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
@@ -2988,7 +3104,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.stroke();
         ctx.restore();
       }
-      if (isBoss && !e.isPhantom && s.mech.reflectUntil > nowMs) {
+      if (isBoss && !e.isPhantom && !e.bossInvulnerable && s.mech.reflectUntil > nowMs) {
         ctx.save();
         ctx.translate(e.x, e.y);
         ctx.rotate(nowMs * 0.002);

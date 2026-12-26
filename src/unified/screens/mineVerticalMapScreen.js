@@ -17,7 +17,7 @@ import {
   getNextPickaxeTierConfig,
   getPickaxeTierConfig,
 } from '../data/gameData';
-import { getTodayKey } from '../utils/adapter';
+import { createCanvasElement, getTodayKey } from '../utils/adapter';
 import { soundFX } from '../utils/sound';
 import { spendBattleStamina } from '../utils/staminaSystem';
 import {
@@ -35,13 +35,16 @@ import {
   FONT_NUM,
   FONT_STACK,
   computeModalBox,
+  drawActivityActionButton,
+  drawActivityHudBanner,
+  drawActivityModalFrame,
+  drawActivityPanel,
   drawCoverImage,
-  drawImagePanel,
-  drawImagePlankButton,
   drawMaterialIcon,
   drawOutlinedText,
   drawResourceIcon,
   drawVectorIcon,
+  getActivityTheme,
   makeLinearGradient,
   wrapLines,
 } from '../utils/canvasUi';
@@ -119,10 +122,19 @@ const LANDMARKS = [
   },
 ];
 
+const requestedArtPaths = new Set();
+
 function getArt(path) {
   if (!path) return null;
   const img = getImage(path);
-  if (!img) preloadAsset(path);
+  if (!img && !requestedArtPaths.has(path)) {
+    requestedArtPaths.add(path);
+    preloadAsset(path).then((loaded) => {
+      if (!loaded) requestedArtPaths.delete(path);
+    }).catch(() => {
+      requestedArtPaths.delete(path);
+    });
+  }
   return img;
 }
 
@@ -205,7 +217,8 @@ class MineVerticalMapScreen {
     this.flyLoot = [];
     this.hudSlots = {};
     this.hudPulse = { green: 0, blue: 0, purple: 0, gold: 0, coin: 0, gem: 0, energy: 0 };
-    this._tilePatternCache = new Map();
+    this._tileTexCache = new Map();
+    this._bakedTileCache = new Map();
     this.viewportW = 390;
     this.viewportH = 780;
 
@@ -223,8 +236,7 @@ class MineVerticalMapScreen {
       GAME_IMAGES.mineMobSpore,
       GAME_IMAGES.mineMobCrystal,
       GAME_IMAGES.mineMobGolem,
-      GAME_IMAGES.uiCarvedPlankBtn,
-      GAME_IMAGES.uiStoneTrayPanel,
+      GAME_IMAGES.activityModalMine,
     ].forEach((p) => getArt(p));
   }
 
@@ -249,7 +261,7 @@ class MineVerticalMapScreen {
   hasBlockingModal() {
     return Boolean(
       this.extractSummary ||
-        (!this.digRun && this.activeStation === 'forge') ||
+        (!this.digRun && Boolean(this.activeStation)) ||
         (this.digRun &&
           (this.digRun.battleModal ||
             this.digRun.relicDraftChoices ||
@@ -1015,12 +1027,6 @@ class MineVerticalMapScreen {
       const curFloor = (run.tier.startFloor || 1) + Math.floor(r / ROWS_PER_FLOOR);
       if (curFloor > run.maxFloorReached) {
         run.maxFloorReached = curFloor;
-        if (this._hasRelic('warm_stove')) {
-          run.energy = Math.min(run.maxEnergy, run.energy + 4);
-          this._spawnShockRing(wx, wy, '#22d3ee', tileSz * 1.2);
-          this._addWorldFloater(wx, wy - 20, '暖炉能量 +4!', '#67e8f9', 1.1);
-          this._spawnFlyLootFromTile(r, c, 'energy', 2);
-        }
         this.showToast(`突破垂直深度 B${curFloor}F！高阶晶矿爆率提高！`);
       }
     }
@@ -1449,7 +1455,7 @@ class MineVerticalMapScreen {
 
     // 2. Surface Tap-to-Walk Ledge (disabled during active underground digging)
     if (!this.digRun) {
-      hits.add(0, safeTop + 58, W, H - safeTop - safeBottom - 102, (pt) => {
+      hits.add(0, safeTop + 76, W, Math.max(120, H - safeTop - safeBottom - 86), (pt) => {
         if (!pt) return;
         const tapXPct = ((pt.x - ox) / mapW) * 100;
         const tapYPct = ((pt.y - oy) / mapH) * 100;
@@ -1473,10 +1479,10 @@ class MineVerticalMapScreen {
         ctx.stroke();
         ctx.restore();
       }
-      this._renderSurfaceShaftPreview(ctx, ox, oy, mapW, mapH, hits);
-      this._renderLandmarksOnMap(ctx, ox, oy, mapW, mapH, zoom, hits);
       this._renderVisitors(ctx, ox, oy, mapW, mapH, zoom, W);
       this._renderSurfaceHero(ctx, ox, oy, mapW, mapH, zoom);
+      this._renderSurfaceShaftPreview(ctx, ox, oy, mapW, mapH, hits);
+      this._renderLandmarksOnMap(ctx, ox, oy, mapW, mapH, zoom, hits);
     }
 
     // 4. World shockwaves, sparks & floaters
@@ -1525,9 +1531,12 @@ class MineVerticalMapScreen {
       const px = inv * inv * fl.sx + 2 * inv * u * fl.cx + u * u * fl.tx;
       const py = inv * inv * fl.sy + 2 * inv * u * fl.cy + u * u * fl.ty;
       ctx.save();
-      ctx.shadowColor = fl.color;
-      ctx.shadowBlur = 12;
+      ctx.globalAlpha = 0.34;
       ctx.fillStyle = fl.color;
+      ctx.beginPath();
+      ctx.arc(px, py, (fl.key === 'energy' ? 11.5 : 10.5) - u * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.arc(px, py, (fl.key === 'energy' ? 6.5 : 5.8) - u * 1.8, 0, Math.PI * 2);
       ctx.fill();
@@ -1567,6 +1576,10 @@ class MineVerticalMapScreen {
       this._renderExtractSummaryModal(ctx, W, H, hits, safeTop + 10, H - safeBottom - 10);
     } else if (!this.digRun && this.activeStation === 'forge') {
       this._renderForgeModal(ctx, W, H, hits, safeTop + 10, H - safeBottom - 10);
+    } else if (!this.digRun && this.activeStation === 'lift') {
+      this._renderLiftModal(ctx, W, H, hits, safeTop + 10, H - safeBottom - 10);
+    } else if (!this.digRun && this.activeStation === 'camp') {
+      this._renderCampModal(ctx, W, H, hits, safeTop + 10, H - safeBottom - 10);
     }
 
     if (this.toastMsg) {
@@ -1575,16 +1588,16 @@ class MineVerticalMapScreen {
       const tw = Math.min(W - 32, Math.max(180, ctx.measureText(this.toastMsg).width + 32));
       const tx = (W - tw) / 2;
       const ty = safeTop + 80;
-      drawImagePanel(ctx, getArt(GAME_IMAGES.uiStoneTrayPanel), tx, ty, tw, 34, {
+      drawActivityPanel(ctx, 'mine', tx, ty, tw, 34, {
         radius: 10,
-        tintColor: '#291708',
-        tintAlpha: 0.25,
+        variant: 'dark',
+        borderWidth: 1.8,
       });
       drawOutlinedText(ctx, this.toastMsg, W / 2, ty + 17, {
         font: `800 11.5px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.4,
+        fill: '#fef3c7',
+        stroke: '#0f172a',
+        lineWidth: 2.2,
         maxWidth: tw - 18,
       });
       ctx.restore();
@@ -1602,13 +1615,16 @@ class MineVerticalMapScreen {
       const sliceSrcY = Math.round(srcH * 0.66);
       const sliceSrcH = Math.round(srcH * 0.3);
       const sliceDestH = Math.max(120, Math.round((sliceSrcH / srcW) * mapW));
+      const viewH = this.pan.viewH || 840;
       let curY = startY - 2;
       let band = 0;
-      while (curY < endY + 40) {
-        ctx.drawImage(mapImg, 0, sliceSrcY, srcW, sliceSrcH, ox, curY, mapW, sliceDestH + 2);
-        const shadeAlpha = Math.min(0.45, 0.1 + band * 0.08);
-        ctx.fillStyle = `rgba(14, 10, 18, ${shadeAlpha})`;
-        ctx.fillRect(ox, curY, mapW, sliceDestH + 2);
+      while (curY < endY + 40 && curY <= viewH + 40) {
+        if (curY + sliceDestH >= -40) {
+          ctx.drawImage(mapImg, 0, sliceSrcY, srcW, sliceSrcH, ox, curY, mapW, sliceDestH + 2);
+          const shadeAlpha = Math.min(0.45, 0.1 + band * 0.08);
+          ctx.fillStyle = `rgba(14, 10, 18, ${shadeAlpha})`;
+          ctx.fillRect(ox, curY, mapW, sliceDestH + 2);
+        }
         curY += sliceDestH;
         band++;
       }
@@ -1636,22 +1652,20 @@ class MineVerticalMapScreen {
   _renderSurfaceShaftPreview(ctx, ox, oy, mapW, mapH, hits) {
     const px = ox + 0.50 * mapW;
     const py = oy + 0.39 * mapH;
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
     const btnW = 166;
     const btnH = 42;
-    drawImagePlankButton(ctx, plankImg, px - btnW / 2, py - btnH / 2, btnW, btnH, {
-      radius: 10,
-      tintColor: '#16a34a',
-      tintAlpha: 0.34,
+    drawActivityActionButton(ctx, px - btnW / 2, py - btnH / 2, btnW, btnH, {
+      radius: 12,
+      tone: 'emerald',
       active: true,
     });
     const selTier = MINE_ACTIVITY_TIERS.find((t) => t.id === this.selectedTierId) || MINE_ACTIVITY_TIERS[0];
-    drawVectorIcon(ctx, 'compass', px - btnW / 2 + 20, py, 14, '#fde047', 2.2);
+    drawVectorIcon(ctx, 'compass', px - btnW / 2 + 20, py, 14, '#fef08a', 2.2);
     drawOutlinedText(ctx, `垂直下井 · ${selTier.name.slice(0, 4)}`, px + 10, py, {
       font: `900 12px ${FONT_STACK}`,
-      fill: '#fffbeb',
-      stroke: '#291708',
-      lineWidth: 2.6,
+      fill: '#ffffff',
+      stroke: '#064e3b',
+      lineWidth: 2.4,
       maxWidth: btnW - 34,
     });
     hits.add(px - btnW / 2 - 4, py - btnH / 2 - 4, btnW + 8, btnH + 8, () => {
@@ -1663,35 +1677,72 @@ class MineVerticalMapScreen {
     });
   }
 
-  _fillSeamlessTileTexture(ctx, img, tx, ty, w, h, ox, oy, tileSz, radius = 6) {
-    if (!img) return false;
+  _getDownscaledTileTex(img) {
+    if (!img) return null;
+    let cached = this._tileTexCache.get(img);
+    if (cached) return cached;
     const iw = img.naturalWidth || img.width || 0;
-    if (!iw) return false;
-    const patSpan = Math.max(96, tileSz * 2.55);
-    const scale = patSpan / iw;
-    let pat = this._tilePatternCache.get(img);
-    if (!pat) {
-      try {
-        pat = ctx.createPattern(img, 'repeat');
-      } catch (e) {
-        pat = null;
-      }
-      if (!pat) return false;
-      this._tilePatternCache.set(img, pat);
+    const ih = img.naturalHeight || img.height || 0;
+    if (!iw || !ih) return null;
+    const size = 256;
+    const off = createCanvasElement();
+    if (!off) return img;
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+    if (!octx) return img;
+    octx.drawImage(img, 0, 0, size, size);
+    this._tileTexCache.set(img, off);
+    return off;
+  }
+
+  _getBakedTileCanvas(img, r, c, radiusRatio = 0.09) {
+    if (!img) return null;
+    const baseTex = this._getDownscaledTileTex(img);
+    if (!baseTex) return null;
+    const varR = ((r % 3) + 3) % 3;
+    const varC = ((c % 3) + 3) % 3;
+    let variants = this._bakedTileCache.get(img);
+    if (!variants) {
+      variants = new Array(9).fill(null);
+      this._bakedTileCache.set(img, variants);
     }
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(tx, ty, w, h, radius);
-    ctx.clip();
-    ctx.translate(ox, oy);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = pat;
-    ctx.fillRect((tx - ox) / scale - 2, (ty - oy) / scale - 2, w / scale + 4, h / scale + 4);
-    ctx.restore();
+    const idx = varR * 3 + varC;
+    if (variants[idx]) return variants[idx];
+
+    const outSize = 96;
+    const outRad = Math.max(4, Math.min(18, Math.round(outSize * radiusRatio)));
+    const off = createCanvasElement();
+    if (!off) return null;
+    off.width = outSize;
+    off.height = outSize;
+    const octx = off.getContext('2d');
+    if (!octx) return null;
+
+    const tw = baseTex.width || 256;
+    const th = baseTex.height || 256;
+    const sliceW = Math.round(tw / 2.55);
+    const sliceH = Math.round(th / 2.55);
+    const sx = Math.max(0, Math.min(tw - sliceW, Math.round(((varC * 0.78) % 1) * (tw - sliceW))));
+    const sy = Math.max(0, Math.min(th - sliceH, Math.round(((varR * 0.78) % 1) * (th - sliceH))));
+
+    octx.beginPath();
+    octx.roundRect(0, 0, outSize, outSize, outRad);
+    octx.clip();
+    octx.drawImage(baseTex, sx, sy, sliceW, sliceH, 0, 0, outSize, outSize);
+    variants[idx] = off;
+    return off;
+  }
+
+  _fillSeamlessTileTexture(ctx, img, tx, ty, w, h, _ox, _oy, tileSz, radius = 6, r = 0, c = 0) {
+    if (!img) return false;
+    const baked = this._getBakedTileCanvas(img, r, c, radius / Math.max(1, tileSz));
+    if (!baked) return false;
+    ctx.drawImage(baked, tx, ty, w, h);
     return true;
   }
 
-  _drawCrackOverlay(ctx, cell, tx, ty, w, h, radius = 6) {
+  _drawCrackOverlay(ctx, cell, tx, ty, w, h) {
     if (!cell || cell.hp >= cell.maxHp || cell.dug) return;
     const crackImg = getSprite('mine_crack_overlay') || getArt(GAME_IMAGES.mineCrackOverlay);
     if (!crackImg) return;
@@ -1699,18 +1750,17 @@ class MineVerticalMapScreen {
     const rotSteps = (cell.r * 7 + cell.c * 13) % 4;
     const cx = tx + w / 2;
     const cy = ty + h / 2;
+    const drawW = w * 0.92;
+    const drawH = h * 0.92;
     ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(tx, ty, w, h, radius);
-    ctx.clip();
     ctx.translate(cx, cy);
     ctx.rotate(rotSteps * (Math.PI / 2));
     ctx.globalAlpha = 0.58 + dmgRatio * 0.4;
-    ctx.drawImage(crackImg, -w * 0.54, -h * 0.54, w * 1.08, h * 1.08);
+    ctx.drawImage(crackImg, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
     if (dmgRatio >= 0.65) {
       ctx.rotate(Math.PI / 2);
       ctx.globalAlpha = 0.48;
-      ctx.drawImage(crackImg, -w * 0.5, -h * 0.5, w, h);
+      ctx.drawImage(crackImg, -drawW * 0.48, -drawH * 0.48, drawW * 0.96, drawH * 0.96);
     }
     ctx.restore();
   }
@@ -1815,7 +1865,7 @@ class MineVerticalMapScreen {
           botCol = '#4f291c';
         }
 
-        const usedTex = this._fillSeamlessTileTexture(ctx, texImg, bx, by, bw, bh, ox, oy, tileSz, 6);
+        const usedTex = this._fillSeamlessTileTexture(ctx, texImg, bx, by, bw, bh, ox, oy, tileSz, 6, r, c);
         if (!usedTex) {
           ctx.fillStyle = isDark
             ? 'rgba(28, 18, 12, 0.94)'
@@ -1827,13 +1877,8 @@ class MineVerticalMapScreen {
           ctx.roundRect(bx, by, bw, bh, 6);
           ctx.fill();
         } else {
-          // Atmospheric depth / material contrast tint / tactile inner bevel over seamless texture
-          ctx.save();
-          ctx.beginPath();
-          ctx.roundRect(bx, by, bw, bh, 6);
-          ctx.clip();
+          // Atmospheric depth / material contrast tint / tactile inner bevel without per-tile clip()
           if (isDark) {
-            // Unexplored fog: deep shade preserving underlying tier texture
             ctx.fillStyle =
               texImg === texSoil
                 ? 'rgba(18, 9, 4, 0.64)'
@@ -1842,49 +1887,44 @@ class MineVerticalMapScreen {
                   : effHp === 3
                     ? 'rgba(14, 10, 24, 0.62)'
                     : 'rgba(10, 14, 22, 0.64)';
-            ctx.fillRect(bx, by, bw, bh);
+            ctx.beginPath();
+            ctx.roundRect(bx, by, bw, bh, 6);
+            ctx.fill();
           } else {
-            if (effHp >= 4) {
-              ctx.fillStyle = 'rgba(13, 42, 46, 0.14)';
-              ctx.fillRect(bx, by, bw, bh);
-            } else if (effHp === 3) {
-              ctx.fillStyle = 'rgba(56, 36, 92, 0.14)';
-              ctx.fillRect(bx, by, bw, bh);
-            } else if (cell.kind === 'granite' || cell.kind === 'rock') {
-              ctx.fillStyle = 'rgba(51, 65, 85, 0.14)';
-              ctx.fillRect(bx, by, bw, bh);
-            } else if (cell.kind === 'battery') {
-              ctx.fillStyle = 'rgba(8, 145, 178, 0.22)';
-              ctx.fillRect(bx, by, bw, bh);
-            } else if (cell.kind === 'chest') {
-              ctx.fillStyle = 'rgba(146, 64, 14, 0.22)';
-              ctx.fillRect(bx, by, bw, bh);
-            } else if (cell.kind === 'relic') {
-              ctx.fillStyle = 'rgba(88, 28, 135, 0.30)';
-              ctx.fillRect(bx, by, bw, bh);
-            } else if (depthIdx >= 4 && texImg === texSoil) {
-              // Subtle warm terracotta-umber depth tint so deep soft soil never looks like cool grey rock
-              ctx.fillStyle = 'rgba(88, 36, 22, 0.22)';
-              ctx.fillRect(bx, by, bw, bh);
+            let tintFill = null;
+            if (effHp >= 4) tintFill = 'rgba(13, 42, 46, 0.14)';
+            else if (effHp === 3) tintFill = 'rgba(56, 36, 92, 0.14)';
+            else if (cell.kind === 'granite' || cell.kind === 'rock') tintFill = 'rgba(51, 65, 85, 0.14)';
+            else if (cell.kind === 'battery') tintFill = 'rgba(8, 145, 178, 0.22)';
+            else if (cell.kind === 'chest') tintFill = 'rgba(146, 64, 14, 0.22)';
+            else if (cell.kind === 'relic') tintFill = 'rgba(88, 28, 135, 0.30)';
+            else if (depthIdx >= 4 && texImg === texSoil) tintFill = 'rgba(88, 36, 22, 0.22)';
+
+            if (tintFill) {
+              ctx.fillStyle = tintFill;
+              ctx.beginPath();
+              ctx.roundRect(bx, by, bw, bh, 6);
+              ctx.fill();
             }
-            // Subtle top highlight + bottom shade for tactile 3D block depth
+            // Subtle inset top highlight + bottom shade for tactile 3D block depth
             ctx.fillStyle = isHardBlock ? 'rgba(226, 232, 240, 0.22)' : 'rgba(255, 228, 185, 0.14)';
-            ctx.fillRect(bx, by, bw, 3);
+            ctx.fillRect(bx + 4, by + 1, Math.max(0, bw - 8), 2.5);
             ctx.fillStyle = isHardBlock ? 'rgba(15, 23, 42, 0.34)' : 'rgba(48, 22, 8, 0.22)';
-            ctx.fillRect(bx, by + bh - 4, bw, 4);
+            ctx.fillRect(bx + 4, by + bh - 4, Math.max(0, bw - 8), 3);
             // Subtle corner rivets on ultra-hard granite
             if (cell.kind === 'granite') {
               ctx.fillStyle = effHp >= 4 ? 'rgba(252, 211, 77, 0.45)' : 'rgba(203, 213, 225, 0.32)';
-              [
+              const rPts = [
                 [bx + 5, by + 5],
                 [bx + bw - 5, by + 5],
                 [bx + 5, by + bh - 5],
                 [bx + bw - 5, by + bh - 5],
-              ].forEach(([rx, ry]) => {
+              ];
+              for (let ri = 0; ri < 4; ri++) {
                 ctx.beginPath();
-                ctx.arc(rx, ry, 1.35, 0, Math.PI * 2);
+                ctx.arc(rPts[ri][0], rPts[ri][1], 1.35, 0, Math.PI * 2);
                 ctx.fill();
-              });
+              }
             }
             // Revealed-but-unreachable tiles (e.g. diagonal neighbors) MUST look clearly dimmed!
             if (!reach) {
@@ -1896,15 +1936,16 @@ class MineVerticalMapScreen {
                     : effHp === 3
                       ? 'rgba(14, 10, 24, 0.44)'
                       : 'rgba(10, 14, 22, 0.46)';
-              ctx.fillRect(bx, by, bw, bh);
+              ctx.beginPath();
+              ctx.roundRect(bx, by, bw, bh, 6);
+              ctx.fill();
             }
           }
-          ctx.restore();
         }
 
         // Progressive Crack Texture on damaged multi-hit blocks!
         if (!isDark && cell.hp < cell.maxHp) {
-          this._drawCrackOverlay(ctx, cell, bx, by, bw, bh, 6);
+          this._drawCrackOverlay(ctx, cell, bx, by, bw, bh);
         }
 
         ctx.strokeStyle = reach
@@ -1965,10 +2006,12 @@ class MineVerticalMapScreen {
           } else if (cell.kind === 'battery') {
             const pulse = 0.75 + 0.25 * Math.sin(this.animTime * 6);
             ctx.save();
-            ctx.shadowColor = '#22d3ee';
-            ctx.shadowBlur = 8 * pulse;
-            drawVectorIcon(ctx, 'zap', cx, cy, tileSz * 0.46, '#67e8f9', 2.4);
+            ctx.fillStyle = `rgba(34, 211, 238, ${(0.24 * pulse).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(cx, cy, tileSz * 0.28 * pulse, 0, Math.PI * 2);
+            ctx.fill();
             ctx.restore();
+            drawVectorIcon(ctx, 'zap', cx, cy, tileSz * 0.46, '#67e8f9', 2.4);
           } else if (cell.kind === 'monster') {
             drawVectorIcon(ctx, 'skull', cx, cy, tileSz * 0.42, '#fb7185', 2);
           }
@@ -2093,7 +2136,6 @@ class MineVerticalMapScreen {
     const map = {
       greed_pick: { icon: 'hammer', tag: '矿材 +1' },
       free_swing: { icon: 'zap', tag: '30% 免能' },
-      warm_stove: { icon: 'heartPulse', tag: '下层 +4能' },
       crystal_magnet: { icon: 'sparkles', tag: '震开岩土' },
       armor_breaker: { icon: 'swords', tag: '破岩 ×2' },
     };
@@ -2104,16 +2146,17 @@ class MineVerticalMapScreen {
     const run = this.digRun;
     const choices = run && run.relicDraftChoices;
     if (!run || !choices || !choices.length) return;
-    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
+    const modalSprite = getSprite('activity_modal_mine');
+    if (!modalSprite) getArt(GAME_IMAGES.activityModalMine);
     const altarImg = getArt(GAME_IMAGES.mineRelicAltar);
+    const th = getActivityTheme('mine');
 
-    // Rich deep-cavern dim + subtle golden-violet ambient glow behind modal
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 6, 16, 0.78)';
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
     ctx.fillRect(0, 0, W, H);
     const aura = ctx.createRadialGradient(W / 2, H * 0.44, 18, W / 2, H * 0.44, Math.max(W, H) * 0.56);
     aura.addColorStop(0, 'rgba(168, 85, 247, 0.24)');
-    aura.addColorStop(0.5, 'rgba(245, 158, 11, 0.08)');
+    aura.addColorStop(0.5, 'rgba(245, 158, 11, 0.10)');
     aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = aura;
     ctx.fillRect(0, 0, W, H);
@@ -2121,237 +2164,114 @@ class MineVerticalMapScreen {
 
     hits.add(0, 0, W, H, () => {});
 
-    const modalW = Math.min(352, W - 24);
-    const cardH = 82;
-    const cardGap = 10;
+    const modalW = Math.min(346, W - 36);
+    const cardH = 80;
+    const cardGap = 9;
     const headerH = 122;
     const footerH = 38;
     const modalH = headerH + choices.length * cardH + Math.max(0, choices.length - 1) * cardGap + footerH;
     const mx = Math.round((W - modalW) / 2);
-    const my = Math.max(topY + 10, Math.min(botBase - modalH - 10, Math.round((H - modalH) / 2)));
+    const my = Math.max(topY + 34, Math.min(botBase - modalH - 22, Math.round((H - modalH) / 2)));
     const cx = mx + modalW / 2;
 
-    // Outer frame shadow
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 8;
-    ctx.fillStyle = '#1f1410';
-    ctx.beginPath();
-    ctx.roundRect(mx, my, modalW, modalH, 18);
-    ctx.fill();
-    ctx.restore();
+    const inner = drawActivityModalFrame(ctx, modalSprite, 'mine', mx, my, modalW, modalH, { radius: 18 });
 
-    drawImagePanel(ctx, trayImg, mx, my, modalW, modalH, {
-      radius: 18,
-      tintColor: '#281524',
-      tintAlpha: 0.44,
-    });
-
-    // Double golden-violet ornamental border
-    ctx.save();
-    ctx.strokeStyle = makeLinearGradient(ctx, mx, my, mx + modalW, my + modalH, [
-      [0, '#fde047'],
-      [0.5, '#c084fc'],
-      [1, '#f59e0b'],
-    ]);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.roundRect(mx + 1, my + 1, modalW - 2, modalH - 2, 18);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 237, 179, 0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(mx + 5, my + 5, modalW - 10, modalH - 10, 14);
-    ctx.stroke();
-    ctx.restore();
-
-    // Altar Hero Crest Emblem with gentle breathing glow
+    // Altar Hero Crest Emblem
     const pulse = 0.7 + 0.3 * Math.sin(this.animTime * 4.2);
-    const crestS = 54;
+    const crestS = 50;
     const crestX = Math.round(cx - crestS / 2);
-    const crestY = my + 14;
+    const crestY = inner.y + 12;
     ctx.save();
-    ctx.shadowColor = '#c084fc';
-    ctx.shadowBlur = 14 * pulse;
-    ctx.fillStyle = '#1b1126';
+    ctx.fillStyle = `rgba(168, 85, 247, ${(0.22 * pulse).toFixed(3)})`;
     ctx.beginPath();
-    ctx.roundRect(crestX, crestY, crestS, crestS, 13);
+    ctx.roundRect(crestX - 4, crestY - 4, crestS + 8, crestS + 8, 16);
+    ctx.fill();
+    ctx.fillStyle = '#1f2430';
+    ctx.beginPath();
+    ctx.roundRect(crestX, crestY, crestS, crestS, 12);
     ctx.fill();
     ctx.restore();
     if (altarImg) {
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(crestX, crestY, crestS, crestS, 13);
+      ctx.roundRect(crestX, crestY, crestS, crestS, 12);
       ctx.clip();
       drawCoverImage(ctx, altarImg, crestX, crestY, crestS, crestS, 1.12);
       ctx.restore();
     } else {
-      drawVectorIcon(ctx, 'sparkles', cx, crestY + crestS / 2, 26, '#e9d5ff', 2.4);
+      drawVectorIcon(ctx, 'sparkles', cx, crestY + crestS / 2, 24, '#e9d5ff', 2.4);
     }
     ctx.save();
-    ctx.strokeStyle = '#fde047';
+    ctx.strokeStyle = '#d97706';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(crestX, crestY, crestS, crestS, 13);
+    ctx.roundRect(crestX, crestY, crestS, crestS, 12);
     ctx.stroke();
     ctx.restore();
 
-    // Title & Subtitle
-    drawOutlinedText(ctx, '发掘古代矿洞圣物坛', cx, my + 86, {
-      font: `900 17px ${FONT_STACK}`,
-      fill: '#fde68a',
-      stroke: '#1b0f1e',
-      lineWidth: 3.4,
-    });
-    drawOutlinedText(ctx, '任选 1 件圣物赋能 · 本趟掘进全程生效', cx, my + 106, {
-      font: `800 11px ${FONT_STACK}`,
-      fill: '#e9d5ff',
-      stroke: '#1b0f1e',
-      lineWidth: 2.2,
-    });
-
-    // Subtle divider line
     ctx.save();
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.25)';
+    ctx.font = `900 17px ${FONT_STACK}`;
+    ctx.fillStyle = th.textDark;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('发掘古代矿洞圣物坛', cx, inner.y + 79);
+    ctx.font = `700 11px ${FONT_STACK}`;
+    ctx.fillStyle = '#6d28d9';
+    ctx.fillText('任选 1 件圣物赋能 · 本趟掘进全程生效', cx, inner.y + 98);
+    ctx.strokeStyle = 'rgba(141, 117, 74, 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(mx + 22, my + headerH - 6);
-    ctx.lineTo(mx + modalW - 22, my + headerH - 6);
+    ctx.moveTo(inner.x + 14, inner.y + 111);
+    ctx.lineTo(inner.x + inner.w - 14, inner.y + 111);
     ctx.stroke();
     ctx.restore();
 
-    // Rich horizontal stacked Relic Cards
     choices.forEach((rl, i) => {
       const meta = this._getRelicMeta(rl.id);
-      const accent = rl.accentColor || '#c084fc';
-      const cardX = mx + 14;
+      const accent = rl.accentColor || '#7c3aed';
+      const cardX = inner.x + 10;
       const cardY = my + headerH + i * (cardH + cardGap);
-      const cardW = modalW - 28;
+      const cardW = inner.w - 20;
 
-      // Dark obsidian-mahogany card surface with subtle warm-tinted sheen
-      ctx.save();
-      ctx.fillStyle = makeLinearGradient(ctx, cardX, cardY, cardX + cardW, cardY + cardH, [
-        [0, 'rgba(32, 20, 34, 0.94)'],
-        [1, 'rgba(20, 13, 22, 0.96)'],
-      ]);
-      ctx.beginPath();
-      ctx.roundRect(cardX, cardY, cardW, cardH, 13);
-      ctx.fill();
+      drawActivityPanel(ctx, 'mine', cardX, cardY, cardW, cardH, {
+        radius: 12,
+        variant: 'card',
+        borderColor: accent,
+        borderWidth: 1.8,
+        shadow: true,
+      });
 
-      // Left vertical accent glow bar clipped cleanly to card shape
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(cardX, cardY, cardW, cardH, 13);
-      ctx.clip();
-      const tintGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW * 0.55, cardY);
-      tintGrad.addColorStop(0, `${accent}36`);
-      tintGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = tintGrad;
-      ctx.fillRect(cardX, cardY, cardW, cardH);
-      ctx.fillStyle = accent;
-      ctx.fillRect(cardX, cardY, 4.5, cardH);
-      ctx.restore();
-
-      // Card border
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.roundRect(cardX, cardY, cardW, cardH, 13);
-      ctx.stroke();
-      ctx.restore();
-
-      // Glowing Icon Medallion
-      const medS = 48;
-      const medX = cardX + 14;
+      const medS = 46;
+      const medX = cardX + 12;
       const medY = Math.round(cardY + (cardH - medS) / 2);
       ctx.save();
-      ctx.shadowColor = accent;
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = '#140c1a';
+      ctx.fillStyle = '#242b35';
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.roundRect(medX, medY, medS, medS, 12);
+      ctx.roundRect(medX, medY, medS, medS, 11);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
-      const medBg = ctx.createRadialGradient(
-        medX + medS / 2,
-        medY + medS / 2,
-        2,
-        medX + medS / 2,
-        medY + medS / 2,
-        medS * 0.65
-      );
-      medBg.addColorStop(0, `${accent}44`);
-      medBg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = medBg;
-      ctx.beginPath();
-      ctx.roundRect(medX + 1, medY + 1, medS - 2, medS - 2, 11);
-      ctx.fill();
-      drawVectorIcon(ctx, meta.icon, medX + medS / 2, medY + medS / 2, 23, accent, 2.3);
+      drawVectorIcon(ctx, meta.icon, medX + medS / 2, medY + medS / 2, 22, accent, 2.3);
 
-      // Name + Effect Tag Pill + Full Description
-      const textX = medX + medS + 12;
-      const rightArrowW = 30;
-      const textMaxW = cardW - (textX - cardX) - rightArrowW - 4;
+      const textX = medX + medS + 10;
+      const textMaxW = cardW - (textX - cardX) - 14;
 
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.font = `900 14px ${FONT_STACK}`;
-      const nameW = ctx.measureText(rl.name).width;
-      drawOutlinedText(ctx, rl.name, textX, cardY + 25, {
-        font: `900 14px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#0f0a14',
-        lineWidth: 2.6,
-        align: 'left',
-      });
-
-      // Tiny effect highlight tag right beside the name
-      ctx.font = `800 9.5px ${FONT_STACK}`;
-      const tagW = Math.min(68, Math.ceil(ctx.measureText(meta.tag).width) + 12);
-      const tagX = textX + nameW + 8;
-      if (tagX + tagW <= cardX + cardW - rightArrowW) {
-        ctx.save();
-        ctx.fillStyle = `${accent}2b`;
-        ctx.strokeStyle = `${accent}aa`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.roundRect(tagX, cardY + 16, tagW, 18, 6);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#fffbeb';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(meta.tag, tagX + tagW / 2, cardY + 25.5);
-        ctx.restore();
-      }
-
-      // Wrapped full relic description
-      ctx.font = `700 11px ${FONT_STACK}`;
-      ctx.fillStyle = '#e7e0d6';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      const lines = wrapLines(ctx, rl.desc || '', textMaxW);
-      lines.slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, textX, cardY + 47 + li * 16);
-      });
-
-      // Right selection chevron badge
-      const chevX = cardX + cardW - 18;
-      const chevY = cardY + cardH / 2;
       ctx.save();
-      ctx.fillStyle = `${accent}26`;
-      ctx.strokeStyle = `${accent}99`;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(chevX, chevY, 11, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 13.5px ${FONT_STACK}`;
+      ctx.fillStyle = th.textDark;
+      ctx.fillText(rl.name, textX, cardY + 25, textMaxW);
+
+      ctx.font = `700 10.5px ${FONT_STACK}`;
+      ctx.fillStyle = th.textMuted;
+      const lines = wrapLines(ctx, `${meta.tag} · ${rl.desc || ''}`, textMaxW);
+      lines.slice(0, 2).forEach((ln, li) => {
+        ctx.fillText(ln, textX, cardY + 46 + li * 15);
+      });
       ctx.restore();
-      drawVectorIcon(ctx, 'chevronRight', chevX + 0.5, chevY, 12, '#fffbeb', 2.4);
 
       hits.add(cardX, cardY, cardW, cardH, () => {
         soundFX.playChestUnlock?.() || soundFX.playClick();
@@ -2368,167 +2288,136 @@ class MineVerticalMapScreen {
       });
     });
 
-    // Subtle footer counter
-    drawOutlinedText(
-      ctx,
-      `已赋能圣物 ${run.relics.length}/${MINE_RELICS.length} · 点击任意卡片立即生效`,
-      cx,
-      my + modalH - 18,
-      {
-        font: `800 10.5px ${FONT_STACK}`,
-        fill: '#cbd5e1',
-        stroke: '#0f0a14',
-        lineWidth: 2,
-      }
-    );
+    ctx.save();
+    ctx.font = `700 10.5px ${FONT_STACK}`;
+    ctx.fillStyle = th.textMuted;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`已赋能圣物 ${run.relics.length}/${MINE_RELICS.length} · 点击任意卡片立即生效`, cx, my + modalH - 22);
+    ctx.restore();
   }
 
   _renderExhaustModal(ctx, W, H, hits, topY, botBase) {
     const run = this.digRun;
     if (!run) return;
-    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const modalSprite = getSprite('activity_modal_mine');
+    if (!modalSprite) getArt(GAME_IMAGES.activityModalMine);
+    const th = getActivityTheme('mine');
 
     ctx.save();
-    ctx.fillStyle = 'rgba(8, 5, 10, 0.72)';
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
 
-    const modalW = Math.min(342, W - 26);
+    const modalW = Math.min(340, W - 36);
     const modalH = 316;
     const mx = Math.round((W - modalW) / 2);
-    const my = Math.max(topY + 12, Math.min(botBase - modalH - 12, Math.round((H - modalH) / 2)));
+    const my = Math.max(topY + 34, Math.min(botBase - modalH - 22, Math.round((H - modalH) / 2)));
 
-    // Block taps behind modal
     hits.add(0, 0, W, H, () => {});
+    const inner = drawActivityModalFrame(ctx, modalSprite, 'mine', mx, my, modalW, modalH, { radius: 18 });
+    const cx = mx + modalW / 2;
 
-    drawImagePanel(ctx, trayImg, mx, my, modalW, modalH, {
-      radius: 16,
-      tintColor: '#3b1d12',
-      tintAlpha: 0.34,
-    });
     ctx.save();
-    ctx.strokeStyle = '#f59e0b';
+    ctx.fillStyle = '#fee2e2';
+    ctx.strokeStyle = '#e11d48';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(mx + 1, my + 1, modalW - 2, modalH - 2, 16);
-    ctx.stroke();
-    ctx.restore();
-
-    // Header badge & title
-    const cx = mx + modalW / 2;
-    ctx.save();
-    ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
-    ctx.strokeStyle = '#fb7185';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(cx, my + 34, 20, 0, Math.PI * 2);
+    ctx.arc(cx, inner.y + 30, 19, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    drawVectorIcon(ctx, 'zap', cx, my + 34, 20, '#fda4af', 2.4);
+    drawVectorIcon(ctx, 'zap', cx, inner.y + 30, 18, '#be123c', 2.4);
 
-    drawOutlinedText(ctx, '矿灯能量耗尽', cx, my + 68, {
-      font: `900 17px ${FONT_STACK}`,
-      fill: '#fde68a',
-      stroke: '#1c1008',
-      lineWidth: 3.2,
-    });
-    drawOutlinedText(
-      ctx,
-      `当前深度 B${run.maxFloorReached}F · 本趟收获已全部暂存`,
-      cx,
-      my + 88,
-      {
-        font: `800 11px ${FONT_STACK}`,
-        fill: '#fed7aa',
-        stroke: '#1c1008',
-        lineWidth: 2.2,
-      }
-    );
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 17px ${FONT_STACK}`;
+    ctx.fillStyle = th.textDark;
+    ctx.fillText('矿灯能量耗尽', cx, inner.y + 64);
+    ctx.font = `700 11px ${FONT_STACK}`;
+    ctx.fillStyle = th.textMuted;
+    ctx.fillText(`当前深度 B${run.maxFloorReached}F · 本趟收获已全部暂存`, cx, inner.y + 84);
+    ctx.restore();
 
-    // Compact live haul preview box
-    const boxX = mx + 14;
-    const boxY = my + 102;
-    const boxW = modalW - 28;
+    const boxX = inner.x + 12;
+    const boxY = inner.y + 100;
+    const boxW = inner.w - 24;
     const boxH = 74;
-    ctx.save();
-    ctx.fillStyle = 'rgba(18, 10, 6, 0.62)';
-    ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(boxX, boxY, boxW, boxH, 10);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    drawActivityPanel(ctx, 'mine', boxX, boxY, boxW, boxH, {
+      radius: 12,
+      variant: 'card',
+      shadow: false,
+    });
 
     const dm = run.materialDrops || {};
     const mRow = MATERIAL_TIER_ORDER.map((t) => ({ key: t, val: dm[t] || 0, col: ORE_COLOR_MAP[t] }));
     const mW = (boxW - 12) / mRow.length;
     mRow.forEach((it, i) => {
       const ix = boxX + 6 + i * mW + mW / 2;
-      drawMaterialIcon(ctx, it.key, ix - 12, boxY + 24, 18);
-      drawOutlinedText(ctx, `${it.val}`, ix + 8, boxY + 24.5, {
-        font: `900 11.5px ${FONT_NUM}`,
-        fill: it.val > 0 ? it.col : '#94a3b8',
-        stroke: '#0f172a',
-        lineWidth: 2.2,
-      });
+      drawMaterialIcon(ctx, it.key, ix - 12, boxY + 25, 19);
+      ctx.save();
+      ctx.font = `900 12px ${FONT_NUM}`;
+      ctx.fillStyle = it.val > 0 ? th.textDark : '#94a3b8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${it.val}`, ix + 2, boxY + 25.5);
+      ctx.restore();
     });
     const extraPts = run.pointsEarned + Math.max(6, Math.floor(run.maxRowReached * 2));
     const estCoins = run.coinsEarned + (run.maxRowReached >= 4 ? run.tier.rewardCoins || 0 : 0);
     const subStats = [
-      { type: 'coin', val: `+${estCoins}`, col: '#fcd34d' },
-      { type: 'gem', val: `+${run.gemsEarned || 0}`, col: '#a5f3fc' },
-      { type: 'pts', val: `矿点+${extraPts}`, col: '#fde68a' },
+      { type: 'coin', val: `+${estCoins}`, col: '#b45309' },
+      { type: 'gem', val: `+${run.gemsEarned || 0}`, col: '#0284c7' },
+      { type: 'pts', val: `矿点+${extraPts}`, col: '#7c2d12' },
     ];
     subStats.forEach((st, i) => {
       const sx = boxX + (i + 0.5) * (boxW / subStats.length);
       if (st.type === 'coin' || st.type === 'gem') {
-        drawResourceIcon(ctx, st.type, sx - 18, boxY + 54, 14);
-        drawOutlinedText(ctx, st.val, sx + 8, boxY + 54.5, {
-          font: `900 11px ${FONT_NUM}`,
-          fill: st.col,
-          stroke: '#0f172a',
-          lineWidth: 2.2,
-        });
+        drawResourceIcon(ctx, st.type, sx - 18, boxY + 54, 15);
+        ctx.save();
+        ctx.font = `900 11.5px ${FONT_NUM}`;
+        ctx.fillStyle = st.col;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(st.val, sx - 6, boxY + 54.5);
+        ctx.restore();
       } else {
-        drawOutlinedText(ctx, st.val, sx, boxY + 54.5, {
-          font: `900 10.5px ${FONT_STACK}`,
-          fill: st.col,
-          stroke: '#0f172a',
-          lineWidth: 2.2,
-        });
+        ctx.save();
+        ctx.font = `900 10.5px ${FONT_STACK}`;
+        ctx.fillStyle = st.col;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(st.val, sx, boxY + 54.5);
+        ctx.restore();
       }
     });
 
-    // Action buttons
     let curY = boxY + boxH + 14;
-    const btnW = modalW - 28;
-    const btnX = mx + 14;
+    const btnW = inner.w - 24;
+    const btnX = inner.x + 12;
     const btnH = 40;
 
     const rCost = 20;
     const rGain = 15;
     const leftRecharges = Math.max(0, (run.maxRecharges || 2) - (run.rechargesUsed || 0));
     const canRecharge = leftRecharges > 0 && (this.save.gems || 0) >= rCost;
-    drawImagePlankButton(ctx, plankImg, btnX, curY, btnW, btnH, {
+    drawActivityActionButton(ctx, btnX, curY, btnW, btnH, {
       radius: 10,
-      tintColor: canRecharge ? '#0284c7' : '#475569',
-      tintAlpha: canRecharge ? 0.45 : 0.16,
+      tone: 'blue',
       disabled: !canRecharge,
     });
     const rLabel =
       leftRecharges <= 0
         ? '本趟紧急充能已用完'
         : canRecharge
-          ? `紧急充能 +${rGain} 能量 (💎${rCost} · 剩${leftRecharges}次)`
-          : `紧急充能 +${rGain} 能量 (需💎${rCost})`;
+          ? `紧急充能 +${rGain} 能量 (${rCost}钻 · 剩${leftRecharges}次)`
+          : `紧急充能 +${rGain} 能量 (需${rCost}钻)`;
     drawOutlinedText(ctx, rLabel, cx, curY + btnH / 2, {
       font: `900 11.5px ${FONT_STACK}`,
-      fill: canRecharge ? '#e0f2fe' : '#cbd5e1',
-      stroke: '#0f172a',
-      lineWidth: 2.5,
+      fill: '#ffffff',
+      stroke: canRecharge ? '#082f49' : '#334155',
+      lineWidth: 2.2,
       maxWidth: btnW - 14,
     });
     hits.add(btnX, curY, btnW, btnH + 2, () => {
@@ -2539,18 +2428,17 @@ class MineVerticalMapScreen {
       }
       this._emergencyRechargeRun();
     });
-    curY += btnH + 8;
+    curY += btnH + 10;
 
-    drawImagePlankButton(ctx, plankImg, btnX, curY, btnW, btnH + 2, {
+    drawActivityActionButton(ctx, btnX, curY, btnW, btnH + 2, {
       radius: 10,
-      tintColor: '#16a34a',
-      tintAlpha: 0.46,
+      tone: 'emerald',
     });
     drawOutlinedText(ctx, '安全升井 · 结算收获', cx, curY + (btnH + 2) / 2, {
       font: `900 12.5px ${FONT_STACK}`,
-      fill: '#fffbeb',
-      stroke: '#14532d',
-      lineWidth: 2.6,
+      fill: '#ffffff',
+      stroke: '#064e3b',
+      lineWidth: 2.4,
     });
     hits.add(btnX, curY, btnW, btnH + 4, () => {
       soundFX.playClick();
@@ -2561,160 +2449,128 @@ class MineVerticalMapScreen {
   _renderExtractSummaryModal(ctx, W, H, hits, topY, botBase) {
     const sum = this.extractSummary;
     if (!sum) return;
-    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const modalSprite = getSprite('activity_modal_mine');
+    if (!modalSprite) getArt(GAME_IMAGES.activityModalMine);
+    const th = getActivityTheme('mine');
 
     ctx.save();
-    ctx.fillStyle = 'rgba(8, 5, 10, 0.70)';
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
 
-    const modalW = Math.min(342, W - 26);
-    const modalH = 336;
+    const modalW = Math.min(340, W - 36);
+    const modalH = sum.totalGems > 0 ? 350 : 332;
     const mx = Math.round((W - modalW) / 2);
-    const my = Math.max(topY + 12, Math.min(botBase - modalH - 12, Math.round((H - modalH) / 2)));
+    const my = Math.max(topY + 34, Math.min(botBase - modalH - 22, Math.round((H - modalH) / 2)));
     const cx = mx + modalW / 2;
 
     hits.add(0, 0, W, H, () => {});
+    const inner = drawActivityModalFrame(ctx, modalSprite, 'mine', mx, my, modalW, modalH, { radius: 18 });
 
-    drawImagePanel(ctx, trayImg, mx, my, modalW, modalH, {
-      radius: 16,
-      tintColor: '#3b240e',
-      tintAlpha: 0.34,
-    });
     ctx.save();
-    ctx.strokeStyle = sum.isNewRecord ? '#fde047' : '#d97706';
-    ctx.lineWidth = 2.2;
+    ctx.fillStyle = sum.isNewRecord ? '#fef3c7' : '#d1fae5';
+    ctx.strokeStyle = sum.isNewRecord ? '#d97706' : '#059669';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(mx + 1, my + 1, modalW - 2, modalH - 2, 16);
-    ctx.stroke();
-    ctx.restore();
-
-    // Crown / Chest icon
-    ctx.save();
-    ctx.fillStyle = sum.isNewRecord ? 'rgba(250, 204, 21, 0.24)' : 'rgba(34, 197, 94, 0.22)';
-    ctx.strokeStyle = sum.isNewRecord ? '#fde047' : '#4ade80';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(cx, my + 34, 20, 0, Math.PI * 2);
+    ctx.arc(cx, inner.y + 30, 19, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    drawVectorIcon(ctx, sum.isNewRecord ? 'crown' : 'gift', cx, my + 34, 20, sum.isNewRecord ? '#fde047' : '#86efac', 2.2);
+    drawVectorIcon(ctx, sum.isNewRecord ? 'crown' : 'gift', cx, inner.y + 30, 19, sum.isNewRecord ? '#b45309' : '#047857', 2.2);
 
-    drawOutlinedText(
-      ctx,
-      sum.isNewRecord ? '新纪录 · 满载升井！' : '安全升井 · 收获入库',
-      cx,
-      my + 68,
-      {
-        font: `900 17px ${FONT_STACK}`,
-        fill: sum.isNewRecord ? '#fde047' : '#fef3c7',
-        stroke: '#1c1008',
-        lineWidth: 3.2,
-      }
-    );
-    drawOutlinedText(ctx, `${sum.tier.name} · ${sum.reasonMsg}`, cx, my + 88, {
-      font: `800 10.5px ${FONT_STACK}`,
-      fill: '#fed7aa',
-      stroke: '#1c1008',
-      lineWidth: 2.1,
-      maxWidth: modalW - 28,
-    });
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 17px ${FONT_STACK}`;
+    ctx.fillStyle = sum.isNewRecord ? '#92400e' : th.textDark;
+    ctx.fillText(sum.isNewRecord ? '新纪录 · 满载升井！' : '安全升井 · 收获入库', cx, inner.y + 64);
+    ctx.font = `700 10.5px ${FONT_STACK}`;
+    ctx.fillStyle = th.textMuted;
+    ctx.fillText(`${sum.tier.name} · ${sum.reasonMsg}`, cx, inner.y + 83, inner.w - 24);
+    ctx.restore();
 
-    // KPI row
-    const kpiY = my + 104;
-    const kpiW = (modalW - 36) / 3;
+    const kpiY = inner.y + 98;
+    const kpiGap = 6;
+    const kpiW = (inner.w - 24 - kpiGap * 2) / 3;
     const kpis = [
-      { label: '最深深度', val: `B${sum.maxFloor}F`, col: '#fde68a' },
-      { label: '总矿点', val: `+${sum.totalPts}`, col: '#86efac' },
-      { label: '金币入库', val: `+${sum.totalCoins}`, col: '#fcd34d' },
+      { label: '最深深度', val: `B${sum.maxFloor}F`, col: '#b45309' },
+      { label: '总矿点', val: `+${sum.totalPts}`, col: '#047857' },
+      { label: '金币入库', val: `+${sum.totalCoins}`, col: '#d97706' },
     ];
     kpis.forEach((k, i) => {
-      const kx = mx + 14 + i * (kpiW + 4);
+      const kx = inner.x + 12 + i * (kpiW + kpiGap);
+      drawActivityPanel(ctx, 'mine', kx, kpiY, kpiW, 50, {
+        radius: 10,
+        variant: 'card',
+        shadow: false,
+      });
       ctx.save();
-      ctx.fillStyle = 'rgba(18, 10, 6, 0.58)';
-      ctx.strokeStyle = 'rgba(217, 119, 6, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(kx, kpiY, kpiW, 50, 9);
-      ctx.fill();
-      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 10px ${FONT_STACK}`;
+      ctx.fillStyle = th.textMuted;
+      ctx.fillText(k.label, kx + kpiW / 2, kpiY + 16);
+      ctx.font = `900 14.5px ${FONT_NUM}`;
+      ctx.fillStyle = k.col;
+      ctx.fillText(k.val, kx + kpiW / 2, kpiY + 35);
       ctx.restore();
-      drawOutlinedText(ctx, k.label, kx + kpiW / 2, kpiY + 15, {
-        font: `800 10px ${FONT_STACK}`,
-        fill: '#d6d3d1',
-        stroke: '#0f172a',
-        lineWidth: 1.8,
-      });
-      drawOutlinedText(ctx, k.val, kx + kpiW / 2, kpiY + 34, {
-        font: `900 14px ${FONT_NUM}`,
-        fill: k.col,
-        stroke: '#0f172a',
-        lineWidth: 2.4,
-      });
     });
 
-    // Material haul card
-    const mBoxX = mx + 14;
+    const mBoxX = inner.x + 12;
     const mBoxY = kpiY + 60;
-    const mBoxW = modalW - 28;
+    const mBoxW = inner.w - 24;
     const mBoxH = sum.totalGems > 0 ? 84 : 66;
-    ctx.save();
-    ctx.fillStyle = 'rgba(18, 10, 6, 0.58)';
-    ctx.strokeStyle = 'rgba(217, 119, 6, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(mBoxX, mBoxY, mBoxW, mBoxH, 10);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    drawOutlinedText(ctx, '本趟入库矿材（含保底奖励）', cx, mBoxY + 15, {
-      font: `800 10px ${FONT_STACK}`,
-      fill: '#fde68a',
-      stroke: '#0f172a',
-      lineWidth: 1.8,
+    drawActivityPanel(ctx, 'mine', mBoxX, mBoxY, mBoxW, mBoxH, {
+      radius: 10,
+      variant: 'card',
+      shadow: false,
     });
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 10.5px ${FONT_STACK}`;
+    ctx.fillStyle = th.textDark;
+    ctx.fillText('本趟入库矿材（含保底奖励）', cx, mBoxY + 16);
+    ctx.restore();
     const mW = (mBoxW - 12) / MATERIAL_TIER_ORDER.length;
     MATERIAL_TIER_ORDER.forEach((tier, i) => {
       const amt = sum.materials[tier] || 0;
       const ix = mBoxX + 6 + i * mW + mW / 2;
-      drawMaterialIcon(ctx, tier, ix - 12, mBoxY + 42, 20);
-      drawOutlinedText(ctx, `+${amt}`, ix + 9, mBoxY + 42.5, {
-        font: `900 11.5px ${FONT_NUM}`,
-        fill: amt > 0 ? ORE_COLOR_MAP[tier] : '#94a3b8',
-        stroke: '#0f172a',
-        lineWidth: 2.2,
-      });
+      drawMaterialIcon(ctx, tier, ix - 12, mBoxY + 43, 20);
+      ctx.save();
+      ctx.font = `900 11.5px ${FONT_NUM}`;
+      ctx.fillStyle = amt > 0 ? th.textDark : '#94a3b8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`+${amt}`, ix + 1, mBoxY + 43.5);
+      ctx.restore();
     });
     if (sum.totalGems > 0) {
       drawResourceIcon(ctx, 'gem', cx - 32, mBoxY + 68, 15);
-      drawOutlinedText(ctx, `稀有钻石 +${sum.totalGems}`, cx + 12, mBoxY + 68.5, {
-        font: `900 11px ${FONT_STACK}`,
-        fill: '#a5f3fc',
-        stroke: '#0f172a',
-        lineWidth: 2.2,
-      });
+      ctx.save();
+      ctx.font = `900 11px ${FONT_STACK}`;
+      ctx.fillStyle = '#0284c7';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`稀有钻石 +${sum.totalGems}`, cx - 20, mBoxY + 68.5);
+      ctx.restore();
     }
 
-    // Bottom buttons: Mine Again & Return to Camp
-    const btnY = my + modalH - 58;
+    const btnY = inner.y + inner.h - 56;
     const gap = 10;
-    const btnW = (modalW - 28 - gap) / 2;
-    const againX = mx + 14;
+    const btnW = (inner.w - 24 - gap) / 2;
+    const againX = inner.x + 12;
     const campX = againX + btnW + gap;
 
-    drawImagePlankButton(ctx, plankImg, againX, btnY, btnW, 42, {
+    drawActivityActionButton(ctx, againX, btnY, btnW, 42, {
       radius: 10,
-      tintColor: '#0284c7',
-      tintAlpha: 0.42,
+      tone: 'blue',
     });
     drawOutlinedText(ctx, '再次下潜', againX + btnW / 2, btnY + 21, {
       font: `900 12.5px ${FONT_STACK}`,
-      fill: '#fffbeb',
-      stroke: '#0f172a',
-      lineWidth: 2.6,
+      fill: '#ffffff',
+      stroke: '#082f49',
+      lineWidth: 2.3,
     });
     hits.add(againX, btnY, btnW, 44, () => {
       soundFX.playClick();
@@ -2723,16 +2579,15 @@ class MineVerticalMapScreen {
       this._startVerticalShaftRun(targetTier);
     });
 
-    drawImagePlankButton(ctx, plankImg, campX, btnY, btnW, 42, {
+    drawActivityActionButton(ctx, campX, btnY, btnW, 42, {
       radius: 10,
-      tintColor: '#d97706',
-      tintAlpha: 0.36,
+      tone: 'amber',
     });
     drawOutlinedText(ctx, '返回营地', campX + btnW / 2, btnY + 21, {
       font: `900 12.5px ${FONT_STACK}`,
-      fill: '#fffbeb',
-      stroke: '#291708',
-      lineWidth: 2.6,
+      fill: '#ffffff',
+      stroke: '#7c2d12',
+      lineWidth: 2.3,
     });
     hits.add(campX, btnY, btnW, 44, () => {
       soundFX.playClick();
@@ -2750,7 +2605,7 @@ class MineVerticalMapScreen {
     const heroCfg = HERO_CLASSES[classId] || HERO_CLASSES.gun;
     const activeLoadout = this.save ? getHeroActiveLoadout(this.save) : [];
 
-    ctx.fillStyle = 'rgba(4, 7, 16, 0.84)';
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.84)';
     ctx.fillRect(0, 0, W, H);
     hits.add(0, 0, W, H, () => {
       if (b.resolved) {
@@ -2938,9 +2793,12 @@ class MineVerticalMapScreen {
       const px = sx + (tx - sx) * u;
       const py = actorY - Math.sin(u * Math.PI) * 18;
       ctx.save();
-      ctx.shadowColor = bl.col;
-      ctx.shadowBlur = 10;
+      ctx.globalAlpha = 0.34;
       ctx.fillStyle = bl.col;
+      ctx.beginPath();
+      ctx.arc(px, py, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.arc(px, py, 6, 0, Math.PI * 2);
       ctx.fill();
@@ -3059,7 +2917,6 @@ class MineVerticalMapScreen {
   }
 
   _renderLandmarksOnMap(ctx, ox, oy, mapW, mapH, zoom, hits) {
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
     LANDMARKS.forEach((lm) => {
       const lx = ox + (lm.xPct / 100) * mapW;
       const ly = oy + (lm.yPct / 100) * mapH;
@@ -3068,7 +2925,7 @@ class MineVerticalMapScreen {
 
       ctx.save();
       ctx.strokeStyle = lm.accent;
-      ctx.globalAlpha = isAct ? 0.92 : 0.42 + pulse * 0.28;
+      ctx.globalAlpha = isAct ? 0.92 : 0.46 + pulse * 0.28;
       ctx.lineWidth = isAct ? 2.8 : 1.8;
       ctx.beginPath();
       ctx.arc(lx, ly + 8, (22 + pulse * 6) * zoom, 0, Math.PI * 2);
@@ -3082,18 +2939,18 @@ class MineVerticalMapScreen {
       const px = lx - pillW / 2;
       const py = ly - 28;
 
-      drawImagePlankButton(ctx, plankImg, px, py, pillW, pillH, {
-        radius: 8,
-        tintColor: lm.accent,
-        tintAlpha: isAct ? 0.36 : 0.16,
-        active: isAct,
+      drawActivityPanel(ctx, 'mine', px, py, pillW, pillH, {
+        radius: 9,
+        variant: 'dark',
+        borderColor: isAct ? '#fde047' : lm.accent,
+        borderWidth: isAct ? 2.2 : 1.6,
       });
-      drawVectorIcon(ctx, lm.icon, px + 14, py + pillH / 2, 13, lm.accent, 2.1);
+      drawVectorIcon(ctx, lm.icon, px + 14, py + pillH / 2, 13, lm.accent, 2.2);
       drawOutlinedText(ctx, labelText, px + 26, py + pillH / 2 + 0.5, {
         font: `900 11px ${FONT_STACK}`,
         fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.3,
+        stroke: '#0f172a',
+        lineWidth: 2,
         align: 'left',
       });
 
@@ -3104,14 +2961,6 @@ class MineVerticalMapScreen {
           this.activeStation = lm.id;
         });
       });
-
-      if (isAct) {
-        if (lm.id === 'lift') {
-          this._renderLiftStationOnMap(ctx, lx, ly, hits);
-        } else if (lm.id === 'camp') {
-          this._renderCampStationOnMap(ctx, lx, ly, hits);
-        }
-      }
     });
   }
 
@@ -3123,42 +2972,33 @@ class MineVerticalMapScreen {
     const pts = Math.max(0, this.save.minePoints || 0);
     const mats = (this.save && this.save.materials) || {};
     const cores = (this.save && this.save.mineBossCores) || {};
-    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const modalSprite = getSprite('activity_modal_mine');
+    if (!modalSprite) getArt(GAME_IMAGES.activityModalMine);
+    const th = getActivityTheme('mine');
 
-    const maxAvailH = Math.max(400, botBase - topY - 12);
+    const maxAvailH = Math.max(410, botBase - topY - 46);
     const compact = maxAvailH < 520;
-    const modalW = Math.min(358, W - 22);
-    const padX = 14;
-    const innerW = modalW - padX * 2;
-    const headerH = compact ? 54 : 62;
+    const modalW = Math.min(352, W - 36);
+    const padX = 12;
+    const headerH = compact ? 52 : 58;
     const resH = compact ? 30 : 34;
     const secH = 18;
-    const pickH = nextPick ? (compact ? 116 : 128) : (compact ? 92 : 102);
-    const toolH = compact ? 68 : 74;
+    const pickH = nextPick ? (compact ? 114 : 124) : (compact ? 88 : 98);
+    const toolH = compact ? 66 : 72;
     const toolGap = compact ? 6 : 8;
-    const gap = compact ? 7 : 10;
+    const gap = compact ? 7 : 9;
     const modalH = Math.min(
       maxAvailH,
-      14 + headerH + 6 + resH + gap + secH + 4 + pickH + gap + secH + 4 + toolH * 3 + toolGap * 2 + 14
+      26 + headerH + 6 + resH + gap + secH + 4 + pickH + gap + secH + 4 + toolH * 3 + toolGap * 2 + 18
     );
     const mx = Math.round((W - modalW) / 2);
-    const my = Math.max(topY + 4, Math.min(botBase - modalH - 4, Math.round((topY + botBase - modalH) / 2)));
+    const my = Math.max(topY + 34, Math.min(botBase - modalH - 18, Math.round((topY + botBase - modalH) / 2)));
 
-    // 1. Warm dark backdrop + tap outside to close
     ctx.save();
-    ctx.fillStyle = 'rgba(10, 6, 4, 0.72)';
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
     ctx.fillRect(0, 0, W, H);
-    const glow = ctx.createRadialGradient(
-      mx + modalW / 2,
-      my + modalH * 0.28,
-      20,
-      mx + modalW / 2,
-      my + modalH * 0.28,
-      Math.max(modalW, modalH) * 0.78
-    );
-    glow.addColorStop(0, 'rgba(249, 115, 22, 0.22)');
-    glow.addColorStop(0.55, 'rgba(180, 83, 9, 0.08)');
+    const glow = ctx.createRadialGradient(mx + modalW / 2, my + modalH * 0.25, 20, mx + modalW / 2, my + modalH * 0.25, Math.max(modalW, modalH) * 0.75);
+    glow.addColorStop(0, 'rgba(245, 158, 11, 0.16)');
     glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, H);
@@ -3168,91 +3008,56 @@ class MineVerticalMapScreen {
       soundFX.playClick();
       this.activeStation = null;
     });
-    // Absorb clicks inside the modal body so only backdrop/close button dismisses
     hits.add(mx, my, modalW, modalH, () => {});
 
-    // 2. Outer carved stone/timber panel frame with double warm bronze-gold border
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 8;
-    ctx.fillStyle = '#24140a';
-    ctx.beginPath();
-    ctx.roundRect(mx, my, modalW, modalH, 18);
-    ctx.fill();
-    ctx.restore();
+    const inner = drawActivityModalFrame(ctx, modalSprite, 'mine', mx, my, modalW, modalH, { radius: 18 });
+    const innerW = inner.w - padX * 2;
+    const resX = inner.x + padX;
 
-    drawImagePanel(ctx, trayImg, mx, my, modalW, modalH, {
-      radius: 18,
-      tintColor: '#2d180a',
-      tintAlpha: 0.42,
-    });
-    ctx.save();
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.roundRect(mx + 1, my + 1, modalW - 2, modalH - 2, 18);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(254, 243, 199, 0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(mx + 5, my + 5, modalW - 10, modalH - 10, 14);
-    ctx.stroke();
-    ctx.restore();
-
-    // 3. Header: glowing anvil crest + title + subtitle + close button
-    let curY = my + 12;
+    let curY = inner.y + 10;
     const pulse = 0.72 + 0.28 * Math.sin(this.animTime * 4.2);
-    const crestS = compact ? 42 : 48;
-    const crestX = mx + padX;
+    const crestS = compact ? 40 : 46;
+    const crestX = resX;
     const crestY = curY + Math.round((headerH - 8 - crestS) / 2);
     ctx.save();
-    ctx.shadowColor = '#fb923c';
-    ctx.shadowBlur = 12 * pulse;
+    ctx.fillStyle = `rgba(217, 119, 6, ${(0.18 * pulse).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.roundRect(crestX - 3, crestY - 3, crestS + 6, crestS + 6, 14);
+    ctx.fill();
     ctx.fillStyle = makeLinearGradient(ctx, crestX, crestY, crestX, crestY + crestS, [
-      [0, '#451a03'],
-      [1, '#1c0f08'],
+      [0, '#4d2e14'],
+      [1, '#241508'],
     ]);
-    ctx.strokeStyle = '#fbbf24';
+    ctx.strokeStyle = '#d9a441';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(crestX, crestY, crestS, crestS, 12);
+    ctx.roundRect(crestX, crestY, crestS, crestS, 11);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    drawVectorIcon(ctx, 'anvil', crestX + crestS / 2, crestY + crestS / 2, compact ? 22 : 25, '#fde68a', 2.2);
+    drawVectorIcon(ctx, 'anvil', crestX + crestS / 2, crestY + crestS / 2, compact ? 22 : 24, '#fde68a', 2.1);
 
-    const titleX = crestX + crestS + 12;
-    drawOutlinedText(ctx, '矿具锻坊', titleX, curY + (compact ? 17 : 20), {
-      font: `900 ${compact ? 17 : 19}px ${FONT_STACK}`,
-      fill: '#fde68a',
-      stroke: '#1c1008',
-      lineWidth: 3.4,
-      align: 'left',
-    });
-    drawOutlinedText(ctx, '升阶主力矿镐 · 强化永久掘进工具', titleX, curY + (compact ? 35 : 40), {
-      font: `700 ${compact ? 10 : 10.5}px ${FONT_STACK}`,
-      fill: '#fed7aa',
-      stroke: '#1c1008',
-      lineWidth: 2,
-      align: 'left',
-      maxWidth: modalW - (titleX - mx) - 48,
-    });
-
-    // Close button (top-right)
-    const closeR = 16;
-    const closeX = mx + modalW - padX - closeR;
-    const closeY = curY + (compact ? 18 : 20);
+    const titleX = crestX + crestS + 11;
     ctx.save();
-    ctx.fillStyle = 'rgba(28, 16, 8, 0.85)';
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(closeX, closeY, closeR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${compact ? 17 : 19}px ${FONT_STACK}`;
+    ctx.fillStyle = th.textDark;
+    ctx.fillText('矿具锻坊', titleX, curY + (compact ? 16 : 19));
+    ctx.font = `700 ${compact ? 10 : 10.5}px ${FONT_STACK}`;
+    ctx.fillStyle = th.textMuted;
+    ctx.fillText('升阶主力矿镐 · 强化永久掘进工具', titleX, curY + (compact ? 34 : 38), innerW - crestS - 54);
     ctx.restore();
-    drawVectorIcon(ctx, 'close', closeX, closeY, 14, '#fef3c7', 2.4);
+
+    const closeR = 15;
+    const closeX = inner.x + inner.w - padX - closeR;
+    const closeY = curY + (compact ? 17 : 19);
+    drawActivityActionButton(ctx, closeX - closeR, closeY - closeR, closeR * 2, closeR * 2, {
+      radius: closeR,
+      tone: 'dark',
+      lipDepth: 1.6,
+    });
+    drawVectorIcon(ctx, 'close', closeX, closeY, 13, '#ffffff', 2.4);
     hits.add(closeX - closeR - 6, closeY - closeR - 6, closeR * 2 + 12, closeR * 2 + 12, () => {
       soundFX.playClick();
       this.activeStation = null;
@@ -3260,92 +3065,63 @@ class MineVerticalMapScreen {
 
     curY += headerH;
 
-    // 4. Current Resources Bar (Mine Points + 4 Material Tiers)
-    const resX = mx + padX;
-    ctx.save();
-    ctx.fillStyle = 'rgba(18, 10, 6, 0.72)';
-    ctx.strokeStyle = 'rgba(217, 119, 6, 0.38)';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.roundRect(resX, curY, innerW, resH, 9);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
+    // Resource strip (sleek dark forged slate)
+    drawActivityPanel(ctx, 'mine', resX, curY, innerW, resH, {
+      radius: 9,
+      variant: 'dark',
+      borderWidth: 1.4,
+      shadow: false,
+    });
     const segW = innerW / 5;
-    // Mine points slot
     const ptCx = resX + segW * 0.5;
-    drawVectorIcon(ctx, 'zap', ptCx - 17, curY + resH / 2, 12, '#fde047', 2.1);
+    drawVectorIcon(ctx, 'zap', ptCx - 16, curY + resH / 2, 12, '#fde047', 2.1);
     drawOutlinedText(ctx, `${pts}`, ptCx + 5, curY + resH / 2 + 0.5, {
       font: `900 ${compact ? 10.5 : 11.5}px ${FONT_NUM}`,
       fill: '#fde68a',
-      stroke: '#0f0a06',
-      lineWidth: 2,
-      maxWidth: segW - 22,
+      stroke: '#0f172a',
+      lineWidth: 1.8,
+      maxWidth: segW - 20,
     });
-    // Divider after mine points
     ctx.save();
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
+    ctx.strokeStyle = 'rgba(201, 160, 86, 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(resX + segW, curY + 6);
     ctx.lineTo(resX + segW, curY + resH - 6);
     ctx.stroke();
     ctx.restore();
-    // 4 material slots
     MATERIAL_TIER_ORDER.forEach((tier, idx) => {
       const mCx = resX + segW * (idx + 1.5);
       const amt = mats[tier] || 0;
-      drawMaterialIcon(ctx, tier, mCx - 14, curY + resH / 2, compact ? 15 : 17);
+      drawMaterialIcon(ctx, tier, mCx - 13, curY + resH / 2, compact ? 15 : 17);
       drawOutlinedText(ctx, `${amt}`, mCx + 7, curY + resH / 2 + 0.5, {
         font: `900 ${compact ? 10.5 : 11.5}px ${FONT_NUM}`,
         fill: amt > 0 ? ORE_COLOR_MAP[tier] : '#94a3b8',
-        stroke: '#0f0a06',
-        lineWidth: 2,
-        maxWidth: segW - 22,
+        stroke: '#0f172a',
+        lineWidth: 1.8,
+        maxWidth: segW - 20,
       });
     });
 
     curY += resH + gap;
 
-    // 5. Section 1: Main Pickaxe Tier Ascension Card
-    this._drawForgeSectionLabel(ctx, resX, curY, innerW, '主力矿具 · 升阶配额', '#fbbf24');
+    this._drawForgeSectionLabel(ctx, resX, curY, innerW, '主力矿具 · 升阶配额', '#92400e');
     curY += secH + 4;
 
-    const pickAccent = (nextPick && nextPick.accentColor) || curPick.accentColor || '#fbbf24';
-    ctx.save();
-    ctx.fillStyle = makeLinearGradient(ctx, resX, curY, resX + innerW, curY + pickH, [
-      [0, 'rgba(46, 26, 12, 0.94)'],
-      [1, 'rgba(26, 14, 8, 0.96)'],
-    ]);
-    ctx.beginPath();
-    ctx.roundRect(resX, curY, innerW, pickH, 13);
-    ctx.fill();
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(resX, curY, innerW, pickH, 13);
-    ctx.clip();
-    const pTint = ctx.createLinearGradient(resX, curY, resX + innerW * 0.65, curY);
-    pTint.addColorStop(0, `${pickAccent}30`);
-    pTint.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = pTint;
-    ctx.fillRect(resX, curY, innerW, pickH);
-    ctx.fillStyle = pickAccent;
-    ctx.fillRect(resX, curY, 4.5, pickH);
-    ctx.restore();
-    ctx.strokeStyle = pickAccent;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.roundRect(resX, curY, innerW, pickH, 13);
-    ctx.stroke();
-    ctx.restore();
+    const pickAccent = (nextPick && nextPick.accentColor) || curPick.accentColor || '#0284c7';
+    drawActivityPanel(ctx, 'mine', resX, curY, innerW, pickH, {
+      radius: 12,
+      variant: 'card',
+      borderColor: '#0284c7',
+      borderWidth: 1.8,
+      shadow: true,
+    });
 
-    // Pickaxe icon medallion
-    const pMedS = compact ? 38 : 42;
-    const pMedX = resX + 12;
-    const pMedY = curY + 11;
+    const pMedS = compact ? 36 : 40;
+    const pMedX = resX + 10;
+    const pMedY = curY + 10;
     ctx.save();
-    ctx.fillStyle = '#180d07';
+    ctx.fillStyle = '#1e293b';
     ctx.strokeStyle = pickAccent;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -3353,35 +3129,22 @@ class MineVerticalMapScreen {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    drawVectorIcon(ctx, nextPick ? 'hammer' : 'crown', pMedX + pMedS / 2, pMedY + pMedS / 2, compact ? 19 : 21, pickAccent, 2.2);
+    drawVectorIcon(ctx, nextPick ? 'hammer' : 'crown', pMedX + pMedS / 2, pMedY + pMedS / 2, compact ? 18 : 20, pickAccent, 2.2);
 
     const pInfoX = pMedX + pMedS + 10;
-    const pInfoW = innerW - (pInfoX - resX) - 12;
+    const pInfoW = innerW - (pInfoX - resX) - 10;
     if (nextPick) {
-      drawOutlinedText(ctx, `T${curPick.tier} ${curPick.name}  →  T${nextPick.tier} ${nextPick.name}`, pInfoX, pMedY + 12, {
-        font: `900 ${compact ? 11.5 : 12.5}px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#1c1008',
-        lineWidth: 2.5,
-        align: 'left',
-        maxWidth: pInfoW,
-      });
-      drawOutlinedText(
-        ctx,
-        `每日掘进配额：${curPick.dailyLimit}次 → ${nextPick.dailyLimit}次`,
-        pInfoX,
-        pMedY + (compact ? 29 : 31),
-        {
-          font: `800 ${compact ? 10 : 10.5}px ${FONT_STACK}`,
-          fill: '#86efac',
-          stroke: '#0f172a',
-          lineWidth: 2,
-          align: 'left',
-          maxWidth: pInfoW,
-        }
-      );
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${compact ? 11.5 : 12.5}px ${FONT_STACK}`;
+      ctx.fillStyle = th.textDark;
+      ctx.fillText(`T${curPick.tier} ${curPick.name} → T${nextPick.tier} ${nextPick.name}`, pInfoX, pMedY + 12, pInfoW);
+      ctx.font = `800 ${compact ? 10 : 10.5}px ${FONT_STACK}`;
+      ctx.fillStyle = '#047857';
+      ctx.fillText(`每日掘进配额：${curPick.dailyLimit}次 → ${nextPick.dailyLimit}次`, pInfoX, pMedY + (compact ? 28 : 30), pInfoW);
+      ctx.restore();
 
-      // Requirement chips row
       const coreId = nextPick.unlockBossCoreId;
       const coreOk = !coreId || (cores[coreId] || 0) >= 1;
       const matTier = nextPick.upgradeMatTier || 'green';
@@ -3392,7 +3155,7 @@ class MineVerticalMapScreen {
       const ptsOk = pts >= ptsCost;
       const allOk = coreOk && matOk && ptsOk;
 
-      const chipY = curY + (compact ? 54 : 60);
+      const chipY = curY + (compact ? 52 : 57);
       const chipH = compact ? 21 : 23;
       const chipGap = 5;
       const chips = [];
@@ -3403,23 +3166,14 @@ class MineVerticalMapScreen {
           label: coreOk ? `${nextPick.unlockBossCoreName || '首领核心'} ✓` : `${nextPick.unlockBossCoreName || '首领核心'}`,
         });
       }
-      chips.push({
-        type: 'mat',
-        matTier,
-        ok: matOk,
-        label: `${haveMat}/${matAmt}`,
-      });
-      chips.push({
-        type: 'pts',
-        ok: ptsOk,
-        label: `${pts}/${ptsCost}点`,
-      });
-      const chipW = (innerW - 24 - chipGap * (chips.length - 1)) / chips.length;
+      chips.push({ type: 'mat', matTier, ok: matOk, label: `${haveMat}/${matAmt}` });
+      chips.push({ type: 'pts', ok: ptsOk, label: `${pts}/${ptsCost}点` });
+      const chipW = (innerW - 20 - chipGap * (chips.length - 1)) / chips.length;
       chips.forEach((ch, ci) => {
-        const cx = resX + 12 + ci * (chipW + chipGap);
+        const cx = resX + 10 + ci * (chipW + chipGap);
         ctx.save();
-        ctx.fillStyle = ch.ok ? 'rgba(20, 83, 45, 0.55)' : 'rgba(127, 29, 29, 0.48)';
-        ctx.strokeStyle = ch.ok ? 'rgba(74, 222, 128, 0.65)' : 'rgba(251, 113, 133, 0.58)';
+        ctx.fillStyle = ch.ok ? '#dcfce7' : '#fee2e2';
+        ctx.strokeStyle = ch.ok ? '#16a34a' : '#dc2626';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.roundRect(cx, chipY, chipW, chipH, 6);
@@ -3428,45 +3182,42 @@ class MineVerticalMapScreen {
         ctx.restore();
         const midY = chipY + chipH / 2;
         if (ch.type === 'core') {
-          drawVectorIcon(ctx, ch.ok ? 'check' : 'lock', cx + 11, midY, 10, ch.ok ? '#86efac' : '#fda4af', 2.2);
-          drawOutlinedText(ctx, ch.label, cx + 21, midY + 0.5, {
-            font: `800 9.5px ${FONT_STACK}`,
-            fill: ch.ok ? '#dcfce7' : '#fecdd3',
-            stroke: '#0f0a06',
-            lineWidth: 1.8,
-            align: 'left',
-            maxWidth: chipW - 25,
-          });
+          drawVectorIcon(ctx, ch.ok ? 'check' : 'lock', cx + 10, midY, 10, ch.ok ? '#15803d' : '#b91c1c', 2.2);
+          ctx.save();
+          ctx.font = `800 9.5px ${FONT_STACK}`;
+          ctx.fillStyle = ch.ok ? '#14532d' : '#7f1d1d';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ch.label, cx + 19, midY + 0.5, chipW - 22);
+          ctx.restore();
         } else if (ch.type === 'mat') {
           drawMaterialIcon(ctx, ch.matTier, cx + 12, midY, 13);
-          drawOutlinedText(ctx, ch.label, cx + chipW / 2 + 7, midY + 0.5, {
-            font: `800 9.5px ${FONT_NUM}`,
-            fill: ch.ok ? '#dcfce7' : '#fecdd3',
-            stroke: '#0f0a06',
-            lineWidth: 1.8,
-            maxWidth: chipW - 24,
-          });
+          ctx.save();
+          ctx.font = `900 9.5px ${FONT_NUM}`;
+          ctx.fillStyle = ch.ok ? '#14532d' : '#7f1d1d';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ch.label, cx + chipW / 2 + 7, midY + 0.5, chipW - 22);
+          ctx.restore();
         } else {
-          drawVectorIcon(ctx, 'zap', cx + 11, midY, 10, ch.ok ? '#fde047' : '#fda4af', 2);
-          drawOutlinedText(ctx, ch.label, cx + chipW / 2 + 6, midY + 0.5, {
-            font: `800 9.5px ${FONT_NUM}`,
-            fill: ch.ok ? '#fef9c3' : '#fecdd3',
-            stroke: '#0f0a06',
-            lineWidth: 1.8,
-            maxWidth: chipW - 22,
-          });
+          drawVectorIcon(ctx, 'zap', cx + 10, midY, 10, ch.ok ? '#b45309' : '#b91c1c', 2);
+          ctx.save();
+          ctx.font = `900 9.5px ${FONT_NUM}`;
+          ctx.fillStyle = ch.ok ? '#14532d' : '#7f1d1d';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ch.label, cx + chipW / 2 + 6, midY + 0.5, chipW - 20);
+          ctx.restore();
         }
       });
 
-      // Ascend CTA button
-      const pBtnX = resX + 12;
-      const pBtnY = curY + pickH - (compact ? 35 : 39);
-      const pBtnW = innerW - 24;
-      const pBtnH = compact ? 28 : 31;
-      drawImagePlankButton(ctx, plankImg, pBtnX, pBtnY, pBtnW, pBtnH, {
+      const pBtnX = resX + 10;
+      const pBtnY = curY + pickH - (compact ? 34 : 38);
+      const pBtnW = innerW - 20;
+      const pBtnH = compact ? 27 : 30;
+      drawActivityActionButton(ctx, pBtnX, pBtnY, pBtnW, pBtnH, {
         radius: 8,
-        tintColor: allOk ? '#f59e0b' : '#475569',
-        tintAlpha: allOk ? 0.44 : 0.16,
+        tone: 'amber',
         active: allOk,
         disabled: !allOk,
       });
@@ -3481,61 +3232,49 @@ class MineVerticalMapScreen {
         pBtnY + pBtnH / 2 + 0.5,
         {
           font: `900 ${compact ? 11 : 11.5}px ${FONT_STACK}`,
-          fill: allOk ? '#fffbeb' : '#e2e8f0',
-          stroke: '#1c1008',
-          lineWidth: 2.3,
-          maxWidth: pBtnW - 14,
+          fill: '#ffffff',
+          stroke: allOk ? '#7c2d12' : '#334155',
+          lineWidth: 2.1,
+          maxWidth: pBtnW - 12,
         }
       );
       hits.add(pBtnX, pBtnY, pBtnW, pBtnH, () => {
         this._upgradePickaxe();
       });
     } else {
-      drawOutlinedText(ctx, `T${curPick.tier} ${curPick.name} · 已达最高神阶`, pInfoX, pMedY + 13, {
-        font: `900 13px ${FONT_STACK}`,
-        fill: '#fde047',
-        stroke: '#1c1008',
-        lineWidth: 2.5,
-        align: 'left',
-        maxWidth: pInfoW,
-      });
-      drawOutlinedText(ctx, `每日掘进配额：${curPick.dailyLimit} 次 · 解锁全阶紫金矿脉`, pInfoX, pMedY + 32, {
-        font: `800 10.5px ${FONT_STACK}`,
-        fill: '#e9d5ff',
-        stroke: '#1c1008',
-        lineWidth: 2,
-        align: 'left',
-        maxWidth: pInfoW,
-      });
-      const badgeY = curY + pickH - 30;
       ctx.save();
-      ctx.fillStyle = 'rgba(20, 83, 45, 0.5)';
-      ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 12.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#92400e';
+      ctx.fillText(`T${curPick.tier} ${curPick.name} · 已达最高神阶`, pInfoX, pMedY + 12, pInfoW);
+      ctx.font = `700 10.5px ${FONT_STACK}`;
+      ctx.fillStyle = th.textMuted;
+      ctx.fillText(`每日掘进配额：${curPick.dailyLimit} 次 · 解锁全阶紫金矿脉`, pInfoX, pMedY + 30, pInfoW);
+      ctx.restore();
+      const badgeY = curY + pickH - 28;
+      ctx.save();
+      ctx.fillStyle = '#dcfce7';
+      ctx.strokeStyle = '#16a34a';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(resX + 12, badgeY, innerW - 24, 21, 6);
+      ctx.roundRect(resX + 10, badgeY, innerW - 20, 20, 6);
       ctx.fill();
       ctx.stroke();
+      ctx.font = `800 10px ${FONT_STACK}`;
+      ctx.fillStyle = '#14532d';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✓ 主力矿具已完成全部升阶', resX + innerW / 2, badgeY + 10);
       ctx.restore();
-      drawOutlinedText(ctx, '✓ 主力矿具已完成全部升阶', resX + innerW / 2, badgeY + 10.5, {
-        font: `800 10px ${FONT_STACK}`,
-        fill: '#bbf7d0',
-        stroke: '#0f172a',
-        lineWidth: 1.8,
-      });
     }
 
     curY += pickH + gap;
 
-    // 6. Section 2: 3 Permanent Tool Upgrade Cards
-    this._drawForgeSectionLabel(ctx, resX, curY, innerW, '专业工具 · 永久强化', '#7dd3fc');
+    this._drawForgeSectionLabel(ctx, resX, curY, innerW, '专业工具 · 永久强化', '#0369a1');
     curY += secH + 4;
 
-    const toolIcons = {
-      drill: 'hammer',
-      lamp: 'flame',
-      radar: 'compass',
-    };
+    const toolIcons = { drill: 'hammer', lamp: 'flame', radar: 'compass' };
     const toolStatText = {
       drill: (lv) => `破岩威力 +${lv - 1} · 击碎硬岩更省力`,
       lamp: (lv) => `初始能量 +${(lv - 1) * 3} · 每级额外 +3`,
@@ -3549,150 +3288,97 @@ class MineVerticalMapScreen {
       const isMax = lv >= cfg.maxLevel;
       const cost = getMineToolUpgradeCost(tid, lv);
       const canBuy = !isMax && pts >= cost;
-      const accent = cfg.accentColor || '#38bdf8';
+      const accent = cfg.accentColor || '#0284c7';
       const cardY = curY + i * (toolH + toolGap);
 
-      // Card surface with subtle accent tint
-      ctx.save();
-      ctx.fillStyle = makeLinearGradient(ctx, resX, cardY, resX + innerW, cardY + toolH, [
-        [0, 'rgba(32, 20, 14, 0.94)'],
-        [1, 'rgba(18, 12, 9, 0.96)'],
-      ]);
-      ctx.beginPath();
-      ctx.roundRect(resX, cardY, innerW, toolH, 12);
-      ctx.fill();
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(resX, cardY, innerW, toolH, 12);
-      ctx.clip();
-      const tGrad = ctx.createLinearGradient(resX, cardY, resX + innerW * 0.5, cardY);
-      tGrad.addColorStop(0, `${accent}26`);
-      tGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = tGrad;
-      ctx.fillRect(resX, cardY, innerW, toolH);
-      ctx.fillStyle = accent;
-      ctx.fillRect(resX, cardY, 4, toolH);
-      ctx.restore();
-      ctx.strokeStyle = canBuy ? accent : 'rgba(148, 163, 184, 0.35)';
-      ctx.lineWidth = canBuy ? 1.6 : 1.1;
-      ctx.beginPath();
-      ctx.roundRect(resX, cardY, innerW, toolH, 12);
-      ctx.stroke();
-      ctx.restore();
+      drawActivityPanel(ctx, 'mine', resX, cardY, innerW, toolH, {
+        radius: 12,
+        variant: 'card',
+        borderColor: canBuy ? accent : th.cardBorder,
+        borderWidth: canBuy ? 1.8 : 1.3,
+        shadow: false,
+      });
 
-      // Icon medallion
-      const mS = compact ? 40 : 44;
-      const mX = resX + 11;
+      const mS = compact ? 38 : 42;
+      const mX = resX + 10;
       const mY = Math.round(cardY + (toolH - mS) / 2);
       ctx.save();
-      if (canBuy) {
-        ctx.shadowColor = accent;
-        ctx.shadowBlur = 8;
-      }
-      ctx.fillStyle = '#140c08';
+      ctx.fillStyle = '#1f2937';
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.roundRect(mX, mY, mS, mS, 11);
+      ctx.roundRect(mX, mY, mS, mS, 10);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
-      drawVectorIcon(ctx, toolIcons[tid] || 'hammer', mX + mS / 2, mY + mS / 2, compact ? 20 : 22, accent, 2.2);
+      drawVectorIcon(ctx, toolIcons[tid] || 'hammer', mX + mS / 2, mY + mS / 2, compact ? 19 : 21, accent, 2.2);
 
-      // Right upgrade button
-      const uBtnW = 74;
-      const uBtnH = compact ? 42 : 46;
-      const uBtnX = resX + innerW - uBtnW - 10;
+      const uBtnW = 70;
+      const uBtnH = compact ? 40 : 44;
+      const uBtnX = resX + innerW - uBtnW - 9;
       const uBtnY = Math.round(cardY + (toolH - uBtnH) / 2);
 
-      // Center column: full name + right-aligned level pill + concise stat + progress bar
-      const tx = mX + mS + 10;
-      const tw = uBtnX - tx - 8;
+      const tx = mX + mS + 9;
+      const tw = uBtnX - tx - 7;
       const lvLabel = `Lv.${lv}/${cfg.maxLevel}`;
-      ctx.font = `800 9px ${FONT_NUM}`;
-      const lvW = Math.max(40, Math.round(ctx.measureText(lvLabel).width + 10));
-      const lvPillX = tx + tw - lvW;
-      const lvPillY = cardY + (compact ? 9 : 11);
-
-      drawOutlinedText(ctx, cfg.name, tx, cardY + (compact ? 17 : 19), {
-        font: `900 ${compact ? 12.5 : 13.5}px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#1c1008',
-        lineWidth: 2.5,
-        align: 'left',
-        maxWidth: Math.max(48, tw - lvW - 6),
-      });
-
-      // Level pill (cleanly right-aligned across all cards)
       ctx.save();
-      ctx.fillStyle = `${accent}26`;
-      ctx.strokeStyle = `${accent}88`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(lvPillX, lvPillY, lvW, 15, 5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-      drawOutlinedText(ctx, lvLabel, lvPillX + lvW / 2, lvPillY + 8, {
-        font: `800 9px ${FONT_NUM}`,
-        fill: accent,
-        stroke: '#0f0a06',
-        lineWidth: 1.5,
-      });
+      ctx.font = `900 12.5px ${FONT_STACK}`;
+      ctx.fillStyle = th.textDark;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.name, tx, cardY + (compact ? 17 : 19), Math.max(48, tw - 48));
 
-      // Effect line
+      ctx.font = `800 9.5px ${FONT_NUM}`;
+      ctx.fillStyle = '#475569';
+      ctx.textAlign = 'right';
+      ctx.fillText(lvLabel, tx + tw, cardY + (compact ? 17 : 19));
+
       const statLine = toolStatText[tid] ? toolStatText[tid](lv) : cfg.shortName;
-      drawOutlinedText(ctx, statLine, tx, cardY + (compact ? 33 : 36), {
-        font: `700 ${compact ? 9.5 : 10}px ${FONT_STACK}`,
-        fill: '#e2e8f0',
-        stroke: '#0f0a06',
-        lineWidth: 1.8,
-        align: 'left',
-        maxWidth: tw,
-      });
+      ctx.font = `700 ${compact ? 9.5 : 10}px ${FONT_STACK}`;
+      ctx.fillStyle = th.textMuted;
+      ctx.textAlign = 'left';
+      ctx.fillText(statLine, tx, cardY + (compact ? 33 : 36), tw);
+      ctx.restore();
 
-      // Wrapped short desc hint (or clean progress bar)
-      const barY = cardY + toolH - (compact ? 17 : 19);
+      const barY = cardY + toolH - (compact ? 16 : 18);
       const barH = 6;
       const pct = Math.min(1, lv / Math.max(1, cfg.maxLevel));
       ctx.save();
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillStyle = '#e2d9c8';
       ctx.beginPath();
       ctx.roundRect(tx, barY, tw, barH, 3);
       ctx.fill();
-      ctx.fillStyle = isMax ? '#fde047' : accent;
+      ctx.fillStyle = isMax ? '#d97706' : accent;
       ctx.beginPath();
       ctx.roundRect(tx, barY, Math.max(6, tw * pct), barH, 3);
       ctx.fill();
       ctx.restore();
 
-      // Upgrade button visual
-      drawImagePlankButton(ctx, plankImg, uBtnX, uBtnY, uBtnW, uBtnH, {
+      drawActivityActionButton(ctx, uBtnX, uBtnY, uBtnW, uBtnH, {
         radius: 9,
-        tintColor: isMax ? '#d97706' : canBuy ? '#0284c7' : '#475569',
-        tintAlpha: isMax ? 0.36 : canBuy ? 0.44 : 0.16,
+        tone: isMax ? 'gold' : 'blue',
         active: canBuy,
         disabled: !canBuy && !isMax,
       });
       if (isMax) {
         drawOutlinedText(ctx, '已满级', uBtnX + uBtnW / 2, uBtnY + uBtnH / 2 + 0.5, {
           font: `900 11px ${FONT_STACK}`,
-          fill: '#fde68a',
-          stroke: '#1c1008',
-          lineWidth: 2.2,
+          fill: '#ffffff',
+          stroke: '#78350f',
+          lineWidth: 2,
         });
       } else {
         drawOutlinedText(ctx, '升级', uBtnX + uBtnW / 2, uBtnY + uBtnH * 0.34, {
           font: `900 11.5px ${FONT_STACK}`,
-          fill: canBuy ? '#fffbeb' : '#cbd5e1',
-          stroke: '#0f172a',
-          lineWidth: 2.3,
+          fill: '#ffffff',
+          stroke: canBuy ? '#0c4a6e' : '#334155',
+          lineWidth: 2,
         });
         drawOutlinedText(ctx, `${cost}点`, uBtnX + uBtnW / 2, uBtnY + uBtnH * 0.71, {
           font: `900 10px ${FONT_NUM}`,
-          fill: canBuy ? '#fde68a' : '#fca5a5',
-          stroke: '#0f172a',
-          lineWidth: 2,
+          fill: canBuy ? '#fef08a' : '#f1f5f9',
+          stroke: canBuy ? '#0c4a6e' : '#334155',
+          lineWidth: 1.8,
         });
       }
       hits.add(uBtnX - 2, uBtnY - 2, uBtnW + 4, uBtnH + 4, () => {
@@ -3705,17 +3391,14 @@ class MineVerticalMapScreen {
     ctx.save();
     ctx.font = `900 10.5px ${FONT_STACK}`;
     const textW = ctx.measureText(text).width;
-    drawOutlinedText(ctx, text, x + 2, y + 8, {
-      font: `900 10.5px ${FONT_STACK}`,
-      fill: color,
-      stroke: '#1c1008',
-      lineWidth: 2,
-      align: 'left',
-    });
+    ctx.fillStyle = color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + 2, y + 8);
     const lineStart = x + textW + 10;
     if (lineStart < x + w - 4) {
-      ctx.strokeStyle = `${color}44`;
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = `${color}40`;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(lineStart, y + 8);
       ctx.lineTo(x + w, y + 8);
@@ -3724,39 +3407,196 @@ class MineVerticalMapScreen {
     ctx.restore();
   }
 
-  _renderLiftStationOnMap(ctx, lx, ly, hits) {
+  _renderLiftModal(ctx, W, H, hits, topY, botBase) {
     const clears = this.save.mineActivityClears || 0;
     const deepest = this.save.mineDeepestFloor || 0;
     const quota = getDailyMineQuotaStatus(this.save, this.todayKey);
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const modalSprite = getSprite('activity_modal_mine');
+    if (!modalSprite) getArt(GAME_IMAGES.activityModalMine);
+    const th = getActivityTheme('mine');
+
+    const modalW = Math.min(346, W - 36);
+    const padX = 12;
+    const headerH = 58;
+    const quotaH = 34;
+    const tierCardH = 72;
+    const tierGap = 9;
+    const footerBtnH = 44;
+    const modalH = 26 + headerH + 6 + quotaH + 10 + 22 + MINE_ACTIVITY_TIERS.length * tierCardH + (MINE_ACTIVITY_TIERS.length - 1) * tierGap + 14 + footerBtnH + 18;
+    const mx = Math.round((W - modalW) / 2);
+    const my = Math.max(topY + 34, Math.min(botBase - modalH - 18, Math.round((topY + botBase - modalH) / 2)));
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    hits.add(0, 0, W, H, () => {
+      soundFX.playClick();
+      this.activeStation = null;
+    });
+    hits.add(mx, my, modalW, modalH, () => {});
+
+    const inner = drawActivityModalFrame(ctx, modalSprite, 'mine', mx, my, modalW, modalH, { radius: 18 });
+    const innerW = inner.w - padX * 2;
+    const lx = inner.x + padX;
+    let curY = inner.y + 10;
+
+    // Header crest + title + close
+    const crestS = 44;
+    ctx.save();
+    ctx.fillStyle = '#1f2937';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(lx, curY + 2, crestS, crestS, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawVectorIcon(ctx, 'compass', lx + crestS / 2, curY + 2 + crestS / 2, 22, '#7dd3fc', 2.2);
+
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 18px ${FONT_STACK}`;
+    ctx.fillStyle = th.textDark;
+    ctx.fillText('竖井升降梯', lx + crestS + 11, curY + 17);
+    ctx.font = `700 10.5px ${FONT_STACK}`;
+    ctx.fillStyle = th.textMuted;
+    ctx.fillText('选择目标矿层 · 乘梯下井掘进', lx + crestS + 11, curY + 36);
+    ctx.restore();
+
+    const closeR = 15;
+    const closeX = inner.x + inner.w - padX - closeR;
+    const closeY = curY + 19;
+    drawActivityActionButton(ctx, closeX - closeR, closeY - closeR, closeR * 2, closeR * 2, {
+      radius: closeR,
+      tone: 'dark',
+      lipDepth: 1.6,
+    });
+    drawVectorIcon(ctx, 'close', closeX, closeY, 13, '#ffffff', 2.4);
+    hits.add(closeX - closeR - 6, closeY - closeR - 6, closeR * 2 + 12, closeR * 2 + 12, () => {
+      soundFX.playClick();
+      this.activeStation = null;
+    });
+
+    curY += headerH;
+
+    // Quota & depth status strip
+    drawActivityPanel(ctx, 'mine', lx, curY, innerW, quotaH, {
+      radius: 9,
+      variant: 'dark',
+      borderWidth: 1.4,
+      shadow: false,
+    });
+    const curGems = Number.isFinite(Number(this.save.gems)) ? Number(this.save.gems) : 0;
+    const costText = quota.gemCost > 0 ? `本趟 ${quota.gemCost}钻石` : `本趟 ${quota.staminaCost}体力`;
+    drawOutlinedText(ctx, `今日配额 ${quota.remaining}/${quota.limit}  ·  ${costText}  ·  最深 B${deepest}F`, lx + innerW / 2, curY + quotaH / 2 + 0.5, {
+      font: `800 10.5px ${FONT_NUM}`,
+      fill: '#fef3c7',
+      stroke: '#0f172a',
+      lineWidth: 1.8,
+      maxWidth: innerW - 14,
+    });
+    curY += quotaH + 10;
+
+    this._drawForgeSectionLabel(ctx, lx, curY, innerW, '选择下潜矿层', '#0f4c5c');
+    curY += 22;
+
+    const tierDropIcons = [
+      ['green', 'blue'],
+      ['blue', 'purple'],
+      ['purple', 'gold'],
+    ];
 
     MINE_ACTIVITY_TIERS.forEach((tier, i) => {
       const reqDeep = tier.unlockDeepestFloor || 0;
       const unl = clears >= tier.unlockClears || (reqDeep > 0 && deepest >= reqDeep);
       const sel = this.selectedTierId === tier.id;
-      const px = lx - 102 + i * 70;
-      const py = ly - 66;
-      drawImagePlankButton(ctx, plankImg, px, py, 66, 32, {
-        radius: 8,
-        tintColor: !unl ? '#334155' : sel ? '#16a34a' : tier.accentColor,
-        tintAlpha: sel ? 0.38 : unl ? 0.2 : 0.1,
-        active: sel,
-        disabled: !unl,
+      const cardY = curY + i * (tierCardH + tierGap);
+      const accent = tier.accentColor || '#0284c7';
+
+      drawActivityPanel(ctx, 'mine', lx, cardY, innerW, tierCardH, {
+        radius: 12,
+        variant: sel ? 'card' : 'soft',
+        borderColor: sel ? '#059669' : unl ? accent : '#cbd5e1',
+        borderWidth: sel ? 2.4 : 1.4,
+        shadow: sel,
+        tintColor: !unl ? '#64748b' : null,
+        tintAlpha: !unl ? 0.14 : 0,
       });
-      drawOutlinedText(
-        ctx,
-        unl ? `${tier.name.slice(0, 4)}` : `${reqDeep || tier.unlockClears}层解`,
-        px + 33,
-        py + 16,
-        {
-          font: `900 10px ${FONT_STACK}`,
-          fill: unl ? '#fffbeb' : '#cbd5e1',
-          stroke: '#291708',
-          lineWidth: 2.2,
-          maxWidth: 60,
-        }
+
+      const iconS = 44;
+      const iconX = lx + 11;
+      const iconY = cardY + Math.round((tierCardH - iconS) / 2);
+      ctx.save();
+      ctx.fillStyle = unl ? '#1e293b' : '#475569';
+      ctx.strokeStyle = sel ? '#10b981' : unl ? accent : '#94a3b8';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(iconX, iconY, iconS, iconS, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      drawVectorIcon(ctx, unl ? 'arrowDown' : 'lock', iconX + iconS / 2, iconY + iconS / 2, 20, unl ? (sel ? '#6ee7b7' : accent) : '#cbd5e1', 2.3);
+
+      const tx = iconX + iconS + 10;
+      const tw = innerW - (tx - lx) - 74;
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 13.5px ${FONT_STACK}`;
+      ctx.fillStyle = unl ? th.textDark : '#64748b';
+      ctx.fillText(tier.name, tx, cardY + 23, tw);
+      ctx.font = `700 10px ${FONT_STACK}`;
+      ctx.fillStyle = unl ? th.textMuted : '#64748b';
+      ctx.fillText(
+        unl ? `推荐战力 · 主产矿材` : `达 B${reqDeep}F 或撤离${tier.unlockClears}次解锁`,
+        tx,
+        cardY + 41,
+        tw + 14
       );
-      hits.add(px - 2, py - 2, 70, 36, () => {
+      ctx.restore();
+
+      const icons = tierDropIcons[i] || ['green'];
+      icons.forEach((mk, mi) => {
+        drawMaterialIcon(ctx, mk, tx + 9 + mi * 22, cardY + 57, 16);
+      });
+
+      const badgeW = 62;
+      const badgeH = 26;
+      const badgeX = lx + innerW - badgeW - 10;
+      const badgeY = cardY + Math.round((tierCardH - badgeH) / 2);
+      if (sel && unl) {
+        drawActivityActionButton(ctx, badgeX, badgeY, badgeW, badgeH, {
+          radius: 8,
+          tone: 'emerald',
+          lipDepth: 1.4,
+        });
+        drawOutlinedText(ctx, '已选', badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5, {
+          font: `900 10.5px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: '#064e3b',
+          lineWidth: 2,
+        });
+      } else {
+        drawActivityPanel(ctx, 'mine', badgeX, badgeY, badgeW, badgeH, {
+          radius: 8,
+          variant: 'light',
+          borderColor: unl ? '#94a3b8' : '#cbd5e1',
+          borderWidth: 1.2,
+          shadow: false,
+        });
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `800 10px ${FONT_STACK}`;
+        ctx.fillStyle = unl ? th.textDark : '#64748b';
+        ctx.fillText(unl ? '点击选择' : '未解锁', badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+        ctx.restore();
+      }
+
+      hits.add(lx, cardY, innerW, tierCardH, () => {
         soundFX.playClick();
         if (!unl) {
           this.showToast(`下潜至 B${reqDeep}F 或撤离 ${tier.unlockClears} 次解锁「${tier.name}」`);
@@ -3768,62 +3608,212 @@ class MineVerticalMapScreen {
     });
 
     const activeTier = MINE_ACTIVITY_TIERS.find((t) => t.id === this.selectedTierId) || MINE_ACTIVITY_TIERS[0];
-    const curGems = Number.isFinite(Number(this.save.gems)) ? Number(this.save.gems) : 0;
     const costOk = quota.staminaCost > 0 ? (this.save.stamina || 0) >= quota.staminaCost : curGems >= quota.gemCost;
     const ok = quota.canEnter && costOk;
-    const btnW = 166;
-    drawImagePlankButton(ctx, plankImg, lx - btnW / 2, ly + 12, btnW, 40, {
-      radius: 10,
-      tintColor: !ok ? '#d97706' : quota.gemCost > 0 ? '#7c3aed' : '#16a34a',
-      tintAlpha: 0.36,
+    const ctaY = curY + MINE_ACTIVITY_TIERS.length * tierCardH + (MINE_ACTIVITY_TIERS.length - 1) * tierGap + 14;
+    drawActivityActionButton(ctx, lx, ctaY, innerW, footerBtnH, {
+      radius: 12,
+      tone: quota.gemCost > 0 ? 'purple' : 'emerald',
       active: ok,
+      disabled: !ok,
     });
     drawOutlinedText(
       ctx,
       !quota.canEnter
-        ? `今日配额已满(0/${quota.limit})`
+        ? `今日配额已满 (0/${quota.limit})`
         : quota.gemCost > 0
-          ? `乘梯下井(${quota.gemCost}钻 · ${quota.remaining}/${quota.limit})`
-          : `乘梯下井(${quota.staminaCost}体 · ${quota.remaining}/${quota.limit})`,
-      lx,
-      ly + 32,
+          ? `乘梯下井 · ${activeTier.name.slice(0, 4)} (${quota.gemCost}钻)`
+          : `乘梯下井 · ${activeTier.name.slice(0, 4)} (${quota.staminaCost}体力)`,
+      lx + innerW / 2,
+      ctaY + footerBtnH / 2 + 0.5,
       {
-        font: `900 11.5px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
+        font: `900 13px ${FONT_STACK}`,
+        fill: '#ffffff',
+        stroke: ok ? (quota.gemCost > 0 ? '#4c1d95' : '#064e3b') : '#334155',
         lineWidth: 2.5,
-        maxWidth: btnW - 12,
+        maxWidth: innerW - 18,
       }
     );
-    hits.add(lx - btnW / 2 - 2, ly + 10, btnW + 4, 44, () => {
+    hits.add(lx, ctaY, innerW, footerBtnH + 2, () => {
       soundFX.playClick();
       this._startVerticalShaftRun(activeTier);
     });
   }
 
-  _renderCampStationOnMap(ctx, lx, ly, hits) {
+  _renderCampModal(ctx, W, H, hits, topY, botBase) {
     const mats = this.save.materials || {};
-    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
-    drawImagePanel(ctx, trayImg, lx - 96, ly + 10, 192, 46, {
-      radius: 10,
-      tintColor: '#43240e',
-      tintAlpha: 0.2,
-    });
+    const deepest = this.save.mineDeepestFloor || 0;
+    const pts = Math.max(0, this.save.minePoints || 0);
+    const clears = this.save.mineActivityClears || 0;
+    const modalSprite = getSprite('activity_modal_mine');
+    if (!modalSprite) getArt(GAME_IMAGES.activityModalMine);
+    const th = getActivityTheme('mine');
 
-    MATERIAL_TIER_ORDER.forEach((tier, i) => {
-      const mx = lx - 72 + i * 48;
-      drawMaterialIcon(ctx, tier, mx, ly + 25, 18);
-      drawOutlinedText(ctx, `${mats[tier] || 0}`, mx, ly + 44, {
-        font: `900 10px ${FONT_NUM}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.3,
-      });
-    });
+    const modalW = Math.min(346, W - 36);
+    const padX = 12;
+    const headerH = 58;
+    const kpiH = 54;
+    const gridCellH = 74;
+    const gridGap = 9;
+    const btnH = 42;
+    const modalH = 26 + headerH + 6 + kpiH + 10 + 22 + gridCellH * 2 + gridGap + 14 + btnH + 18;
+    const mx = Math.round((W - modalW) / 2);
+    const my = Math.max(topY + 34, Math.min(botBase - modalH - 18, Math.round((topY + botBase - modalH) / 2)));
 
-    hits.add(lx - 96, ly + 10, 192, 46, () => {
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    hits.add(0, 0, W, H, () => {
       soundFX.playClick();
-      this.showToast(`当前拥有强化矿点 ${this.save.minePoints || 0}，最深 B${this.save.mineDeepestFloor || 0}F`);
+      this.activeStation = null;
+    });
+    hits.add(mx, my, modalW, modalH, () => {});
+
+    const inner = drawActivityModalFrame(ctx, modalSprite, 'mine', mx, my, modalW, modalH, { radius: 18 });
+    const innerW = inner.w - padX * 2;
+    const lx = inner.x + padX;
+    let curY = inner.y + 10;
+
+    // Header crest + title + close
+    const crestS = 44;
+    ctx.save();
+    ctx.fillStyle = '#1f2937';
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(lx, curY + 2, crestS, crestS, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawVectorIcon(ctx, 'flame', lx + crestS / 2, curY + 2 + crestS / 2, 22, '#fbbf24', 2.2);
+
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 18px ${FONT_STACK}`;
+    ctx.fillStyle = th.textDark;
+    ctx.fillText('营火仓库', lx + crestS + 11, curY + 17);
+    ctx.font = `700 10.5px ${FONT_STACK}`;
+    ctx.fillStyle = th.textMuted;
+    ctx.fillText('清点矿藏库存 · 战绩与强化矿点', lx + crestS + 11, curY + 36);
+    ctx.restore();
+
+    const closeR = 15;
+    const closeX = inner.x + inner.w - padX - closeR;
+    const closeY = curY + 19;
+    drawActivityActionButton(ctx, closeX - closeR, closeY - closeR, closeR * 2, closeR * 2, {
+      radius: closeR,
+      tone: 'dark',
+      lipDepth: 1.6,
+    });
+    drawVectorIcon(ctx, 'close', closeX, closeY, 13, '#ffffff', 2.4);
+    hits.add(closeX - closeR - 6, closeY - closeR - 6, closeR * 2 + 12, closeR * 2 + 12, () => {
+      soundFX.playClick();
+      this.activeStation = null;
+    });
+
+    curY += headerH;
+
+    // 3 KPI tiles
+    const kpiGap = 6;
+    const kpiW = (innerW - kpiGap * 2) / 3;
+    [
+      { label: '最深记录', val: `B${deepest}F`, col: '#b45309' },
+      { label: '强化矿点', val: `${pts}`, col: '#0284c7' },
+      { label: '安全撤离', val: `${clears}次`, col: '#047857' },
+    ].forEach((k, i) => {
+      const kx = lx + i * (kpiW + kpiGap);
+      drawActivityPanel(ctx, 'mine', kx, curY, kpiW, kpiH, {
+        radius: 10,
+        variant: 'card',
+        shadow: false,
+      });
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 10px ${FONT_STACK}`;
+      ctx.fillStyle = th.textMuted;
+      ctx.fillText(k.label, kx + kpiW / 2, curY + 18);
+      ctx.font = `900 16px ${FONT_NUM}`;
+      ctx.fillStyle = k.col;
+      ctx.fillText(k.val, kx + kpiW / 2, curY + 38);
+      ctx.restore();
+    });
+
+    curY += kpiH + 10;
+    this._drawForgeSectionLabel(ctx, lx, curY, innerW, '当前矿藏库存', '#92400e');
+    curY += 22;
+
+    const cellW = (innerW - gridGap) / 2;
+    MATERIAL_TIER_ORDER.forEach((tier, idx) => {
+      const row = Math.floor(idx / 2);
+      const col = idx % 2;
+      const cx = lx + col * (cellW + gridGap);
+      const cy = curY + row * (gridCellH + gridGap);
+      const amt = mats[tier] || 0;
+      const cfg = MATERIAL_TIERS[tier] || {};
+      const accent = ORE_COLOR_MAP[tier] || '#94a3b8';
+
+      drawActivityPanel(ctx, 'mine', cx, cy, cellW, gridCellH, {
+        radius: 12,
+        variant: 'card',
+        borderColor: amt > 0 ? accent : th.cardBorder,
+        borderWidth: amt > 0 ? 1.8 : 1.3,
+        shadow: false,
+      });
+      ctx.save();
+      ctx.fillStyle = '#1f2937';
+      ctx.beginPath();
+      ctx.roundRect(cx + 10, cy + 15, 44, 44, 11);
+      ctx.fill();
+      ctx.restore();
+      drawMaterialIcon(ctx, tier, cx + 32, cy + 37, 28);
+
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 10.5px ${FONT_STACK}`;
+      ctx.fillStyle = th.textMuted;
+      ctx.fillText(cfg.name || tier, cx + 62, cy + 25, cellW - 70);
+      ctx.font = `900 20px ${FONT_NUM}`;
+      ctx.fillStyle = amt > 0 ? th.textDark : '#94a3b8';
+      ctx.fillText(`${amt}`, cx + 62, cy + 48, cellW - 70);
+      ctx.restore();
+    });
+
+    const btnY = curY + gridCellH * 2 + gridGap + 14;
+    const btnGap = 10;
+    const btnW = (innerW - btnGap) / 2;
+    drawActivityActionButton(ctx, lx, btnY, btnW, btnH, {
+      radius: 10,
+      tone: 'amber',
+    });
+    drawOutlinedText(ctx, '前往矿具锻坊', lx + btnW / 2, btnY + btnH / 2 + 0.5, {
+      font: `900 12px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#7c2d12',
+      lineWidth: 2.2,
+    });
+    hits.add(lx, btnY, btnW, btnH + 2, () => {
+      soundFX.playClick();
+      this.activeStation = 'forge';
+    });
+
+    drawActivityActionButton(ctx, lx + btnW + btnGap, btnY, btnW, btnH, {
+      radius: 10,
+      tone: 'slate',
+    });
+    drawOutlinedText(ctx, '关闭仓库', lx + btnW + btnGap + btnW / 2, btnY + btnH / 2 + 0.5, {
+      font: `900 12px ${FONT_STACK}`,
+      fill: '#ffffff',
+      stroke: '#1e293b',
+      lineWidth: 2.2,
+    });
+    hits.add(lx + btnW + btnGap, btnY, btnW, btnH + 2, () => {
+      soundFX.playClick();
+      this.activeStation = null;
     });
   }
 
@@ -3942,34 +3932,34 @@ class MineVerticalMapScreen {
 
   _renderMapHud(ctx, W, H, safeTop, safeBottom, hits) {
     const quota = getDailyMineQuotaStatus(this.save, this.todayKey);
-    const trayImg = getArt(GAME_IMAGES.uiStoneTrayPanel);
-    const plankImg = getArt(GAME_IMAGES.uiCarvedPlankBtn);
+    const mineHudSprite = getSprite('activity_hud_mine');
+    if (!mineHudSprite) getArt(GAME_IMAGES.activityHudMine);
 
-    const barY = safeTop + 8;
-    const barW = W - 20;
-    const barH = this.digRun ? 66 : 56;
-    drawImagePanel(ctx, trayImg, 10, barY, barW, barH, {
-      radius: 13,
-      tintColor: '#43240e',
-      tintAlpha: 0.16,
-    });
+    const barX = 16;
+    const barY = safeTop + 18;
+    const barW = W - 32;
+    const barH = this.digRun ? 64 : 56;
+    drawActivityHudBanner(ctx, mineHudSprite, 'mine', barX, barY, barW, barH);
 
-    const exitBtnW = this.digRun ? 64 : 76;
-    const exitBtnH = this.digRun ? 48 : 36;
-    drawImagePlankButton(ctx, plankImg, 16, barY + 9, exitBtnW, exitBtnH, {
+    const exitBtnW = this.digRun ? 58 : 68;
+    const exitBtnH = this.digRun ? 42 : 34;
+    const exitBtnX = barX + 10;
+    const exitBtnY = barY + Math.round((barH - exitBtnH) / 2);
+    drawActivityActionButton(ctx, exitBtnX, exitBtnY, exitBtnW, exitBtnH, {
       radius: 9,
-      tintColor: '#ea580c',
-      tintAlpha: 0.28,
+      tone: 'bronze',
+      faceted: true,
+      lipDepth: 1.5,
     });
-    drawVectorIcon(ctx, 'arrowLeft', 29, barY + 9 + exitBtnH / 2, 13, '#fffbeb', 2.4);
-    drawOutlinedText(ctx, this.digRun ? '撤离' : '回村', 39, barY + 9 + exitBtnH / 2, {
-      font: `900 11.5px ${FONT_STACK}`,
-      fill: '#fffbeb',
-      stroke: '#291708',
-      lineWidth: 2.5,
+    drawVectorIcon(ctx, 'arrowLeft', exitBtnX + 14, exitBtnY + exitBtnH / 2, 12, '#fef3c7', 2.4);
+    drawOutlinedText(ctx, this.digRun ? '撤离' : '回村', exitBtnX + 25, exitBtnY + exitBtnH / 2, {
+      font: `900 11px ${FONT_STACK}`,
+      fill: '#fef3c7',
+      stroke: '#1b1006',
+      lineWidth: 2.2,
       align: 'left',
     });
-    hits.add(16, barY + 9, exitBtnW, exitBtnH + 2, () => {
+    hits.add(exitBtnX, exitBtnY, exitBtnW, exitBtnH + 2, () => {
       soundFX.playClick();
       if (this.digRun) {
         this._extractShaftRun('已乘坐升降篮安全回到营地，收获全部入库！');
@@ -3980,21 +3970,21 @@ class MineVerticalMapScreen {
 
     if (this.digRun) {
       const run = this.digRun;
-      const hudX = 16 + exitBtnW + 8;
-      const hudW = barW - (hudX - 10) - 8;
+      const hudX = exitBtnX + exitBtnW + 8;
+      const hudW = barX + barW - 10 - hudX;
 
       // Top Row: Tier + Depth on left, Energy Bar + Bolt on right (tracked in hudSlots.energy)
       drawOutlinedText(ctx, `${run.tier.name.slice(0, 4)} · B${run.maxFloorReached}F`, hudX, barY + 20, {
         font: `900 11.5px ${FONT_STACK}`,
-        fill: '#fde68a',
-        stroke: '#291708',
+        fill: '#fef3c7',
+        stroke: '#1b1006',
         lineWidth: 2.4,
         align: 'left',
-        maxWidth: Math.max(84, hudW - 142),
+        maxWidth: Math.max(82, hudW - 122),
       });
 
       const ePulse = this.hudPulse.energy || 0;
-      const eBarW = Math.min(136, Math.max(96, hudW * 0.48));
+      const eBarW = Math.min(126, Math.max(88, hudW * 0.46));
       const eBarX = hudX + hudW - eBarW;
       const eBarY = barY + 11;
       const eBarH = 18;
@@ -4010,9 +4000,9 @@ class MineVerticalMapScreen {
         ctx.scale(sc, sc);
         ctx.translate(-(eBarX + eBarW / 2), -(eBarY + eBarH / 2));
       }
-      ctx.fillStyle = '#0c1322';
-      ctx.strokeStyle = ePulse > 0 ? '#67e8f9' : isCritE ? '#fb7185' : isLowE ? '#f59e0b' : '#1e293b';
-      ctx.lineWidth = ePulse > 0 || isCritE ? 1.8 : isLowE ? 1.5 : 1.1;
+      ctx.fillStyle = '#140c06';
+      ctx.strokeStyle = ePulse > 0 ? '#67e8f9' : isCritE ? '#fb7185' : isLowE ? '#f59e0b' : '#d9a441';
+      ctx.lineWidth = ePulse > 0 || isCritE ? 2.0 : 1.5;
       ctx.beginPath();
       ctx.roundRect(eBarX, eBarY, eBarW, eBarH, 9);
       ctx.fill();
@@ -4021,7 +4011,7 @@ class MineVerticalMapScreen {
       const eRatio = Math.max(0, Math.min(1, run.energy / Math.max(1, run.maxEnergy)));
       if (eRatio > 0) {
         ctx.fillStyle = makeLinearGradient(ctx, eBarX, eBarY, eBarX + eBarW, eBarY, [
-          [0, run.energy <= 6 ? '#f43f5e' : ePulse > 0 ? '#22d3ee' : '#0ea5e9'],
+          [0, run.energy <= 6 ? '#f43f5e' : ePulse > 0 ? '#22d3ee' : '#0284c7'],
           [1, run.energy <= 6 ? '#fb7185' : ePulse > 0 ? '#4ade80' : '#38bdf8'],
         ]);
         ctx.beginPath();
@@ -4034,27 +4024,26 @@ class MineVerticalMapScreen {
         eBarX + 10,
         eBarY + eBarH / 2,
         11 * (1 + ePulse * 0.2 + lowPulse * 0.14),
-        isCritE ? '#fda4af' : '#67e8f9',
+        isCritE ? '#fda4af' : '#bae6fd',
         2.2
       );
       drawOutlinedText(ctx, `${run.energy}/${run.maxEnergy}`, eBarX + eBarW / 2 + 6, eBarY + eBarH / 2 + 0.5, {
         font: `900 10px ${FONT_NUM}`,
-        fill: isCritE ? '#fecdd3' : '#ffffff',
-        stroke: '#020617',
-        lineWidth: 2.5,
+        fill: isCritE ? '#fecdd3' : '#fef3c7',
+        stroke: '#1b1006',
+        lineWidth: 2.4,
       });
       ctx.restore();
 
-      // Bottom Row: 4 Material Icons + Coin + Gem slots (each tracked in this.hudSlots!)
       const dm = run.materialDrops;
-      const slotY = barY + 48;
+      const slotY = barY + 45;
       const slots = [
-        { key: 'green', type: 'mat', val: dm.green || 0, col: ORE_COLOR_MAP.green },
-        { key: 'blue', type: 'mat', val: dm.blue || 0, col: ORE_COLOR_MAP.blue },
-        { key: 'purple', type: 'mat', val: dm.purple || 0, col: ORE_COLOR_MAP.purple },
-        { key: 'gold', type: 'mat', val: dm.gold || 0, col: ORE_COLOR_MAP.gold },
-        { key: 'coin', type: 'res', val: run.coinsEarned || 0, col: '#fcd34d' },
-        { key: 'gem', type: 'res', val: run.gemsEarned || 0, col: '#a5f3fc' },
+        { key: 'green', type: 'mat', val: dm.green || 0, col: '#86efac' },
+        { key: 'blue', type: 'mat', val: dm.blue || 0, col: '#7dd3fc' },
+        { key: 'purple', type: 'mat', val: dm.purple || 0, col: '#d8b4fe' },
+        { key: 'gold', type: 'mat', val: dm.gold || 0, col: '#fde047' },
+        { key: 'coin', type: 'res', val: run.coinsEarned || 0, col: '#fef08a' },
+        { key: 'gem', type: 'res', val: run.gemsEarned || 0, col: '#5eead4' },
       ];
       const slotW = hudW / slots.length;
       slots.forEach((sl, idx) => {
@@ -4068,104 +4057,69 @@ class MineVerticalMapScreen {
         } else {
           drawResourceIcon(ctx, sl.key, iconCx, slotY, Math.round(14 * sc));
         }
-        drawOutlinedText(ctx, `${sl.val}`, sx + 18, slotY + 0.5, {
+        drawOutlinedText(ctx, `${sl.val}`, sx + 17, slotY + 0.5, {
           font: `900 ${Math.round(10 * (1 + p * 0.14))}px ${FONT_NUM}`,
-          fill: sl.val > 0 ? sl.col : '#e2e8f0',
-          stroke: '#1c1008',
+          fill: sl.val > 0 ? sl.col : '#a89274',
+          stroke: '#1b1006',
           lineWidth: 2.2,
           align: 'left',
-          maxWidth: Math.max(18, slotW - 19),
+          maxWidth: Math.max(18, slotW - 18),
         });
       });
     } else {
-      drawOutlinedText(ctx, '垂直矿井 · 地表工坊与竖井', 102, barY + 20, {
-        font: `900 12.5px ${FONT_STACK}`,
-        fill: '#fde68a',
-        stroke: '#291708',
+      const hudX = exitBtnX + exitBtnW + 8;
+      const maxHudW = barX + barW - 12 - hudX;
+      drawOutlinedText(ctx, '垂直矿井 · 地表工坊与竖井', hudX, barY + 20, {
+        font: `900 12px ${FONT_STACK}`,
+        fill: '#fef3c7',
+        stroke: '#1b1006',
         lineWidth: 2.5,
         align: 'left',
-        maxWidth: barW - 110,
+        maxWidth: maxHudW,
       });
       drawOutlinedText(
         ctx,
         `${quota.pickaxe.name} · 今日${quota.remaining}/${quota.limit}次 · 深B${this.save.mineDeepestFloor || 0}F · 矿点${this.save.minePoints || 0}`,
-        102,
-        barY + 39,
+        hudX,
+        barY + 38,
         {
-          font: `800 10.5px ${FONT_NUM}`,
-          fill: '#fffbeb',
-          stroke: '#291708',
-          lineWidth: 2.3,
+          font: `800 10px ${FONT_NUM}`,
+          fill: '#fde68a',
+          stroke: '#1b1006',
+          lineWidth: 2.2,
           align: 'left',
-          maxWidth: barW - 110,
+          maxWidth: maxHudW,
         }
       );
     }
 
-    const botY = H - safeBottom - 62;
     if (this.digRun) {
-      const run = this.digRun;
-      drawImagePanel(ctx, trayImg, 10, botY - 4, barW, 58, {
-        radius: 13,
-        tintColor: '#43240e',
-        tintAlpha: 0.16,
+      const botY = H - safeBottom - 62;
+      const botW = W - 20;
+      drawActivityPanel(ctx, 'mine', 10, botY - 4, botW, 58, {
+        radius: 14,
+        variant: 'dark',
+        borderWidth: 2.2,
       });
 
-      const bw = barW - 16;
+      const bw = botW - 16;
       const sx = 18;
-      const sy = botY + 6;
-      drawImagePlankButton(ctx, plankImg, sx, sy, bw, 40, {
-        radius: 9,
-        tintColor: '#16a34a',
-        tintAlpha: 0.34,
+      const sy = botY + 5;
+      drawActivityActionButton(ctx, sx, sy, bw, 40, {
+        radius: 10,
+        tone: 'emerald',
+        faceted: true,
+        lipDepth: 2.0,
       });
       drawOutlinedText(ctx, '拉篮安全撤离 · 全额带回收获', sx + bw / 2, sy + 20, {
-        font: `900 12px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#14532d',
-        lineWidth: 2.6,
+        font: `900 12.5px ${FONT_STACK}`,
+        fill: '#fef3c7',
+        stroke: '#064e3b',
+        lineWidth: 2.4,
         maxWidth: bw - 12,
       });
       hits.add(sx, sy, bw, 42, () => this._extractShaftRun('主动收工返回地面，战利品全额入袋！'));
-      return;
     }
-
-    drawImagePanel(ctx, trayImg, 10, botY + 2, barW, 54, {
-      radius: 13,
-      tintColor: '#43240e',
-      tintAlpha: 0.16,
-    });
-
-    const slotGap = 6;
-    const slotW = (barW - 16 - slotGap * 2) / 3;
-    LANDMARKS.forEach((lm, li) => {
-      const sx = 18 + li * (slotW + slotGap);
-      const sy = botY + 10;
-      const isAct = this.activeStation === lm.id;
-      drawImagePlankButton(ctx, plankImg, sx, sy, slotW, 38, {
-        radius: 9,
-        tintColor: lm.accent,
-        tintAlpha: isAct ? 0.38 : 0.16,
-        active: isAct,
-      });
-      drawVectorIcon(ctx, lm.icon, sx + 15, sy + 19, 13, lm.accent, 2.2);
-      drawOutlinedText(ctx, lm.name, sx + 26, sy + 19, {
-        font: `900 11px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.4,
-        align: 'left',
-        maxWidth: slotW - 30,
-      });
-
-      hits.add(sx, sy, slotW, 40, () => {
-        soundFX.playClick();
-        this._focusSurface(lm.xPct, lm.yPct, 0.88);
-        this._walkHeroTo(lm.standXPct, lm.standYPct, () => {
-          this.activeStation = lm.id;
-        });
-      });
-    });
   }
 }
 

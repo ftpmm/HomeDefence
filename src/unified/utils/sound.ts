@@ -599,6 +599,14 @@ class SoundEngine {
 
         osc.connect(gain);
         gain.connect(wa.destination);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            gain.disconnect();
+          } catch {
+            // ignore
+          }
+        };
         osc.start(t0);
         osc.stop(t0 + dur + 0.008);
         return;

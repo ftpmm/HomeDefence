@@ -59,20 +59,10 @@ const mineMobMole = 'assets/sprites/mine_mob_mole.jpg';
 const mineMobSpore = 'assets/sprites/mine_mob_spore.jpg';
 const mineMobCrystal = 'assets/sprites/mine_mob_crystal.jpg';
 const mineMobGolem = 'assets/sprites/mine_mob_golem.jpg';
-const ruinsBannerArt = 'assets/ruins/ruins_banner_art.jpg';
-const ruinsSlabBoard = 'assets/ruins/ruins_slab_board.jpg';
-const ruinsForgePedestal = 'assets/ruins/ruins_forge_pedestal.jpg';
 const ruinsGuardianEmblem = 'assets/ruins/ruins_guardian_emblem.jpg';
-const ruinsSanctumBackdrop = 'assets/ruins/ruins_sanctum_backdrop.jpg';
 const ruinsWorldMap = 'assets/ruins/ruins_world_map.jpg';
-const ruinsHudPlank = 'assets/ruins/ruins_hud_plank.jpg';
-const ruinsRuneTileRed = 'assets/ruins/ruins_rune_tile_red.jpg';
-const ruinsRuneTileBlue = 'assets/ruins/ruins_rune_tile_blue.jpg';
-const ruinsRuneTileGold = 'assets/ruins/ruins_rune_tile_gold.jpg';
 const ruinsCrystalNode = 'assets/ruins/ruins_crystal_node.jpg';
 const ruinsCofferNode = 'assets/ruins/ruins_coffer_node.jpg';
-const uiCarvedPlankBtn = 'assets/ruins/ui_carved_plank_btn.jpg';
-const uiStoneTrayPanel = 'assets/ruins/ui_stone_tray_panel.jpg';
 const ruinsWellSpring = 'assets/ruins/ruins_well_spring.jpg';
 const ruinsForgeHammer = 'assets/ruins/ruins_forge_hammer.jpg';
 const mistWorldMap = 'assets/mist/mist_world_map.jpg';
@@ -83,7 +73,7 @@ import {
   AltarRuneAffixType,
   AltarRuneColor,
   AltarRuneItem,
-  AltarRuneShape,
+  AltarRuneSetId,
   BossSlot,
   CampLandmarkConfig,
   CampStationConfig,
@@ -185,20 +175,10 @@ export const GAME_IMAGES = {
   mineMobSpore,
   mineMobCrystal,
   mineMobGolem,
-  ruinsBannerArt,
-  ruinsSlabBoard,
-  ruinsForgePedestal,
   ruinsGuardianEmblem,
-  ruinsSanctumBackdrop,
   ruinsWorldMap,
-  ruinsHudPlank,
-  ruinsRuneTileRed,
-  ruinsRuneTileBlue,
-  ruinsRuneTileGold,
   ruinsCrystalNode,
   ruinsCofferNode,
-  uiCarvedPlankBtn,
-  uiStoneTrayPanel,
   ruinsWellSpring,
   ruinsForgeHammer,
   mistWorldMap,
@@ -1636,6 +1616,26 @@ export function hasAnyWeaponUpgradeAvailable(
   return unlocked.some((wid) => canWeaponUpgradeOrBreakthrough(save, wid));
 }
 
+export function hasUnequippedWeaponWithEmptySlot(
+  save: Pick<
+    PlayerSaveData,
+    | 'equippedSlots'
+    | 'unlockedHeroes'
+    | 'clearedStages'
+    | 'maxUnlockedStage'
+    | 'weaponBreakthroughs'
+    | 'heroCharacterBreakthroughs'
+  >
+): boolean {
+  const maxSlots = getHeroMaxSlotCount(save);
+  const loadout = getHeroActiveLoadout(save);
+  if (loadout.length >= maxSlots) return false;
+  const equippedSet = new Set<HeroId>(loadout);
+  return (save.unlockedHeroes || []).some(
+    (wid) => HEROES[wid] && !isDefaultHeroWeapon(wid) && !equippedSet.has(wid)
+  );
+}
+
 export function getHeroAffixEffects(
   heroId: HeroClassId,
   heroLevel: number,
@@ -2406,7 +2406,7 @@ export const MINE_TOOLS: Record<MineToolId, MineToolConfig> = {
     id: 'radar',
     name: '地脉勘探仪',
     shortName: '地脉勘探',
-    desc: '提高每层开局自动显露矿脉的位置数量，并提升高阶晶矿出现率',
+    desc: '提高每次下矿自动显露矿脉的位置数量，并提升高阶晶矿出现率',
     maxLevel: 10,
     baseCostPoints: 22,
     costStepPoints: 16,
@@ -2431,12 +2431,6 @@ export const MINE_RELICS: MineRelicConfig[] = [
     name: '节能钻头',
     desc: '每次敲击岩土或矿脉有 30% 概率不消耗能量',
     accentColor: '#38bdf8',
-  },
-  {
-    id: 'warm_stove',
-    name: '热能烤炉',
-    desc: '每次沿矿梯下潜新楼层，额外恢复 +4 点能量',
-    accentColor: '#4ade80',
   },
   {
     id: 'crystal_magnet',
@@ -2515,7 +2509,7 @@ export const MINE_MONSTERS: MineMonsterConfig[] = [
     rewardPoints: 8,
     dropTier: 'green',
     dropAmount: 1,
-    desc: '伏击深层矿脉与下潜通道的强敌霸主，高危遇敌事件，战败将损失大量能量！',
+    desc: '伏击深层矿脉的强敌霸主，高危遇敌事件，战败将损失大量能量！',
   },
 ];
 
@@ -3060,11 +3054,11 @@ export const EXPLORATION_LANDMARKS: CampLandmarkConfig[] = [
   {
     id: 'ruins',
     name: '古老祭坛',
-    subtitle: '遗迹试炼 · 符文铸造 · 4×4 共鸣石板',
-    futureGameplay: '20层守卫试炼 + 碎片定向锻造 + 升星洗炼',
-    previewRewards: '三色符文碎片、星刻古石、4×4 共鸣矩阵战力',
+    subtitle: '遗迹试炼 · 符文铸造 · 九星共鸣圣坛',
+    futureGameplay: '20层守卫试炼 + 定向套装锻造 + 升星洗炼',
+    previewRewards: '三色符文碎片、星刻古石、12套独立符文战力',
     description:
-      '第 7 关通关后开放！挑战 20 层遗迹守卫收集符文碎片与星刻古石，在圣殿锻造炉铸造并升星洗炼专属异形符文，解锁石板灵脉旋转拼盘，激活强力三色共鸣特效！',
+      '第 7 关通关后开放！挑战遗迹守卫收集符文碎片与星刻古石，在圣殿铸炉定向锻造并升星洗炼12套独立符文，镶嵌进九星共鸣圣坛激活核心与同名套装加成！',
     xPct: 21,
     yPct: 80,
     accentColor: '#d97706',
@@ -3575,35 +3569,21 @@ export const NPC_WELCOME_DIALOGUES: Record<NpcId, NpcDialogueBeat[]> = {
 
 // ===== 非主线耐玩强化系统配置（古老祭坛 · 迷雾深林 · 隐秘码头）=====
 
-export const ALTAR_SHAPE_CELLS: Record<AltarRuneShape, Array<[number, number]>> = {
-  dot: [[0, 0]],
-  h2: [[0, 0], [1, 0]],
-  v2: [[0, 0], [0, 1]],
-  l3: [[0, 0], [0, 1], [1, 1]],
-  sq4: [[0, 0], [1, 0], [0, 1], [1, 1]],
-};
-
 export const ALTAR_COLOR_META: Record<
   AltarRuneColor,
-  { name: string; color: string; resonanceTitle: string; resonanceDesc: string }
+  { name: string; color: string }
 > = {
   red: {
     name: '炽炎符文',
     color: '#f87171',
-    resonanceTitle: '炽炎破甲连线',
-    resonanceDesc: '每连成 1 条 3+ 炽炎横/竖线：全队伤害 +14%，并附带爆炎破甲溅射',
   },
   blue: {
     name: '寒霜符文',
     color: '#38bdf8',
-    resonanceTitle: '极寒壁垒连线',
-    resonanceDesc: '每连成 1 条 3+ 寒霜横/竖线：防线耐久 +320，命中附加寒冰迟缓 18%',
   },
   gold: {
     name: '圣雷符文',
     color: '#eab308',
-    resonanceTitle: '圣雷贯穿连线',
-    resonanceDesc: '每连成 1 条 3+ 圣雷横/竖线：对护盾伤害 +35%，暴击伤害 +25%',
   },
 };
 
@@ -3620,17 +3600,199 @@ export const ALTAR_AFFIX_META: Record<
   armor_bypass: { name: '碎甲穿刺', unit: '%', format: (v) => `无视重甲 +${v}%` },
 };
 
-export const ALTAR_SLAB_CORNER_UNLOCKS: Record<string, { reqFloor: number; name: string }> = {
-  '0,0': { reqFloor: 2, name: '炎阳灵脉槽' },
-  '3,0': { reqFloor: 5, name: '凛冬灵脉槽' },
-  '0,3': { reqFloor: 9, name: '圣雷灵脉槽' },
-  '3,3': { reqFloor: 14, name: '星穹灵脉槽' },
+// 6 Named Rune Sets — 2 distinct sets per color!
+export interface AltarRuneSetBonus {
+  dmgPct?: number;
+  bossDmgPct?: number;
+  blastSplashChance?: number;
+  maxHp?: number;
+  slowPct?: number;
+  killHeal?: number;
+  shieldDmgPct?: number;
+  critPct?: number;
+  critDmgBonus?: number;
+  fireRatePct?: number;
+  armorBypassPct?: number;
+  chainLightningChance?: number;
+  pierce?: number;
+  summary: string;
+}
+
+export interface AltarRuneSetDef {
+  id: AltarRuneSetId;
+  color: AltarRuneColor;
+  name: string;
+  shortName: string;
+  accent: string;
+  glowColor: string;
+  strokeColor: string;
+  icon: 'flame' | 'swords' | 'shield' | 'compass' | 'zap' | 'star' | 'sparkles' | 'gem';
+  bonus2: AltarRuneSetBonus; // 2 pieces inlaid
+  bonus4: AltarRuneSetBonus; // 4 pieces inlaid (replaces/upgrades 2pc)
+}
+
+export const ALTAR_SET_IDS_BY_COLOR: Record<AltarRuneColor, [AltarRuneSetId, AltarRuneSetId, AltarRuneSetId, AltarRuneSetId]> = {
+  red: ['fentian', 'kuangzhan', 'chiyan', 'lieshou'],
+  blue: ['jihan', 'shenyou', 'bingxin', 'canglan'],
+  gold: ['shenglei', 'xingyao', 'leiji', 'tianhui'],
 };
 
-export function isAltarCellUnlocked(x: number, y: number, deepestFloor = 0): boolean {
-  const vein = ALTAR_SLAB_CORNER_UNLOCKS[`${x},${y}`];
-  if (!vein) return true;
-  return deepestFloor >= vein.reqFloor;
+export const ALTAR_RUNE_SETS: Record<AltarRuneSetId, AltarRuneSetDef> = {
+  fentian: {
+    id: 'fentian',
+    color: 'red',
+    name: '焚天套',
+    shortName: '焚天',
+    accent: '#ef4444',
+    glowColor: '#fb7185',
+    strokeColor: '#7f1d1d',
+    icon: 'flame',
+    bonus2: { dmgPct: 12, blastSplashChance: 0.14, summary: '伤+12% 爆炎14%' },
+    bonus4: { dmgPct: 24, bossDmgPct: 14, blastSplashChance: 0.28, summary: '伤+24% 首领+14% 爆炎28%' },
+  },
+  kuangzhan: {
+    id: 'kuangzhan',
+    color: 'red',
+    name: '狂战套',
+    shortName: '狂战',
+    accent: '#f97316',
+    glowColor: '#fdba74',
+    strokeColor: '#7c2d12',
+    icon: 'swords',
+    bonus2: { critPct: 6, critDmgBonus: 0.16, summary: '暴击+6% 暴伤+16%' },
+    bonus4: { critPct: 14, critDmgBonus: 0.34, fireRatePct: 12, summary: '暴击+14% 暴伤+34% 攻速+12%' },
+  },
+  chiyan: {
+    id: 'chiyan',
+    color: 'red',
+    name: '赤炎套',
+    shortName: '赤炎',
+    accent: '#dc2626',
+    glowColor: '#fca5a5',
+    strokeColor: '#450a0a',
+    icon: 'zap',
+    bonus2: { dmgPct: 10, armorBypassPct: 10, summary: '伤+10% 破甲+10%' },
+    bonus4: { dmgPct: 20, armorBypassPct: 22, pierce: 1, summary: '伤+20% 破甲+22% 穿透+1' },
+  },
+  lieshou: {
+    id: 'lieshou',
+    color: 'red',
+    name: '猎首套',
+    shortName: '猎首',
+    accent: '#f43f5e',
+    glowColor: '#fda4af',
+    strokeColor: '#881337',
+    icon: 'star',
+    bonus2: { bossDmgPct: 14, critPct: 5, summary: '首领+14% 暴击+5%' },
+    bonus4: { bossDmgPct: 30, dmgPct: 14, critDmgBonus: 0.2, summary: '首领+30% 伤+14% 暴伤+20%' },
+  },
+  jihan: {
+    id: 'jihan',
+    color: 'blue',
+    name: '极寒套',
+    shortName: '极寒',
+    accent: '#38bdf8',
+    glowColor: '#7dd3fc',
+    strokeColor: '#0c4a6e',
+    icon: 'shield',
+    bonus2: { maxHp: 240, slowPct: 0.14, summary: '血+240 迟缓14%' },
+    bonus4: { maxHp: 520, slowPct: 0.26, killHeal: 12, summary: '血+520 迟缓26% 击回+12' },
+  },
+  shenyou: {
+    id: 'shenyou',
+    color: 'blue',
+    name: '神佑套',
+    shortName: '神佑',
+    accent: '#14b8a6',
+    glowColor: '#5eead4',
+    strokeColor: '#115e59',
+    icon: 'compass',
+    bonus2: { maxHp: 180, armorBypassPct: 10, summary: '血+180 破甲+10%' },
+    bonus4: { maxHp: 400, armorBypassPct: 22, pierce: 1, summary: '血+400 破甲+22% 穿透+1' },
+  },
+  bingxin: {
+    id: 'bingxin',
+    color: 'blue',
+    name: '冰心套',
+    shortName: '冰心',
+    accent: '#60a5fa',
+    glowColor: '#bfdbfe',
+    strokeColor: '#1e3a8a',
+    icon: 'sparkles',
+    bonus2: { maxHp: 160, fireRatePct: 9, summary: '血+160 攻速+9%' },
+    bonus4: { maxHp: 360, fireRatePct: 18, slowPct: 0.18, summary: '血+360 攻速+18% 迟缓18%' },
+  },
+  canglan: {
+    id: 'canglan',
+    color: 'blue',
+    name: '沧澜套',
+    shortName: '沧澜',
+    accent: '#06b6d4',
+    glowColor: '#67e8f9',
+    strokeColor: '#164e63',
+    icon: 'gem',
+    bonus2: { maxHp: 200, killHeal: 8, summary: '血+200 击回+8' },
+    bonus4: { maxHp: 460, killHeal: 18, shieldDmgPct: 26, summary: '血+460 击回+18 破盾+26%' },
+  },
+  shenglei: {
+    id: 'shenglei',
+    color: 'gold',
+    name: '圣雷套',
+    shortName: '圣雷',
+    accent: '#eab308',
+    glowColor: '#fde047',
+    strokeColor: '#713f12',
+    icon: 'zap',
+    bonus2: { shieldDmgPct: 26, chainLightningChance: 0.15, summary: '破盾+26% 链电15%' },
+    bonus4: { shieldDmgPct: 52, chainLightningChance: 0.28, critDmgBonus: 0.22, summary: '破盾+52% 链电28% 暴伤+22%' },
+  },
+  xingyao: {
+    id: 'xingyao',
+    color: 'gold',
+    name: '星曜套',
+    shortName: '星曜',
+    accent: '#a855f7',
+    glowColor: '#d8b4fe',
+    strokeColor: '#581c87',
+    icon: 'star',
+    bonus2: { fireRatePct: 8, critPct: 6, summary: '攻速+8% 暴击+6%' },
+    bonus4: { fireRatePct: 16, critPct: 12, dmgPct: 14, summary: '攻速+16% 暴击+12% 伤+14%' },
+  },
+  leiji: {
+    id: 'leiji',
+    color: 'gold',
+    name: '雷殛套',
+    shortName: '雷殛',
+    accent: '#facc15',
+    glowColor: '#fef08a',
+    strokeColor: '#854d0e',
+    icon: 'flame',
+    bonus2: { shieldDmgPct: 22, armorBypassPct: 8, summary: '破盾+22% 破甲+8%' },
+    bonus4: { shieldDmgPct: 44, armorBypassPct: 18, chainLightningChance: 0.22, summary: '破盾+44% 破甲+18% 链电22%' },
+  },
+  tianhui: {
+    id: 'tianhui',
+    color: 'gold',
+    name: '天辉套',
+    shortName: '天辉',
+    accent: '#f59e0b',
+    glowColor: '#fde68a',
+    strokeColor: '#78350f',
+    icon: 'shield',
+    bonus2: { bossDmgPct: 12, maxHp: 140, summary: '首领+12% 血+140' },
+    bonus4: { bossDmgPct: 26, maxHp: 320, fireRatePct: 12, summary: '首领+26% 血+320 攻速+12%' },
+  },
+};
+
+export function resolveAltarRuneSetId(rune: Pick<AltarRuneItem, 'id' | 'color' | 'setId'>): AltarRuneSetId {
+  if (rune.setId && ALTAR_RUNE_SETS[rune.setId]) return rune.setId;
+  const pair = ALTAR_SET_IDS_BY_COLOR[rune.color] || ALTAR_SET_IDS_BY_COLOR.red;
+  let hash = 0;
+  const s = String(rune.id || '');
+  for (let i = 0; i < s.length; i++) {
+    hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return pair[hash % pair.length];
 }
 
 export interface AltarTrialFloorConfig {
@@ -3757,65 +3919,11 @@ export function rollAltarAffix(rarity: WeaponRarity): {
   };
 }
 
-export function getAltarRuneCells(
-  rune: Pick<AltarRuneItem, 'shape'>,
-  x: number,
-  y: number,
-  rot = 0
-): Array<[number, number]> {
-  const base = ALTAR_SHAPE_CELLS[rune.shape] || ALTAR_SHAPE_CELLS.dot;
-  const steps = ((rot % 4) + 4) % 4;
-  let pts = base.map(([dx, dy]) => {
-    let rx = dx;
-    let ry = dy;
-    for (let i = 0; i < steps; i++) {
-      const nx = -ry;
-      const ny = rx;
-      rx = nx;
-      ry = ny;
-    }
-    return [rx, ry] as [number, number];
-  });
-  let minX = Infinity;
-  let minY = Infinity;
-  pts.forEach(([px, py]) => {
-    if (px < minX) minX = px;
-    if (py < minY) minY = py;
-  });
-  return pts.map(([px, py]) => [x + (px - minX), y + (py - minY)]);
-}
-
-export function canPlaceAltarRune(
-  runes: AltarRuneItem[],
-  placements: AltarPlacedRune[],
-  runeId: string,
-  x: number,
-  y: number,
-  rot = 0,
-  deepestFloor = 99
-): boolean {
-  const target = runes.find((r) => r.id === runeId);
-  if (!target) return false;
-  const targetCells = getAltarRuneCells(target, x, y, rot);
-  if (targetCells.some(([cx, cy]) => cx < 0 || cx >= 4 || cy < 0 || cy >= 4)) return false;
-  if (targetCells.some(([cx, cy]) => !isAltarCellUnlocked(cx, cy, deepestFloor))) return false;
-
-  const occupied = new Set<string>();
-  placements.forEach((p) => {
-    if (p.runeId === runeId) return;
-    const r = runes.find((item) => item.id === p.runeId);
-    if (!r) return;
-    getAltarRuneCells(r, p.x, p.y, p.rot || 0).forEach(([cx, cy]) => occupied.add(`${cx},${cy}`));
-  });
-  return targetCells.every(([cx, cy]) => !occupied.has(`${cx},${cy}`));
-}
-
 export function forgeAltarRune(
   color: AltarRuneColor,
-  tier: 1 | 2 | 3 = 1
+  tier: 1 | 2 | 3 = 1,
+  forcedSetId?: AltarRuneSetId
 ): AltarRuneItem {
-  const shapes: AltarRuneShape[] = ['dot', 'h2', 'v2', 'l3', 'sq4'];
-  const shape = shapes[Math.floor(Math.random() * shapes.length)];
   const rRoll = Math.random();
   const rarity: WeaponRarity =
     tier >= 3
@@ -3830,15 +3938,19 @@ export function forgeAltarRune(
           ? 'epic'
           : 'uncommon';
   const mult = rarity === 'mythic' ? 2.15 : rarity === 'rare' ? 1.6 : rarity === 'epic' ? 1.3 : 1.0;
-  const shapePrefix =
-    shape === 'dot' ? '微光' : shape === 'h2' ? '横纹' : shape === 'v2' ? '纵纹' : shape === 'l3' ? '折角' : '方阵';
+  const pair = ALTAR_SET_IDS_BY_COLOR[color] || ALTAR_SET_IDS_BY_COLOR.red;
+  const setId: AltarRuneSetId =
+    forcedSetId && ALTAR_RUNE_SETS[forcedSetId]?.color === color
+      ? forcedSetId
+      : pair[Math.floor(Math.random() * pair.length)];
+  const setDef = ALTAR_RUNE_SETS[setId];
   const colorName = color === 'red' ? '炎印' : color === 'blue' ? '霜印' : '雷印';
   const affix = tier >= 2 || rarity !== 'uncommon' ? rollAltarAffix(rarity) : {};
   return {
     id: `rune_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-    name: `${shapePrefix}${colorName}`,
+    name: `${setDef.shortName}${colorName}`,
     color,
-    shape,
+    setId,
     rarity,
     level: 1,
     stars: 1,
@@ -3857,12 +3969,326 @@ export function rollAltarRune(tier: 1 | 2 | 3 = 1): AltarRuneItem {
   return forgeAltarRune(color, tier);
 }
 
+// 9-node sacred triangular rune constellation (single source of truth for UI + combat set bonuses)
+export interface AltarConstellationNode {
+  id: string;
+  name: string;
+  kind: 'major' | 'minor';
+  colorHint: AltarRuneColor;
+  reqStage: number; // Main-story campaign stage required to be cleared (0 = unlocked immediately)
+  nx: number;
+  ny: number;
+  gx: number;
+  gy: number;
+  neighbors?: string[];
+}
+
+export const ALTAR_CONSTELLATION_NODES: AltarConstellationNode[] = [
+  { id: 'm_top', name: '穹顶印记', kind: 'minor', colorHint: 'blue', reqStage: 0, nx: 0.50, ny: 0.11, gx: 1, gy: 0 },
+  { id: 'core_red', name: '炽炎核心', kind: 'major', colorHint: 'red', reqStage: 0, nx: 0.50, ny: 0.34, gx: 1, gy: 1, neighbors: ['m_top', 'm_ul', 'm_ur'] },
+  { id: 'm_ul', name: '左翼纹章', kind: 'minor', colorHint: 'blue', reqStage: 0, nx: 0.24, ny: 0.45, gx: 0, gy: 1 },
+  { id: 'm_ur', name: '右翼纹章', kind: 'minor', colorHint: 'gold', reqStage: 8, nx: 0.76, ny: 0.45, gx: 2, gy: 1 },
+  { id: 'core_blue', name: '寒霜核心', kind: 'major', colorHint: 'blue', reqStage: 10, nx: 0.30, ny: 0.71, gx: 0, gy: 2, neighbors: ['m_ul', 'm_bl', 'm_bm'] },
+  { id: 'core_gold', name: '圣雷核心', kind: 'major', colorHint: 'gold', reqStage: 12, nx: 0.70, ny: 0.71, gx: 2, gy: 2, neighbors: ['m_ur', 'm_bm', 'm_br'] },
+  { id: 'm_bl', name: '元素守望', kind: 'minor', colorHint: 'blue', reqStage: 14, nx: 0.12, ny: 0.87, gx: 0, gy: 3 },
+  { id: 'm_bm', name: '坚壁磐石', kind: 'minor', colorHint: 'gold', reqStage: 17, nx: 0.50, ny: 0.87, gx: 1, gy: 3 },
+  { id: 'm_br', name: '生命之脉', kind: 'minor', colorHint: 'red', reqStage: 20, nx: 0.88, ny: 0.87, gx: 2, gy: 3 },
+];
+
+export function getMaxClearedCampaignStage(
+  save: Partial<PlayerSaveData> | null | undefined
+): number {
+  const cleared = Array.isArray(save?.clearedStages) ? save!.clearedStages : [];
+  const fromList = cleared.length > 0 ? Math.max(...cleared) : 0;
+  const fromUnlock = Math.max(0, (save?.maxUnlockedStage || 1) - 1);
+  return Math.max(fromList, fromUnlock);
+}
+
+export function isAltarNodeUnlocked(
+  node: Pick<AltarConstellationNode, 'reqStage'> | null | undefined,
+  save: Partial<PlayerSaveData> | null | undefined
+): boolean {
+  const req = node?.reqStage || 0;
+  if (req <= 0) return true;
+  const cleared = Array.isArray(save?.clearedStages) ? save!.clearedStages : [];
+  if (cleared.includes(req)) return true;
+  return getMaxClearedCampaignStage(save) >= req;
+}
+
+export const ALTAR_CONSTELLATION_EDGES: Array<[string, string]> = [
+  ['m_top', 'core_red'],
+  ['m_ul', 'core_red'],
+  ['m_ur', 'core_red'],
+  ['m_ul', 'core_blue'],
+  ['m_ur', 'core_gold'],
+  ['core_red', 'core_blue'],
+  ['core_red', 'core_gold'],
+  ['core_blue', 'core_gold'],
+  ['core_blue', 'm_bl'],
+  ['core_blue', 'm_bm'],
+  ['core_gold', 'm_bm'],
+  ['core_gold', 'm_br'],
+];
+
+export interface AltarCoreSetTierBonus {
+  dmgPct?: number;
+  bossDmgPct?: number;
+  blastSplashChance?: number;
+  maxHp?: number;
+  slowPct?: number;
+  killHeal?: number;
+  shieldDmgPct?: number;
+  critDmgBonus?: number;
+  chainLightningChance?: number;
+  summary: string;
+}
+
+export interface AltarCoreSetDef {
+  coreId: 'core_red' | 'core_blue' | 'core_gold';
+  color: AltarRuneColor;
+  name: string;
+  shortName: string;
+  glowColor: string;
+  edgeColor: string;
+  neighbors: [string, string, string];
+  tier1: AltarCoreSetTierBonus; // Core inlaid + 2/3 neighbor pips lit
+  tier2: AltarCoreSetTierBonus; // Core inlaid + 3/3 neighbor pips lit
+}
+
+export const ALTAR_CORE_SET_CONFIG: Record<'core_red' | 'core_blue' | 'core_gold', AltarCoreSetDef> = {
+  core_red: {
+    coreId: 'core_red',
+    color: 'red',
+    name: '焚天炎域',
+    shortName: '焚天',
+    glowColor: '#fb7185',
+    edgeColor: '#ef4444',
+    neighbors: ['m_top', 'm_ul', 'm_ur'],
+    tier1: { dmgPct: 10, bossDmgPct: 6, blastSplashChance: 0.14, summary: '伤+10% 首领+6% 爆炎14%' },
+    tier2: { dmgPct: 18, bossDmgPct: 12, blastSplashChance: 0.25, summary: '伤+18% 首领+12% 爆炎25%' },
+  },
+  core_blue: {
+    coreId: 'core_blue',
+    color: 'blue',
+    name: '极寒壁垒',
+    shortName: '极寒',
+    glowColor: '#67e8f9',
+    edgeColor: '#38bdf8',
+    neighbors: ['m_ul', 'm_bl', 'm_bm'],
+    tier1: { maxHp: 240, slowPct: 0.12, killHeal: 8, summary: '血+240 迟缓12% 击回+8' },
+    tier2: { maxHp: 480, slowPct: 0.22, killHeal: 14, summary: '血+480 迟缓22% 击回+14' },
+  },
+  core_gold: {
+    coreId: 'core_gold',
+    color: 'gold',
+    name: '圣雷天罚',
+    shortName: '圣雷',
+    glowColor: '#fde047',
+    edgeColor: '#f59e0b',
+    neighbors: ['m_ur', 'm_bm', 'm_br'],
+    tier1: { shieldDmgPct: 24, critDmgBonus: 0.18, chainLightningChance: 0.14, summary: '破盾+24% 暴伤+18% 链电14%' },
+    tier2: { shieldDmgPct: 45, critDmgBonus: 0.32, chainLightningChance: 0.25, summary: '破盾+45% 暴伤+32% 链电25%' },
+  },
+};
+
+export type AltarCenterStarKey = 'none' | 'red' | 'blue' | 'gold' | 'red_blue' | 'red_gold' | 'blue_gold' | 'all';
+
+export interface AltarCenterStarCombo {
+  key: AltarCenterStarKey;
+  name: string;
+  shortName: string;
+  haloColor: string;
+  starFill: string;
+  starStroke: string;
+  coreFill: string;
+  dmgPct?: number;
+  maxHp?: number;
+  shieldDmgPct?: number;
+  critPct?: number;
+  critDmgBonus?: number;
+  fireRatePct?: number;
+  armorBypassPct?: number;
+  slowPct?: number;
+  pierce?: number;
+  summary: string;
+}
+
+export const ALTAR_CENTER_STAR_COMBOS: Record<AltarCenterStarKey, AltarCenterStarCombo> = {
+  none: {
+    key: 'none',
+    name: '星坛待启',
+    shortName: '待启',
+    haloColor: '#facc15',
+    starFill: '#fef08a',
+    starStroke: '#7c4314',
+    coreFill: '#ffffff',
+    summary: '点亮任意圣核 + 2颗邻位灵珠激活套装',
+  },
+  red: {
+    key: 'red',
+    name: '赤焰天星',
+    shortName: '赤焰',
+    haloColor: '#ef4444',
+    starFill: '#fca5a5',
+    starStroke: '#7f1d1d',
+    coreFill: '#fef08a',
+    dmgPct: 8,
+    critDmgBonus: 0.10,
+    summary: '伤+8% 暴伤+10%',
+  },
+  blue: {
+    key: 'blue',
+    name: '霜晶圣星',
+    shortName: '霜晶',
+    haloColor: '#38bdf8',
+    starFill: '#bae6fd',
+    starStroke: '#0c4a6e',
+    coreFill: '#ecfeff',
+    maxHp: 220,
+    slowPct: 0.08,
+    summary: '血+220 迟缓+8%',
+  },
+  gold: {
+    key: 'gold',
+    name: '曜雷辉星',
+    shortName: '曜雷',
+    haloColor: '#f59e0b',
+    starFill: '#fef08a',
+    starStroke: '#78350f',
+    coreFill: '#ffffff',
+    shieldDmgPct: 20,
+    critPct: 6,
+    summary: '破盾+20% 暴击+6%',
+  },
+  red_blue: {
+    key: 'red_blue',
+    name: '冰火双星',
+    shortName: '冰火',
+    haloColor: '#c084fc',
+    starFill: '#f5d0fe',
+    starStroke: '#581c87',
+    coreFill: '#bae6fd',
+    dmgPct: 14,
+    armorBypassPct: 12,
+    maxHp: 220,
+    summary: '伤+14% 破甲+12% 血+220',
+  },
+  red_gold: {
+    key: 'red_gold',
+    name: '雷炎霸星',
+    shortName: '雷炎',
+    haloColor: '#fb923c',
+    starFill: '#fed7aa',
+    starStroke: '#7c2d12',
+    coreFill: '#fef08a',
+    dmgPct: 16,
+    critPct: 8,
+    critDmgBonus: 0.20,
+    summary: '伤+16% 暴击+8% 暴伤+20%',
+  },
+  blue_gold: {
+    key: 'blue_gold',
+    name: '霜雷守星',
+    shortName: '霜雷',
+    haloColor: '#22d3ee',
+    starFill: '#a5f3fc',
+    starStroke: '#155e75',
+    coreFill: '#fef08a',
+    shieldDmgPct: 28,
+    maxHp: 260,
+    fireRatePct: 10,
+    summary: '破盾+28% 血+260 攻速+10%',
+  },
+  all: {
+    key: 'all',
+    name: '万象圣星',
+    shortName: '万象',
+    haloColor: '#f472b6',
+    starFill: '#fef08a',
+    starStroke: '#831843',
+    coreFill: '#ffffff',
+    dmgPct: 22,
+    maxHp: 380,
+    shieldDmgPct: 32,
+    critPct: 10,
+    critDmgBonus: 0.28,
+    fireRatePct: 12,
+    pierce: 1,
+    summary: '伤+22% 血+380 破盾+32% 暴+10% 穿透+1',
+  },
+};
+
+export interface AltarCoreSetStatus {
+  def: AltarCoreSetDef;
+  coreLit: boolean;
+  coreSetId: AltarRuneSetId | null;
+  neighborLitIds: string[];
+  matchedPipIds: string[]; // neighbors sharing the exact same named setId as the core rune
+  litPips: number; // 0..3 matching the 3 pearls under each core shield
+  tier: 0 | 1 | 2; // 0=inactive, 1=core+2pips, 2=core+3pips
+  active: boolean;
+}
+
+export interface AltarNamedSetStatus {
+  def: AltarRuneSetDef;
+  count: number;
+  tier: 0 | 2 | 4; // 0=inactive, 2=2pc bonus, 4=4pc bonus
+}
+
+export function mapAltarPlacementsToConstellation(
+  runes: AltarRuneItem[] = [],
+  placements: AltarPlacedRune[] = []
+): Record<string, { rune: AltarRuneItem; placement: AltarPlacedRune }> {
+  const map: Record<string, { rune: AltarRuneItem; placement: AltarPlacedRune }> = {};
+  const usedRuneIds = new Set<string>();
+  const unmapped: Array<{ rune: AltarRuneItem; placement: AltarPlacedRune }> = [];
+
+  // 1. Explicit nodeId match
+  placements.forEach((p) => {
+    const r = runes.find((it) => it.id === p.runeId);
+    if (!r || usedRuneIds.has(r.id)) return;
+    if (p.nodeId && ALTAR_CONSTELLATION_NODES.some((n) => n.id === p.nodeId) && !map[p.nodeId]) {
+      map[p.nodeId] = { rune: r, placement: p };
+      usedRuneIds.add(r.id);
+    } else {
+      unmapped.push({ rune: r, placement: p });
+    }
+  });
+
+  // 2. Match legacy (x, y) coords to constellation nodes
+  const stillUnmapped: Array<{ rune: AltarRuneItem; placement: AltarPlacedRune }> = [];
+  unmapped.forEach((entry) => {
+    const node = ALTAR_CONSTELLATION_NODES.find(
+      (n) => !map[n.id] && n.gx === entry.placement.x && n.gy === entry.placement.y
+    );
+    if (node) {
+      map[node.id] = entry;
+      usedRuneIds.add(entry.rune.id);
+    } else {
+      stillUnmapped.push(entry);
+    }
+  });
+
+  // 3. Fallback: assign any remaining legacy placements cleanly so zero runes vanish
+  stillUnmapped.forEach((entry) => {
+    const node =
+      ALTAR_CONSTELLATION_NODES.find((n) => !map[n.id] && n.colorHint === entry.rune.color) ||
+      ALTAR_CONSTELLATION_NODES.find((n) => !map[n.id]);
+    if (node) {
+      map[node.id] = entry;
+      usedRuneIds.add(entry.rune.id);
+    }
+  });
+
+  return map;
+}
+
 export function computeAltarMatrixBonuses(
   runes: AltarRuneItem[] = [],
   placements: AltarPlacedRune[] = [],
-  deepestFloor = 0
+  _deepestFloor = 0
 ) {
-  const grid: Array<Array<AltarRuneColor | null>> = Array.from({ length: 4 }, () => [null, null, null, null]);
+  void _deepestFloor;
   let dmgPct = 0;
   let shieldDmgPct = 0;
   let pierce = 0;
@@ -3873,28 +4299,86 @@ export function computeAltarMatrixBonuses(
   let affixCritDmgPct = 0;
   let killHeal = 0;
   let armorBypassPct = 0;
-  let equippedCells = 0;
-  let veinBonusCount = 0;
 
-  placements.forEach((p) => {
-    const rune = runes.find((r) => r.id === p.runeId);
-    if (!rune) return;
-    const cells = getAltarRuneCells(rune, p.x, p.y, p.rot || 0);
-    let touchesUnlockedVein = false;
-    cells.forEach(([cx, cy]) => {
-      if (cx >= 0 && cx < 4 && cy >= 0 && cy < 4) {
-        grid[cy][cx] = rune.color;
-        equippedCells += 1;
-        if (ALTAR_SLAB_CORNER_UNLOCKS[`${cx},${cy}`] && isAltarCellUnlocked(cx, cy, deepestFloor)) {
-          touchesUnlockedVein = true;
-        }
-      }
-    });
-    if (touchesUnlockedVein) veinBonusCount += 1;
+  // Map placements cleanly onto the 9-node triangular constellation (zero legacy 4×4 grid!)
+  const nodeMap = mapAltarPlacementsToConstellation(runes, placements);
+  const equippedNodes = Object.entries(nodeMap);
+  const equippedCount = equippedNodes.length;
+
+  // 1. Evaluate 9-node Constellation Core Sets (linked to 3 resonance pips under each major shield!)
+  const coreIds: Array<'core_red' | 'core_blue' | 'core_gold'> = ['core_red', 'core_blue', 'core_gold'];
+  const coreSets = {} as Record<'core_red' | 'core_blue' | 'core_gold', AltarCoreSetStatus>;
+  let setCritDmgBonus = 0;
+  let setSlowPct = 0;
+  let setChainLightningChance = 0;
+  let setBlastSplashChance = 0;
+
+  coreIds.forEach((cid) => {
+    const def = ALTAR_CORE_SET_CONFIG[cid];
+    const coreEntry = nodeMap[cid];
+    const coreLit = Boolean(coreEntry);
+    const coreSetId = coreEntry ? resolveAltarRuneSetId(coreEntry.rune) : null;
+    const neighborLitIds = def.neighbors.filter((nid) => Boolean(nodeMap[nid]));
+    const matchedPipIds = coreSetId
+      ? neighborLitIds.filter((nid) => resolveAltarRuneSetId(nodeMap[nid].rune) === coreSetId)
+      : [];
+    const litPips = neighborLitIds.length;
+    const tier: 0 | 1 | 2 = !coreLit ? 0 : litPips >= 3 ? 2 : litPips >= 2 ? 1 : 0;
+    const status: AltarCoreSetStatus = {
+      def,
+      coreLit,
+      coreSetId,
+      neighborLitIds,
+      matchedPipIds,
+      litPips,
+      tier,
+      active: tier >= 1,
+    };
+    coreSets[cid] = status;
+
+    if (tier >= 1) {
+      const b = tier === 2 ? def.tier2 : def.tier1;
+      dmgPct += b.dmgPct || 0;
+      bossDmgPct += b.bossDmgPct || 0;
+      maxHp += b.maxHp || 0;
+      killHeal += b.killHeal || 0;
+      shieldDmgPct += b.shieldDmgPct || 0;
+      setCritDmgBonus += b.critDmgBonus || 0;
+      setSlowPct = Math.max(setSlowPct, b.slowPct || 0);
+      setChainLightningChance += b.chainLightningChance || 0;
+      setBlastSplashChance += b.blastSplashChance || 0;
+    }
+  });
+
+  // 2. Sum individual inlaid rune stats (cores gain +15% resonance boost when ≥2 neighbor pips share the SAME named set!)
+  const namedSetCounts: Record<AltarRuneSetId, number> = {
+    fentian: 0,
+    kuangzhan: 0,
+    chiyan: 0,
+    lieshou: 0,
+    jihan: 0,
+    shenyou: 0,
+    bingxin: 0,
+    canglan: 0,
+    shenglei: 0,
+    xingyao: 0,
+    leiji: 0,
+    tianhui: 0,
+  };
+
+  equippedNodes.forEach(([nodeId, entry]) => {
+    const rune = entry.rune;
+    const setId = resolveAltarRuneSetId(rune);
+    namedSetCounts[setId] = (namedSetCounts[setId] || 0) + 1;
+
     const lvMult = 1 + Math.max(0, (rune.level || 1) - 1) * 0.22;
     const starMult = 1 + Math.max(0, (rune.stars || 1) - 1) * 0.22;
-    const veinMult = touchesUnlockedVein ? 1.2 : 1.0;
-    const totalMult = lvMult * starMult * veinMult;
+    const coreMatchBoost =
+      (nodeId === 'core_red' || nodeId === 'core_blue' || nodeId === 'core_gold') &&
+      coreSets[nodeId].matchedPipIds.length >= 2
+        ? 1.15
+        : 1.0;
+    const totalMult = lvMult * starMult * coreMatchBoost;
 
     dmgPct += Math.round(rune.dmgPct * totalMult);
     shieldDmgPct += Math.round(rune.shieldDmgPct * totalMult);
@@ -3912,38 +4396,93 @@ export function computeAltarMatrixBonuses(
     }
   });
 
-  const resonanceCounts: Record<AltarRuneColor, number> = { red: 0, blue: 0, gold: 0 };
-  const checkLine = (cells: Array<AltarRuneColor | null>) => {
-    (['red', 'blue', 'gold'] as AltarRuneColor[]).forEach((c) => {
-      let streak = 0;
-      let maxStreak = 0;
-      cells.forEach((v) => {
-        if (v === c) {
-          streak += 1;
-          if (streak > maxStreak) maxStreak = streak;
-        } else {
-          streak = 0;
-        }
-      });
-      if (maxStreak >= 3) resonanceCounts[c] += 1;
-    });
-  };
-  for (let r = 0; r < 4; r++) checkLine(grid[r]);
-  for (let c = 0; c < 4; c++) checkLine([grid[0][c], grid[1][c], grid[2][c], grid[3][c]]);
+  // 3. Evaluate 6 Named Rune Sets (2pc / 4pc) — same-color runes can independently activate different sets!
+  const namedSets = (Object.keys(ALTAR_RUNE_SETS) as AltarRuneSetId[]).map((sid) => {
+    const def = ALTAR_RUNE_SETS[sid];
+    const count = namedSetCounts[sid] || 0;
+    const tier: 0 | 2 | 4 = count >= 4 ? 4 : count >= 2 ? 2 : 0;
+    if (tier >= 2) {
+      const b = tier === 4 ? def.bonus4 : def.bonus2;
+      dmgPct += b.dmgPct || 0;
+      bossDmgPct += b.bossDmgPct || 0;
+      maxHp += b.maxHp || 0;
+      killHeal += b.killHeal || 0;
+      shieldDmgPct += b.shieldDmgPct || 0;
+      critPct += b.critPct || 0;
+      fireRatePct += b.fireRatePct || 0;
+      armorBypassPct += b.armorBypassPct || 0;
+      pierce += b.pierce || 0;
+      setCritDmgBonus += b.critDmgBonus || 0;
+      setSlowPct = Math.max(setSlowPct, b.slowPct || 0);
+      setChainLightningChance += b.chainLightningChance || 0;
+      setBlastSplashChance += b.blastSplashChance || 0;
+    }
+    return { def, count, tier } as AltarNamedSetStatus;
+  });
+  const activeNamedSets = namedSets.filter((ns) => ns.tier >= 2);
 
-  dmgPct += resonanceCounts.red * 14;
-  maxHp += resonanceCounts.blue * 320;
-  shieldDmgPct += resonanceCounts.gold * 35;
-  const critDmgBonus = resonanceCounts.gold * 0.25 + affixCritDmgPct / 100;
-  const slowPct = Math.min(0.36, resonanceCounts.blue * 0.14);
-  const chainLightningChance = Math.min(0.45, resonanceCounts.gold * 0.18);
-  const blastSplashChance = Math.min(0.45, resonanceCounts.red * 0.2);
+  // 4. Evaluate Central 8-Pointed Star Crown Set based on which Core Sets are activated!
+  const hasRed = coreSets.core_red.active;
+  const hasBlue = coreSets.core_blue.active;
+  const hasGold = coreSets.core_gold.active;
+  const starKey: AltarCenterStarKey =
+    hasRed && hasBlue && hasGold
+      ? 'all'
+      : hasRed && hasBlue
+        ? 'red_blue'
+        : hasRed && hasGold
+          ? 'red_gold'
+          : hasBlue && hasGold
+            ? 'blue_gold'
+            : hasRed
+              ? 'red'
+              : hasBlue
+                ? 'blue'
+                : hasGold
+                  ? 'gold'
+                  : 'none';
+  const centerStarSet = ALTAR_CENTER_STAR_COMBOS[starKey];
+  const activeSetKeys: Array<'core_red' | 'core_blue' | 'core_gold'> = coreIds.filter((k) => coreSets[k].active);
+
+  dmgPct += centerStarSet.dmgPct || 0;
+  maxHp += centerStarSet.maxHp || 0;
+  shieldDmgPct += centerStarSet.shieldDmgPct || 0;
+  critPct += centerStarSet.critPct || 0;
+  setCritDmgBonus += centerStarSet.critDmgBonus || 0;
+  fireRatePct += centerStarSet.fireRatePct || 0;
+  armorBypassPct += centerStarSet.armorBypassPct || 0;
+  setSlowPct = Math.max(setSlowPct, centerStarSet.slowPct || 0);
+  pierce += centerStarSet.pierce || 0;
+
+  // 5. Keep resonanceCounts synced for guardian counter-resonance checks
+  const resonanceCounts: Record<AltarRuneColor, number> = { red: 0, blue: 0, gold: 0 };
+  const colorPlacedCounts: Record<AltarRuneColor, number> = { red: 0, blue: 0, gold: 0 };
+  Object.values(nodeMap).forEach((entry) => {
+    colorPlacedCounts[entry.rune.color] = (colorPlacedCounts[entry.rune.color] || 0) + 1;
+  });
+  (['red', 'blue', 'gold'] as AltarRuneColor[]).forEach((c) => {
+    const coreStatus = coreSets[`core_${c}` as 'core_red' | 'core_blue' | 'core_gold'];
+    const coreLevel = coreStatus ? coreStatus.tier : 0;
+    const namedLevel = namedSets
+      .filter((ns) => ns.def.color === c && ns.tier >= 2)
+      .reduce((mx, ns) => Math.max(mx, ns.tier === 4 ? 2 : 1), 0);
+    const colorLevel = colorPlacedCounts[c] >= 5 ? 2 : colorPlacedCounts[c] >= 3 ? 1 : 0;
+    resonanceCounts[c] = Math.max(coreLevel, namedLevel, colorLevel);
+  });
+
+  const critDmgBonus = setCritDmgBonus + affixCritDmgPct / 100;
+  const slowPct = Math.min(0.50, setSlowPct);
+  const chainLightningChance = Math.min(0.55, setChainLightningChance);
+  const blastSplashChance = Math.min(0.55, setBlastSplashChance);
 
   return {
-    grid,
-    equippedCells,
-    veinBonusCount,
+    equippedCount,
     resonanceCounts,
+    coreSets,
+    namedSets,
+    activeNamedSets,
+    activeSetKeys,
+    centerStarSet,
     dmgPct,
     shieldDmgPct,
     pierce,

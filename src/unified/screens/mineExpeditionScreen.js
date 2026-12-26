@@ -12,6 +12,7 @@ import {
   getHeroCombatStats,
   getPickaxeTierConfig,
 } from '../data/gameData';
+import { createCanvasElement } from '../utils/adapter';
 import { soundFX } from '../utils/sound';
 import {
   getDarkSprite,
@@ -83,11 +84,20 @@ function pickWeightedTier(tierCfg, floorNum, radarLv, pickaxeCfg) {
   return { tier: 'green', amount: 1 };
 }
 
+const requestedMineArtPaths = new Set();
+
 function getMineArt(path) {
   if (!path) return null;
   const img = getImage(path);
-  if (!img) {
-    preloadAsset(path);
+  if (!img && !requestedMineArtPaths.has(path)) {
+    requestedMineArtPaths.add(path);
+    preloadAsset(path)
+      .then((loaded) => {
+        if (!loaded) requestedMineArtPaths.delete(path);
+      })
+      .catch(() => {
+        requestedMineArtPaths.delete(path);
+      });
   }
   return img;
 }
@@ -145,7 +155,8 @@ class MineExpeditionScreen {
     this.flyLoot = [];
     this.lootPulse = { green: 0, blue: 0, purple: 0, gold: 0, coin: 0, energy: 0 };
     this.lootSlots = {};
-    this._tilePatternCache = new Map();
+    this._tileTexCache = new Map();
+    this._bakedTileCache = new Map();
     this.floorFlash = 0;
     this.floorBannerTimer = 2.4;
     this.floorBannerText = '';
@@ -177,6 +188,71 @@ class MineExpeditionScreen {
     ].forEach((p) => getMineArt(p));
 
     this._initRun();
+  }
+
+  _getDownscaledTileTex(img) {
+    if (!img) return null;
+    const cached = this._tileTexCache.get(img);
+    if (cached) return cached;
+    const iw = img.naturalWidth || img.width || 0;
+    const ih = img.naturalHeight || img.height || 0;
+    if (!iw || !ih) return null;
+    const size = 256;
+    const off = createCanvasElement();
+    if (!off) return img;
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+    if (!octx) return img;
+    octx.drawImage(img, 0, 0, size, size);
+    this._tileTexCache.set(img, off);
+    return off;
+  }
+
+  _getBakedTileCanvas(img, r, c, radiusRatio = 0.14) {
+    if (!img) return null;
+    const baseTex = this._getDownscaledTileTex(img);
+    if (!baseTex) return null;
+    const varR = ((r % 3) + 3) % 3;
+    const varC = ((c % 3) + 3) % 3;
+    let variants = this._bakedTileCache.get(img);
+    if (!variants) {
+      variants = new Array(9).fill(null);
+      this._bakedTileCache.set(img, variants);
+    }
+    const idx = varR * 3 + varC;
+    if (variants[idx]) return variants[idx];
+
+    const outSize = 96;
+    const outRad = Math.max(6, Math.min(20, Math.round(outSize * radiusRatio)));
+    const off = createCanvasElement();
+    if (!off) return null;
+    off.width = outSize;
+    off.height = outSize;
+    const octx = off.getContext('2d');
+    if (!octx) return null;
+
+    const tw = baseTex.width || 256;
+    const th = baseTex.height || 256;
+    const sliceW = Math.round(tw / 2.55);
+    const sliceH = Math.round(th / 2.55);
+    const sx = Math.max(0, Math.min(tw - sliceW, Math.round(((varC * 0.78) % 1) * (tw - sliceW))));
+    const sy = Math.max(0, Math.min(th - sliceH, Math.round(((varR * 0.78) % 1) * (th - sliceH))));
+
+    octx.beginPath();
+    octx.roundRect(0, 0, outSize, outSize, outRad);
+    octx.clip();
+    octx.drawImage(baseTex, sx, sy, sliceW, sliceH, 0, 0, outSize, outSize);
+    variants[idx] = off;
+    return off;
+  }
+
+  _fillSeamlessTileTexture(ctx, img, tx, ty, w, h, radius = 9, r = 0, c = 0) {
+    if (!img) return false;
+    const baked = this._getBakedTileCanvas(img, r, c, radius / Math.max(1, w));
+    if (!baked) return false;
+    ctx.drawImage(baked, tx, ty, w, h);
+    return true;
   }
 
   _initRun() {
@@ -1015,7 +1091,7 @@ class MineExpeditionScreen {
     this.floorsCleared += 1;
     this.floor += 1;
     this.maxFloorReached = Math.max(this.maxFloorReached, this.floor);
-    const energyRecover = 3 + (this.hasRelic('warm_stove') ? 4 : 0);
+    const energyRecover = 3;
     this.energy = Math.min(this.maxEnergy + 6, this.energy + energyRecover);
     this.pointsEarned += 15 + this.tier.id * 5;
     this.coinsEarned += 24 + this.tier.id * 10;
@@ -1543,39 +1619,19 @@ class MineExpeditionScreen {
     } else if (effHp === 2 || cell.kind === 'cracked' || cell.kind === 'chest') {
       texImg = texStone || texBedrock || texSoil;
     }
-    let drewTex = false;
-    if (texImg && (texImg.naturalWidth || texImg.width)) {
-      const iw = texImg.naturalWidth || texImg.width;
-      const scale = Math.max(96, cellSize * 2.5) / iw;
-      let pat = this._tilePatternCache.get(texImg);
-      if (!pat) {
-        try {
-          pat = ctx.createPattern(texImg, 'repeat');
-          if (pat) this._tilePatternCache.set(texImg, pat);
-        } catch (e) {
-          pat = null;
-        }
-      }
-      if (pat) {
-        const origin = this._gridRect || { gx: x, gy: y };
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(x, y, cellSize, faceH, 9);
-        ctx.clip();
-        ctx.translate(origin.gx, origin.gy);
-        ctx.scale(scale, scale);
-        ctx.fillStyle = pat;
-        ctx.fillRect((x - origin.gx) / scale - 2, (y - origin.gy) / scale - 2, cellSize / scale + 4, faceH / scale + 4);
-        ctx.restore();
-        drewTex = true;
-      }
-    }
+    const drewTex = this._fillSeamlessTileTexture(
+      ctx,
+      texImg,
+      x,
+      y,
+      cellSize,
+      faceH,
+      9,
+      cell.r || 0,
+      cell.c || 0
+    );
 
     if (drewTex) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(x, y, cellSize, faceH, 9);
-      ctx.clip();
       const tint = !cell.revealed
         ? texImg === texSoil
           ? 'rgba(20, 10, 5, 0.56)'
@@ -1600,8 +1656,9 @@ class MineExpeditionScreen {
                       ? 'rgba(20, 16, 28, 0.22)'
                       : 'rgba(60, 28, 10, 0.06)';
       ctx.fillStyle = tint;
-      ctx.fillRect(x, y, cellSize, faceH);
-      ctx.restore();
+      ctx.beginPath();
+      ctx.roundRect(x, y, cellSize, faceH, 9);
+      ctx.fill();
     } else {
       ctx.fillStyle = makeLinearGradient(ctx, x, y, x, y + faceH, [
         [0, topCol],
@@ -1612,20 +1669,17 @@ class MineExpeditionScreen {
       ctx.fill();
     }
 
-    // Progressive Crack Texture on damaged multi-hit blocks!
+    // Progressive Crack Texture on damaged multi-hit blocks (inset draw avoids per-tile clip())
     if (cell.revealed && cell.hp < cell.maxHp) {
       const crackImg = getSprite('mine_crack_overlay') || getMineArt(GAME_IMAGES.mineCrackOverlay);
       if (crackImg) {
         const dmgRatio = Math.max(0.35, Math.min(1, (cell.maxHp - cell.hp) / Math.max(1, cell.maxHp)));
         const rot = ((cell.r * 5 + cell.c * 11) % 4) * (Math.PI / 2);
         ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(x, y, cellSize, faceH, 9);
-        ctx.clip();
         ctx.translate(cx, y + faceH / 2);
         ctx.rotate(rot);
         ctx.globalAlpha = 0.6 + dmgRatio * 0.38;
-        ctx.drawImage(crackImg, -cellSize * 0.54, -faceH * 0.54, cellSize * 1.08, faceH * 1.08);
+        ctx.drawImage(crackImg, -cellSize * 0.46, -faceH * 0.46, cellSize * 0.92, faceH * 0.92);
         ctx.restore();
       }
     }
@@ -1712,19 +1766,18 @@ class MineExpeditionScreen {
         ctx.textBaseline = 'middle';
         ctx.fillText(`${cell.hp}血`, cx, y + faceH - 8);
       } else if (cell.kind === 'cracked') {
-        ctx.save();
-        ctx.strokeStyle = `rgba(253, 224, 71, ${0.7 + pulse * 0.3})`;
-        ctx.shadowColor = '#f59e0b';
-        ctx.shadowBlur = 6;
-        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(cx - 11, faceCy - 11);
         ctx.lineTo(cx - 1, faceCy - 1);
         ctx.lineTo(cx + 10, faceCy - 6);
         ctx.moveTo(cx - 1, faceCy - 1);
         ctx.lineTo(cx - 6, faceCy + 11);
+        ctx.strokeStyle = `rgba(245, 158, 11, ${0.32 + pulse * 0.18})`;
+        ctx.lineWidth = 5;
         ctx.stroke();
-        ctx.restore();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${0.7 + pulse * 0.3})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
       } else if (cell.kind === 'crystal') {
         const cryImg = getMineArt(GAME_IMAGES.mineCrystalCluster);
         if (cryImg) {
@@ -2166,9 +2219,12 @@ class MineExpeditionScreen {
       const px = inv * inv * fl.sx + 2 * inv * u * fl.cx + u * u * fl.tx;
       const py = inv * inv * fl.sy + 2 * inv * u * fl.cy + u * u * fl.ty;
       ctx.save();
-      ctx.shadowColor = fl.color;
-      ctx.shadowBlur = 10;
+      ctx.globalAlpha = 0.28;
       ctx.fillStyle = fl.color;
+      ctx.beginPath();
+      ctx.arc(px, py, 9.5 - u * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.arc(px, py, 5.5 - u * 1.8, 0, Math.PI * 2);
       ctx.fill();
@@ -2340,12 +2396,15 @@ class MineExpeditionScreen {
         ctx.arc(0, 0, shadowSize * 0.38, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Twin glowing predator eyes in the dark
+      // Twin glowing predator eyes in the dark (layered glow avoids shadowBlur)
       const eyeAlpha = Math.min(1, p * 2.2);
-      ctx.globalAlpha = eyeAlpha;
-      ctx.shadowColor = accent;
-      ctx.shadowBlur = 12;
+      ctx.globalAlpha = eyeAlpha * 0.34;
       ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.ellipse(-6 * emergeScale, -2, 6.2 * emergeScale, 4.2 * emergeScale, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(6 * emergeScale, -2, 6.2 * emergeScale, 4.2 * emergeScale, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = eyeAlpha;
       ctx.beginPath();
       ctx.ellipse(-6 * emergeScale, -2, 3.2 * emergeScale, 1.9 * emergeScale, -0.2, 0, Math.PI * 2);
       ctx.ellipse(6 * emergeScale, -2, 3.2 * emergeScale, 1.9 * emergeScale, 0.2, 0, Math.PI * 2);
@@ -2544,10 +2603,13 @@ class MineExpeditionScreen {
     if (!unveiled || unveilProgress < 0.65) {
       const eyeFade = unveiled ? Math.max(0, 1 - unveilProgress / 0.65) : 1;
       ctx.save();
-      ctx.globalAlpha = eyeFade;
-      ctx.shadowColor = accent;
-      ctx.shadowBlur = 14;
+      ctx.globalAlpha = eyeFade * 0.34;
       ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.ellipse(-11, -10, 9.2, 6, -0.18, 0, Math.PI * 2);
+      ctx.ellipse(11, -10, 9.2, 6, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = eyeFade;
       ctx.beginPath();
       ctx.ellipse(-11, -10, 5.2, 3, -0.18, 0, Math.PI * 2);
       ctx.ellipse(11, -10, 5.2, 3, 0.18, 0, Math.PI * 2);
@@ -2847,9 +2909,12 @@ class MineExpeditionScreen {
       const px = sx + (tx - sx) * u;
       const py = actorY - Math.sin(u * Math.PI) * 18;
       ctx.save();
-      ctx.shadowColor = bl.col;
-      ctx.shadowBlur = 10;
+      ctx.globalAlpha = 0.3;
       ctx.fillStyle = bl.col;
+      ctx.beginPath();
+      ctx.arc(px, py, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.arc(px, py, 6, 0, Math.PI * 2);
       ctx.fill();

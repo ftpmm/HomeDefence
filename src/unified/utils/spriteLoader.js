@@ -24,6 +24,12 @@ const SPRITE_FILES = {
   reward_stage_scroll: 'assets/sprites/reward_stage_scroll.jpg',
   reward_prize_pedestal: 'assets/sprites/reward_prize_pedestal.jpg',
   homeland_yield_btn: 'assets/sprites/homeland_yield_btn.jpg',
+  activity_hud_mine: 'assets/sprites/activity_hud_mine.jpg',
+  activity_hud_mist: 'assets/sprites/activity_hud_mist.jpg',
+  activity_hud_pier: 'assets/sprites/activity_hud_pier.jpg',
+  activity_modal_mine: 'assets/sprites/activity_modal_mine.jpg',
+  activity_modal_mist: 'assets/sprites/activity_modal_mist.jpg',
+  activity_modal_pier: 'assets/sprites/activity_modal_pier.jpg',
   monster_forest: 'assets/sprites/monster_forest.png',
   monster_forest_wasp: 'assets/sprites/monster_forest_wasp.png',
   monster_forest_beetle: 'assets/sprites/monster_forest_beetle.png',
@@ -100,18 +106,8 @@ const TEXTURE_FILES = [
   'assets/mine/mine_modal_banner.jpg',
   'assets/mine/mine_relic_altar.jpg',
   'assets/mine/mine_crystal_cluster.jpg',
-  'assets/ruins/ruins_banner_art.jpg',
-  'assets/ruins/ruins_slab_board.jpg',
-  'assets/ruins/ruins_forge_pedestal.jpg',
   'assets/ruins/ruins_guardian_emblem.jpg',
-  'assets/ruins/ruins_sanctum_backdrop.jpg',
   'assets/ruins/ruins_world_map.jpg',
-  'assets/ruins/ruins_hud_plank.jpg',
-  'assets/ruins/ruins_rune_tile_red.jpg',
-  'assets/ruins/ruins_rune_tile_blue.jpg',
-  'assets/ruins/ruins_rune_tile_gold.jpg',
-  'assets/ruins/ui_carved_plank_btn.jpg',
-  'assets/ruins/ui_stone_tray_panel.jpg',
   'assets/ruins/ruins_well_spring.jpg',
   'assets/mist/mist_world_map.jpg',
   'assets/mist/mist_ui_panel.jpg',
@@ -168,6 +164,12 @@ const WHITE_KEY_SPRITES = new Set([
   'reward_stage_scroll',
   'reward_prize_pedestal',
   'homeland_yield_btn',
+  'activity_hud_mine',
+  'activity_hud_mist',
+  'activity_hud_pier',
+  'activity_modal_mine',
+  'activity_modal_mist',
+  'activity_modal_pier',
   'mine_mob_mole',
   'mine_mob_spore',
   'mine_mob_crystal',
@@ -617,31 +619,52 @@ function processComicCtaButton(img) {
 }
 
 function processSpriteKey(key, img) {
-  let baseImg = img;
-  if (WHITE_KEY_SPRITES.has(key)) {
+  const isWhiteKey = WHITE_KEY_SPRITES.has(key);
+  const needsDark = key === 'hero_battle' || key.startsWith('mine_mob_');
+  const hasBase = !isWhiteKey || processedSpriteCache.has(key);
+  const hasFlash = flashCache.has(key);
+  const hasDark = !needsDark || darkCache.has(key);
+  if (hasBase && hasFlash && hasDark) return;
+
+  let baseImg = isWhiteKey && processedSpriteCache.has(key) ? processedSpriteCache.get(key) : img;
+  if (isWhiteKey && !processedSpriteCache.has(key)) {
     const isBeetleBossSprite =
       key === 'boss_beetle_emerald' ||
       key === 'boss_ocean_siren' ||
       key === 'boss_ocean_emperor' ||
       key === 'mist_boss_wisp';
-    const tw =
-      key === 'reward_ribbon_header' || key === 'reward_showcase_header' || key === 'reward_stage_scroll'
+    const isActivityHudBanner =
+      key === 'activity_hud_mine' ||
+      key === 'activity_hud_mist' ||
+      key === 'activity_hud_pier';
+    const isActivityModalFrame =
+      key === 'activity_modal_mine' ||
+      key === 'activity_modal_mist' ||
+      key === 'activity_modal_pier';
+    const tw = isActivityHudBanner
+      ? 1024
+      : isActivityModalFrame
         ? 768
-        : key === 'boss_warning_art'
-          ? 640
-          : isBeetleBossSprite
-            ? 384
-            : 256;
-    const th =
-      key === 'reward_ribbon_header' || key === 'reward_showcase_header'
-        ? 432
-        : key === 'reward_stage_scroll'
-          ? 576
+        : key === 'reward_ribbon_header' || key === 'reward_showcase_header' || key === 'reward_stage_scroll'
+          ? 768
           : key === 'boss_warning_art'
-            ? 360
+            ? 640
             : isBeetleBossSprite
               ? 384
               : 256;
+    const th = isActivityHudBanner
+      ? 576
+      : isActivityModalFrame
+        ? 1024
+        : key === 'reward_ribbon_header' || key === 'reward_showcase_header'
+          ? 432
+          : key === 'reward_stage_scroll'
+            ? 576
+            : key === 'boss_warning_art'
+              ? 360
+              : isBeetleBossSprite
+                ? 384
+                : 256;
     const removeInterior =
       key === 'wooden_trap_cage' ||
       key === 'mine_crack_overlay' ||
@@ -650,8 +673,10 @@ function processSpriteKey(key, img) {
     processedSpriteCache.set(key, processed);
     baseImg = processed;
   }
-  flashCache.set(key, buildTintCanvas(baseImg, 'rgba(255, 255, 255, 0.72)'));
-  if (key === 'hero_battle' || key.startsWith('mine_mob_')) {
+  if (!hasFlash) {
+    flashCache.set(key, buildTintCanvas(baseImg, 'rgba(255, 255, 255, 0.72)'));
+  }
+  if (needsDark && !darkCache.has(key)) {
     darkCache.set(
       key,
       buildTintCanvas(
@@ -1065,25 +1090,17 @@ function getAllImageTaskEntries(options = {}) {
   addTask('assets/mine/mine_tile_ironstone.jpg');
   addTask('assets/mine/mine_tile_obsidian.jpg');
   addTask('assets/mine/mine_tile_bedrock.jpg');
-  addTask('assets/ruins/ruins_banner_art.jpg');
-  addTask('assets/ruins/ruins_slab_board.jpg');
-  addTask('assets/ruins/ruins_forge_pedestal.jpg');
   addTask('assets/ruins/ruins_guardian_emblem.jpg');
-  addTask('assets/ruins/ruins_sanctum_backdrop.jpg');
   addTask('assets/ruins/ruins_world_map.jpg');
-  addTask('assets/ruins/ruins_hud_plank.jpg');
-  addTask('assets/ruins/ruins_rune_tile_red.jpg');
-  addTask('assets/ruins/ruins_rune_tile_blue.jpg');
-  addTask('assets/ruins/ruins_rune_tile_gold.jpg');
-  addTask('assets/ruins/ui_carved_plank_btn.jpg');
-  addTask('assets/ruins/ui_stone_tray_panel.jpg');
   addTask('assets/ruins/ruins_well_spring.jpg');
+  addTask('assets/sprites/altar_rune_arch_bg.jpg');
+  addTask('assets/sprites/altar_rune_mandala.jpg');
   ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'mine_crack_overlay', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_golem_red', 'ruins_golem_gold', 'ruins_golem_blue', 'altar_shard_red', 'altar_shard_blue', 'altar_shard_gold', 'altar_dust', 'altar_core', 'ruins_forge_hammer'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }
   });
-  ['reward_ribbon_header', 'reward_showcase_header', 'reward_stage_scroll', 'reward_prize_pedestal', 'homeland_yield_btn'].forEach((key) => {
+  ['reward_ribbon_header', 'reward_showcase_header', 'reward_stage_scroll', 'reward_prize_pedestal', 'homeland_yield_btn', 'activity_hud_mine', 'activity_hud_mist', 'activity_hud_pier', 'activity_modal_mine', 'activity_modal_mist', 'activity_modal_pier'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }

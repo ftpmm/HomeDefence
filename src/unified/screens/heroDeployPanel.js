@@ -1,7 +1,7 @@
 // H5 HeroDeployModal 的微信端全屏复刻：
 // 工坊背景 + 左侧大立绘 + 右侧战斗力卡片 + 装备/强化双标签面板 + 引导。
 // 逻辑全部复用 gameData 的权威函数与 LobbyScreen 的 handler，仅负责 canvas 绘制与命中注册。
-import { EQUIPPABLE_WEAPON_ORDER, HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, canHeroClassUpgradeOrBreakthrough, canWeaponUpgradeOrBreakthrough, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getWeaponBreakthroughCost, getWeaponDamageAtLevel, getWeaponMaxLevelForBreakthrough, getWeaponUpgradeCost, hasAnyWeaponUpgradeAvailable, isDefaultHeroWeapon } from "../data/gameData";
+import { EQUIPPABLE_WEAPON_ORDER, HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, canHeroClassUpgradeOrBreakthrough, canWeaponUpgradeOrBreakthrough, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getWeaponBreakthroughCost, getWeaponDamageAtLevel, getWeaponMaxLevelForBreakthrough, getWeaponUpgradeCost, hasAnyWeaponUpgradeAvailable, hasUnequippedWeaponWithEmptySlot, isDefaultHeroWeapon } from "../data/gameData";
 import { soundFX } from "../utils/sound";
 import { getHeroClassAvatarImage, getHeroClassPoseImage, getImage, getShopGraphic } from "../utils/spriteLoader";
 import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawMaterialIcon, drawHeroIcon, drawLockBadgeIcon, drawOutlinedText, drawResourceIcon, drawVectorIcon, drawTutorialGuideArrow, makeLinearGradient } from "../utils/canvasUi";
@@ -247,6 +247,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
   );
   const heroCanUpgradeOrBt = canHeroClassUpgradeOrBreakthrough(save, classId);
   const anyWeaponCanUpgrade = hasAnyWeaponUpgradeAvailable(save);
+  const hasEquipSlotRedDot = hasUnequippedWeaponWithEmptySlot(save);
   const otherHeroCanUpgrade = unlockedClasses.some(
     (cid) => cid !== classId && canHeroClassUpgradeOrBreakthrough(save, cid)
   );
@@ -531,7 +532,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     const tabH = 48, tabGap = 6;
     const tabBottom = contentBottom - 16; // bottom-4
     const tabs = [
-      { id: 'EQUIP', label: '装备', icon: 'shield', dot: heroCanUpgradeOrBt },
+      { id: 'EQUIP', label: '装备', icon: 'shield', dot: heroCanUpgradeOrBt || hasEquipSlotRedDot },
       { id: 'ENHANCE', label: '强化', icon: 'hammer', dot: anyWeaponCanUpgrade },
     ];
     tabs.forEach((t, i) => {
@@ -600,7 +601,7 @@ function renderHeroDeployPanel(ctx, W, H, hits, lobby, topInset = 0) {
     if (st.sideTab === 'EQUIP') {
       renderEquipTab(ctx, bodyX, bodyY, bodyW, bodyH, hitsNoInset, lobby, st, {
         classId, cfg, isUnlocked, isActive, heroLv, heroBt,
-        loadout, maxSlots, combat, force, needsEquipSausage,
+        loadout, maxSlots, combat, force, needsEquipSausage, hasEquipSlotRedDot,
       });
     } else {
       renderEnhanceTab(ctx, bodyX, bodyY, bodyW, bodyH, hitsNoInset, lobby, st, { force, canvasW: W });
@@ -980,6 +981,17 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
       ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = isGuideEmptySlot ? '#b45309' : '#7c4d25';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('+ 装配', sx + slotW / 2, sy + slotH / 2);
+      if (info && info.hasEquipSlotRedDot) {
+        ctx.save();
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(sx + 3, sy + 3, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     hits.add(sx, sy, slotW, slotH, () => {
       soundFX.playClick();

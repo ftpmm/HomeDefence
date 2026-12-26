@@ -1,6 +1,6 @@
 import { GAME_IMAGES } from "../data/gameData";
 import { isMiniGameRuntime } from "../platform";
-import { areAssetsReadyLocally, checkForAssetUpdates, clearPendingUpdatesForFallback, commitAssetUpdateState, isCdnEnabled } from "../utils/cdnAssetManager";
+import { areAssetsReadyLocally, checkForAssetUpdates, commitAssetUpdateState, isCdnEnabled } from "../utils/cdnAssetManager";
 import { getImage, invalidateCachedAssets, preloadAsset, preloadGameResourcesWithProgress } from "../utils/spriteLoader";
 import { soundFX } from "../utils/sound";
 import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawOutlinedText, makeLinearGradient } from "../utils/canvasUi";
@@ -120,10 +120,7 @@ class SplashScreen {
   }
 
   _triggerContinue() {
-    if (this.done) return;
-    if (this.loadState === 'ERROR') {
-      clearPendingUpdatesForFallback();
-    }
+    if (this.done || this.loadState === 'ERROR') return;
     this.done = true;
     soundFX.playClick();
     this.onContinue();
@@ -346,11 +343,10 @@ class SplashScreen {
         lineWidth: 2.5,
       });
 
-      const btnW = 104;
-      const btnH = 34;
-      const gap = 14;
-      const startX = (W - (btnW * 2 + gap)) / 2;
-      const btnY = H - 52 - botOffset;
+      const btnW = 136;
+      const btnH = 38;
+      const startX = (W - btnW) / 2;
+      const btnY = H - 54 - botOffset;
 
       const pyRetry = draw3DButton(ctx, startX, btnY, btnW, btnH, {
         radius: 10,
@@ -364,7 +360,7 @@ class SplashScreen {
         gloss: true,
       });
       drawOutlinedText(ctx, '重试加载', startX + btnW / 2, pyRetry + btnH / 2 + 0.5, {
-        font: `800 12px ${FONT_STACK}`,
+        font: `800 13px ${FONT_STACK}`,
         fill: '#ffffff',
         stroke: '#78350f',
         lineWidth: 2.5,
@@ -373,26 +369,6 @@ class SplashScreen {
         soundFX.playClick();
         this._startResourceLoad(this.failedPaths);
       });
-
-      const enterX = startX + btnW + gap;
-      const pyEnter = draw3DButton(ctx, enterX, btnY, btnW, btnH, {
-        radius: 10,
-        topColor: '#64748b',
-        midColor: null,
-        bottomColor: '#334155',
-        borderColor: '#020617',
-        borderWidth: 2,
-        lipColor: '#020617',
-        lipDepth: 3,
-        gloss: true,
-      });
-      drawOutlinedText(ctx, '直接进入', enterX + btnW / 2, pyEnter + btnH / 2 + 0.5, {
-        font: `800 12px ${FONT_STACK}`,
-        fill: '#ffffff',
-        stroke: '#0f172a',
-        lineWidth: 2.5,
-      });
-      hits.add(enterX, btnY, btnW, btnH + 3, () => this._triggerContinue());
       return;
     }
 
