@@ -1897,7 +1897,8 @@ class AltarSanctuaryScreen {
     this._renderVisitors(ctx, ox, oy, mapW, mapH, zoom);
 
     // 5. Dynamic Exploration Nodes (Patrolling Golems, Crystals, Coffers) + On-Map Guardian Boss
-    this._renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, W, H, safeTop, safeBottom);
+    const deferredEncounterOverlays = [];
+    this._renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, W, H, safeTop, safeBottom, deferredEncounterOverlays);
     if (this.trialBoss) {
       this._renderTrialBossOnMap(ctx, ox, oy, mapW, mapH, zoom);
     }
@@ -1945,6 +1946,12 @@ class AltarSanctuaryScreen {
     // 9. Pan / Pinch-Zoom across whole map (disabled while a station modal is open so rune dragging never pans!)
     if (!this.hasBlockingModal()) {
       hits.addPan(0, 0, W, H, this.pan, minX, maxX, minY, maxY);
+    }
+
+    // 9.5 Engaged encounter UI overlays (coffer rune-memory panel, crystal resonance prompt, golem weak-spots)
+    // drawn strictly above the hero, floaters, landmarks, and map layer so the character never stands on top of UI.
+    if (deferredEncounterOverlays.length > 0) {
+      deferredEncounterOverlays.forEach((drawOverlay) => drawOverlay());
     }
 
     // 10. Unified Ornate Non-Wooden Station Modal (Matrix / Forge / Trial / Well) cleanly above all world & HUD layers
@@ -5936,7 +5943,14 @@ class AltarSanctuaryScreen {
     });
   }
 
-  _renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, viewW, viewH, safeTop = 0, safeBottom = 0) {
+  _renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, viewW, viewH, safeTop = 0, safeBottom = 0, deferredOverlays = null) {
+    const pushOverlay = (fn) => {
+      if (Array.isArray(deferredOverlays)) {
+        deferredOverlays.push(fn);
+      } else {
+        fn();
+      }
+    };
     const golemImg = getArt(GAME_IMAGES.ruinsGuardianEmblem);
     const crystalSprite = getSprite('ruins_crystal_node');
     const cofferSprite = getSprite('ruins_coffer_node');
@@ -6015,53 +6029,55 @@ class AltarSanctuaryScreen {
 
         const headTopY = footY - bodySz;
         if (isEngaged) {
-          const bw = 64;
-          ctx.fillStyle = 'rgba(20,10,4,0.85)';
-          ctx.beginPath();
-          ctx.roundRect(nx - bw / 2, headTopY - 14, bw, 9, 4);
-          ctx.fill();
-          ctx.fillStyle = '#ef4444';
-          ctx.beginPath();
-          ctx.roundRect(nx - bw / 2 + 1, headTopY - 13, (bw - 2) * (enc.hp / enc.maxHp), 7, 3);
-          ctx.fill();
-
-          drawOutlinedText(ctx, '快点亮破绽符印!', nx, headTopY - 22, {
-            font: `900 11px ${FONT_STACK}`,
-            fill: '#fde047',
-            stroke: '#291708',
-            lineWidth: 2.6,
-          });
-
-          enc.weakSpots.forEach((ws) => {
-            const wx = nx + Math.cos(ws.angle) * ws.dist;
-            const wy = ny + Math.sin(ws.angle) * ws.dist;
-            const ratio = Math.max(0, ws.life / ws.maxLife);
-            ctx.fillStyle = ws.color;
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
+          pushOverlay(() => {
+            const bw = 64;
+            ctx.fillStyle = 'rgba(20,10,4,0.85)';
             ctx.beginPath();
-            ctx.arc(wx, wy, 16, 0, Math.PI * 2);
+            ctx.roundRect(nx - bw / 2, headTopY - 14, bw, 9, 4);
             ctx.fill();
-            ctx.stroke();
-            ctx.strokeStyle = '#fde047';
-            ctx.lineWidth = 2.5;
+            ctx.fillStyle = '#ef4444';
             ctx.beginPath();
-            ctx.arc(wx, wy, 18 + ratio * 7, 0, Math.PI * 2 * ratio);
-            ctx.stroke();
-            drawVectorIcon(ctx, 'zap', wx, wy, 14, '#ffffff', 2.2);
+            ctx.roundRect(nx - bw / 2 + 1, headTopY - 13, (bw - 2) * (enc.hp / enc.maxHp), 7, 3);
+            ctx.fill();
 
-            hits.add(wx - 24, wy - 24, 48, 48, () => {
-              soundFX.playUpgrade?.() || soundFX.playClick();
-              const burst = Math.round(enc.dps * 2.8);
-              enc.hp = Math.max(0, enc.hp - burst);
-              enc.bonusShards = Math.min(4, enc.bonusShards + 1);
-              enc.weakSpots = enc.weakSpots.filter((item) => item.id !== ws.id);
-              this.floaters.push({
-                text: `破绽碎击 -${burst}!`,
-                color: '#fde047',
-                xPct: node.xPct,
-                yPct: node.yPct - 5,
-                life: 0.9,
+            drawOutlinedText(ctx, '快点亮破绽符印!', nx, headTopY - 22, {
+              font: `900 11px ${FONT_STACK}`,
+              fill: '#fde047',
+              stroke: '#291708',
+              lineWidth: 2.6,
+            });
+
+            enc.weakSpots.forEach((ws) => {
+              const wx = nx + Math.cos(ws.angle) * ws.dist;
+              const wy = ny + Math.sin(ws.angle) * ws.dist;
+              const ratio = Math.max(0, ws.life / ws.maxLife);
+              ctx.fillStyle = ws.color;
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(wx, wy, 16, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.arc(wx, wy, 18 + ratio * 7, 0, Math.PI * 2 * ratio);
+              ctx.stroke();
+              drawVectorIcon(ctx, 'zap', wx, wy, 14, '#ffffff', 2.2);
+
+              hits.add(wx - 24, wy - 24, 48, 48, () => {
+                soundFX.playUpgrade?.() || soundFX.playClick();
+                const burst = Math.round(enc.dps * 2.8);
+                enc.hp = Math.max(0, enc.hp - burst);
+                enc.bonusShards = Math.min(4, enc.bonusShards + 1);
+                enc.weakSpots = enc.weakSpots.filter((item) => item.id !== ws.id);
+                this.floaters.push({
+                  text: `破绽碎击 -${burst}!`,
+                  color: '#fde047',
+                  xPct: node.xPct,
+                  yPct: node.yPct - 5,
+                  life: 0.9,
+                });
               });
             });
           });
@@ -6102,50 +6118,52 @@ class AltarSanctuaryScreen {
         }
 
         if (isEngaged) {
-          const targetR = 26;
-          const shrinkR = Math.max(8, 66 - enc.ringProgress * 54);
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.arc(nx, ny, targetR, 0, Math.PI * 2);
-          ctx.stroke();
+          pushOverlay(() => {
+            const targetR = 26;
+            const shrinkR = Math.max(8, 66 - enc.ringProgress * 54);
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.arc(nx, ny, targetR, 0, Math.PI * 2);
+            ctx.stroke();
 
-          ctx.strokeStyle = Math.abs(shrinkR - targetR) <= 10 ? '#4ade80' : '#ffffff';
-          ctx.lineWidth = 3.2;
-          ctx.beginPath();
-          ctx.arc(nx, ny, shrinkR, 0, Math.PI * 2);
-          ctx.stroke();
+            ctx.strokeStyle = Math.abs(shrinkR - targetR) <= 10 ? '#4ade80' : '#ffffff';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.arc(nx, ny, shrinkR, 0, Math.PI * 2);
+            ctx.stroke();
 
-          drawOutlinedText(ctx, `共鸣(${enc.beat + 1}/3) · 点晶柱!`, nx, ny - 40, {
-            font: `900 11px ${FONT_STACK}`,
-            fill: '#fef08a',
-            stroke: '#291708',
-            lineWidth: 2.6,
-          });
+            drawOutlinedText(ctx, `共鸣(${enc.beat + 1}/3) · 点晶柱!`, nx, ny - 40, {
+              font: `900 11px ${FONT_STACK}`,
+              fill: '#fef08a',
+              stroke: '#291708',
+              lineWidth: 2.6,
+            });
 
-          hits.add(nx - 58, ny - 58, 116, 116, () => {
-            const diff = Math.abs(shrinkR - targetR);
-            if (diff <= 10) {
-              enc.perfectCount += 1;
-              soundFX.playChestUnlock?.() || soundFX.playClick();
-              this.floaters.push({ text: '完美共鸣！', color: '#4ade80', xPct: node.xPct, yPct: node.yPct - 4, life: 0.8 });
-            } else {
-              soundFX.playClick();
-              this.floaters.push({ text: '共鸣成功', color: '#fde047', xPct: node.xPct, yPct: node.yPct - 4, life: 0.7 });
-            }
-            enc.beat += 1;
-            enc.ringProgress = 0;
-            if (enc.beat >= enc.totalBeats) {
-              const sh = 3 + enc.perfectCount * 2;
-              const du = 10 + enc.perfectCount * 6;
-              this._completeEncounter(node, {
-                shardColor: enc.color,
-                shardAmt: sh,
-                dustAmt: du,
-                coreAmt: enc.perfectCount >= 3 ? 1 : 0,
-                label: `采掘${node.title}！碎+${sh} · 尘+${du}${enc.perfectCount >= 3 ? ' · 完美送古石!' : ''}`,
-              });
-            }
+            hits.add(nx - 58, ny - 58, 116, 116, () => {
+              const diff = Math.abs(shrinkR - targetR);
+              if (diff <= 10) {
+                enc.perfectCount += 1;
+                soundFX.playChestUnlock?.() || soundFX.playClick();
+                this.floaters.push({ text: '完美共鸣！', color: '#4ade80', xPct: node.xPct, yPct: node.yPct - 4, life: 0.8 });
+              } else {
+                soundFX.playClick();
+                this.floaters.push({ text: '共鸣成功', color: '#fde047', xPct: node.xPct, yPct: node.yPct - 4, life: 0.7 });
+              }
+              enc.beat += 1;
+              enc.ringProgress = 0;
+              if (enc.beat >= enc.totalBeats) {
+                const sh = 3 + enc.perfectCount * 2;
+                const du = 10 + enc.perfectCount * 6;
+                this._completeEncounter(node, {
+                  shardColor: enc.color,
+                  shardAmt: sh,
+                  dustAmt: du,
+                  coreAmt: enc.perfectCount >= 3 ? 1 : 0,
+                  label: `采掘${node.title}！碎+${sh} · 尘+${du}${enc.perfectCount >= 3 ? ' · 完美送古石!' : ''}`,
+                });
+              }
+            });
           });
         } else {
           drawOutlinedText(ctx, node.title, nx, ny - 26 * zoom, {
@@ -6173,6 +6191,7 @@ class AltarSanctuaryScreen {
         }
 
         if (isEngaged) {
+          pushOverlay(() => {
           const btns = ['red', 'blue', 'gold'];
           const revealing = enc.revealTimer > 0;
           const activeStepIdx = revealing
@@ -6357,6 +6376,7 @@ class AltarSanctuaryScreen {
             }
           });
           ctx.restore();
+          });
         } else {
           drawOutlinedText(ctx, node.title, nx, ny - 24 * zoom, {
             font: `900 10.5px ${FONT_STACK}`,

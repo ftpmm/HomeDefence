@@ -1,4 +1,4 @@
-import { CAMP_STATIONS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, FEATURE_UNLOCK_CONFIGS, GAME_IMAGES, HERO_CLASSES, HEROES, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_IDLE_HOURS, MINE_ACTIVITY_TIERS, MINE_RELICS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, NPC_ORDER, NPC_WELCOME_DIALOGUES, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroCombatStats, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getHeroDefaultWeapon, hasAnyHeroUpgradeAvailable, hasAnyWeaponUpgradeAvailable, hasUnequippedWeaponWithEmptySlot, isDefaultHeroWeapon, pickWeaponByChestOdds } from "../data/gameData";
+import { CAMP_STATIONS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, FEATURE_UNLOCK_CONFIGS, GAME_IMAGES, HERO_CLASSES, HEROES, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_IDLE_HOURS, MINE_ACTIVITY_TIERS, MINE_RELICS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, NPC_ORDER, NPC_WELCOME_DIALOGUES, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroCombatStats, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getHeroDefaultWeapon, hasAnyHeroUpgradeAvailable, hasAnyWeaponUpgradeAvailable, hasUnequippedWeaponWithEmptySlot, isDefaultHeroWeapon, isMineTierUnlocked, pickWeaponByChestOdds } from "../data/gameData";
 import { getTodayKey } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import { calculateAccumulatedIdleRewards, getNpcRarityLabel } from "../utils/idleSystem";
@@ -3557,7 +3557,6 @@ function renderMineActivityModal(ctx, W, H, hits, lobby) {
   const { save } = lobby;
   const guideStep =
     typeof hs.mineGuideStep === 'number' && hs.mineGuideStep >= 0 ? hs.mineGuideStep : null;
-  const clears = save.mineActivityClears || 0;
   const deepest = save.mineDeepestFloor || 0;
   const minePoints = save.minePoints || 0;
   const toolLevels = save.mineToolLevels || { drill: 1, lamp: 1, radar: 1 };
@@ -3808,8 +3807,8 @@ function renderMineActivityModal(ctx, W, H, hits, lobby) {
 
     MINE_ACTIVITY_TIERS.forEach((tier, tIdx) => {
       const cy = by + tIdx * (cardH + cardGap);
-      const reqDeep = tier.unlockDeepestFloor || 0;
-      const unlocked = clears >= tier.unlockClears || (reqDeep > 0 && deepest >= reqDeep);
+      const reqStage = tier.unlockStage || 0;
+      const unlocked = isMineTierUnlocked(tier, save.clearedStages);
       const isSelected = selectedTier.id === tier.id;
 
       ctx.fillStyle = !unlocked ? '#e7d7bd' : isSelected ? '#fffdf7' : '#f7ead3';
@@ -3831,10 +3830,7 @@ function renderMineActivityModal(ctx, W, H, hits, lobby) {
         ctx.font = `800 9.5px ${FONT_STACK}`;
         ctx.fillStyle = '#9a3412';
         ctx.textAlign = 'right';
-        const lockLabel =
-          reqDeep > 0
-            ? `潜至 B${reqDeep}F 或撤离 ${tier.unlockClears} 次解锁`
-            : `探索 ${tier.unlockClears} 次解锁`;
+        const lockLabel = `通关主线第${reqStage}关解锁`;
         ctx.fillText(lockLabel, bx + bw - 10, cy + 18.5);
       } else {
         // Right stamina cost indicator (clean inline meter)

@@ -1083,7 +1083,7 @@ class BattleArena {
 
     if (nextStacks > prevStacks && now - (e.lastVulnFloatAt || 0) > 650) {
       e.lastVulnFloatAt = now;
-      const pct = Math.round(Math.min(0.65, nextStacks * 0.08 * e.vulnPotencyMult) * 100);
+      const pct = Math.round(Math.min(0.65, nextStacks * 0.05 * e.vulnPotencyMult) * 100);
       this._addFloatingText(
         s,
         e.x,
@@ -1455,6 +1455,8 @@ class BattleArena {
       lizardPending: 0,
       lizardIntervalTimer: 0,
       stunSec: kind === 'heal_bubble' ? ((opts && opts.stunSec) || 5.0) : 0,
+      healPct: kind === 'heal_bubble' ? ((opts && opts.healPct) || 0.05) : 0,
+      minHeal: kind === 'heal_bubble' ? ((opts && opts.minHeal) || 240) : 0,
       isPatrol: isPatrolMine,
       vx:
         kind === 'forest_briar_wheel'
@@ -1690,7 +1692,9 @@ class BattleArena {
         if (tr.tickTimer <= 0) {
           tr.tickTimer = 1.8;
           if ((activeBoss.bossState || 'patrol') !== 'stunned' && activeBoss.hp < activeBoss.maxHp) {
-            const healAmt = Math.max(120, Math.round(activeBoss.maxHp * 0.025));
+            const healPct = tr.healPct || 0.05;
+            const minHeal = tr.minHeal || 240;
+            const healAmt = Math.max(minHeal, Math.round(activeBoss.maxHp * healPct));
             activeBoss.hp = Math.min(activeBoss.maxHp, activeBoss.hp + healAmt);
             if (!s.bubbleVfx) s.bubbleVfx = [];
             s.bubbleVfx.push({ kind: 'ring', x: tr.x, y: tr.y, r: 18, maxR: 58, color: '#34d399', lw: 3, life: 0.5, maxLife: 0.5 });
@@ -1715,9 +1719,11 @@ class BattleArena {
     const slot = boss.bossSlot || this.stage.bossSlot || 'A';
     const slowFactor = boss.slowUntil && boss.slowUntil > now ? boss.slowMult || 0.62 : 1;
 
+    const isOceanSiren = mapId === 2 && slot === 'B';
+
     boss.bossShotTimer = (boss.bossShotTimer !== undefined ? boss.bossShotTimer : 2.6) - dt * slowFactor;
     if (boss.bossShotTimer <= 0 && (boss.bossState || 'patrol') === 'patrol') {
-      boss.bossShotTimer = slot === 'C' ? 2.8 : 3.2;
+      boss.bossShotTimer = isOceanSiren ? 2.9 : slot === 'C' ? 2.8 : 3.2;
       const muzzleX = boss.x;
       const muzzleY = boss.y + boss.radius * 0.52;
       const aimAng = Math.atan2(VEHICLE_Y - 8 - muzzleY, s.vehicleX - muzzleX);
@@ -1728,73 +1734,267 @@ class BattleArena {
       let chillShot = false;
       let offsets = [0];
 
-      if (mapId === 2) {
-        color = slot === 'B' ? '#c084fc' : '#38bdf8';
-        chillShot = slot === 'B';
-        offsets = slot === 'C' ? [-0.26, -0.13, 0, 0.13, 0.26] : slot === 'A' ? [-0.18, 0, 0.18] : [-0.12, 0.12];
-      } else if (mapId === 3) {
-        color = slot === 'A' ? '#a3e635' : slot === 'B' ? '#fb923c' : '#4ade80';
-        offsets = slot === 'A' ? [-0.1, 0.1] : slot === 'B' ? [-0.2, 0, 0.2] : [-0.24, -0.08, 0.08, 0.24];
-      } else if (mapId === 4) {
-        color = slot === 'A' ? '#f43f5e' : slot === 'B' ? '#a3e635' : '#c084fc';
-        chillShot = slot === 'C';
-        offsets = slot === 'B' ? [-0.22, 0, 0.22] : [-0.15, 0.15];
-      } else if (mapId === 5) {
-        color = slot === 'A' ? '#38bdf8' : '#22d3ee';
-        chillShot = slot === 'B' || slot === 'C';
-        offsets = slot === 'C' ? [-0.24, -0.1, 0.1, 0.24] : [-0.14, 0.14];
+      if (isOceanSiren) {
+        const shotCycle = (boss.sirenShotCycle || 0) % 3;
+        boss.sirenShotCycle = shotCycle + 1;
+        if (shotCycle === 0) {
+          // 交叉双浪弹（4 颗紫青色珍珠弹）
+          [-0.28, -0.09, 0.09, 0.28].forEach((angOff, idx) => {
+            const ang = aimAng + angOff;
+            s.enemyBullets.push({
+              id: s.nextId++,
+              x: muzzleX,
+              y: muzzleY,
+              vx: Math.cos(ang) * speed,
+              vy: Math.sin(ang) * speed,
+              radius: 8.5,
+              damage: dmg,
+              color: idx % 2 === 0 ? '#c084fc' : '#2dd4bf',
+              coreColor: '#fef08a',
+              isOceanOrb: true,
+              chillShot: false,
+              age: 0,
+            });
+          });
+        } else if (shotCycle === 1) {
+          // 珍珠大泡·散射（1 颗高速巨型珠 + 2 颗侧翼泡）
+          s.enemyBullets.push({
+            id: s.nextId++,
+            x: muzzleX,
+            y: muzzleY,
+            vx: Math.cos(aimAng) * speed * 1.18,
+            vy: Math.sin(aimAng) * speed * 1.18,
+            radius: 12.5,
+            damage: Math.round(dmg * 1.25),
+            color: '#a855f7',
+            coreColor: '#e0f2fe',
+            isOceanOrb: true,
+            chillShot: false,
+            age: 0,
+          });
+          [-0.24, 0.24].forEach((angOff) => {
+            const ang = aimAng + angOff;
+            s.enemyBullets.push({
+              id: s.nextId++,
+              x: muzzleX,
+              y: muzzleY,
+              vx: Math.cos(ang) * speed * 0.92,
+              vy: Math.sin(ang) * speed * 0.92,
+              radius: 9.5,
+              damage: dmg,
+              color: '#38bdf8',
+              coreColor: '#fef08a',
+              isOceanOrb: true,
+              chillShot: false,
+              age: 0,
+            });
+          });
+        } else {
+          // 珊瑚扇形泡雨（6 颗慢速宽扇珍珠水泡，可走位穿梭）
+          [-0.55, -0.33, -0.11, 0.11, 0.33, 0.55].forEach((angOff, idx) => {
+            const ang = aimAng + angOff;
+            s.enemyBullets.push({
+              id: s.nextId++,
+              x: muzzleX,
+              y: muzzleY,
+              vx: Math.cos(ang) * speed * 0.84,
+              vy: Math.sin(ang) * speed * 0.84,
+              radius: 8,
+              damage: Math.round(dmg * 0.88),
+              color: idx % 2 === 0 ? '#5eead4' : '#c084fc',
+              coreColor: '#fef9c3',
+              isOceanOrb: true,
+              chillShot: false,
+              age: 0,
+            });
+          });
+        }
+        this._spawnParticles(s, muzzleX, muzzleY, '#c084fc', 12);
+        if (s.bubbleVfx) {
+          s.bubbleVfx.push({ kind: 'ring', x: muzzleX, y: muzzleY, r: 8, maxR: 46, color: '#5eead4', lw: 3, life: 0.36, maxLife: 0.36 });
+        }
       } else {
-        color = slot === 'A' ? '#fbbf24' : slot === 'B' ? '#e879f9' : '#facc15';
-        offsets = slot === 'C' ? [-0.28, -0.14, 0, 0.14, 0.28] : [-0.18, 0, 0.18];
-      }
+        if (mapId === 2) {
+          color = '#38bdf8';
+          chillShot = false;
+          offsets = slot === 'C' ? [-0.26, -0.13, 0, 0.13, 0.26] : [-0.18, 0, 0.18];
+        } else if (mapId === 3) {
+          color = slot === 'A' ? '#a3e635' : slot === 'B' ? '#fb923c' : '#4ade80';
+          offsets = slot === 'A' ? [-0.1, 0.1] : slot === 'B' ? [-0.2, 0, 0.2] : [-0.24, -0.08, 0.08, 0.24];
+        } else if (mapId === 4) {
+          color = slot === 'A' ? '#f43f5e' : slot === 'B' ? '#a3e635' : '#c084fc';
+          chillShot = slot === 'C';
+          offsets = slot === 'B' ? [-0.22, 0, 0.22] : [-0.15, 0.15];
+        } else if (mapId === 5) {
+          color = slot === 'A' ? '#38bdf8' : '#22d3ee';
+          chillShot = slot === 'B' || slot === 'C';
+          offsets = slot === 'C' ? [-0.24, -0.1, 0.1, 0.24] : [-0.14, 0.14];
+        } else {
+          color = slot === 'A' ? '#fbbf24' : slot === 'B' ? '#e879f9' : '#facc15';
+          offsets = slot === 'C' ? [-0.28, -0.14, 0, 0.14, 0.28] : [-0.18, 0, 0.18];
+        }
 
-      for (const angOff of offsets) {
-        const ang = aimAng + angOff;
-        s.enemyBullets.push({
-          id: s.nextId++,
-          x: muzzleX,
-          y: muzzleY,
-          vx: Math.cos(ang) * speed,
-          vy: Math.sin(ang) * speed,
-          radius: slot === 'C' ? 9.5 : 8,
-          damage: dmg,
-          color,
-          coreColor: '#fef08a',
-          chillShot,
-          age: 0,
-        });
+        for (const angOff of offsets) {
+          const ang = aimAng + angOff;
+          s.enemyBullets.push({
+            id: s.nextId++,
+            x: muzzleX,
+            y: muzzleY,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed,
+            radius: slot === 'C' ? 9.5 : 8,
+            damage: dmg,
+            color,
+            coreColor: '#fef08a',
+            chillShot,
+            age: 0,
+          });
+        }
+        this._spawnParticles(s, muzzleX, muzzleY, color, 10);
       }
-      this._spawnParticles(s, muzzleX, muzzleY, color, 10);
     }
 
     const isStage10Boss = this.stage.globalStage === 10;
-    const hasHealBubble =
+    let hasHealBubble =
       mapId === 2 &&
       (slot === 'B' || isStage10Boss) &&
       (s.traps || []).some((x) => x.kind === 'heal_bubble');
+
+    // 8-10 关海妖/海皇 Boss：血量第一次低于 75%、50%、25% 时各释放一次治愈气泡（其他时候不释放）
+    if ((isOceanSiren || isStage10Boss) && !hasHealBubble && (boss.bossState || 'patrol') === 'patrol' && boss.maxHp > 0) {
+      if (!boss.sirenHealTriggered) {
+        boss.sirenHealTriggered = { 75: false, 50: false, 25: false };
+      }
+      const hpRatio = boss.hp / boss.maxHp;
+      const hitThreshold = [75, 50, 25].find((pct) => hpRatio < pct / 100 && !boss.sirenHealTriggered[pct]);
+      if (hitThreshold !== undefined) {
+        boss.sirenHealTriggered[hitThreshold] = true;
+        if (isStage10Boss) {
+          this._spawnMapTrap(s, 'heal_bubble', {
+            maxBubbles: 2,
+            lane: 0,
+            yOffset: -6,
+            stunSec: 3.0,
+            healPct: 0.05,
+            minHeal: 240,
+            label: '治愈双气泡 · 击破眩晕首领3秒！',
+          });
+          this._spawnMapTrap(s, 'heal_bubble', {
+            maxBubbles: 2,
+            lane: 1,
+            yOffset: 28,
+            stunSec: 3.0,
+            healPct: 0.05,
+            minHeal: 240,
+            quiet: true,
+          });
+        } else {
+          this._spawnMapTrap(s, 'heal_bubble', { healPct: 0.05, minHeal: 240 });
+        }
+        if (!s.bubbleVfx) s.bubbleVfx = [];
+        s.bubbleVfx.push({ kind: 'ring', x: boss.x, y: boss.y, r: 18, maxR: 96, color: '#5eead4', lw: 4, life: 0.52, maxLife: 0.52 });
+        hasHealBubble = true;
+      }
+    }
+
     if (!hasHealBubble) {
       boss.bossSkillTimer = (boss.bossSkillTimer !== undefined ? boss.bossSkillTimer : 5.2) - dt;
     }
     if (!hasHealBubble && boss.bossSkillTimer <= 0 && (boss.bossState || 'patrol') === 'patrol') {
-      boss.bossSkillTimer = slot === 'C' ? 7.2 : 8.8;
+      boss.bossSkillTimer = isOceanSiren ? 7.6 : slot === 'C' ? 7.2 : 8.8;
       let forcedTrap = null;
-      if (isStage10Boss) {
-        this._spawnMapTrap(s, 'heal_bubble', {
-          maxBubbles: 2,
-          lane: 0,
-          yOffset: -6,
-          stunSec: 3.0,
-          label: '治愈双气泡 · 击破眩晕首领3秒！',
-        });
-        this._spawnMapTrap(s, 'heal_bubble', {
-          maxBubbles: 2,
-          lane: 1,
-          yOffset: 28,
-          stunSec: 3.0,
-          quiet: true,
-        });
-      } else if (mapId === 2 && slot === 'B') {
-        forcedTrap = 'heal_bubble';
+      let forcedTrapOpts = undefined;
+      if (isOceanSiren) {
+        const skillCycle = (boss.sirenSkillCycle || 0) % 2;
+        boss.sirenSkillCycle = skillCycle + 1;
+        if (!s.bubbleVfx) s.bubbleVfx = [];
+        if (skillCycle === 0) {
+          // 技能 1：潮汐珍珠波（横排带双安全缺口的闪避弹幕墙）
+          const cols = 7;
+          const spanW = ROAD_RIGHT - ROAD_LEFT - 44;
+          const gapCenter = 1 + Math.floor(Math.random() * (cols - 3));
+          const waveY = boss.y + boss.radius * 0.6;
+          const waveSpeed = 165;
+          const waveDmg = Math.round(78 + mapId * 18);
+          for (let ci = 0; ci < cols; ci++) {
+            if (ci === gapCenter || ci === gapCenter + 1) continue;
+            const px = ROAD_LEFT + 22 + (ci / (cols - 1)) * spanW;
+            s.enemyBullets.push({
+              id: s.nextId++,
+              x: px,
+              y: waveY,
+              vx: 0,
+              vy: waveSpeed,
+              radius: 10.5,
+              damage: waveDmg,
+              color: ci % 2 === 0 ? '#38bdf8' : '#c084fc',
+              coreColor: '#fef08a',
+              isOceanOrb: true,
+              chillShot: false,
+              age: 0,
+            });
+            this._spawnParticles(s, px, waveY, '#5eead4', 4);
+          }
+          s.bubbleVfx.push({ kind: 'ring', x: boss.x, y: boss.y, r: 14, maxR: 112, color: '#c084fc', lw: 4.5, life: 0.55, maxLife: 0.55 });
+          s.bubbleVfx.push({ kind: 'ring', x: boss.x, y: boss.y, r: 10, maxR: 78, color: '#5eead4', lw: 3, life: 0.42, maxLife: 0.42 });
+          this._addFloatingText(s, boss.x, boss.y - 46, '潮汐音爆 · 闪避缺口！', '#67e8f9', 1.18);
+        } else {
+          // 技能 3：海妖歌谣 · 唤潮护卫（左右双线召唤水母/小怪 + 双侧冰缓魔泡）
+          const nonBossCount = s.enemies.filter((en) => en.kind !== 'boss' && en.kind !== 'miniboss').length;
+          const toSpawn = Math.max(0, Math.min(2, 6 - nonBossCount));
+          const escortHp = Math.max(120, Math.round(boss.maxHp * 0.08));
+          for (let mi = 0; mi < toSpawn; mi++) {
+            const side = mi === 0 ? -1 : 1;
+            const mx = Math.max(ROAD_LEFT + 32, Math.min(ROAD_RIGHT - 32, boss.x + side * 78));
+            const my = Math.min(BARRICADE_Y - 150, boss.y + 42);
+            const tpl = pickChapterMobTemplate(mapId, 'agile', s.mobSeq++);
+            const mobKind = tpl ? tpl.kind : 'jelly';
+            s.bubbleVfx.push({ kind: 'ring', x: mx, y: my, r: 10, maxR: 48, color: '#5eead4', lw: 3.5, life: 0.48, maxLife: 0.48 });
+            this._spawnParticles(s, mx, my, '#5eead4', 10);
+            s.enemies.push({
+              id: s.nextId++,
+              kind: mobKind,
+              species: tpl ? tpl.species : 'agile',
+              mobVariant: tpl ? tpl.variant : undefined,
+              variantLabel: tpl ? tpl.label : undefined,
+              lane: mx < WORLD_W * 0.5 ? 0 : 1,
+              x: mx,
+              y: my,
+              radius: mobKind === 'crab' ? 21 : 18,
+              hp: escortHp,
+              maxHp: escortHp,
+              speed: 68 * Math.min(1.25, this.stage.mobSpeedMult || 1),
+              hitFlash: 0.25,
+              wobbleOffset: Math.random() * 4,
+              coinValue: 6,
+              age: 0,
+              nextActionAt: 0,
+              vx: 0,
+              stepDustTimer: 0.3,
+            });
+          }
+          // 同步丢出 2 颗慢速大号魔泡
+          const orbAim = Math.atan2(VEHICLE_Y - 8 - (boss.y + 24), s.vehicleX - boss.x);
+          [-0.36, 0.36].forEach((off) => {
+            const ang = orbAim + off;
+            s.enemyBullets.push({
+              id: s.nextId++,
+              x: boss.x,
+              y: boss.y + 24,
+              vx: Math.cos(ang) * 185,
+              vy: Math.sin(ang) * 185,
+              radius: 11.5,
+              damage: Math.round(72 + mapId * 16),
+              color: '#a855f7',
+              coreColor: '#f5d0fe',
+              isOceanOrb: true,
+              chillShot: false,
+              age: 0,
+            });
+          });
+          s.bubbleVfx.push({ kind: 'ring', x: boss.x, y: boss.y, r: 16, maxR: 88, color: '#e879f9', lw: 4, life: 0.5, maxLife: 0.5 });
+          this._addFloatingText(s, boss.x, boss.y - 46, '海妖歌谣 · 唤潮护卫！', '#e879f9', 1.16);
+        }
       } else if (mapId === 3) {
         const stNum = this.stage.globalStage;
         if (stNum === 11 || stNum === 12) {
@@ -1817,7 +2017,7 @@ class BattleArena {
         forcedTrap = 'tomb_solar_cannon';
       }
       if (forcedTrap) {
-        this._spawnMapTrap(s, forcedTrap);
+        this._spawnMapTrap(s, forcedTrap, forcedTrapOpts);
       }
       if (mapId === 4 && slot === 'A' && s.barricadeHp > 80) {
         boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * 0.04);
@@ -2637,7 +2837,7 @@ class BattleArena {
       }
       if (e.isPhantom) actualDamage = damage;
       if ((e.vulnUntil || 0) > now && (e.vulnStacks || 0) > 0) {
-        const vulnPct = Math.min(0.65, e.vulnStacks * 0.08 * (e.vulnPotencyMult || 1));
+        const vulnPct = Math.min(0.65, e.vulnStacks * 0.05 * (e.vulnPotencyMult || 1));
         actualDamage *= 1 + vulnPct;
       }
 
@@ -2917,7 +3117,8 @@ class BattleArena {
       const isBeetleBoss =
         this.stage.globalStage === 1 || this.stage.globalStage === 2;
       const isOceanDiverBoss =
-        this.mode !== 'mine' && (this.stage.globalStage === 6 || this.stage.globalStage === 7);
+        this.mode !== 'mine' &&
+        (this.stage.globalStage === 6 || this.stage.globalStage === 7 || this.stage.globalStage === 10);
       const isOceanSirenBoss =
         this.stage.mapId === 2 && this.stage.bossSlot === 'B';
       const isOceanEmperorBoss =
@@ -2978,7 +3179,7 @@ class BattleArena {
         diverEmergeX: startLaneX,
         diverEmergeY: 166,
         diverSubmergeProgress: 0,
-        diverWaveTotal: this.stage.globalStage === 6 ? 1 : 2,
+        diverWaveTotal: this.stage.globalStage === 6 ? 1 : this.stage.globalStage === 10 ? 3 : 2,
         diverWavesLaunched: 0,
         diverWaveCooldown: 0,
         diverWaveSide: 0,
@@ -3837,9 +4038,43 @@ class BattleArena {
         } else if (isOceanDiver) {
           e.vx = 0;
           const isStage7 = this.stage.globalStage === 7;
+          const isStage10 = this.stage.globalStage === 10;
           const spawnOceanVfx = (kind, vx, vy, size, life, extra = {}) => {
             s.oceanVfx.push({ kind, x: vx, y: vy, size, age: 0, life, rotation: Math.random() * Math.PI * 2, ...extra });
           };
+          if (isStage10 && (bossState === 'surfaced' || bossState === 'wave_cast') && e.maxHp > 0) {
+            const hasHealBubble = (s.traps || []).some((x) => x.kind === 'heal_bubble');
+            if (!hasHealBubble) {
+              if (!e.sirenHealTriggered) {
+                e.sirenHealTriggered = { 75: false, 50: false, 25: false };
+              }
+              const hpRatio = e.hp / e.maxHp;
+              const hitThreshold = [75, 50, 25].find((pct) => hpRatio < pct / 100 && !e.sirenHealTriggered[pct]);
+              if (hitThreshold !== undefined) {
+                e.sirenHealTriggered[hitThreshold] = true;
+                this._spawnMapTrap(s, 'heal_bubble', {
+                  maxBubbles: 2,
+                  lane: 0,
+                  yOffset: -6,
+                  stunSec: 3.0,
+                  healPct: 0.05,
+                  minHeal: 240,
+                  label: '治愈双气泡 · 击破眩晕首领3秒！',
+                });
+                this._spawnMapTrap(s, 'heal_bubble', {
+                  maxBubbles: 2,
+                  lane: 1,
+                  yOffset: 28,
+                  stunSec: 3.0,
+                  healPct: 0.05,
+                  minHeal: 240,
+                  quiet: true,
+                });
+                if (!s.bubbleVfx) s.bubbleVfx = [];
+                s.bubbleVfx.push({ kind: 'ring', x: e.x, y: e.y, r: 18, maxR: 96, color: '#5eead4', lw: 4, life: 0.52, maxLife: 0.52 });
+              }
+            }
+          }
           const spawnDiveMinions = (bx, by) => {
             const count = 3;
             const mHp = Math.max(100, Math.round(e.maxHp * 0.09));
@@ -3875,7 +4110,24 @@ class BattleArena {
             }
           };
 
-          if (bossState === 'entering') {
+          if (bossState === 'stunned') {
+            e.bossInvulnerable = false;
+            e.diverSubmergeProgress = 0;
+            e.stunTimer = Math.max(0, (e.stunTimer || 0) - dt);
+            if (e.stunTimer <= 0) {
+              const prev = e.preStunState;
+              const safePrev =
+                prev && prev !== 'stunned' && prev !== 'submerging' && prev !== 'submerged' && prev !== 'emerging'
+                  ? prev
+                  : 'surfaced';
+              e.bossState = safePrev;
+              e.bubbleStun = false;
+              if (safePrev === 'surfaced' && (!e.diverTimer || e.diverTimer <= 0)) {
+                e.diverTimer = 2.6;
+              }
+              this._addFloatingText(s, e.x, e.y - 44, '首领苏醒！', '#f472b6', 1.15);
+            }
+          } else if (bossState === 'entering') {
             e.bossInvulnerable = true;
             e.diverSubmergeProgress = 0;
             e.y += 145 * dt;
@@ -3893,13 +4145,17 @@ class BattleArena {
             e.diverTimer -= dt;
             e.bossShotTimer = (e.bossShotTimer ?? 1.0) - dt;
             if (e.bossShotTimer <= 0) {
-              e.bossShotTimer = isStage7 ? 0.95 : 1.15;
+              e.bossShotTimer = isStage10 ? 1.45 : isStage7 ? 0.95 : 1.15;
               const muzzleX = e.x;
               const muzzleY = e.y + 20;
               const aimAng = Math.atan2(VEHICLE_Y - 8 - muzzleY, s.vehicleX - muzzleX);
-              const speed = isStage7 ? 265 : 242;
-              const dmg = Math.round(isStage7 ? 102 : 88);
-              const offsets = isStage7 ? [-0.18, 0, 0.18] : [-0.14, 0, 0.14];
+              const speed = isStage10 ? 268 : isStage7 ? 265 : 242;
+              const dmg = Math.round(isStage10 ? 120 : isStage7 ? 102 : 88);
+              const offsets = isStage10
+                ? [-0.26, -0.13, 0, 0.13, 0.26]
+                : isStage7
+                  ? [-0.18, 0, 0.18]
+                  : [-0.14, 0, 0.14];
               for (const off of offsets) {
                 const ang = aimAng + off;
                 s.enemyBullets.push({
@@ -3923,7 +4179,7 @@ class BattleArena {
               if ((e.diverCyclesDone || 0) >= 2) {
                 e.bossState = 'wave_cast';
                 e.diverTimer = 0.72;
-                e.diverWaveTotal = this.stage.globalStage === 6 ? 1 : 2;
+                e.diverWaveTotal = this.stage.globalStage === 6 ? 1 : isStage10 ? 3 : 2;
                 e.diverWavesLaunched = 0;
                 e.diverWaveCooldown = 0;
                 e.diverWaveSide = Math.random() < 0.5 ? 0 : 1;
@@ -3932,7 +4188,11 @@ class BattleArena {
                   s,
                   e.x,
                   e.y - 48,
-                  this.stage.globalStage === 6 ? '怒涛巨浪 · 来袭！' : '双连巨浪 · 几乎无法躲避！',
+                  this.stage.globalStage === 6
+                    ? '怒涛巨浪 · 来袭！'
+                    : isStage10
+                      ? '三连巨浪 · 来袭！'
+                      : '双连巨浪 · 几乎无法躲避！',
                   '#38bdf8',
                   1.22
                 );
@@ -4026,8 +4286,8 @@ class BattleArena {
                   y: e.y + 24,
                   w: waveW,
                   h: 112,
-                  vy: isStage7 ? 335 : 295,
-                  damage: Math.round(this.maxBarricadeHp * (isStage7 ? 0.21 : 0.26)),
+                  vy: isStage10 ? 345 : isStage7 ? 335 : 295,
+                  damage: Math.round(this.maxBarricadeHp * (isStage10 ? 0.2 : isStage7 ? 0.21 : 0.26)),
                   age: 0,
                   hitHero: false,
                 });

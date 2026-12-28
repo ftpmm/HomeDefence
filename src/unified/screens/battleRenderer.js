@@ -1411,7 +1411,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       }
 
       if ((e.vulnUntil || 0) > simNowMs && (e.vulnStacks || 0) > 0) {
-        const vPct = Math.round(Math.min(0.65, e.vulnStacks * 0.08 * (e.vulnPotencyMult || 1)) * 100);
+        const vPct = Math.round(Math.min(0.65, e.vulnStacks * 0.05 * (e.vulnPotencyMult || 1)) * 100);
         drawOutlinedText(ctx, `易伤 +${vPct}%`, bossBarW / 2 + 4, bossBarY + bossBarH * 0.55, {
           font: `900 9.5px ${FONT_STACK}`,
           fill: '#f0abfc',
@@ -1631,7 +1631,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       }
       // 易伤状态标识（叠加后显示紫色易伤百分比徽标）
       if ((e.vulnUntil || 0) > simNowMs && (e.vulnStacks || 0) > 0) {
-        const vPct = Math.round(Math.min(0.65, e.vulnStacks * 0.08 * (e.vulnPotencyMult || 1)) * 100);
+        const vPct = Math.round(Math.min(0.65, e.vulnStacks * 0.05 * (e.vulnPotencyMult || 1)) * 100);
         const tagY = drawSize * 0.45 + (e.hp < e.maxHp || e.isHedgehog ? (e.isHedgehog ? 16 : 13) : 6);
         drawOutlinedText(ctx, `易伤+${vPct}%`, 0, tagY, {
           font: `900 8.5px ${FONT_STACK}`,

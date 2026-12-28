@@ -880,8 +880,8 @@ export const HEROES: Record<HeroId, HeroConfig> = {
     name: '香肠',
     rarity: 'uncommon',
     role: '穿刺武器 · 穿刺叠易伤',
-    description: '发射粗大烤香肠飞弹，穿刺多名敌人并叠加易伤层数（最多5层），让后续火力伤害大幅提高。',
-    attackSummary: '穿刺多名敌人 · 叠加易伤',
+    description: '发射粗大烤香肠飞弹，穿刺多名敌人并叠加易伤（每层+5%，最多5层/25%），让后续火力伤害大幅提高。',
+    attackSummary: '穿刺多名敌人 · 叠易伤（最高+25%）',
     upgradeSummary: '升级提升穿透伤害；突破解锁高阶强化上限',
     unlockNote: '第2关营救小艾获赠',
     weaponName: '霸王烤肠',
@@ -1934,13 +1934,13 @@ const STAGE_BALANCE_PRESETS: Record<
   2: { bossHp: 11200, mobHpMult: 0.62, crateHpMult: 0.58, mobSpeedMult: 0.9, durationSec: 34 },
   3: { bossHp: 13500, mobHpMult: 0.82, crateHpMult: 0.78, mobSpeedMult: 0.95, durationSec: 40 },
   4: { bossHp: 28000, mobHpMult: 1.15, crateHpMult: 1.05, durationSec: 58 },
-  5: { bossHp: 153321, mobHpMult: 2.74, crateHpMult: 1.55, durationSec: 68 },
+  5: { bossHp: 183985, mobHpMult: 2.74, crateHpMult: 1.55, durationSec: 68 },
   // 第 2 章：海底世界（6-10）
   6: { bossHp: 112000, mobHpMult: 2.55, crateHpMult: 1.65, mobSpeedMult: 1.06, durationSec: 52 },
   7: { bossHp: 136000, mobHpMult: 2.90, crateHpMult: 1.90, mobSpeedMult: 1.10, durationSec: 55 },
-  8: { bossHp: 230000, mobHpMult: 3.45, crateHpMult: 2.25, mobSpeedMult: 1.14, durationSec: 58 },
-  9: { bossHp: 278000, mobHpMult: 3.95, crateHpMult: 2.60, mobSpeedMult: 1.18, durationSec: 62 },
-  10: { bossHp: 365000, mobHpMult: 4.65, crateHpMult: 3.05, mobSpeedMult: 1.22, durationSec: 72 },
+  8: { bossHp: 289800, mobHpMult: 3.45, crateHpMult: 2.25, mobSpeedMult: 1.14, durationSec: 58 },
+  9: { bossHp: 350280, mobHpMult: 3.95, crateHpMult: 2.60, mobSpeedMult: 1.18, durationSec: 62 },
+  10: { bossHp: 459900, mobHpMult: 4.65, crateHpMult: 3.05, mobSpeedMult: 1.22, durationSec: 72 },
   // 第 3 章：失落沙漠（11-15）
   11: { bossHp: 340000, mobHpMult: 4.45, crateHpMult: 3.20, mobSpeedMult: 1.15, durationSec: 54 },
   12: { bossHp: 405000, mobHpMult: 4.95, crateHpMult: 3.55, mobSpeedMult: 1.19, durationSec: 56 },
@@ -2435,12 +2435,6 @@ export function getMineToolUpgradeCost(toolId: MineToolId, level: number): numbe
 
 export const MINE_RELICS: MineRelicConfig[] = [
   {
-    id: 'greed_pick',
-    name: '贪婪矿镐',
-    desc: '本趟挖到的所有强化材料额外 +1 个',
-    accentColor: '#fbbf24',
-  },
-  {
     id: 'free_swing',
     name: '节能钻头',
     desc: '每次敲击岩土或矿脉有 30% 概率不消耗能量',
@@ -2605,8 +2599,7 @@ export const MINE_ACTIVITY_TIERS: MineTierConfig[] = [
     name: '浅层晶矿脉',
     subtitle: 'B1F 起步 · 精铁与秘银入门掘进',
     staminaCost: MINE_STAMINA_COST,
-    unlockClears: 0,
-    unlockDeepestFloor: 0,
+    unlockStage: 0,
     startFloor: 1,
     recommendedPower: 1750,
     durationSec: 34,
@@ -2628,8 +2621,7 @@ export const MINE_ACTIVITY_TIERS: MineTierConfig[] = [
     name: '中层秘银窟',
     subtitle: 'B5F 起步 · 高产秘银与星辉晶核',
     staminaCost: MINE_STAMINA_COST,
-    unlockClears: 1,
-    unlockDeepestFloor: 3,
+    unlockStage: 10,
     startFloor: 5,
     recommendedPower: 3200,
     durationSec: 40,
@@ -2651,8 +2643,7 @@ export const MINE_ACTIVITY_TIERS: MineTierConfig[] = [
     name: '深层星辉脉',
     subtitle: 'B10F 起步 · 星辉与神铸圣晶圣地',
     staminaCost: MINE_STAMINA_COST,
-    unlockClears: 3,
-    unlockDeepestFloor: 7,
+    unlockStage: 15,
     startFloor: 10,
     recommendedPower: 5400,
     durationSec: 46,
@@ -2671,6 +2662,17 @@ export const MINE_ACTIVITY_TIERS: MineTierConfig[] = [
     accentColor: '#fbbf24',
   },
 ];
+
+export function isMineTierUnlocked(
+  tier: Pick<MineTierConfig, 'unlockStage'>,
+  clearedStages?: number[]
+): boolean {
+  const reqStage = tier.unlockStage || 0;
+  if (reqStage <= 0) return true;
+  const cleared = Array.isArray(clearedStages) ? clearedStages : [];
+  if (cleared.length === 0) return false;
+  return cleared.includes(reqStage) || Math.max(...cleared) >= reqStage;
+}
 
 export interface FeatureUnlockConfig {
   id: UnlockableFeatureId;

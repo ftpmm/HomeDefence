@@ -3,7 +3,6 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { configureAndroidFullscreen } from './configure-android.mjs';
-import { cleanBuildOutputs } from './clean-build-outputs.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -69,14 +68,6 @@ console.log('====================================================');
 console.log('  一键生成各端项目 (Web / 微信 / 抖音 / Android)');
 console.log(`  目标端: ${selectedTargets.join(', ')}${versionOverride ? ` | 资源版本: ${versionOverride}` : ''}`);
 console.log('====================================================\n');
-
-const dirsToClean = ['dist'];
-if (selectedTargets.includes('android')) {
-  dirsToClean.push('android/app/src/main/assets/public', 'android/capacitor-cordova-android-plugins');
-}
-console.log('[0/4] 清空旧构建产物...');
-cleanBuildOutputs(dirsToClean);
-console.log('');
 
 if (!skipLint) {
   console.log('[1/4] TypeScript 类型检查 (tsc --noEmit)...');

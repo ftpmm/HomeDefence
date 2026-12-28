@@ -1109,31 +1109,38 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
     }
   }
   const textX = ix + iconBoxS + 9;
+  const maxTextW = Math.max(40, cardX + innerW - 9 - textX);
   ctx.font = `900 13px ${FONT_STACK}`; ctx.fillStyle = '#4a2b13';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const nameW = Math.min(ctx.measureText(sel.name).width, innerW - 165);
-  ctx.fillText(sel.name, textX, cardY + 25, nameW);
+  ctx.fillText(sel.name, textX, cardY + 20, nameW);
   ctx.font = `900 7.5px ${FONT_STACK}`;
   const badgeW = ctx.measureText(meta.label).width + 8;
   ctx.fillStyle = meta.badgeBg;
-  ctx.beginPath(); ctx.roundRect(textX + nameW + 5, cardY + 18.5, badgeW, 13, 3.5); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(textX + nameW + 5, cardY + 13.5, badgeW, 13, 3.5); ctx.fill();
   ctx.fillStyle = meta.badgeText; ctx.textAlign = 'center';
-  ctx.fillText(meta.label, textX + nameW + 5 + badgeW / 2, cardY + 25);
+  ctx.fillText(meta.label, textX + nameW + 5 + badgeW / 2, cardY + 20);
   ctx.font = `900 10.5px ${FONT_NUM}`; ctx.fillStyle = '#b45309';
-  ctx.textAlign = 'right'; ctx.fillText(unlocked ? `Lv.${lv}/${cap}` : '未解锁', cardX + innerW - 9, cardY + 25);
-  // 伤害行（rose / emerald / amber 三段）
+  ctx.textAlign = 'right'; ctx.fillText(unlocked ? `Lv.${lv}` : '未解锁', cardX + innerW - 9, cardY + 20);
+  // 伤害与突破行
   let dx = textX;
   ctx.font = `700 10.5px ${FONT_NUM}`; ctx.textAlign = 'left';
   ctx.fillStyle = '#7c4d25';
   const dmgText = `伤害 ${curDmg}`;
-  ctx.fillText(dmgText, dx, cardY + 47); dx += ctx.measureText(dmgText).width;
+  ctx.fillText(dmgText, dx, cardY + 39); dx += ctx.measureText(dmgText).width;
   if (!maxed) {
     ctx.fillStyle = '#059669';
     const arrowText = ` → ${nextDmg}`;
-    ctx.fillText(arrowText, dx, cardY + 47); dx += ctx.measureText(arrowText).width;
+    ctx.fillText(arrowText, dx, cardY + 39);
   }
-  ctx.fillStyle = '#9a6332';
-  ctx.fillText(`破${bt}/3`, dx + 7, cardY + 47);
+  // 武器特效行（如穿刺、易伤、减速、灼烧等）
+  const effectText = sel.attackSummary || sel.description || '';
+  if (effectText) {
+    ctx.font = `700 9.5px ${FONT_STACK}`;
+    ctx.fillStyle = '#0f766e';
+    ctx.textAlign = 'left';
+    ctx.fillText(effectText, textX, cardY + 56, maxTextW);
+  }
 
   const uBtnY = cardY + 73, uBtnH = 38, btnGap = 6, eqBtnW = 54;
   const showEquipBtn = !force;

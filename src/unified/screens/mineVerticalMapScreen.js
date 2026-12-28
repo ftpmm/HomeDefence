@@ -16,6 +16,7 @@ import {
   getMineToolUpgradeCost,
   getNextPickaxeTierConfig,
   getPickaxeTierConfig,
+  isMineTierUnlocked,
 } from '../data/gameData';
 import { createCanvasElement, getTodayKey } from '../utils/adapter';
 import { soundFX } from '../utils/sound';
@@ -513,10 +514,9 @@ class MineVerticalMapScreen {
     if (b.victory) {
       const matTier = enc.dropTier || 'green';
       const baseAmt = Math.max(1, enc.dropAmount || 1);
-      const bonus = this._hasRelic('greed_pick') ? 1 : 0;
       this._awardMat(matTier, baseAmt);
       b.lootTier = matTier;
-      b.lootAmt = baseAmt + bonus;
+      b.lootAmt = baseAmt;
       run.coinsEarned += enc.rewardCoins || 14;
       run.pointsEarned += enc.rewardPoints || 3;
       soundFX.playChestUnlock?.() || soundFX.playClick();
@@ -863,10 +863,9 @@ class MineVerticalMapScreen {
   _awardMat(tier, amount) {
     const run = this.digRun;
     if (!run) return;
-    const bonus = this._hasRelic('greed_pick') ? 1 : 0;
     const caps = run.pickaxeCfg && run.pickaxeCfg.dropCaps;
     const safeTier = caps && !caps[tier] ? 'green' : tier;
-    run.materialDrops[safeTier] = (run.materialDrops[safeTier] || 0) + amount + bonus;
+    run.materialDrops[safeTier] = (run.materialDrops[safeTier] || 0) + amount;
   }
 
   _getAdjacentDugTile(r, c) {
@@ -1042,8 +1041,8 @@ class MineVerticalMapScreen {
 
     const rowY = r;
     if (cell.kind === 'ore' && cell.oreTier) {
-      const gainedAmt = (cell.oreAmount || 1) + (this._hasRelic('greed_pick') ? 1 : 0);
-      this._awardMat(cell.oreTier, cell.oreAmount || 1);
+      const gainedAmt = cell.oreAmount || 1;
+      this._awardMat(cell.oreTier, gainedAmt);
       run.coinsEarned += 8;
       run.pointsEarned += 3;
       const cfg = MATERIAL_TIERS[cell.oreTier];
@@ -1076,8 +1075,8 @@ class MineVerticalMapScreen {
     } else if (cell.kind === 'chest') {
       const floorAt = (run.tier.startFloor || 1) + Math.floor(r / ROWS_PER_FLOOR);
       const drop = pickWeightedTier(run.tier, floorAt, run.radarLv + 2, run.pickaxeCfg);
-      const chestMatAmt = drop.amount + 1 + (this._hasRelic('greed_pick') ? 1 : 0);
-      this._awardMat(drop.tier, drop.amount + 1);
+      const chestMatAmt = drop.amount + 1;
+      this._awardMat(drop.tier, chestMatAmt);
       run.coinsEarned += 28;
       run.pointsEarned += 6;
       const cfg = MATERIAL_TIERS[drop.tier];
@@ -2134,7 +2133,6 @@ class MineVerticalMapScreen {
 
   _getRelicMeta(id) {
     const map = {
-      greed_pick: { icon: 'hammer', tag: '矿材 +1' },
       free_swing: { icon: 'zap', tag: '30% 免能' },
       crystal_magnet: { icon: 'sparkles', tag: '震开岩土' },
       armor_breaker: { icon: 'swords', tag: '破岩 ×2' },
@@ -3408,7 +3406,6 @@ class MineVerticalMapScreen {
   }
 
   _renderLiftModal(ctx, W, H, hits, topY, botBase) {
-    const clears = this.save.mineActivityClears || 0;
     const deepest = this.save.mineDeepestFloor || 0;
     const quota = getDailyMineQuotaStatus(this.save, this.todayKey);
     const modalSprite = getSprite('activity_modal_mine');
@@ -3510,8 +3507,8 @@ class MineVerticalMapScreen {
     ];
 
     MINE_ACTIVITY_TIERS.forEach((tier, i) => {
-      const reqDeep = tier.unlockDeepestFloor || 0;
-      const unl = clears >= tier.unlockClears || (reqDeep > 0 && deepest >= reqDeep);
+      const reqStage = tier.unlockStage || 0;
+      const unl = isMineTierUnlocked(tier, this.save.clearedStages);
       const sel = this.selectedTierId === tier.id;
       const cardY = curY + i * (tierCardH + tierGap);
       const accent = tier.accentColor || '#0284c7';
@@ -3551,7 +3548,7 @@ class MineVerticalMapScreen {
       ctx.font = `700 10px ${FONT_STACK}`;
       ctx.fillStyle = unl ? th.textMuted : '#64748b';
       ctx.fillText(
-        unl ? `推荐战力 · 主产矿材` : `达 B${reqDeep}F 或撤离${tier.unlockClears}次解锁`,
+        unl ? `推荐战力 · 主产矿材` : `通关主线第${reqStage}关解锁`,
         tx,
         cardY + 41,
         tw + 14
@@ -3599,7 +3596,7 @@ class MineVerticalMapScreen {
       hits.add(lx, cardY, innerW, tierCardH, () => {
         soundFX.playClick();
         if (!unl) {
-          this.showToast(`下潜至 B${reqDeep}F 或撤离 ${tier.unlockClears} 次解锁「${tier.name}」`);
+          this.showToast(`通关主线第 ${reqStage} 关解锁「${tier.name}」`);
           return;
         }
         this.selectedTierId = tier.id;

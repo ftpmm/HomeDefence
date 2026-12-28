@@ -650,7 +650,6 @@ class MineExpeditionScreen {
     const reqTier = cell.oreTier || 'green';
     let reqAmt = Math.max(1, cell.oreAmount || 1);
     if (this.overdriveTurns > 0) reqAmt *= 2;
-    if (this.hasRelic('greed_pick')) reqAmt += 1;
     const granted = this._grantCappedMaterial(reqTier, reqAmt);
     const tier = granted.tier;
     const amt = granted.amount;

@@ -611,8 +611,7 @@ export interface MineTierConfig {
   name: string;
   subtitle: string;
   staminaCost: number;
-  unlockClears: number;
-  unlockDeepestFloor: number;
+  unlockStage: number;
   startFloor: number;
   recommendedPower: number;
   durationSec: number;

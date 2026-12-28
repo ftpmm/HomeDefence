@@ -1,4 +1,4 @@
-import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, MINE_ACTIVITY_TIERS, MINE_BOSS_CORES, MINE_PICKAXE_TIERS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getCheckInRewardForCycle, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getPickaxeTierConfig, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon, pickWeaponByChestOdds } from "../data/gameData";
+import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, MINE_ACTIVITY_TIERS, MINE_BOSS_CORES, MINE_PICKAXE_TIERS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getCheckInRewardForCycle, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getPickaxeTierConfig, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon, isMineTierUnlocked, pickWeaponByChestOdds } from "../data/gameData";
 import { getTodayKey, createCanvasElement } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import * as cloudSave from "../utils/cloudSave";
@@ -1491,17 +1491,11 @@ class LobbyScreen {
   handleSelectMineTier(tierId) {
     const tier = MINE_ACTIVITY_TIERS.find((t) => t.id === tierId);
     if (!tier) return;
-    const clears = this.save.mineActivityClears || 0;
-    const deepest = this.save.mineDeepestFloor || 0;
-    const reqDeep = tier.unlockDeepestFloor || 0;
-    const unlocked = clears >= tier.unlockClears || (reqDeep > 0 && deepest >= reqDeep);
+    const reqStage = tier.unlockStage || 0;
+    const unlocked = isMineTierUnlocked(tier, this.save.clearedStages);
     if (!unlocked) {
       soundFX.playDamage();
-      this.showToast(
-        reqDeep > 0
-          ? `需下潜至 B${reqDeep}F 或安全撤离 ${tier.unlockClears} 次解锁「${tier.name}」`
-          : `需累计完成 ${tier.unlockClears} 次探索解锁「${tier.name}」`
-      );
+      this.showToast(`需通关主线第 ${reqStage} 关解锁「${tier.name}」`);
       return;
     }
     soundFX.playClick();
@@ -1522,17 +1516,11 @@ class LobbyScreen {
       this.showToast('推进至第 5 关后即可开启废弃矿洞探险');
       return;
     }
-    const clears = this.save.mineActivityClears || 0;
-    const deepest = this.save.mineDeepestFloor || 0;
-    const reqDeep = tier.unlockDeepestFloor || 0;
-    const unlocked = clears >= tier.unlockClears || (reqDeep > 0 && deepest >= reqDeep);
+    const reqStage = tier.unlockStage || 0;
+    const unlocked = isMineTierUnlocked(tier, this.save.clearedStages);
     if (!unlocked) {
       soundFX.playDamage();
-      this.showToast(
-        reqDeep > 0
-          ? `需下潜至 B${reqDeep}F 或安全撤离 ${tier.unlockClears} 次解锁「${tier.name}」`
-          : `需先完成 ${tier.unlockClears} 次探险解锁该矿层`
-      );
+      this.showToast(`需通关主线第 ${reqStage} 关解锁「${tier.name}」`);
       return;
     }
     const today = this.todayKey;
