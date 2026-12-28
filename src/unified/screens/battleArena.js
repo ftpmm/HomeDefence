@@ -1,4 +1,4 @@
-import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, computeLandmarkCombatBonuses, getBarricadeMaxHp, getHeroActiveLoadout, getHeroAffixEffects, getHeroClassForDefaultWeapon, getHeroDefaultWeapon, getHeroMaxSlotCount, isDefaultHeroWeapon } from "../data/gameData";
+import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, computeLandmarkCombatBonuses, getBarricadeMaxHp, getHeroActiveLoadout, getHeroAffixEffects, getHeroClassForDefaultWeapon, getHeroDefaultWeapon, isDefaultHeroWeapon } from "../data/gameData";
 import { pickStageRescueNpc } from "../utils/idleSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, preloadAsset, preloadBiomeSprites } from "../utils/spriteLoader";
@@ -407,8 +407,6 @@ class BattleArena {
     this.progressPct = 0;
     this.coinsEarned = 0;
     this.activeSquad = [getHeroDefaultWeapon(save.activeHeroClass || 'gun')];
-    this.equippedLoadout = [];
-    this.maxLoadoutSlots = getHeroMaxSlotCount(save);
     this.overdriveSec = 0;
     this.liveDps = 0;
     this.damageStats = [];
@@ -472,9 +470,6 @@ class BattleArena {
     const loadout = getHeroActiveLoadout(curSave);
     const squad = [defaultWeapon, ...loadout.filter((id) => id !== defaultWeapon)];
     this.activeSquad = [...squad];
-    // H5 新版 HUD：右侧显示配装槽（不含职业默认武器），含空位与槽位编号
-    this.equippedLoadout = [...loadout.filter((id) => id !== defaultWeapon)];
-    this.maxLoadoutSlots = getHeroMaxSlotCount(curSave);
     const isStage1Tutorial =
       this.stage.globalStage === 1 &&
       (curSave.tutorialStep === 'STAGE_1' || curSave.tutorialStep === 'INTRO_COMIC');
@@ -2511,9 +2506,6 @@ class BattleArena {
           if (!s.squad.includes(c.rewardHero) && s.squad.length < 4) {
             s.squad = [...s.squad, c.rewardHero];
             this.activeSquad = [...s.squad];
-            if (!this.equippedLoadout.includes(c.rewardHero)) {
-              this.equippedLoadout = [...this.equippedLoadout, c.rewardHero];
-            }
             this._addFloatingText(
               s,
               c.x,
@@ -3537,7 +3529,6 @@ class BattleArena {
           const halfW = wv.w * 0.5;
           if (s.vehicleX >= wv.x - halfW - 6 && s.vehicleX <= wv.x + halfW + 6) {
             wv.hitHero = true;
-            s.heroSlowUntil = Math.max(s.heroSlowUntil || 0, now + 1800);
             s.oceanVfx.push({
               kind: 'splash',
               x: s.vehicleX,
@@ -4044,7 +4035,7 @@ class BattleArena {
                 s.screenShake = Math.max(s.screenShake || 0, 8.5);
                 soundFX.playExplosion?.(false) || soundFX.playDamage();
                 e.diverWavesLaunched += 1;
-                e.diverTimer = e.diverWavesLaunched < e.diverWaveTotal ? 0.56 : 0.65;
+                e.diverTimer = e.diverWavesLaunched < e.diverWaveTotal ? 1.18 : 0.65;
               }
             } else {
               e.diverTimer -= dt;

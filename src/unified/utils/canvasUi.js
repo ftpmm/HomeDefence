@@ -761,7 +761,10 @@ function drawVectorIcon(ctx, name, cx, cy, size = 18, color = '#ffffff', lineWid
       ctx.roundRect(5, 11, 14, 9, 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(12, 9, 4, Math.PI, Math.PI * 2);
+      ctx.moveTo(8, 11);
+      ctx.lineTo(8, 9);
+      ctx.arc(12, 9, 4, Math.PI, 0);
+      ctx.lineTo(16, 11);
       ctx.stroke();
       break;
     case 'rotateCcw':

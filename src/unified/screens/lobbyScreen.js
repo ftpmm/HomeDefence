@@ -1,4 +1,4 @@
-import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, MINE_ACTIVITY_TIERS, MINE_BOSS_CORES, MINE_PICKAXE_TIERS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getPickaxeTierConfig, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon, pickWeaponByChestOdds } from "../data/gameData";
+import { ADS_ENABLED, BATTLE_STAMINA_COST, CHECK_IN_REWARDS, COIN_PACKS, DAILY_SHOP_ITEMS, DIAMOND_PACKS, EQUIPPABLE_WEAPON_ORDER, EXPLORATION_LANDMARKS, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, MINE_ACTIVITY_TIERS, MINE_BOSS_CORES, MINE_PICKAXE_TIERS, MINE_STAMINA_COST, MINE_TOOL_ORDER, MINE_TOOLS, NPCS, NPC_MAX_LEVEL, STAGES, STAMINA_REGEN_MINUTES, getCheckInRewardForCycle, getChestAllowedWeaponPool, getDailyMineQuotaStatus, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getMineToolUpgradeCost, getNextPickaxeTierConfig, getNpcShardsRequired, getPickaxeTierConfig, getTutorialUiFlags, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon, pickWeaponByChestOdds } from "../data/gameData";
 import { getTodayKey, createCanvasElement } from "../utils/adapter";
 import { soundFX } from "../utils/sound";
 import * as cloudSave from "../utils/cloudSave";
@@ -302,9 +302,47 @@ class LobbyScreen {
       return;
     }
     const rewardIdx = this.save.checkInCount % CHECK_IN_REWARDS.length;
-    const reward = CHECK_IN_REWARDS[rewardIdx];
+    const isFirstCycle = (this.save.checkInCount || 0) < CHECK_IN_REWARDS.length;
+    const reward = getCheckInRewardForCycle(rewardIdx, isFirstCycle);
     const today = this.todayKey;
     soundFX.playChestUnlock();
+
+    if (reward.type === 'weapon') {
+      const heroId = reward.heroId;
+      const alreadyOwned = (this.save.unlockedHeroes || []).includes(heroId);
+      const shardBonus = reward.shardFallback || 10;
+      this.onUpdateSave((prev) => {
+        const next = {
+          ...prev,
+          checkInCount: prev.checkInCount + 1,
+          lastCheckInDate: today,
+        };
+        if (!(prev.unlockedHeroes || []).includes(heroId)) {
+          next.unlockedHeroes = [...(prev.unlockedHeroes || []), heroId];
+          next.heroLevels = { ...(prev.heroLevels || {}), [heroId]: 1 };
+        } else {
+          next.weaponShards = {
+            ...(prev.weaponShards || {}),
+            [heroId]: ((prev.weaponShards && prev.weaponShards[heroId]) || 0) + shardBonus,
+          };
+        }
+        return next;
+      });
+      this.rewardShowcase = {
+        title: '签到奖励已到账',
+        subtitle: `七日签到 · 第 ${reward.day} 天武器奖励`,
+        items: [
+          {
+            type: 'hero',
+            heroId,
+            label: (HEROES[heroId] && HEROES[heroId].name) || reward.label,
+            amountText: alreadyOwned ? `碎片 +${shardBonus}` : '新武器解锁',
+          },
+        ],
+      };
+      return;
+    }
+
     this.onUpdateSave((prev) => ({
       ...prev,
       checkInCount: prev.checkInCount + 1,
@@ -867,6 +905,10 @@ class LobbyScreen {
       this.showToast(`${MATERIAL_TIERS[cost.tier].name}不足！`);
       return;
     }
+    if (atWall && ((this.save.weaponShards && this.save.weaponShards[heroId]) || 0) < (cost.shards || 0)) {
+      this.showToast(`${hero.name}碎片不足（需要 ${cost.shards}）！`);
+      return;
+    }
     if (this.save.coins < cost.coins) {
       this.showToast('金币不足！');
       return;
@@ -877,12 +919,17 @@ class LobbyScreen {
       const curBt = (prev.weaponBreakthroughs && prev.weaponBreakthroughs[heroId]) || 0;
       const wall = curLv >= getWeaponMaxLevelForBreakthrough(curBt) && curLv < MAX_WEAPON_LEVEL && curBt < 3;
       const c = wall ? getWeaponBreakthroughCost(heroId, curBt) : getWeaponUpgradeCost(heroId, curLv);
+      const curShards = (prev.weaponShards && prev.weaponShards[heroId]) || 0;
       if ((prev.materials?.[c.tier] || 0) < c.amount || prev.coins < c.coins) return prev;
+      if (wall && curShards < (c.shards || 0)) return prev;
       const forceTutorial = prev.tutorialStep === 'FORCE_UPGRADE' && !wall;
       return {
         ...prev,
         coins: prev.coins - c.coins,
         materials: { ...(prev.materials || {}), [c.tier]: (prev.materials?.[c.tier] || 0) - c.amount },
+        weaponShards: wall
+          ? { ...(prev.weaponShards || {}), [heroId]: curShards - (c.shards || 0) }
+          : prev.weaponShards,
         heroLevels: { ...(prev.heroLevels || {}), [heroId]: wall ? curLv : curLv + 1 },
         weaponBreakthroughs: { ...(prev.weaponBreakthroughs || {}), [heroId]: wall ? curBt + 1 : curBt },
         tutorialUpgradedInForce: forceTutorial ? true : prev.tutorialUpgradedInForce,
@@ -977,7 +1024,7 @@ class LobbyScreen {
         } else {
           next.weaponShards = {
             ...(next.weaponShards || {}),
-            icetea: ((next.weaponShards && next.weaponShards.icetea) || 0) + 20,
+            icetea: ((next.weaponShards && next.weaponShards.icetea) || 0) + 10,
           };
         }
       } else if (item.rewardType === 'caishen_hero') {
@@ -987,7 +1034,7 @@ class LobbyScreen {
         } else {
           next.weaponShards = {
             ...(next.weaponShards || {}),
-            caishen: ((next.weaponShards && next.weaponShards.caishen) || 0) + 20,
+            caishen: ((next.weaponShards && next.weaponShards.caishen) || 0) + 10,
           };
         }
       }
@@ -996,9 +1043,9 @@ class LobbyScreen {
 
     const showcaseItems =
       item.rewardType === 'icetea_hero'
-        ? [{ type: 'hero', heroId: 'icetea', label: HEROES.icetea.name, amountText: alreadyHasIcetea ? '碎片 +20' : '新武器解锁' }]
+        ? [{ type: 'hero', heroId: 'icetea', label: HEROES.icetea.name, amountText: alreadyHasIcetea ? '碎片 +10' : '新武器解锁' }]
         : item.rewardType === 'caishen_hero'
-          ? [{ type: 'hero', heroId: 'caishen', label: HEROES.caishen.name, amountText: alreadyHasCaishen ? '碎片 +20' : '新武器解锁' }]
+          ? [{ type: 'hero', heroId: 'caishen', label: HEROES.caishen.name, amountText: alreadyHasCaishen ? '碎片 +10' : '新武器解锁' }]
           : item.rewardType === 'hero_upgrade'
             ? [{ type: 'hero', heroId: pickedHero, label: HEROES[pickedHero].name, amountText: '等级 +1' }]
             : [

@@ -7,7 +7,6 @@ import {
   ALTAR_DAILY_EXPLORE_LIMIT,
   ALTAR_FORGE_RECIPES,
   ALTAR_RUNE_SETS,
-  ALTAR_SET_IDS_BY_COLOR,
   ALTAR_TRIAL_FLOORS,
   GAME_IMAGES,
   NPCS,
@@ -754,9 +753,32 @@ class AltarSanctuaryScreen {
     this.boardRect = null;
     this.dragRune = null; // { runeId, source, rot, px, py, active, hoverNodeId }
     this.forgeColor = 'red';
-    this.forgeTargetSetId = null; // null = random within color, else specific AltarRuneSetId
-    this.forgeHammering = null; // { tier, color, targetSetId, strikes, maxStrikes }
+    this.forgePrevColor = 'red';
+    this.forgeColorFade = 1;
+    this.forgeSelectedTier = 1; // 1 | 2 | 3
+    this.forgeHammering = null; // { tier, color, strikes, maxStrikes, perfectCount }
     this.forgeHammerAnim = 0;
+    this.forgeFx = {
+      phase: 'idle', // 'idle' | 'infusing' | 'hammering' | 'revealing'
+      timer: 0,
+      infuseDur: 0.65,
+      swingTimer: 0,
+      swingDur: 0.36,
+      swingHitDone: false,
+      flash: 0,
+      flashColor: '#fef08a',
+      shake: 0,
+      errorShake: 0,
+      temperPhase: 0,
+      lastCallout: null,
+      revealTime: 0,
+      particles: [],
+      rings: [],
+      bolts: [],
+      orbs: [],
+      ambients: [],
+      ambientColor: null,
+    };
     this.lastForgedRune = null;
     this.wellConvertTarget = 'red';
     this.wellRipple = 0;
@@ -807,6 +829,10 @@ class AltarSanctuaryScreen {
     this._powerPulse = 0;
     this.powerGainBanner = null;
     this._guideTargets = {};
+    this._panTarget = null;
+    this._lastAppliedPan = null;
+    this._lastGuideFocusKey = null;
+    this._topResOffset = 0;
     this._didAutoGift = false;
     this._pendingCompleteTimer = 0;
     this._pendingCompleteData = null;
@@ -820,6 +846,9 @@ class AltarSanctuaryScreen {
       GAME_IMAGES.ruinsGuardianEmblem,
       GAME_IMAGES.ruinsWellSpring,
       GAME_IMAGES.ruinsForgeHammer,
+      GAME_IMAGES.forgeChamberRed,
+      GAME_IMAGES.forgeChamberBlue,
+      GAME_IMAGES.forgeChamberGold,
       GAME_IMAGES.altarRuneArchBg,
       GAME_IMAGES.altarRuneMandala,
     ].forEach((p) => getArt(p));
@@ -1031,7 +1060,7 @@ class AltarSanctuaryScreen {
     }
     if (this.activeEncounter || this.forgeHammering || this.activeStation) {
       this.activeEncounter = null;
-      this.forgeHammering = null;
+      this._resetForgeSession();
       this.activeStation = null;
       return true;
     }
@@ -1118,17 +1147,26 @@ class AltarSanctuaryScreen {
     }
   }
 
-  _focusCameraOn(xPct, yPct, minZoom = 0.85) {
+  _focusCameraOn(xPct, yPct, minZoom = 0.85, instant = false) {
     const W = this.pan.viewW || this.viewportW || 390;
     const H = this.pan.viewH || this.viewportH || 780;
     const nextZoom = Math.max(this.pan.zoomFloor || 0.6, Math.min(1, Math.max(this.pan.zoom, minZoom)));
-    this.pan.zoom = nextZoom;
     const mapW = Math.round(this.pan.baseMapW * nextZoom);
     const mapH = Math.round(this.pan.baseMapH * nextZoom);
     const minX = W - mapW;
     const minY = H - mapH;
-    this.pan.x = Math.max(minX, Math.min(0, Math.round(W / 2 - (xPct / 100) * mapW)));
-    this.pan.y = Math.max(minY, Math.min(0, Math.round(H / 2 - (yPct / 100) * mapH)));
+    const targetX = Math.max(minX, Math.min(0, Math.round(W / 2 - (xPct / 100) * mapW)));
+    const targetY = Math.max(minY, Math.min(0, Math.round(H / 2 - (yPct / 100) * mapH)));
+    if (instant || !this.pan.initialized) {
+      this.pan.zoom = nextZoom;
+      this.pan.x = targetX;
+      this.pan.y = targetY;
+      this._panTarget = null;
+      this._lastAppliedPan = { x: targetX, y: targetY, zoom: nextZoom };
+    } else {
+      this._panTarget = { x: targetX, y: targetY, zoom: nextZoom };
+      this._lastAppliedPan = { x: this.pan.x, y: this.pan.y, zoom: this.pan.zoom };
+    }
   }
 
   _walkHeroTo(xPct, yPct, pendingAction = null) {
@@ -1363,6 +1401,7 @@ class AltarSanctuaryScreen {
     }
     if (this.wellRipple > 0) this.wellRipple = Math.max(0, this.wellRipple - step);
     if (this.forgeHammerAnim > 0) this.forgeHammerAnim = Math.max(0, this.forgeHammerAnim - step);
+    this._updateForgeFx(step);
     if (this._powerPulse > 0) this._powerPulse = Math.max(0, this._powerPulse - step * 1.15);
     if (this.powerGainBanner) {
       this.powerGainBanner.timer -= step;
@@ -1392,6 +1431,36 @@ class AltarSanctuaryScreen {
       ) {
         this.onUpdateSave((prev) => applyAltarStarterGift(prev));
         this.showToast('获赠「微光炎印」+ 火焰碎片×16 + 粉尘×50！');
+      }
+    }
+
+    // Smooth camera focus interpolation (cancels immediately if user drags/pinches map)
+    if (this._panTarget && this.pan.initialized) {
+      if (
+        this._lastAppliedPan &&
+        (Math.abs(this.pan.x - this._lastAppliedPan.x) > 2 ||
+          Math.abs(this.pan.y - this._lastAppliedPan.y) > 2 ||
+          Math.abs(this.pan.zoom - this._lastAppliedPan.zoom) > 0.01)
+      ) {
+        this._panTarget = null;
+        this._lastAppliedPan = null;
+      } else {
+        const k = Math.min(1, step * 7.5);
+        const dz = this._panTarget.zoom - this.pan.zoom;
+        const dx = this._panTarget.x - this.pan.x;
+        const dy = this._panTarget.y - this.pan.y;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(dz) < 0.004) {
+          this.pan.zoom = this._panTarget.zoom;
+          this.pan.x = this._panTarget.x;
+          this.pan.y = this._panTarget.y;
+          this._panTarget = null;
+          this._lastAppliedPan = null;
+        } else {
+          this.pan.zoom += dz * k;
+          this.pan.x += dx * k;
+          this.pan.y += dy * k;
+          this._lastAppliedPan = { x: this.pan.x, y: this.pan.y, zoom: this.pan.zoom };
+        }
       }
     }
 
@@ -1828,7 +1897,7 @@ class AltarSanctuaryScreen {
     this._renderVisitors(ctx, ox, oy, mapW, mapH, zoom);
 
     // 5. Dynamic Exploration Nodes (Patrolling Golems, Crystals, Coffers) + On-Map Guardian Boss
-    this._renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, W, H, safeTop);
+    this._renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, W, H, safeTop, safeBottom);
     if (this.trialBoss) {
       this._renderTrialBossOnMap(ctx, ox, oy, mapW, mapH, zoom);
     }
@@ -1904,7 +1973,7 @@ class AltarSanctuaryScreen {
       const tw = Math.min(W - 32, Math.max(180, ctx.measureText(this.toastMsg).width + 36));
       const tx = (W - tw) / 2;
       const guideOpen = this._getGuideStep() > 0 && !this.trialBoss && !this.activeEncounter;
-      const ty = safeTop + (guideOpen ? 128 : 80) + (this.powerGainBanner ? 38 : 0);
+      const ty = safeTop + (guideOpen ? 128 : 80) + (this._topResOffset || 0) + (this.powerGainBanner ? 38 : 0);
       drawAltarBarPanel(ctx, tx, ty, tw, 34, {
         radius: 10,
         borderColor: '#f5d07a',
@@ -3572,6 +3641,16 @@ class AltarSanctuaryScreen {
   }
 
   _renderLandmarksOnMap(ctx, ox, oy, mapW, mapH, zoom, hits, matrix) {
+    const guideStep = !this.trialBoss && !this.activeEncounter ? this._getGuideStep() : 0;
+    let guideFocusLmId = null;
+    if ((guideStep === 1 || guideStep === 2) && this.activeStation !== 'forge') {
+      guideFocusLmId = 'forge';
+    } else if (guideStep === 3 && this.activeStation !== 'forge' && this.activeStation !== 'matrix') {
+      guideFocusLmId = 'matrix';
+    } else if ((guideStep === 4 || guideStep === 5) && this.activeStation !== 'matrix') {
+      guideFocusLmId = 'matrix';
+    }
+
     LANDMARKS.forEach((lm) => {
       const lx = ox + (lm.xPct / 100) * mapW;
       const ly = oy + (lm.yPct / 100) * mapH;
@@ -3580,13 +3659,14 @@ class AltarSanctuaryScreen {
       }
 
       const isActive = this.activeStation === lm.id;
+      const isGuideTarget = guideFocusLmId === lm.id;
       const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 4 + lm.xPct);
       ctx.save();
-      ctx.strokeStyle = lm.accent;
-      ctx.globalAlpha = isActive ? 0.9 : 0.4 + pulse * 0.3;
-      ctx.lineWidth = isActive ? 2.8 : 1.8;
+      ctx.strokeStyle = isGuideTarget ? '#fde047' : lm.accent;
+      ctx.globalAlpha = isActive || isGuideTarget ? 0.85 + pulse * 0.15 : 0.4 + pulse * 0.3;
+      ctx.lineWidth = isGuideTarget ? 3.2 : isActive ? 2.8 : 1.8;
       ctx.beginPath();
-      ctx.arc(lx, ly + 8, (24 + pulse * 6) * zoom, 0, Math.PI * 2);
+      ctx.arc(lx, ly + 8, ((isGuideTarget ? 28 : 24) + pulse * (isGuideTarget ? 10 : 6)) * zoom, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
@@ -3602,8 +3682,8 @@ class AltarSanctuaryScreen {
 
       drawAltarBarPanel(ctx, px, py, pillW, pillH, {
         radius: 9,
-        borderColor: isActive ? '#fde047' : lm.accent,
-        borderWidth: isActive ? 2.2 : 1.5,
+        borderColor: isActive || isGuideTarget ? '#fde047' : lm.accent,
+        borderWidth: isActive || isGuideTarget ? 2.4 : 1.5,
       });
       drawVectorIcon(ctx, lm.icon, px + 16, py + pillH / 2, 12.5, lm.accent, 2.2);
       drawOutlinedText(ctx, labelText, px + 26, py + pillH / 2, {
@@ -3614,16 +3694,29 @@ class AltarSanctuaryScreen {
         align: 'left',
       });
 
+      if (lm.id === 'forge') this._guideTargets.map_forge = { x: px, y: py, w: pillW, h: pillH };
+      if (lm.id === 'matrix') this._guideTargets.map_matrix = { x: px, y: py, w: pillW, h: pillH };
+
       if (!this.trialBoss) {
         hits.add(px - 6, py - 6, pillW + 12, pillH + 24, () => {
           soundFX.playClick();
-          this.forgeHammering = null;
+          this._resetForgeSession();
           this.lastForgedRune = null;
-          if (lm.id === 'matrix' && this._getGuideStep() === 3) this._setGuideStep(4);
-          this._focusCameraOn(lm.xPct, lm.yPct, 0.9);
+          if (lm.id === 'forge' && this._getGuideStep() === 1) {
+            this.forgeColor = 'red';
+            this._setGuideStep(2);
+          } else if (lm.id === 'matrix' && this._getGuideStep() === 3) {
+            this._setGuideStep(4);
+          }
+          this._focusCameraOn(lm.xPct, lm.yPct, lm.id === 'matrix' ? 0.9 : 0.88);
           this._walkHeroTo(lm.standXPct, lm.standYPct, () => {
             this.activeStation = lm.id;
-            if (lm.id === 'matrix' && this._getGuideStep() === 3) this._setGuideStep(4);
+            if (lm.id === 'forge' && this._getGuideStep() <= 2 && this._getGuideStep() > 0) {
+              this.forgeColor = 'red';
+              this._setGuideStep(2);
+            } else if (lm.id === 'matrix' && this._getGuideStep() === 3) {
+              this._setGuideStep(4);
+            }
           });
         });
       }
@@ -3634,6 +3727,10 @@ class AltarSanctuaryScreen {
     const station = this.activeStation;
     if (station === 'matrix') {
       this._renderMatrixSanctuaryModal(ctx, W, H, safeTop, safeBottom, hits, matrix);
+      return;
+    }
+    if (station === 'forge') {
+      this._renderForgeSanctuaryModal(ctx, W, H, safeTop, safeBottom, hits);
       return;
     }
 
@@ -3730,457 +3827,1426 @@ class AltarSanctuaryScreen {
     ctx.stroke();
   }
 
-  _renderForgeWorkbenchBody(ctx, cardX, cardY, cardW, cardH, hits) {
+  _resetForgeSession() {
+    this.forgeHammering = null;
+    this.forgeHammerAnim = 0;
+    const fx = this.forgeFx;
+    if (!fx) return;
+    fx.phase = 'idle';
+    fx.timer = 0;
+    fx.swingTimer = 0;
+    fx.swingHitDone = false;
+    fx.flash = 0;
+    fx.shake = 0;
+    fx.errorShake = 0;
+    fx.lastCallout = null;
+    fx.revealTime = 0;
+    fx.particles = [];
+    fx.rings = [];
+    fx.bolts = [];
+    fx.orbs = [];
+  }
+
+  _buildForgeBolt(x0, y0, x1, y1, jitter = 18, segs = 7) {
+    const pts = [{ x: x0, y: y0 }];
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / len;
+    const ny = dx / len;
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      const off = (Math.random() - 0.5) * 2 * jitter * (1 - Math.abs(t - 0.5) * 0.7);
+      pts.push({ x: x0 + dx * t + nx * off, y: y0 + dy * t + ny * off });
+    }
+    pts.push({ x: x1, y: y1 });
+    return pts;
+  }
+
+  _ensureForgeAmbients(color) {
+    const fx = this.forgeFx;
+    if (!fx) return;
+    if (fx.ambientColor === color && fx.ambients.length > 0) return;
+    fx.ambientColor = color;
+    const count = color === 'blue' ? 24 : color === 'gold' ? 20 : 26;
+    fx.ambients = Array.from({ length: count }, () => ({
+      nx: Math.random(),
+      ny: Math.random(),
+      vx: color === 'blue' ? (Math.random() - 0.5) * 0.04 : (Math.random() - 0.5) * 0.03,
+      vy: color === 'blue' ? 0.03 + Math.random() * 0.05 : -(0.045 + Math.random() * 0.09),
+      size: color === 'blue' ? 2.4 + Math.random() * 3.4 : 1.8 + Math.random() * 3.0,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.35 + Math.random() * 0.55,
+    }));
+  }
+
+  _spawnElementalBurst(color, intensity = 1, isFinal = false) {
+    const fx = this.forgeFx;
+    if (!fx) return;
+    const count = Math.round((isFinal ? 26 : 18) * intensity);
+
+    if (color === 'red') {
+      fx.flash = Math.max(fx.flash, isFinal ? 0.65 : 0.42);
+      fx.flashColor = '#fb923c';
+      fx.rings.push({
+        r: 14,
+        maxR: (isFinal ? 132 : 96) * Math.sqrt(intensity),
+        color: '#f97316',
+        width: isFinal ? 5 : 3.5,
+        life: 0.46,
+        maxLife: 0.46,
+        tilt: 0,
+      });
+      for (let i = 0; i < count; i++) {
+        const ang = -Math.PI * 0.9 + Math.random() * Math.PI * 1.8;
+        const spd = (90 + Math.random() * 195) * intensity;
+        fx.particles.push({
+          x: (Math.random() - 0.5) * 14,
+          y: (Math.random() - 0.5) * 8,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 65,
+          size: 2.8 + Math.random() * 4.2,
+          color: i % 3 === 0 ? '#fef08a' : i % 2 === 0 ? '#fb923c' : '#ef4444',
+          life: 0.42 + Math.random() * 0.45,
+          maxLife: 0.87,
+          shape: i % 4 === 0 ? 'diamond' : 'ember',
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 8,
+          grav: 260,
+        });
+      }
+    } else if (color === 'blue') {
+      fx.flash = Math.max(fx.flash, isFinal ? 0.62 : 0.38);
+      fx.flashColor = '#bae6fd';
+      fx.rings.push({
+        r: 10,
+        maxR: (isFinal ? 128 : 94) * Math.sqrt(intensity),
+        color: '#38bdf8',
+        width: isFinal ? 4.5 : 3.2,
+        life: 0.52,
+        maxLife: 0.52,
+        tilt: 0,
+        hex: true,
+      });
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
+        const spd = (80 + Math.random() * 170) * intensity;
+        fx.particles.push({
+          x: Math.cos(ang) * 8,
+          y: Math.sin(ang) * 8,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 12,
+          size: 4 + Math.random() * 5,
+          color: i % 3 === 0 ? '#f0f9ff' : i % 2 === 0 ? '#7dd3fc' : '#0ea5e9',
+          life: 0.48 + Math.random() * 0.42,
+          maxLife: 0.9,
+          shape: i % 3 === 0 ? 'snow' : 'shard',
+          rot: ang,
+          vrot: (Math.random() - 0.5) * 6,
+          grav: 42,
+        });
+      }
+    } else {
+      fx.flash = Math.max(fx.flash, isFinal ? 0.72 : 0.48);
+      fx.flashColor = '#fef08a';
+      fx.rings.push({
+        r: 12,
+        maxR: (isFinal ? 138 : 98) * Math.sqrt(intensity),
+        color: '#facc15',
+        width: isFinal ? 4.5 : 3.2,
+        life: 0.4,
+        maxLife: 0.4,
+        tilt: 0,
+      });
+      // Vertical lightning sky-bolt plunging onto the anvil
+      fx.bolts.push({
+        pts: this._buildForgeBolt((Math.random() - 0.5) * 26, -185, 0, -4, 22, 8),
+        color: '#fef08a',
+        width: isFinal ? 4.2 : 3.0,
+        life: 0.24,
+        maxLife: 0.24,
+      });
+      const arcCount = isFinal ? 5 : 3;
+      for (let b = 0; b < arcCount; b++) {
+        const ang = (Math.PI * 2 * b) / arcCount + (Math.random() - 0.5) * 0.5;
+        const len = 58 + Math.random() * 44;
+        fx.bolts.push({
+          pts: this._buildForgeBolt(0, 0, Math.cos(ang) * len, Math.sin(ang) * len, 13, 5),
+          color: b % 2 === 0 ? '#ffffff' : '#fde047',
+          width: 2.0,
+          life: 0.22 + Math.random() * 0.1,
+          maxLife: 0.32,
+        });
+      }
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (110 + Math.random() * 210) * intensity;
+        fx.particles.push({
+          x: 0,
+          y: 0,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: 3 + Math.random() * 3.8,
+          color: i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? '#fde047' : '#f59e0b',
+          life: 0.32 + Math.random() * 0.32,
+          maxLife: 0.64,
+          shape: 'spark',
+          rot: ang,
+          vrot: 0,
+          grav: 60,
+        });
+      }
+    }
+  }
+
+  _spawnRarityRevealFx(rarity, elemColor) {
+    const fx = this.forgeFx;
+    if (!fx) return;
+    const raritySpec = {
+      common: { count: 14, shake: 3, flash: 0.35, color: '#9ef01a', alt: '#ecfccb', rings: 1, beam: 0.28 },
+      uncommon: { count: 22, shake: 4.5, flash: 0.48, color: '#22d3ee', alt: '#bae6fd', rings: 1, beam: 0.42 },
+      epic: { count: 36, shake: 6.5, flash: 0.62, color: '#c084fc', alt: '#f5d0fe', rings: 2, beam: 0.58 },
+      rare: { count: 50, shake: 9, flash: 0.78, color: '#fde047', alt: '#f59e0b', rings: 3, beam: 0.74 },
+      mythic: { count: 72, shake: 12.5, flash: 0.94, color: '#fb7185', alt: '#fde047', rings: 4, beam: 0.92 },
+    };
+    const sp = raritySpec[rarity] || raritySpec.uncommon;
+
+    fx.shake = Math.max(fx.shake, sp.shake);
+    fx.flash = Math.max(fx.flash, sp.flash);
+    fx.flashColor = rarity === 'mythic' ? '#fff1f2' : sp.alt;
+
+    for (let r = 0; r < sp.rings; r++) {
+      fx.rings.push({
+        r: 10 + r * 6,
+        maxR: 105 + r * 38,
+        color: r % 2 === 0 ? sp.color : sp.alt,
+        width: rarity === 'mythic' ? 5.2 - r * 0.7 : 4.2 - r * 0.6,
+        life: 0.55 + r * 0.14,
+        maxLife: 0.55 + r * 0.14,
+        tilt: rarity === 'mythic' && r >= 2 ? (r === 2 ? 0.5 : -0.5) : 0,
+        hex: elemColor === 'blue' && r === 0,
+      });
+    }
+
+    if (rarity === 'mythic' || rarity === 'rare') {
+      const boltTotal = rarity === 'mythic' ? 6 : 3;
+      for (let b = 0; b < boltTotal; b++) {
+        const ang = (Math.PI * 2 * b) / boltTotal + Math.random() * 0.35;
+        fx.bolts.push({
+          pts: this._buildForgeBolt(0, 0, Math.cos(ang) * 125, Math.sin(ang) * 125, 16, 6),
+          color: b % 2 === 0 ? '#ffffff' : sp.alt,
+          width: rarity === 'mythic' ? 2.6 : 1.9,
+          life: 0.36,
+          maxLife: 0.36,
+        });
+      }
+    }
+
+    for (let i = 0; i < sp.count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 75 + Math.random() * (rarity === 'mythic' ? 260 : rarity === 'rare' ? 215 : 160);
+      const isStar = rarity === 'mythic' ? i % 2 === 0 : rarity === 'rare' ? i % 3 === 0 : i % 5 === 0;
+      fx.particles.push({
+        x: 0,
+        y: 0,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (rarity === 'mythic' ? 40 : 25),
+        size: isStar ? 5 + Math.random() * 5 : 2.6 + Math.random() * 3.8,
+        color: i % 4 === 0 ? '#ffffff' : i % 2 === 0 ? sp.color : sp.alt,
+        life: 0.58 + Math.random() * (rarity === 'mythic' ? 0.72 : 0.45),
+        maxLife: 1.3,
+        shape: isStar ? 'star' : i % 3 === 0 ? 'diamond' : 'ember',
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 9,
+        grav: isStar ? 45 : 135,
+      });
+    }
+  }
+
+  _startForgeRitual(tier, color) {
+    const rec = ALTAR_FORGE_RECIPES[tier - 1];
+    if (!rec) return;
+    const fx = this.forgeFx;
+    this.lastForgedRune = null;
+    this.forgeHammering = {
+      tier,
+      color,
+      strikes: 0,
+      maxStrikes: 3,
+      perfectCount: 0,
+    };
+    fx.phase = 'infusing';
+    fx.timer = 0;
+    fx.revealTime = 0;
+    fx.swingTimer = 0;
+    fx.swingHitDone = false;
+    fx.lastCallout = null;
+    fx.orbs = [];
+
+    const colMeta = ALTAR_COLOR_META[color];
+    const orbDefs = [
+      { kind: color, sx: -92, sy: 122, color: colMeta.color, delay: 0 },
+      { kind: color, sx: -68, sy: 132, color: colMeta.color, delay: 0.08 },
+      { kind: 'dust', sx: 0, sy: 142, color: '#c084fc', delay: 0.12 },
+      { kind: 'dust', sx: 22, sy: 138, color: '#e879f9', delay: 0.2 },
+    ];
+    if (rec.coreCost > 0) {
+      orbDefs.push({ kind: 'core', sx: 88, sy: 126, color: '#2dd4bf', delay: 0.18 });
+    }
+    orbDefs.forEach((od, idx) => {
+      const side = idx % 2 === 0 ? -1 : 1;
+      fx.orbs.push({
+        kind: od.kind,
+        sx: od.sx,
+        sy: od.sy,
+        cx: od.sx * 0.45 + side * 46,
+        cy: 30 - idx * 8,
+        tx: 0,
+        ty: 0,
+        t: -od.delay,
+        dur: 0.44,
+        color: od.color,
+        arrived: false,
+      });
+    });
+    soundFX.playClick();
+  }
+
+  _triggerForgeHammerSwing() {
+    const fx = this.forgeFx;
+    const fh = this.forgeHammering;
+    if (!fh || fx.phase !== 'hammering' || fx.swingTimer > 0.06) return;
+    fx.swingTimer = fx.swingDur;
+    fx.swingHitDone = false;
+    this.forgeHammerAnim = 0.28;
+    // Check if player hit near the golden sweet spot (temperPhase near 0.72..0.96)
+    const ph = fx.temperPhase % 1;
+    const isPerfect = ph >= 0.66 && ph <= 0.96;
+    fx.pendingPerfect = isPerfect;
+    soundFX.playClick();
+  }
+
+  _completeForgeStrike() {
+    const fx = this.forgeFx;
+    const fh = this.forgeHammering;
+    if (!fh) return;
+    const rec = ALTAR_FORGE_RECIPES[fh.tier - 1];
+    const isPerfect = Boolean(fx.pendingPerfect);
+    fx.pendingPerfect = false;
+    fh.strikes += 1;
+    if (isPerfect) fh.perfectCount += 1;
+
+    const isFinal = fh.strikes >= fh.maxStrikes;
+    soundFX.playUpgrade?.() || soundFX.playClick();
+    this._emitSparks(28, 25, ALTAR_COLOR_META[fh.color].color, isFinal ? 18 : 12);
+
+    if (!isFinal) {
+      fx.shake = Math.max(fx.shake, isPerfect ? 7.5 : 5.5);
+      this._spawnElementalBurst(fh.color, isPerfect ? 1.25 : 0.95, false);
+      fx.lastCallout = {
+        text: isPerfect ? '完美淬火！' : fh.strikes === 1 ? '塑形初成' : '灵纹共鸣',
+        color: isPerfect ? '#fde047' : '#fef3c7',
+        life: 0.78,
+        maxLife: 0.78,
+        yOff: -52,
+      };
+      return;
+    }
+
+    // Final strike: roll real rune, deduct materials, trigger combined Elemental + Rarity spectacle!
+    const isGuideForge =
+      this._getGuideStep() === 2 &&
+      !(this.save.altarRunes || []).some((r) => r.id === ALTAR_TUTORIAL_FORGED_RUNE_ID);
+    const newRune = isGuideForge
+      ? createTutorialFlameRune()
+      : forgeAltarRune(fh.color, fh.tier);
+    this.onUpdateSave((prev) => {
+      const ps = prev.altarShards || { red: 0, blue: 0, gold: 0 };
+      return {
+        ...prev,
+        altarDust: Math.max(0, (prev.altarDust || 0) - rec.dustCost),
+        altarCores: Math.max(0, (prev.altarCores || 0) - rec.coreCost),
+        altarShards: { ...ps, [fh.color]: Math.max(0, (ps[fh.color] || 0) - rec.shardCost) },
+        altarRunes: [...(prev.altarRunes || []), newRune],
+      };
+    });
+    this.selectedRuneId = newRune.id;
+    this.lastForgedRune = newRune;
+    this.forgeHammering = null;
+    fx.phase = 'revealing';
+    fx.revealTime = 0;
+
+    this._spawnElementalBurst(newRune.color, 1.25, true);
+    this._spawnRarityRevealFx(newRune.rarity, newRune.color);
+
+    const rarityLabelMap = {
+      common: '普通',
+      uncommon: '精良',
+      epic: '史诗',
+      rare: '传说',
+      mythic: '神话',
+    };
+    const rColors = getRarityColors(newRune.rarity, true);
+    fx.lastCallout = {
+      text: `${rarityLabelMap[newRune.rarity] || '精良'} · 铸成！`,
+      color: rColors[0],
+      life: 1.25,
+      maxLife: 1.25,
+      yOff: -68,
+    };
+
+    if (isGuideForge) {
+      this._setGuideStep(3);
+    }
+    this.floaters.push({ text: `锻成「${newRune.name}」!`, color: rColors[0], xPct: 28, yPct: 22, life: 1.8 });
+    this.showToast(`锻造成功！「${newRune.name}」已入匣`);
+    soundFX.playChestUnlock?.() || soundFX.playClick();
+  }
+
+  _updateForgeFx(step) {
+    if (this.forgeColorFade < 1) {
+      this.forgeColorFade = Math.min(1, this.forgeColorFade + step * 3.1);
+    }
+    const fx = this.forgeFx;
+    if (!fx) return;
+
+    if (fx.flash > 0) fx.flash = Math.max(0, fx.flash - step * 2.4);
+    if (fx.shake > 0) fx.shake = Math.max(0, fx.shake - step * 28);
+    if (fx.errorShake > 0) fx.errorShake = Math.max(0, fx.errorShake - step * 4.5);
+    if (fx.lastCallout) {
+      fx.lastCallout.life -= step;
+      if (fx.lastCallout.life <= 0) fx.lastCallout = null;
+    }
+
+    // Only simulate chamber particles heavily when forge modal is open
+    if (this.activeStation === 'forge') {
+      this._ensureForgeAmbients(this.forgeColor);
+      fx.ambients.forEach((m) => {
+        m.nx += (m.vx + Math.sin(this.animTime * 2 + m.phase) * 0.012) * step;
+        m.ny += m.vy * step;
+        if (m.ny < -0.05) { m.ny = 1.04; m.nx = Math.random(); }
+        if (m.ny > 1.06) { m.ny = -0.04; m.nx = Math.random(); }
+        if (m.nx < -0.04) m.nx = 1.03;
+        if (m.nx > 1.04) m.nx = -0.03;
+      });
+      // Ambient lightning crackle inside Thunder chamber
+      if (this.forgeColor === 'gold' && fx.phase !== 'revealing' && Math.random() < step * 1.1) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        fx.bolts.push({
+          pts: this._buildForgeBolt(side * 128, -96 + Math.random() * 24, side * (22 + Math.random() * 24), -10 + Math.random() * 20, 14, 5),
+          color: '#fde047',
+          width: 1.6,
+          life: 0.16,
+          maxLife: 0.16,
+        });
+      }
+    }
+
+    if (fx.phase === 'infusing') {
+      fx.timer += step;
+      let allArrived = true;
+      fx.orbs.forEach((orb) => {
+        orb.t += step;
+        const p = Math.min(1, orb.t / orb.dur);
+        if (p < 1) allArrived = false;
+        if (p >= 1 && !orb.arrived) {
+          orb.arrived = true;
+          fx.flash = Math.max(fx.flash, 0.24);
+          fx.flashColor = orb.color;
+          fx.rings.push({
+            r: 8,
+            maxR: 48,
+            color: orb.color,
+            width: 2.5,
+            life: 0.26,
+            maxLife: 0.26,
+            tilt: 0,
+          });
+        } else if (p > 0 && p < 1 && Math.random() < 0.65) {
+          const u = 1 - p;
+          const x = u * u * orb.sx + 2 * u * p * orb.cx + p * p * orb.tx;
+          const y = u * u * orb.sy + 2 * u * p * orb.cy + p * p * orb.ty;
+          fx.particles.push({
+            x,
+            y,
+            vx: (Math.random() - 0.5) * 26,
+            vy: (Math.random() - 0.5) * 26,
+            size: 2.4 + Math.random() * 2,
+            color: orb.color,
+            life: 0.26,
+            maxLife: 0.26,
+            shape: 'ember',
+            rot: 0,
+            vrot: 0,
+            grav: 0,
+          });
+        }
+      });
+      if (allArrived || fx.timer >= fx.infuseDur + 0.18) {
+        fx.orbs = [];
+        fx.phase = 'hammering';
+        fx.temperPhase = 0.1;
+        fx.rings.push({
+          r: 12,
+          maxR: 86,
+          color: ALTAR_COLOR_META[this.forgeColor].color,
+          width: 3,
+          life: 0.35,
+          maxLife: 0.35,
+          tilt: 0,
+        });
+      }
+    } else if (fx.phase === 'hammering') {
+      fx.temperPhase = (fx.temperPhase + step * 0.92) % 1;
+      if (fx.swingTimer > 0) {
+        fx.swingTimer = Math.max(0, fx.swingTimer - step);
+        const progress = 1 - fx.swingTimer / fx.swingDur;
+        if (progress >= 0.42 && !fx.swingHitDone) {
+          fx.swingHitDone = true;
+          this._completeForgeStrike();
+        }
+      }
+    } else if (fx.phase === 'revealing') {
+      fx.revealTime += step;
+    }
+
+    for (let i = fx.particles.length - 1; i >= 0; i--) {
+      const p = fx.particles[i];
+      p.life -= step;
+      if (p.life <= 0) {
+        fx.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * step;
+      p.y += p.vy * step;
+      p.vy += (p.grav || 0) * step;
+      p.vx *= 0.975;
+      p.rot += p.vrot * step;
+    }
+    for (let i = fx.rings.length - 1; i >= 0; i--) {
+      const rg = fx.rings[i];
+      rg.life -= step;
+      if (rg.life <= 0) {
+        fx.rings.splice(i, 1);
+        continue;
+      }
+      const p = 1 - rg.life / rg.maxLife;
+      const eased = 1 - Math.pow(1 - p, 3);
+      rg.r = 10 + (rg.maxR - 10) * eased;
+    }
+    for (let i = fx.bolts.length - 1; i >= 0; i--) {
+      fx.bolts[i].life -= step;
+      if (fx.bolts[i].life <= 0) fx.bolts.splice(i, 1);
+    }
+  }
+
+  _drawForgeShapeParticle(ctx, p) {
+    const a = Math.max(0, Math.min(1, p.life / p.maxLife));
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot || 0);
+    ctx.fillStyle = p.color;
+    ctx.strokeStyle = p.color;
+    const s = p.size * (0.45 + 0.55 * a);
+    if (p.shape === 'star') {
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const ang = (k * Math.PI) / 2;
+        ctx.lineTo(Math.cos(ang) * s * 1.4, Math.sin(ang) * s * 1.4);
+        ctx.lineTo(Math.cos(ang + Math.PI / 4) * s * 0.36, Math.sin(ang + Math.PI / 4) * s * 0.36);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (p.shape === 'diamond') {
+      ctx.beginPath();
+      ctx.moveTo(0, -s * 1.25);
+      ctx.lineTo(s * 0.72, 0);
+      ctx.lineTo(0, s * 1.25);
+      ctx.lineTo(-s * 0.72, 0);
+      ctx.closePath();
+      ctx.fill();
+    } else if (p.shape === 'shard') {
+      ctx.beginPath();
+      ctx.moveTo(s * 1.6, 0);
+      ctx.lineTo(-s * 0.5, s * 0.48);
+      ctx.lineTo(-s * 1.1, 0);
+      ctx.lineTo(-s * 0.5, -s * 0.48);
+      ctx.closePath();
+      ctx.fill();
+    } else if (p.shape === 'snow') {
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 3; k++) {
+        const ang = (k * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * -s, Math.sin(ang) * -s);
+        ctx.lineTo(Math.cos(ang) * s, Math.sin(ang) * s);
+        ctx.stroke();
+      }
+    } else if (p.shape === 'spark') {
+      ctx.lineWidth = Math.max(1.5, s * 0.45);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-s * 1.4, 0);
+      ctx.lineTo(s * 1.6, 0);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _renderForgeSanctuaryModal(ctx, W, H, safeTop, safeBottom, hits) {
     const shards = this.save.altarShards || { red: 0, blue: 0, gold: 0 };
     const dust = this.save.altarDust || 0;
     const cores = this.save.altarCores || 0;
     const curShards = shards[this.forgeColor] || 0;
-    const forgeBg = getArt(GAME_IMAGES.altarRuneArchBg);
-    const hammerSpr = getSprite('ruins_forge_hammer');
-
-    const padX = 14;
-    const innerW = cardW - padX * 2;
-    const stageX = cardX + padX;
-    const stageY = cardY + 48;
-    const stageH = Math.min(182, Math.round(cardH * 0.42));
     const activeColMeta = ALTAR_COLOR_META[this.forgeColor];
+    const hammerSpr = getSprite('ruins_forge_hammer');
+    const fx = this.forgeFx;
 
-    // 1. Stained-Glass Arch Forge Stage with color tint vignette
-    this._renderWorkbenchScenicBackdrop(ctx, forgeBg, stageX, stageY, innerW, stageH, activeColMeta.color);
+    // Sync reveal state if user reopened forge after forging
+    if (this.lastForgedRune && fx.phase === 'idle' && !this.forgeHammering) {
+      fx.phase = 'revealing';
+      fx.revealTime = Math.max(fx.revealTime, 0.9);
+    }
+
+    // Full-screen atmospheric scrim
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const fGlow = ctx.createRadialGradient(stageX + innerW / 2, stageY + stageH * 0.56, 10, stageX + innerW / 2, stageY + stageH * 0.56, innerW * 0.42);
-    fGlow.addColorStop(0, `${activeColMeta.color}44`);
-    fGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = fGlow;
-    ctx.beginPath();
-    ctx.arc(stageX + innerW / 2, stageY + stageH * 0.56, innerW * 0.42, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = 'rgba(12, 7, 4, 0.84)';
+    ctx.fillRect(0, 0, W, H);
     ctx.restore();
 
-    // Element Affinity Selector Row along top of Forge Stage
-    const tabW = Math.min(96, Math.floor((innerW - 24) / 3));
-    const tabH = 28;
-    const tabGap = 8;
-    const tabsStartX = stageX + Math.round((innerW - (tabW * 3 + tabGap * 2)) / 2);
-    ['red', 'blue', 'gold'].forEach((cid, i) => {
-      const tx = tabsStartX + i * (tabW + tabGap);
-      const ty = stageY + 8;
-      const act = this.forgeColor === cid;
-      const meta = ALTAR_COLOR_META[cid];
-      ctx.fillStyle = act ? 'rgba(42, 24, 10, 0.94)' : 'rgba(20, 12, 6, 0.72)';
-      ctx.strokeStyle = act ? '#fde047' : meta.color;
-      ctx.lineWidth = act ? 2.2 : 1.3;
-      ctx.beginPath();
-      ctx.roundRect(tx, ty, tabW, tabH, 8);
-      ctx.fill();
-      ctx.stroke();
+    const guideOpen = this._getGuideStep() > 0 && !this.trialBoss && !this.activeEncounter;
+    const topReserve = guideOpen ? 50 : 13;
+    const cardW = Math.min(W - 14, 384);
+    const availH = Math.max(440, H - safeTop - safeBottom - topReserve - 13);
+    const cardH = Math.min(Math.round(cardW * 1.5), availH);
+    const cardX = Math.round((W - cardW) / 2);
+    const cardY = Math.round(safeTop + topReserve + Math.max(0, (availH - cardH) / 2));
 
-      drawAltarIcon(ctx, cid, tx + 15, ty + tabH / 2, 19);
-      drawOutlinedText(ctx, `${shards[cid] || 0}`, tx + 29, ty + tabH / 2 + 0.5, {
-        font: `900 11.5px ${FONT_NUM}`,
-        fill: act ? '#fef08a' : '#e2e8f0',
-        stroke: '#1c1008',
-        lineWidth: 2.3,
-        align: 'left',
-      });
-      drawOutlinedText(ctx, meta.name.slice(0, 2), tx + tabW - 7, ty + tabH / 2 + 0.5, {
-        font: `800 9.5px ${FONT_STACK}`,
-        fill: act ? '#fde68a' : 'rgba(226, 232, 240, 0.78)',
-        stroke: '#1c1008',
-        lineWidth: 2,
-        align: 'right',
-      });
-      hits.add(tx, ty, tabW, tabH + 2, () => {
-        soundFX.playClick();
-        if (this.forgeColor !== cid) {
-          this.forgeColor = cid;
-          this.forgeTargetSetId = null;
-          this.lastForgedRune = null;
-        }
-      });
-    });
-
-    // Named-Set Sub-Selector (4 distinct sets per color + Random/Bonus preview bar!)
-    const colorSets = ALTAR_SET_IDS_BY_COLOR[this.forgeColor] || ALTAR_SET_IDS_BY_COLOR.red;
-    if (this.forgeTargetSetId && !colorSets.includes(this.forgeTargetSetId)) {
-      this.forgeTargetSetId = null;
-    }
-    const sGap = 5;
-    const sPad = 10;
-    const sChipW = Math.floor((innerW - sPad * 2 - sGap * 3) / 4);
-    const sChipH = 22;
-    const sStartX = stageX + Math.round((innerW - (sChipW * 4 + sGap * 3)) / 2);
-    const sChipY = stageY + 41;
-    colorSets.forEach((sid, si) => {
-      const sDef = ALTAR_RUNE_SETS[sid];
-      const sx = sStartX + si * (sChipW + sGap);
-      const isAct = this.forgeTargetSetId === sid;
-      ctx.fillStyle = isAct ? 'rgba(54, 30, 12, 0.96)' : 'rgba(18, 11, 5, 0.76)';
-      ctx.strokeStyle = isAct ? '#fef08a' : sDef.accent;
-      ctx.lineWidth = isAct ? 1.9 : 1.1;
-      ctx.beginPath();
-      ctx.roundRect(sx, sChipY, sChipW, sChipH, 6);
-      ctx.fill();
-      ctx.stroke();
-      drawVectorIcon(ctx, sDef.icon, sx + 12, sChipY + sChipH / 2, 10, isAct ? '#fef08a' : sDef.accent, 2.0);
-      drawOutlinedText(ctx, sDef.name, sx + 22, sChipY + sChipH / 2 + 0.5, {
-        font: `800 8.6px ${FONT_STACK}`,
-        fill: isAct ? '#fef08a' : '#f5e1b8',
-        stroke: '#160c05',
-        lineWidth: 2,
-        align: 'left',
-        maxWidth: sChipW - 25,
-      });
-      hits.add(sx, sChipY - 1, sChipW, sChipH + 2, () => {
-        soundFX.playClick();
-        this.forgeTargetSetId = this.forgeTargetSetId === sid ? null : sid;
-      });
-    });
-
-    // Compact row directly below: Random toggle chip + Selected Set 2pc/4pc bonus preview
-    const previewY = sChipY + sChipH + 5;
-    const previewH = 19;
-    const randW = 54;
-    const isRand = this.forgeTargetSetId === null;
-    ctx.fillStyle = isRand ? 'rgba(66, 38, 12, 0.95)' : 'rgba(18, 11, 5, 0.72)';
-    ctx.strokeStyle = isRand ? '#fde047' : 'rgba(217, 169, 108, 0.55)';
-    ctx.lineWidth = isRand ? 1.6 : 1;
-    ctx.beginPath();
-    ctx.roundRect(sStartX, previewY, randW, previewH, 5);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, 'sparkles', sStartX + 10, previewY + previewH / 2, 8.8, isRand ? '#fde047' : '#d6c19e', 1.9);
-    drawOutlinedText(ctx, '随机4套', sStartX + 17, previewY + previewH / 2 + 0.5, {
-      font: `800 7.6px ${FONT_STACK}`,
-      fill: isRand ? '#fef08a' : '#e7d5b6',
-      stroke: '#160c05',
-      lineWidth: 1.7,
-      align: 'left',
-      maxWidth: randW - 20,
-    });
-    hits.add(sStartX, previewY - 1, randW, previewH + 2, () => {
+    hits.add(0, 0, W, H, () => {
       soundFX.playClick();
-      this.forgeTargetSetId = null;
+      this._resetForgeSession();
+      this.activeStation = null;
     });
+    hits.add(cardX, cardY, cardW, cardH, () => {});
 
-    const pBoxX = sStartX + randW + 5;
-    const pBoxW = sChipW * 4 + sGap * 3 - randW - 5;
-    const selDef = this.forgeTargetSetId ? ALTAR_RUNE_SETS[this.forgeTargetSetId] : null;
-    ctx.fillStyle = 'rgba(18, 11, 5, 0.72)';
-    ctx.strokeStyle = selDef ? selDef.accent : 'rgba(217, 169, 108, 0.35)';
-    ctx.lineWidth = 1;
+    // Compute subtle micro-shake offset during hammering & mythic reveals
+    const shakeX = fx.shake > 0.1 ? (Math.random() - 0.5) * 2 * fx.shake : 0;
+    const shakeY = fx.shake > 0.1 ? (Math.random() - 0.5) * 1.5 * fx.shake : 0;
+    const cx = cardX + cardW / 2;
+    const anvilY = cardY + Math.round(cardH * 0.445);
+
+    const chamberMap = {
+      red: getArt(GAME_IMAGES.forgeChamberRed),
+      blue: getArt(GAME_IMAGES.forgeChamberBlue),
+      gold: getArt(GAME_IMAGES.forgeChamberGold),
+    };
+    const curImg = chamberMap[this.forgeColor];
+    const prevImg = chamberMap[this.forgePrevColor];
+
+    // 1. Full-Bleed Illustrated Sanctuary Chamber (clipped with antique bronze frame)
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
     ctx.beginPath();
-    ctx.roundRect(pBoxX, previewY, pBoxW, previewH, 5);
-    ctx.fill();
-    ctx.stroke();
-    const previewTxt = selDef
-      ? `2件:${selDef.bonus2.summary} · 4件:${selDef.bonus4.summary}`
-      : '点选上方套装可定向打造，默认随机本色4套';
-    drawOutlinedText(ctx, previewTxt, pBoxX + pBoxW / 2, previewY + previewH / 2 + 0.5, {
-      font: `800 7.7px ${FONT_STACK}`,
-      fill: selDef ? '#fef3c7' : '#d6c19e',
-      stroke: '#160c05',
-      lineWidth: 1.6,
-      maxWidth: pBoxW - 10,
-    });
+    ctx.roundRect(cardX, cardY, cardW, cardH, 22);
+    ctx.clip();
 
-    // Forge Material Balance Icon Pills along bottom of stage
-    const pillH = 24;
-    const pillW = Math.min(82, Math.floor((innerW - 28) / 3));
-    const pillGap = 8;
-    const pillTotalW = pillW * 3 + pillGap * 2;
-    const pillStartX = stageX + Math.round((innerW - pillTotalW) / 2);
-    const pillY = stageY + stageH - pillH - 6;
-    drawAltarItemPill(ctx, this.forgeColor, `${curShards}`, pillStartX, pillY, pillW, pillH, {
-      iconSz: 17,
-      border: activeColMeta.color,
-    });
-    drawAltarItemPill(ctx, 'dust', `${dust}`, pillStartX + pillW + pillGap, pillY, pillW, pillH, {
-      iconSz: 17,
-      border: '#c084fc',
-    });
-    drawAltarItemPill(ctx, 'core', `${cores}`, pillStartX + (pillW + pillGap) * 2, pillY, pillW, pillH, {
-      iconSz: 17,
-      border: '#2dd4bf',
-    });
+    if (prevImg && this.forgeColorFade < 1) {
+      drawCoverImage(ctx, prevImg, cardX, cardY, cardW, cardH, 1.0);
+    } else if (!curImg) {
+      ctx.fillStyle = '#1b1008';
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+    }
+    if (curImg) {
+      ctx.globalAlpha = this.forgeColorFade;
+      drawCoverImage(ctx, curImg, cardX, cardY, cardW, cardH, 1.0);
+      ctx.globalAlpha = 1;
+    }
 
-    // 2. Interactive Hammering Mode (or Forged Result Banner + 3 Recipe Cards)
-    const deckY = stageY + stageH + 10;
-    const deckH = cardY + cardH - deckY - 12;
+    // Subtle top & bottom gradient scrims so floating typography & carved stone ledge read effortlessly
+    const topVig = ctx.createLinearGradient(0, cardY, 0, cardY + 92);
+    topVig.addColorStop(0, 'rgba(10, 6, 3, 0.78)');
+    topVig.addColorStop(1, 'rgba(10, 6, 3, 0)');
+    ctx.fillStyle = topVig;
+    ctx.fillRect(cardX, cardY, cardW, 92);
 
-    if (this.forgeHammering) {
-      const fh = this.forgeHammering;
-      const colMeta = ALTAR_COLOR_META[fh.color];
-      const rec = ALTAR_FORGE_RECIPES[fh.tier - 1];
-      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 8);
-      const cx = stageX + innerW / 2;
-      const cy = stageY + stageH * 0.52;
+    const botVig = ctx.createLinearGradient(0, cardY + cardH * 0.66, 0, cardY + cardH);
+    botVig.addColorStop(0, 'rgba(10, 6, 3, 0)');
+    botVig.addColorStop(0.55, 'rgba(10, 6, 3, 0.68)');
+    botVig.addColorStop(1, 'rgba(10, 6, 3, 0.92)');
+    ctx.fillStyle = botVig;
+    ctx.fillRect(cardX, cardY + cardH * 0.66, cardW, cardH * 0.34);
 
-      // Glowing aura & rune core over the anvil
+    // Atmospheric element-specific chamber motes
+    this._ensureForgeAmbients(this.forgeColor);
+    fx.ambients.forEach((m) => {
+      const mx = cardX + m.nx * cardW;
+      const my = cardY + m.ny * cardH;
+      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 4 + m.phase);
       ctx.save();
-      ctx.strokeStyle = colMeta.color;
-      ctx.lineWidth = 3;
-      ctx.globalAlpha = 0.65 + pulse * 0.35;
+      ctx.globalAlpha = m.alpha * (0.45 + pulse * 0.55);
+      if (this.forgeColor === 'blue') {
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 1.2;
+        for (let k = 0; k < 3; k++) {
+          const a = (k * Math.PI) / 3 + this.animTime * 0.6 + m.phase;
+          ctx.beginPath();
+          ctx.moveTo(mx + Math.cos(a) * -m.size, my + Math.sin(a) * -m.size);
+          ctx.lineTo(mx + Math.cos(a) * m.size, my + Math.sin(a) * m.size);
+          ctx.stroke();
+        }
+      } else if (this.forgeColor === 'gold') {
+        ctx.fillStyle = pulse > 0.6 ? '#ffffff' : '#fde047';
+        ctx.translate(mx, my);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-m.size * 0.6, -m.size * 0.6, m.size * 1.2, m.size * 1.2);
+      } else {
+        ctx.fillStyle = pulse > 0.55 ? '#fef08a' : '#fb923c';
+        ctx.beginPath();
+        ctx.arc(mx, my, m.size * (0.65 + pulse * 0.35), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+
+    // Flash bloom inside chamber on strikes / elemental shift / rarity reveal
+    if (fx.flash > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(0.85, fx.flash);
+      const fl = ctx.createRadialGradient(cx, anvilY, 8, cx, anvilY, cardW * 0.72);
+      fl.addColorStop(0, '#ffffff');
+      fl.addColorStop(0.28, fx.flashColor);
+      fl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = fl;
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+      ctx.restore();
+    }
+
+    // 2. Central Anvil Visual Stage (local origin at cx, anvilY)
+    ctx.save();
+    ctx.translate(cx, anvilY);
+
+    // Phase-specific background skybeam & god rays behind rune
+    if (fx.phase === 'revealing' && this.lastForgedRune) {
+      const lr = this.lastForgedRune;
+      const rt = fx.revealTime;
+      const rColors = getRarityColors(lr.rarity, true);
+      const beamStrength =
+        lr.rarity === 'mythic' ? 0.92 : lr.rarity === 'rare' ? 0.72 : lr.rarity === 'epic' ? 0.54 : lr.rarity === 'uncommon' ? 0.36 : 0.22;
+      const beamW = lr.rarity === 'mythic' ? 148 : lr.rarity === 'rare' ? 116 : lr.rarity === 'epic' ? 92 : 68;
+      const pulse = 0.88 + 0.12 * Math.sin(rt * 5);
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      // Rising vertical skybeam pillar
+      const beamGrad = ctx.createLinearGradient(0, -anvilY + cardY, 0, 76);
+      beamGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      beamGrad.addColorStop(0.45, `${rColors[0]}${Math.round(beamStrength * 0.55 * 255).toString(16).padStart(2, '0')}`);
+      beamGrad.addColorStop(0.85, `${rColors[1]}${Math.round(beamStrength * 0.75 * 255).toString(16).padStart(2, '0')}`);
+      beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = beamGrad;
+      ctx.globalAlpha = pulse * Math.min(1, rt * 4);
+      ctx.fillRect(-beamW / 2, -anvilY + cardY, beamW, anvilY - cardY + 76);
+
+      // Sweeping rotating god-rays for Epic / Rare / Mythic!
+      if (lr.rarity === 'epic' || lr.rarity === 'rare' || lr.rarity === 'mythic') {
+        const rayCount = lr.rarity === 'mythic' ? 12 : lr.rarity === 'rare' ? 8 : 6;
+        const rayLen = lr.rarity === 'mythic' ? 195 : lr.rarity === 'rare' ? 162 : 122;
+        ctx.save();
+        ctx.rotate(this.animTime * (lr.rarity === 'mythic' ? 0.55 : 0.32));
+        for (let i = 0; i < rayCount; i++) {
+          ctx.save();
+          ctx.rotate((Math.PI * 2 * i) / rayCount);
+          const rg = ctx.createLinearGradient(0, 0, rayLen, 0);
+          rg.addColorStop(0, i % 2 === 0 ? rColors[0] : lr.rarity === 'mythic' ? '#fde047' : rColors[1]);
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rg;
+          ctx.globalAlpha = (lr.rarity === 'mythic' ? 0.42 : lr.rarity === 'rare' ? 0.32 : 0.22) * pulse;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(rayLen, -14);
+          ctx.lineTo(rayLen, 14);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Engraved concentric elemental rings over anvil
+    const tierNow = this.forgeHammering ? this.forgeHammering.tier : this.forgeSelectedTier;
+    const elemCol = activeColMeta.color;
+    const baseRingR = 54;
+    if (fx.phase !== 'revealing') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const ringCount = fx.phase === 'hammering' || fx.phase === 'infusing' ? Math.max(2, tierNow) : tierNow;
+      for (let ri = 0; ri < ringCount; ri++) {
+        const rr = baseRingR + ri * 14 + Math.sin(this.animTime * 2.5 + ri) * 2;
+        ctx.save();
+        ctx.rotate(this.animTime * (ri % 2 === 0 ? 0.45 : -0.62) * (fx.phase === 'infusing' ? 2.4 : 1));
+        ctx.strokeStyle = elemCol;
+        ctx.globalAlpha = fx.phase === 'infusing' ? 0.72 : 0.38 + (ri === 0 ? 0.2 : 0);
+        ctx.lineWidth = ri === 0 ? 2.2 : 1.4;
+        ctx.setLineDash(this.forgeColor === 'blue' ? [12, 6] : this.forgeColor === 'gold' ? [5, 8] : [18, 8]);
+        ctx.beginPath();
+        ctx.arc(0, 0, rr, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Elemental glyphs along primary ring
+        if (ri === 0) {
+          const tickN = this.forgeColor === 'blue' ? 6 : this.forgeColor === 'gold' ? 8 : 6;
+          for (let t = 0; t < tickN; t++) {
+            const a = (Math.PI * 2 * t) / tickN;
+            const px = Math.cos(a) * rr;
+            const py = Math.sin(a) * rr;
+            ctx.fillStyle = this.forgeColor === 'red' ? '#fef08a' : this.forgeColor === 'blue' ? '#e0f2fe' : '#ffffff';
+            ctx.beginPath();
+            if (this.forgeColor === 'red') {
+              ctx.moveTo(Math.cos(a) * (rr + 7), Math.sin(a) * (rr + 7));
+              ctx.lineTo(px + Math.cos(a + 1.5) * 3.5, py + Math.sin(a + 1.5) * 3.5);
+              ctx.lineTo(px + Math.cos(a - 1.5) * 3.5, py + Math.sin(a - 1.5) * 3.5);
+              ctx.closePath();
+            } else {
+              ctx.arc(px, py, 2.6, 0, Math.PI * 2);
+            }
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Center Piece depending on forge phase
+    const bobY = Math.sin(this.animTime * 3.2) * 4;
+    if (fx.phase === 'idle') {
+      const tierHalo = tierNow === 3 ? '#fde047' : tierNow === 2 ? '#38bdf8' : elemCol;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const glow = ctx.createRadialGradient(0, bobY, 6, 0, bobY, 44 + tierNow * 8);
+      glow.addColorStop(0, `${tierHalo}88`);
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(cx, cy, 34 + pulse * 6, 0, Math.PI * 2);
+      ctx.arc(0, bobY, 44 + tierNow * 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      drawAltarMedallion(ctx, this.forgeColor, 0, bobY, 27 + tierNow * 2, {
+        ringColor: tierNow === 3 ? '#fde047' : tierNow === 2 ? '#7dd3fc' : activeColMeta.color,
+        lineWidth: 2.8,
+        alpha: 0.96,
+      });
+    } else if (fx.phase === 'infusing') {
+      const infP = Math.min(1, fx.timer / fx.infuseDur);
+      const sz = 20 + infP * 14;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 38 + infP * 32);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.35, elemCol);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 38 + infP * 32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      drawAltarMedallion(ctx, this.forgeColor, 0, 0, sz, {
+        ringColor: '#fef08a',
+        lineWidth: 3,
+        alpha: 0.92,
+      });
+
+      // Draw curved flying resource orbs
+      fx.orbs.forEach((orb) => {
+        if (orb.t < 0 || orb.arrived) return;
+        const p = Math.min(1, orb.t / orb.dur);
+        const e = p * p;
+        const u = 1 - e;
+        const ox = u * u * orb.sx + 2 * u * e * orb.cx + e * e * orb.tx;
+        const oy = u * u * orb.sy + 2 * u * e * orb.cy + e * e * orb.ty;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = orb.color;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        drawAltarIcon(ctx, orb.kind, ox, oy, 18);
+      });
+    } else if (fx.phase === 'hammering' && this.forgeHammering) {
+      const fh = this.forgeHammering;
+      const heatRatio = fh.strikes / fh.maxStrikes;
+      const squash = fx.swingTimer > 0 && fx.swingHitDone ? 1 + Math.sin((fx.swingTimer / fx.swingDur) * Math.PI) * 0.22 : 1;
+
+      // Golden Contracting Temper Sweet-Spot Ring!
+      const ph = fx.temperPhase % 1;
+      const tRadius = 82 - ph * 48; // contracts toward 34px target
+      const inSweet = ph >= 0.66 && ph <= 0.96;
+      ctx.save();
+      ctx.strokeStyle = inSweet ? '#fef08a' : 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = inSweet ? 3.2 : 1.8;
+      ctx.setLineDash(inSweet ? [] : [6, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 35, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = inSweet ? 0.95 : 0.7;
+      ctx.lineWidth = inSweet ? 3.5 : 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, tRadius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      const stoneSz = 24 + (this.forgeHammerAnim > 0 ? 3 : 0);
-      drawAltarMedallion(ctx, fh.color, cx, cy + 6, stoneSz, {
-        setId: fh.targetSetId || null,
-        ringColor: '#fde047',
-        lineWidth: 2.6,
+      // Heated Rune Core growing brighter each strike
+      ctx.save();
+      ctx.scale(squash, 1 / squash);
+      ctx.globalCompositeOperation = 'lighter';
+      const coreGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 36 + heatRatio * 24);
+      coreGlow.addColorStop(0, '#ffffff');
+      coreGlow.addColorStop(0.4, elemCol);
+      coreGlow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = coreGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 36 + heatRatio * 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.scale(squash, 1 / squash);
+      drawAltarMedallion(ctx, fh.color, 0, 0, 29 + heatRatio * 4, {
+        ringColor: heatRatio >= 0.6 ? '#fef08a' : elemCol,
+        lineWidth: 3.0,
         alpha: 0.98,
       });
+      ctx.restore();
 
-      // Animated Runesmith Hammer sprite poised to strike!
-      const strikeSwing = this.forgeHammerAnim > 0 ? -0.45 : Math.sin(this.animTime * 6) * 0.14;
+      // Physical swinging Runesmith Hammer!
       if (hammerSpr) {
+        let ang = -0.35 + Math.sin(this.animTime * 4.6) * 0.08;
+        let hx = 56;
+        let hy = -30;
+        if (fx.swingTimer > 0) {
+          const p = 1 - fx.swingTimer / fx.swingDur;
+          if (p < 0.24) {
+            // Pull back anticipation
+            const k = p / 0.24;
+            ang = -0.35 + k * 0.85;
+            hx = 56 + k * 14;
+            hy = -30 - k * 20;
+          } else if (p < 0.44) {
+            // Fast slam straight onto anvil!
+            const k = (p - 0.24) / 0.2;
+            const e = k * k;
+            ang = 0.5 - e * 1.48;
+            hx = 70 - e * 38;
+            hy = -50 + e * 46;
+          } else {
+            // Rebound & settle
+            const k = (p - 0.44) / 0.56;
+            const e = 1 - Math.pow(1 - k, 3);
+            ang = -0.98 + e * 0.63;
+            hx = 32 + e * 24;
+            hy = -4 - e * 26;
+          }
+        }
         ctx.save();
-        ctx.translate(cx + 42, cy - 6);
-        ctx.rotate(strikeSwing);
-        ctx.drawImage(hammerSpr, -26, -34, 54, 54);
+        ctx.translate(hx, hy);
+        ctx.rotate(ang);
+        ctx.drawImage(hammerSpr, -52, -48, 86, 86);
         ctx.restore();
       }
-
-      // Bottom Dock inside Forge: Temper Progress Meter + Faceted Amber Strike Button
-      drawAltarParchmentCard(ctx, stageX, deckY, innerW, deckH, {
-        radius: 12,
-      });
-
-      drawOutlinedText(ctx, `正在锻铸「${rec.name}」· 敲击铁砧完成塑形`, cx, deckY + 22, {
-        font: `900 12px ${FONT_STACK}`,
-        fill: '#43240e',
-        stroke: '#fffbeb',
-        lineWidth: 2.2,
-      });
-
-      // 3 Engraved Temper Pips
-      for (let s = 0; s < fh.maxStrikes; s++) {
-        const px = cx + (s - 1) * 44;
-        const py = deckY + 52;
-        const lit = s < fh.strikes;
-        ctx.fillStyle = lit ? colMeta.color : 'rgba(67, 36, 14, 0.25)';
-        ctx.strokeStyle = lit ? '#fde047' : '#785028';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(px - 15, py - 10, 30, 20, 6);
-        ctx.fill();
-        ctx.stroke();
-        drawOutlinedText(ctx, `${s + 1}`, px, py, {
-          font: `900 11px ${FONT_NUM}`,
-          fill: lit ? '#fffbeb' : '#5c3618',
-          stroke: lit ? '#291708' : '#fffbeb',
-          lineWidth: 2,
-        });
-      }
-
-      const strikeBtnW = Math.min(220, innerW - 24);
-      const strikeBtnX = Math.round(cx - strikeBtnW / 2);
-      const strikeBtnY = deckY + Math.max(76, deckH - 56);
-      drawFacetedCyanButton(ctx, strikeBtnX, strikeBtnY, strikeBtnW, 44, {
-        amber: true,
-      });
-      drawOutlinedText(ctx, `挥锤锻打 (${fh.strikes}/${fh.maxStrikes})`, cx, strikeBtnY + 22, {
-        font: `900 13.5px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#78350f',
-        lineWidth: 2.8,
-      });
-
-      const doStrike = () => {
-        fh.strikes += 1;
-        this.forgeHammerAnim = 0.22;
-        soundFX.playUpgrade?.() || soundFX.playClick();
-        this._emitSparks(28, 25, colMeta.color, 12);
-        if (fh.strikes >= fh.maxStrikes) {
-          const isGuideForge =
-            this._getGuideStep() === 2 &&
-            !(this.save.altarRunes || []).some((r) => r.id === ALTAR_TUTORIAL_FORGED_RUNE_ID);
-          const newRune = isGuideForge
-            ? createTutorialFlameRune()
-            : forgeAltarRune(fh.color, fh.tier, fh.targetSetId || undefined);
-          this.onUpdateSave((prev) => {
-            const ps = prev.altarShards || { red: 0, blue: 0, gold: 0 };
-            return {
-              ...prev,
-              altarDust: Math.max(0, (prev.altarDust || 0) - rec.dustCost),
-              altarCores: Math.max(0, (prev.altarCores || 0) - rec.coreCost),
-              altarShards: { ...ps, [fh.color]: Math.max(0, (ps[fh.color] || 0) - rec.shardCost) },
-              altarRunes: [...(prev.altarRunes || []), newRune],
-            };
-          });
-          this.selectedRuneId = newRune.id;
-          this.lastForgedRune = newRune;
-          this.forgeHammering = null;
-          if (isGuideForge) {
-            this._setGuideStep(3);
-          }
-          this.floaters.push({ text: `锻成「${newRune.name}」!`, color: '#fde047', xPct: 28, yPct: 22, life: 1.8 });
-          this.showToast(`锻造成功！「${newRune.name}」已入匣，点击「去镶嵌」`);
-          soundFX.playChestUnlock?.() || soundFX.playClick();
-        }
-      };
-      this._guideTargets.forge_strike = { x: strikeBtnX, y: strikeBtnY, w: strikeBtnW, h: 46 };
-      hits.add(stageX, stageY, innerW, stageH, doStrike);
-      hits.add(strikeBtnX, strikeBtnY, strikeBtnW, 46, doStrike);
-      return;
-    }
-
-    // Showcase newly forged rune banner right inside stage if one was just forged
-    if (this.lastForgedRune) {
+    } else if (fx.phase === 'revealing' && this.lastForgedRune) {
       const lr = this.lastForgedRune;
       const lrSet = getRuneSetDefFromItem(lr);
-      const rar = getRarityColors(lr.rarity);
-      const bx = stageX + 10;
-      const by = stageY + stageH - 74;
-      const bw = innerW - 20;
-      ctx.fillStyle = 'rgba(24, 13, 5, 0.92)';
-      ctx.strokeStyle = lrSet ? lrSet.accent : rar.badge || '#fde047';
-      ctx.lineWidth = 1.8;
+      const rColors = getRarityColors(lr.rarity, true);
+      const rt = fx.revealTime;
+      // Elastic overshoot pop-in scale
+      const popScale =
+        rt < 0.45
+          ? 0.25 + (1 - Math.pow(1 - rt / 0.45, 3)) * 0.75 + Math.sin((rt / 0.45) * Math.PI) * 0.22
+          : 1 + Math.sin(this.animTime * 3.5) * 0.03;
+
+      // Persistent rarity halos (double crossed astral rings for Mythic!)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      if (lr.rarity === 'mythic' || lr.rarity === 'rare') {
+        ctx.save();
+        ctx.rotate(this.animTime * 0.9);
+        ctx.strokeStyle = lr.rarity === 'mythic' ? '#fde047' : rColors[0];
+        ctx.lineWidth = lr.rarity === 'mythic' ? 2.6 : 2;
+        ctx.setLineDash([14, 8]);
+        ctx.beginPath();
+        ctx.arc(0, bobY * 0.6, 54, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (lr.rarity === 'mythic') {
+        ctx.save();
+        ctx.rotate(-this.animTime * 0.7);
+        ctx.scale(1, 0.46);
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 74, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.rotate(this.animTime * 0.7 + Math.PI / 3);
+        ctx.scale(1, 0.46);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 74, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.setLineDash([]);
+      const rGlow = ctx.createRadialGradient(0, bobY * 0.6, 6, 0, bobY * 0.6, lr.rarity === 'mythic' ? 76 : lr.rarity === 'rare' ? 64 : 52);
+      rGlow.addColorStop(0, `${rColors[0]}cc`);
+      rGlow.addColorStop(0.5, `${rColors[1]}55`);
+      rGlow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rGlow;
       ctx.beginPath();
-      ctx.roundRect(bx, by, bw, 40, 9);
+      ctx.arc(0, bobY * 0.6, 76, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(0, bobY * 0.6);
+      ctx.scale(popScale, popScale);
+      drawAltarMedallion(ctx, lr.color, 0, 0, 38, {
+        setId: lrSet ? lrSet.id : null,
+        ringColor: rColors[0],
+        lineWidth: 3.6,
+        iconScale: 1.05,
+        alpha: 1,
+      });
+      ctx.restore();
+    }
+
+    // Expanding shockwave rings
+    fx.rings.forEach((rg) => {
+      const a = Math.max(0, rg.life / rg.maxLife);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * 0.9;
+      ctx.strokeStyle = rg.color;
+      ctx.lineWidth = rg.width * (0.4 + 0.6 * a);
+      if (rg.tilt) ctx.scale(1, Math.abs(Math.cos(rg.tilt)));
+      ctx.beginPath();
+      if (rg.hex) {
+        for (let k = 0; k < 6; k++) {
+          const ang = (Math.PI * k) / 3 + 0.2;
+          const x = Math.cos(ang) * rg.r;
+          const y = Math.sin(ang) * rg.r;
+          if (k === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      } else {
+        ctx.arc(0, 0, rg.r, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Forked lightning bolts
+    fx.bolts.forEach((bt) => {
+      const a = Math.max(0, bt.life / bt.maxLife);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = bt.color;
+      ctx.lineWidth = bt.width;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      bt.pts.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Elemental & Rarity particles
+    fx.particles.forEach((p) => this._drawForgeShapeParticle(ctx, p));
+
+    // Floating impact callout (`完美淬火！` / `神话 · 铸成！`)
+    if (fx.lastCallout) {
+      const lc = fx.lastCallout;
+      const p = 1 - lc.life / lc.maxLife;
+      const alpha = p < 0.15 ? p / 0.15 : p > 0.7 ? (1 - p) / 0.3 : 1;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      drawOutlinedText(ctx, lc.text, 0, lc.yOff - p * 18, {
+        font: `900 15px ${FONT_STACK}`,
+        fill: lc.color,
+        stroke: '#160c05',
+        lineWidth: 3.4,
+      });
+      ctx.restore();
+    }
+
+    ctx.restore(); // end anvil local origin
+
+    // 3. Clean Floating Header & Close Button
+    const hdrY = cardY + 26;
+    drawOutlinedText(ctx, '符文铸炉', cx, hdrY, {
+      font: `900 16px ${FONT_STACK}`,
+      fill: '#fef3c7',
+      stroke: '#1b1006',
+      lineWidth: 3.4,
+    });
+    const closeCx = cardX + cardW - 28;
+    drawDiamondBtn(ctx, closeCx, hdrY, 14.5, {
+      fill: 'rgba(30, 18, 9, 0.85)',
+      stroke: '#f5d07a',
+      strokeWidth: 1.7,
+    });
+    drawVectorIcon(ctx, 'close', closeCx, hdrY, 10, '#fef3c7', 2.2);
+    hits.add(closeCx - 20, hdrY - 20, 40, 40, () => {
+      soundFX.playClick();
+      this._resetForgeSession();
+      this.activeStation = null;
+    });
+
+    // 4. Three Sculpted Floating Elemental Gem Medallions (炽炎 / 寒霜 / 圣雷)
+    const elemY = cardY + 66;
+    const elemGap = Math.min(92, Math.round(cardW * 0.27));
+    ['red', 'blue', 'gold'].forEach((cid, i) => {
+      const mx = cx + (i - 1) * elemGap;
+      const meta = ALTAR_COLOR_META[cid];
+      const act = this.forgeColor === cid;
+      const canSwitch = fx.phase === 'idle' || fx.phase === 'revealing';
+      const mr = act ? 21 : 17;
+
+      ctx.save();
+      if (act) {
+        ctx.globalCompositeOperation = 'lighter';
+        const eg = ctx.createRadialGradient(mx, elemY, 4, mx, elemY, 34);
+        eg.addColorStop(0, `${meta.color}88`);
+        eg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = eg;
+        ctx.beginPath();
+        ctx.arc(mx, elemY, 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.fillStyle = act ? 'rgba(38, 22, 10, 0.92)' : 'rgba(18, 10, 5, 0.72)';
+      ctx.strokeStyle = act ? '#fde047' : `${meta.color}aa`;
+      ctx.lineWidth = act ? 2.4 : 1.4;
+      ctx.beginPath();
+      ctx.arc(mx, elemY, mr, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      drawAltarMedallion(ctx, lr.color, bx + 20, by + 20, 14, {
-        setId: lrSet ? lrSet.id : null,
-        lineWidth: 1.8,
-        iconScale: 0.9,
+      ctx.restore();
+
+      drawAltarIcon(ctx, cid, mx, elemY - 1, act ? 26 : 21);
+      drawOutlinedText(ctx, `${meta.name.slice(0, 2)} · ${shards[cid] || 0}`, mx, elemY + mr + 10, {
+        font: `900 ${act ? 10 : 9.2}px ${FONT_NUM}`,
+        fill: act ? '#fef08a' : '#e7d5b6',
+        stroke: '#160c05',
+        lineWidth: 2.3,
       });
-      drawOutlinedText(
-        ctx,
-        `新锻「${lr.name}」· ${ALTAR_AFFIX_META[lr.affixType]?.format(lr.affixValue) || ''}`,
-        bx + 39,
-        by + 20,
-        {
-          font: `900 10px ${FONT_STACK}`,
-          fill: '#fef08a',
-          stroke: '#1c1008',
-          lineWidth: 2.2,
-          align: 'left',
-          maxWidth: bw - 112,
+
+      hits.add(mx - 30, elemY - 26, 60, 62, () => {
+        if (!canSwitch) return;
+        soundFX.playClick();
+        if (this.forgeColor !== cid) {
+          this.forgePrevColor = this.forgeColor;
+          this.forgeColor = cid;
+          this.forgeColorFade = 0;
+          this.lastForgedRune = null;
+          fx.phase = 'idle';
+          fx.flash = 0.25;
+          fx.flashColor = meta.color;
+          this._ensureForgeAmbients(cid);
         }
-      );
-      drawAltarCrystalPill(ctx, bx + bw - 68, by + 6, 62, 28, {
+      });
+    });
+
+    // 5. Lower Carved Stone Ledge Controls (Unboxed typography + sculpted ritual seals)
+    const ledgeTopY = cardY + Math.round(cardH * 0.65);
+    const errOff = fx.errorShake > 0 ? Math.sin(this.animTime * 52) * 8 * fx.errorShake : 0;
+
+    if (fx.phase === 'revealing' && this.lastForgedRune) {
+      const lr = this.lastForgedRune;
+      const lrSet = getRuneSetDefFromItem(lr);
+      const rColors = getRarityColors(lr.rarity, true);
+      const rarityNameMap = { common: '普通', uncommon: '精良', epic: '史诗', rare: '传说', mythic: '神话' };
+      const rName = rarityNameMap[lr.rarity] || '精良';
+      const affixStr = ALTAR_AFFIX_META[lr.affixType]?.format(lr.affixValue) || '';
+
+      drawOutlinedText(ctx, `${rName}  ·  ${lr.name}`, cx, ledgeTopY - 8, {
+        font: `900 16px ${FONT_STACK}`,
+        fill: rColors[0],
+        stroke: '#160c05',
+        lineWidth: 3.2,
+      });
+      drawOutlinedText(ctx, `${lrSet ? `${lrSet.name}  ·  ` : ''}${affixStr}`, cx, ledgeTopY + 15, {
+        font: `800 12px ${FONT_STACK}`,
+        fill: '#fef3c7',
+        stroke: '#160c05',
+        lineWidth: 2.6,
+      });
+
+      const btnY = cardY + cardH - 68;
+      const btnW = Math.min(138, Math.floor((cardW - 56) / 2));
+      const againX = cx - btnW - 8;
+      const inlayX = cx + 8;
+
+      drawAltarCrystalPill(ctx, againX, btnY, btnW, 44, {
+        tone: 'amber',
+        faceted: true,
+      });
+      drawOutlinedText(ctx, '再铸一枚', againX + btnW / 2, btnY + 22, {
+        font: `900 13px ${FONT_STACK}`,
+        fill: '#fffbeb',
+        stroke: '#451a03',
+        lineWidth: 2.8,
+      });
+      hits.add(againX, btnY, btnW, 46, () => {
+        soundFX.playClick();
+        this.lastForgedRune = null;
+        fx.phase = 'idle';
+        fx.revealTime = 0;
+      });
+
+      drawAltarCrystalPill(ctx, inlayX, btnY, btnW, 44, {
         tone: 'cyan',
         faceted: true,
       });
-      drawOutlinedText(ctx, '去镶嵌', bx + bw - 37, by + 20, {
-        font: `900 10px ${FONT_STACK}`,
+      drawOutlinedText(ctx, '去镶嵌', inlayX + btnW / 2, btnY + 22, {
+        font: `900 13px ${FONT_STACK}`,
         fill: '#ffffff',
         stroke: '#083344',
-        lineWidth: 2.2,
+        lineWidth: 2.8,
       });
-      this._guideTargets.forge_go_matrix = { x: bx + bw - 68, y: by + 6, w: 62, h: 28 };
-      hits.add(bx + bw - 68, by + 4, 64, 32, () => {
+      this._guideTargets.forge_go_matrix = { x: inlayX, y: btnY, w: btnW, h: 44 };
+      hits.add(inlayX, btnY, btnW, 46, () => {
         soundFX.playClick();
         const lm = LANDMARKS[0];
+        this._resetForgeSession();
         this.activeStation = 'matrix';
         if (this._getGuideStep() === 3) this._setGuideStep(4);
         this._focusCameraOn(lm.xPct, lm.yPct, 0.9);
         this._walkHeroTo(lm.standXPct, lm.standYPct, null);
       });
-    }
-
-    // 3 Clean Parchment Forge Recipe Cards side by side
-    const cGap = 8;
-    const cW = (innerW - cGap * 2) / 3;
-    const tierQualityLabel = ['普通 ~ 精良', '精良 ~ 史诗', '史诗 ~ 传说'];
-    const tierBorder = ['#a87834', '#0284c7', '#d97706'];
-
-    ALTAR_FORGE_RECIPES.forEach((rec, i) => {
-      const rx = stageX + i * (cW + cGap);
-      const ry = deckY;
-      const ok = curShards >= rec.shardCost && dust >= rec.dustCost && cores >= rec.coreCost;
-
-      drawAltarParchmentCard(ctx, rx, ry, cW, deckH, {
-        radius: 11,
-        borderColor: ok ? tierBorder[i] : '#bfa77a',
-        borderWidth: ok ? 1.8 : 1.3,
+    } else if (fx.phase === 'infusing' || (fx.phase === 'hammering' && this.forgeHammering)) {
+      const fh = this.forgeHammering;
+      const isInf = fx.phase === 'infusing';
+      const label = isInf ? '元素灌注中...' : `敲击铁砧 · 淬火塑形 (${fh.strikes}/${fh.maxStrikes})`;
+      drawOutlinedText(ctx, label, cx, ledgeTopY - 8, {
+        font: `900 12.5px ${FONT_STACK}`,
+        fill: '#fef3c7',
+        stroke: '#160c05',
+        lineWidth: 2.8,
       });
 
-      drawOutlinedText(ctx, rec.name.slice(0, 4), rx + cW / 2, ry + 16, {
-        font: `900 11.5px ${FONT_STACK}`,
-        fill: '#43240e',
-        stroke: '#fffbeb',
-        lineWidth: 2.2,
-      });
-      drawOutlinedText(ctx, tierQualityLabel[i] || '', rx + cW / 2, ry + 31, {
-        font: `800 8.8px ${FONT_STACK}`,
-        fill: i === 2 ? '#b45309' : i === 1 ? '#0369a1' : '#57534e',
-        stroke: '#fffbeb',
-        lineWidth: 1.8,
+      // 3 Glowing Engraved Temper Gems
+      for (let s = 0; s < 3; s++) {
+        const px = cx + (s - 1) * 42;
+        const py = ledgeTopY + 22;
+        const lit = fh && s < fh.strikes;
+        ctx.save();
+        if (lit) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = `${elemCol}77`;
+          ctx.beginPath();
+          ctx.arc(px, py, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        ctx.save();
+        ctx.fillStyle = lit ? elemCol : 'rgba(20, 12, 6, 0.78)';
+        ctx.strokeStyle = lit ? '#fef08a' : 'rgba(217, 164, 65, 0.55)';
+        ctx.lineWidth = lit ? 2.2 : 1.5;
+        ctx.translate(px, py);
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.roundRect(-8, -8, 16, 16, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (!isInf) {
+        const strikeW = Math.min(220, cardW - 60);
+        const strikeX = Math.round(cx - strikeW / 2);
+        const strikeY = cardY + cardH - 66;
+        drawFacetedCyanButton(ctx, strikeX, strikeY, strikeW, 46, {
+          amber: true,
+        });
+        drawOutlinedText(ctx, `挥锤淬火 (${fh.strikes}/${fh.maxStrikes})`, cx, strikeY + 23, {
+          font: `900 14px ${FONT_STACK}`,
+          fill: '#fffbeb',
+          stroke: '#78350f',
+          lineWidth: 2.9,
+        });
+        this._guideTargets.forge_strike = { x: strikeX, y: strikeY, w: strikeW, h: 46 };
+        hits.add(cx - 88, anvilY - 76, 176, 152, () => this._triggerForgeHammerSwing());
+        hits.add(strikeX, strikeY, strikeW, 46, () => this._triggerForgeHammerSwing());
+      }
+    } else {
+      // Idle State: Quality Hint below anvil + 3 Engraved Tier Seals + Primary Ritual Forge Trigger
+      const selTier = this.forgeSelectedTier || 1;
+      const selRec = ALTAR_FORGE_RECIPES[selTier - 1] || ALTAR_FORGE_RECIPES[0];
+      const tierOddsLabel = ['精良 ~ 史诗', '史诗 ~ 传说', '传说 ~ 神话'];
+      const tierShort = ['初阶', '古韵', '神铸'];
+      const tierAccent = ['#38bdf8', '#c084fc', '#fde047'];
+      const ok = curShards >= selRec.shardCost && dust >= selRec.dustCost && cores >= selRec.coreCost;
+
+      drawOutlinedText(ctx, `${selRec.name.slice(0, 4)}  ·  ${tierOddsLabel[selTier - 1]}`, cx, ledgeTopY - 26, {
+        font: `900 12px ${FONT_STACK}`,
+        fill: tierAccent[selTier - 1],
+        stroke: '#160c05',
+        lineWidth: 2.6,
       });
 
-      // Carved Rune Medallion Preview reflecting selected named set!
-      drawAltarMedallion(ctx, this.forgeColor, rx + cW / 2, ry + 58, 17.5, {
-        setId: this.forgeTargetSetId || null,
-        lineWidth: 2.0,
-        iconScale: 0.9,
-      });
-
-      // Clean Icon-Based Cost Chips
-      const shOk = curShards >= rec.shardCost;
-      const duOk = dust >= rec.dustCost;
-      const coOk = cores >= rec.coreCost;
+      // Unboxed Material Balance Line directly on top of stone ledge
       drawIconValueRow(
         ctx,
         [
-          { kind: this.forgeColor, text: `${rec.shardCost}`, color: shOk ? '#43240e' : '#b91c1c', stroke: '#fffbeb' },
-          { kind: 'dust', text: `${rec.dustCost}`, color: duOk ? '#43240e' : '#b91c1c', stroke: '#fffbeb' },
+          { kind: this.forgeColor, text: `${curShards}`, color: '#fef3c7', stroke: '#160c05' },
+          { kind: 'dust', text: `${dust}`, color: '#e9d5ff', stroke: '#160c05' },
+          { kind: 'core', text: `${cores}`, color: '#99f6e4', stroke: '#160c05' },
         ],
-        rx + cW / 2,
-        ry + 91,
-        { iconSz: 15, gap: 6, fontSize: 10 }
+        cx,
+        ledgeTopY - 4,
+        { iconSz: 16, gap: 14, fontSize: 10.5 }
       );
-      if (rec.coreCost > 0) {
-        drawIconValueRow(
-          ctx,
-          [{ kind: 'core', text: `${rec.coreCost}`, color: coOk ? '#0f766e' : '#b91c1c', stroke: '#fffbeb' }],
-          rx + cW / 2,
-          ry + 108,
-          { iconSz: 15, gap: 4, fontSize: 10 }
-        );
-      }
 
-      const bH = 34;
-      const bY = ry + deckH - bH - 8;
-      drawAltarCrystalPill(ctx, rx + 6, bY, cW - 12, bH, {
-        tone: i === 2 ? 'gold' : i === 1 ? 'cyan' : 'amber',
+      // 3 Sculpted Circular Tier Sigils resting on the carved stone grooves
+      const sigilY = ledgeTopY + 34;
+      const sigilGap = Math.min(104, Math.round(cardW * 0.285));
+      ALTAR_FORGE_RECIPES.forEach((rec, idx) => {
+        const sx = cx + (idx - 1) * sigilGap;
+        const isSel = selTier === rec.tier;
+        const canRec = curShards >= rec.shardCost && dust >= rec.dustCost && cores >= rec.coreCost;
+        const sr = isSel ? 23 : 19;
+
+        ctx.save();
+        if (isSel) {
+          ctx.globalCompositeOperation = 'lighter';
+          const sg = ctx.createRadialGradient(sx, sigilY, 4, sx, sigilY, 34);
+          sg.addColorStop(0, `${tierAccent[idx]}77`);
+          sg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(sx, sigilY, 34, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.fillStyle = isSel ? 'rgba(44, 24, 9, 0.94)' : 'rgba(18, 10, 5, 0.72)';
+        ctx.strokeStyle = isSel ? tierAccent[idx] : canRec ? 'rgba(217, 164, 65, 0.65)' : 'rgba(120, 113, 108, 0.5)';
+        ctx.lineWidth = isSel ? 2.6 : 1.5;
+        ctx.beginPath();
+        ctx.arc(sx, sigilY, sr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        drawOutlinedText(ctx, tierShort[idx], sx, sigilY + 0.5, {
+          font: `900 ${isSel ? 12 : 10.5}px ${FONT_STACK}`,
+          fill: isSel ? '#fef08a' : canRec ? '#f5e1b8' : '#a8a29e',
+          stroke: '#160c05',
+          lineWidth: 2.4,
+        });
+        ctx.restore();
+
+        // Compact unboxed cost line directly under each seal
+        const costs = [
+          { kind: this.forgeColor, text: `${rec.shardCost}`, color: curShards >= rec.shardCost ? '#fef3c7' : '#f87171', stroke: '#160c05' },
+          { kind: 'dust', text: `${rec.dustCost}`, color: dust >= rec.dustCost ? '#e9d5ff' : '#f87171', stroke: '#160c05' },
+        ];
+        if (rec.coreCost > 0) {
+          costs.push({ kind: 'core', text: `${rec.coreCost}`, color: cores >= rec.coreCost ? '#99f6e4' : '#f87171', stroke: '#160c05' });
+        }
+        drawIconValueRow(ctx, costs, sx, sigilY + sr + 13, {
+          iconSz: 12.5,
+          gap: 3,
+          fontSize: 8.8,
+        });
+
+        hits.add(sx - 34, sigilY - 26, 68, 66, () => {
+          soundFX.playClick();
+          this.forgeSelectedTier = rec.tier;
+          fx.rings.push({
+            r: 8,
+            maxR: 64 + idx * 14,
+            color: tierAccent[idx],
+            width: 2.4,
+            life: 0.3,
+            maxLife: 0.3,
+            tilt: 0,
+          });
+        });
+      });
+
+      // Dominant Ritual Forge Trigger (also clickable straight on the glowing anvil!)
+      const forgeBtnW = Math.min(220, cardW - 60);
+      const forgeBtnX = Math.round(cx - forgeBtnW / 2 + errOff);
+      const forgeBtnY = cardY + cardH - 64;
+      drawAltarCrystalPill(ctx, forgeBtnX, forgeBtnY, forgeBtnW, 44, {
+        tone: selTier === 3 ? 'gold' : selTier === 2 ? 'cyan' : 'amber',
         disabled: !ok,
         faceted: true,
       });
-      drawOutlinedText(ctx, '铸造', rx + cW / 2, bY + bH / 2, {
-        font: `900 11.5px ${FONT_STACK}`,
+      drawOutlinedText(ctx, ok ? '开炉锻造' : '材料不足', cx + errOff, forgeBtnY + 22, {
+        font: `900 14px ${FONT_STACK}`,
         fill: ok ? '#fffbeb' : '#cbd5e1',
-        stroke: !ok ? '#1e293b' : (i === 1 ? '#083344' : '#451a03'),
-        lineWidth: 2.5,
+        stroke: !ok ? '#1e293b' : selTier === 2 ? '#083344' : '#451a03',
+        lineWidth: 2.9,
       });
 
-      if (i === 0) {
-        this._guideTargets.forge_tier1 = { x: rx + 6, y: bY, w: cW - 12, h: bH };
-      }
-
-      hits.add(rx, ry, cW, deckH, () => {
+      const tryForge = () => {
         if (!ok) {
+          fx.errorShake = 1.0;
           this.showToast(
-            `材料不足：需 ${activeColMeta.name.slice(0, 2)}碎${rec.shardCost} · 尘${rec.dustCost}${rec.coreCost ? ` · 古石${rec.coreCost}` : ''}`
+            `材料不足：需 ${activeColMeta.name.slice(0, 2)}碎${selRec.shardCost} · 尘${selRec.dustCost}${selRec.coreCost ? ` · 古石${selRec.coreCost}` : ''}`
           );
           return;
         }
-        soundFX.playClick();
-        this.lastForgedRune = null;
-        this.forgeHammering = {
-          tier: rec.tier,
-          color: this.forgeColor,
-          targetSetId: this.forgeTargetSetId || null,
-          strikes: 0,
-          maxStrikes: 3,
-        };
-      });
-    });
+        this._startForgeRitual(selTier, this.forgeColor);
+      };
+
+      this._guideTargets.forge_tier1 = { x: forgeBtnX, y: forgeBtnY, w: forgeBtnW, h: 44 };
+      hits.add(forgeBtnX, forgeBtnY, forgeBtnW, 46, tryForge);
+      hits.add(cx - 72, anvilY - 64, 144, 124, tryForge);
+    }
+
+    ctx.restore(); // end clip
+
+    // Antique inlaid gold outer border around chamber
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
+    ctx.strokeStyle = activeColMeta.color;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 22);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#d9a441';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 22);
+    ctx.stroke();
+    ctx.restore();
   }
 
   _renderTrialWorkbenchBody(ctx, cardX, cardY, cardW, cardH, hits) {
@@ -4870,7 +5936,7 @@ class AltarSanctuaryScreen {
     });
   }
 
-  _renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, viewW, viewH, safeTop = 0) {
+  _renderMapNodes(ctx, ox, oy, mapW, mapH, zoom, hits, viewW, viewH, safeTop = 0, safeBottom = 0) {
     const golemImg = getArt(GAME_IMAGES.ruinsGuardianEmblem);
     const crystalSprite = getSprite('ruins_crystal_node');
     const cofferSprite = getSprite('ruins_coffer_node');
@@ -5436,13 +6502,41 @@ class AltarSanctuaryScreen {
       );
     });
 
+    // Top Resonance Bonus Pill cleanly beneath the top HUD bar
+    const showResPill = matrix.equippedCount > 0 && !this.activeStation && !this.trialBoss;
+    this._topResOffset = showResPill ? 28 : 0;
+    if (showResPill) {
+      const resTxt = `石坛共鸣：伤+${matrix.dmgPct}% · 盾+${matrix.shieldDmgPct}% · 血+${matrix.maxHp}`;
+      ctx.save();
+      ctx.font = `900 10.5px ${FONT_NUM}`;
+      const resW = Math.min(W - 32, Math.ceil(ctx.measureText(resTxt).width + 24));
+      const resH = 22;
+      const resX = Math.round((W - resW) / 2);
+      const resY = barY + barH + 6;
+      ctx.fillStyle = 'rgba(27, 15, 6, 0.9)';
+      ctx.strokeStyle = '#d9a441';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(resX, resY, resW, resH, 11);
+      ctx.fill();
+      ctx.stroke();
+      drawOutlinedText(ctx, resTxt, W / 2, resY + resH / 2 + 0.5, {
+        font: `900 10.5px ${FONT_NUM}`,
+        fill: '#fef3c7',
+        stroke: '#1b1006',
+        lineWidth: 2.2,
+        maxWidth: resW - 14,
+      });
+      ctx.restore();
+    }
+
     const aliveCount = this.mapNodes.filter((n) => !n.cleared).length;
     if (aliveCount < 3 && expLeft > 0 && !this.activeEncounter && !this.trialBoss && !this.activeStation) {
       const guideOpen = this._getGuideStep() > 0;
       const rfW = 56;
       const rfH = 26;
       const rfX = barX + barW - rfW;
-      const rfY = guideOpen ? safeTop + 128 : barY + barH + 6;
+      const rfY = (guideOpen ? safeTop + 128 : barY + barH + 6) + this._topResOffset;
       drawAltarCrystalPill(ctx, rfX, rfY, rfW, rfH, {
         tone: 'cyan',
         faceted: true,
@@ -5547,85 +6641,6 @@ class AltarSanctuaryScreen {
       });
       return;
     }
-
-    // Mode 2: Bottom Compass Dock (Rune inlay & bag now live inside the single unified popup modal!)
-    drawAltarBarPanel(ctx, 10, botY + 2, botW, 54, {
-      radius: 14,
-      borderColor: '#d9a441',
-      borderWidth: 2,
-      cornerDiamonds: true,
-    });
-
-    const slotGap = 6;
-    const slotW = (botW - 16 - slotGap * 3) / 4;
-    LANDMARKS.forEach((lm, li) => {
-      const sx = 18 + li * (slotW + slotGap);
-      const sy = botY + 10;
-      const isAct = this.activeStation === lm.id;
-      const tone = lm.id === 'trial' ? 'cyan' : lm.id === 'matrix' ? 'gold' : isAct ? 'amber' : 'bronze';
-      drawAltarCrystalPill(ctx, sx, sy, slotW, 38, {
-        tone,
-        active: isAct,
-        faceted: true,
-      });
-      drawVectorIcon(ctx, lm.icon, sx + 15, sy + 19, 13, '#fef3c7', 2.2);
-      drawOutlinedText(ctx, lm.name, sx + 26, sy + 19, {
-        font: `900 11px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.4,
-        align: 'left',
-        maxWidth: slotW - 30,
-      });
-
-      if (lm.id === 'forge') this._guideTargets.dock_forge = { x: sx, y: sy, w: slotW, h: 38 };
-      if (lm.id === 'matrix') this._guideTargets.dock_matrix = { x: sx, y: sy, w: slotW, h: 38 };
-
-      hits.add(sx, sy, slotW, 40, () => {
-        soundFX.playClick();
-        if (lm.id === 'forge' && this._getGuideStep() === 1) {
-          this.forgeColor = 'red';
-          this._setGuideStep(2);
-        } else if (lm.id === 'matrix' && this._getGuideStep() === 3) {
-          this._setGuideStep(4);
-        }
-        this._focusCameraOn(lm.xPct, lm.yPct, lm.id === 'matrix' ? 0.9 : 0.88);
-        this._walkHeroTo(lm.standXPct, lm.standYPct, () => {
-          this.activeStation = lm.id;
-          if (lm.id === 'forge' && this._getGuideStep() <= 2 && this._getGuideStep() > 0) {
-            this.forgeColor = 'red';
-            this._setGuideStep(2);
-          } else if (lm.id === 'matrix' && this._getGuideStep() === 3) {
-            this._setGuideStep(4);
-          }
-        });
-      });
-    });
-
-    if (matrix.equippedCount > 0 && !this.activeStation && !this.trialBoss) {
-      const resTxt = `石坛共鸣：伤+${matrix.dmgPct}% · 盾+${matrix.shieldDmgPct}% · 血+${matrix.maxHp}`;
-      ctx.save();
-      ctx.font = `900 10.5px ${FONT_NUM}`;
-      const resW = Math.min(W - 32, Math.ceil(ctx.measureText(resTxt).width + 24));
-      const resH = 22;
-      const resX = Math.round((W - resW) / 2);
-      const resY = botY - 26;
-      ctx.fillStyle = 'rgba(27, 15, 6, 0.9)';
-      ctx.strokeStyle = '#d9a441';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(resX, resY, resW, resH, 11);
-      ctx.fill();
-      ctx.stroke();
-      drawOutlinedText(ctx, resTxt, W / 2, resY + resH / 2 + 0.5, {
-        font: `900 10.5px ${FONT_NUM}`,
-        fill: '#fef3c7',
-        stroke: '#1b1006',
-        lineWidth: 2.2,
-        maxWidth: resW - 14,
-      });
-      ctx.restore();
-    }
   }
 
   _renderPowerGainBanner(ctx, W, safeTop) {
@@ -5634,7 +6649,7 @@ class AltarSanctuaryScreen {
     const progress = 1 - pg.timer / pg.maxTimer;
     const alpha = progress < 0.14 ? progress / 0.14 : progress > 0.78 ? (1 - progress) / 0.22 : 1;
     const guideOpen = this._getGuideStep() > 0 && !this.trialBoss && !this.activeEncounter;
-    const y = safeTop + (guideOpen ? 128 : 80) - Math.min(1, progress * 6) * 2;
+    const y = safeTop + (guideOpen ? 128 : 80) + (this._topResOffset || 0) - Math.min(1, progress * 6) * 2;
     const txt = `战力飙升！ ${pg.from.toLocaleString()} → ${pg.to.toLocaleString()}  (+${pg.delta} ▲)`;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -5673,45 +6688,53 @@ class AltarSanctuaryScreen {
     let arrowLabel = '';
     let arrowDir = 'down';
     let helperBtn = null;
+    let focusLmId = null;
 
     if (step === 1) {
-      msg = '1/5 · 先点下方「符文铸炉」，亲手打造炎印符文！';
+      msg = '1/5 · 先点地图上的「符文铸炉」，亲手打造炎印符文！';
       if (this.activeStation === 'forge') {
         this.forgeColor = 'red';
         this._setGuideStep(2);
       } else {
-        arrowTarget = this._guideTargets.dock_forge;
+        focusLmId = 'forge';
+        arrowTarget = this._guideTargets.map_forge;
         arrowLabel = '点这里打开铸炉';
       }
     } else if (step === 2) {
       if (this.activeStation !== 'forge') {
-        msg = '2/5 · 点下方「符文铸炉」，锻造第一枚炎印！';
-        arrowTarget = this._guideTargets.dock_forge;
+        msg = '2/5 · 点地图上的「符文铸炉」，锻造第一枚炎印！';
+        focusLmId = 'forge';
+        arrowTarget = this._guideTargets.map_forge;
         arrowLabel = '打开符文铸炉';
       } else if (this.forgeHammering) {
-        msg = `2/5 · 挥锤锻打 (${this.forgeHammering.strikes}/${this.forgeHammering.maxStrikes}) 完成锻造！`;
+        msg =
+          this.forgeFx?.phase === 'infusing'
+            ? '2/5 · 元素灌注中，准备敲击铁砧！'
+            : `2/5 · 挥锤淬火 (${this.forgeHammering.strikes}/${this.forgeHammering.maxStrikes}) 完成锻造！`;
         arrowTarget = this._guideTargets.forge_strike;
         arrowLabel = '点击挥锤！';
       } else if (this.lastForgedRune) {
         this._setGuideStep(3);
       } else {
-        msg = '2/5 · 已备齐火焰碎片！点击「铸造」初阶石刻';
+        msg = '2/5 · 已备齐火焰碎片！点击「开炉锻造」打造炎印';
         arrowTarget = this._guideTargets.forge_tier1;
-        arrowLabel = '点此铸造！';
+        arrowLabel = '点此开炉！';
       }
     } else if (step === 3) {
-      msg = '3/5 · 锻造完成！前往「共鸣圣坛」镶嵌符文';
+      msg = '3/5 · 锻造完成！点地图上的「共鸣石坛」镶嵌符文';
       if (this.activeStation === 'forge' && this._guideTargets.forge_go_matrix) {
         arrowTarget = this._guideTargets.forge_go_matrix;
         arrowLabel = '点击去镶嵌！';
-      } else {
-        arrowTarget = this._guideTargets.dock_matrix;
+      } else if (this.activeStation !== 'matrix') {
+        focusLmId = 'matrix';
+        arrowTarget = this._guideTargets.map_matrix;
         arrowLabel = '打开共鸣石坛';
       }
     } else if (step === 4) {
       if (this.activeStation !== 'matrix') {
-        msg = '4/5 · 点开「共鸣石坛」，把符文拖入星阵激活套装！';
-        arrowTarget = this._guideTargets.dock_matrix;
+        msg = '4/5 · 点开地图上的「共鸣石坛」，把符文拖入星阵激活套装！';
+        focusLmId = 'matrix';
+        arrowTarget = this._guideTargets.map_matrix;
         arrowLabel = '打开共鸣石坛';
       } else {
         msg = '4/5 · 把 2 枚炎印拖入炽炎核心与穹顶，激活焚天2件套！';
@@ -5725,8 +6748,9 @@ class AltarSanctuaryScreen {
       }
     } else if (step === 5) {
       if (this.activeStation !== 'matrix') {
-        msg = '5/5 · 打开「共鸣石坛」，升级符文让战力再飙升！';
-        arrowTarget = this._guideTargets.dock_matrix;
+        msg = '5/5 · 点开地图上的「共鸣石坛」，升级符文让战力再飙升！';
+        focusLmId = 'matrix';
+        arrowTarget = this._guideTargets.map_matrix;
         arrowLabel = '打开共鸣石坛';
       } else if (dust >= upCost && sel && (sel.level || 1) < 8) {
         msg = '5/5 · 点击「升级」提升符文等级，见证战力飞跃！';
@@ -5742,12 +6766,25 @@ class AltarSanctuaryScreen {
       }
     }
 
-    // Compact carved Guide Banner cleanly below Top HUD (or neatly under the arch header when in sanctuary modal)
+    // One-shot smooth camera focus onto the guided landmark on step/target change
+    const focusKey = focusLmId ? `${step}_${focusLmId}` : `${step}_none`;
+    if (focusKey !== this._lastGuideFocusKey) {
+      this._lastGuideFocusKey = focusKey;
+      if (focusLmId) {
+        const targetLm = LANDMARKS.find((l) => l.id === focusLmId);
+        if (targetLm) {
+          this._focusCameraOn(targetLm.xPct, targetLm.yPct, targetLm.id === 'matrix' ? 0.9 : 0.88);
+        }
+      }
+    }
+
+    // Compact carved Guide Banner cleanly below Top HUD (or neatly above modal when in Forge/Matrix)
     const inMatrixModal = this.activeStation === 'matrix';
-    const bx = inMatrixModal ? 18 : 12;
-    const by = inMatrixModal ? safeTop + 56 : safeTop + 80;
-    const bw = inMatrixModal ? W - 36 : W - 24;
-    const bh = inMatrixModal ? 36 : 42;
+    const inForgeModal = this.activeStation === 'forge';
+    const bx = inMatrixModal || inForgeModal ? 18 : 12;
+    const by = inForgeModal ? safeTop + 10 : inMatrixModal ? safeTop + 56 : safeTop + 80 + (this._topResOffset || 0);
+    const bw = inMatrixModal || inForgeModal ? W - 36 : W - 24;
+    const bh = inMatrixModal || inForgeModal ? 34 : 42;
     ctx.save();
     ctx.fillStyle = 'rgba(41, 23, 8, 0.94)';
     ctx.strokeStyle = '#fbbf24';
@@ -5805,15 +6842,32 @@ class AltarSanctuaryScreen {
     });
     ctx.restore();
 
+    if (focusLmId) {
+      hits.add(bx, by, skipX - bx - 4, bh, () => {
+        const targetLm = LANDMARKS.find((l) => l.id === focusLmId);
+        if (targetLm) {
+          soundFX.playClick();
+          this._focusCameraOn(targetLm.xPct, targetLm.yPct, targetLm.id === 'matrix' ? 0.9 : 0.88);
+        }
+      });
+    }
+
     if (arrowTarget) {
       const cx = arrowTarget.x + arrowTarget.w / 2;
-      const isTooHigh = arrowTarget.y < by + bh + 34;
-      const tipY = isTooHigh ? arrowTarget.y + arrowTarget.h + 4 : arrowTarget.y - 4;
-      arrowDir = isTooHigh ? 'up' : 'down';
-      drawTutorialGuideArrow(ctx, cx, tipY, arrowLabel, this.animTime, {
-        maxW: W,
-        direction: arrowDir,
-      });
+      const onScreen =
+        cx >= 10 &&
+        cx <= W - 10 &&
+        arrowTarget.y + arrowTarget.h >= by + bh - 8 &&
+        arrowTarget.y <= H - safeBottom - 8;
+      if (onScreen) {
+        const isTooHigh = arrowTarget.y < by + bh + 34;
+        const tipY = isTooHigh ? arrowTarget.y + arrowTarget.h + 4 : arrowTarget.y - 4;
+        arrowDir = isTooHigh ? 'up' : 'down';
+        drawTutorialGuideArrow(ctx, cx, tipY, arrowLabel, this.animTime, {
+          maxW: W,
+          direction: arrowDir,
+        });
+      }
     }
   }
 

@@ -1,4 +1,4 @@
-import { ADS_ENABLED, CHECK_IN_REWARDS, EQUIPPABLE_WEAPON_ORDER, GAME_IMAGES, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MATERIAL_TIERS, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, NPCS, NPC_ORDER, STAMINA_REGEN_MINUTES, getChestTierInfo, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
+import { ADS_ENABLED, EQUIPPABLE_WEAPON_ORDER, GAME_IMAGES, HEROES, HERO_ORDER, HERO_CLASSES, HERO_CLASS_ORDER, HERO_DEFAULT_WEAPONS, MATERIAL_TIERS, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, NPCS, NPC_ORDER, STAMINA_REGEN_MINUTES, getCheckInRewardForCycle, getChestTierInfo, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getWeaponBreakthroughCost, getWeaponMaxLevelForBreakthrough, getWeaponShardsRequired, getWeaponUpgradeCoins, getWeaponUpgradeCost, isDefaultHeroWeapon } from "../data/gameData";
 import { getStaminaRegenStatus } from "../utils/staminaSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, getHeroClassAvatarImage, getHeroClassPoseImage, getNpcHeadIcon, getShopGraphic, getSprite } from "../utils/spriteLoader";
@@ -426,7 +426,9 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
   const curSlotIdx = save.equippedSlots.indexOf(heroId);
   const canUpgrade = Boolean(
     unlocked && !isDefault && !atMax && upCost &&
-    (save.materials?.[upCost.tier] || 0) >= upCost.amount && save.coins >= upCost.coins
+    (save.materials?.[upCost.tier] || 0) >= upCost.amount &&
+    save.coins >= upCost.coins &&
+    (!atWall || shards >= (upCost.shards || 0))
   );
 
   ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
@@ -726,11 +728,13 @@ function renderHeroInspectModal(ctx, W, H, hits, lobby) {
 
     drawOutlinedText(
       ctx,
-      `${atWall ? '极限突破' : '升级武器'}  (${upCost ? MATERIAL_TIERS[upCost.tier].shortName + '×' + upCost.amount : '已满级'} / ${coinCost}金币)`,
+      atWall && upCost
+        ? `极限突破 (${MATERIAL_TIERS[upCost.tier].shortName}×${upCost.amount} / 碎片${shards}/${upCost.shards} / ${coinCost}币)`
+        : `升级武器  (${upCost ? MATERIAL_TIERS[upCost.tier].shortName + '×' + upCost.amount : '已满级'} / ${coinCost}金币)`,
       btnX + btnW / 2,
       py + btnH / 2 + 0.5,
       {
-        font: `800 13px ${FONT_STACK}`,
+        font: `800 ${atWall ? 11.5 : 13}px ${FONT_STACK}`,
         fill: '#ffffff',
         stroke: canUpgrade ? '#14532d' : '#78350f',
         lineWidth: 2.8,
@@ -1288,6 +1292,8 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       save.checkInCount > 0 && save.checkInCount % 7 === 0 && !canCheckIn
         ? 7
         : save.checkInCount % 7;
+    const isFirstCycle =
+      (save.checkInCount || 0) < 7 || (save.checkInCount === 7 && !canCheckIn);
 
     // H5 2201: 7-day cycle progress dots
     const dotH = 20;
@@ -1337,7 +1343,8 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
 
     let todayGuideTarget = null;
     for (let idx = 0; idx < 6; idx++) {
-      const item = CHECK_IN_REWARDS[idx];
+      const item = getCheckInRewardForCycle(idx, isFirstCycle);
+      const isWeapon = item.type === 'weapon';
       const claimed = idx < cycleCount;
       const isToday = idx === cycleCount && canCheckIn;
       const col = idx % 3;
@@ -1345,9 +1352,17 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
       const cx = bx + col * (cw + cardGap);
       const cy = by + row * (ch + cardGap);
 
-      ctx.fillStyle = isToday ? '#3d2312' : claimed ? '#e8f5e9' : '#fffdf7';
-      ctx.strokeStyle = isToday ? '#f59e0b' : claimed ? 'rgba(16,185,129,0.6)' : '#b78958';
-      ctx.lineWidth = isToday ? 2 : 1.5;
+      ctx.fillStyle = isToday ? '#3d2312' : claimed ? '#e8f5e9' : isWeapon ? '#f0f9ff' : '#fffdf7';
+      ctx.strokeStyle = isToday
+        ? isWeapon
+          ? '#22d3ee'
+          : '#f59e0b'
+        : claimed
+          ? 'rgba(16,185,129,0.6)'
+          : isWeapon
+            ? '#0ea5e9'
+            : '#b78958';
+      ctx.lineWidth = isToday ? 2 : isWeapon ? 1.8 : 1.5;
       ctx.beginPath();
       ctx.roundRect(cx, cy, cw, ch, 11);
       ctx.fill();
@@ -1362,32 +1377,58 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
         drawVectorIcon(ctx, 'check', cx + cw - 13, cy + 12.5, 9, '#ffffff', 2.6);
       }
 
-      const iconType = iconTypeOf(item.type);
-      const typeName = typeNameOf(item.type);
-      const glow = glowOf(item.type);
       const pedS = 34;
       const pedX = cx + (cw - pedS) / 2;
       const pedY = cy + 23;
-      ctx.fillStyle = isToday ? 'rgba(251,191,36,0.2)' : glow[0];
-      ctx.strokeStyle = isToday ? 'rgba(251,191,36,0.6)' : glow[1];
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(pedX, pedY, pedS, pedS, 9);
-      ctx.fill();
-      ctx.stroke();
-      ctx.save();
-      if (claimed) ctx.globalAlpha = 0.7;
-      drawResourceIcon(ctx, iconType, pedX + pedS / 2, pedY + pedS / 2, 22);
-      ctx.restore();
+      if (isWeapon) {
+        ctx.fillStyle = isToday ? 'rgba(34,211,238,0.22)' : '#e0f2fe';
+        ctx.strokeStyle = isToday ? 'rgba(103,232,249,0.78)' : '#38bdf8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(pedX, pedY, pedS, pedS, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.save();
+        if (claimed) ctx.globalAlpha = 0.72;
+        drawHeroIcon(ctx, item.heroId, pedX + pedS / 2, pedY + pedS / 2, 26);
+        ctx.restore();
+        if (!claimed) {
+          drawVectorIcon(ctx, 'sparkles', pedX + pedS - 1, pedY, 10, '#0ea5e9', 2);
+        }
 
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.font = `900 12.5px ${FONT_NUM}`;
-      ctx.fillStyle = isToday ? '#fcd34d' : claimed ? '#7c5e3c' : accentOf(item.type);
-      ctx.fillText(`×${item.amount}`, cx + cw / 2, cy + 70);
-      ctx.font = `700 9.5px ${FONT_STACK}`;
-      ctx.fillStyle = isToday ? 'rgba(254,243,199,0.8)' : '#7c4d25';
-      ctx.fillText(claimed ? '已领取' : typeName, cx + cw / 2, cy + 81);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.font = `900 12px ${FONT_STACK}`;
+        ctx.fillStyle = isToday ? '#67e8f9' : claimed ? '#7c5e3c' : '#0369a1';
+        ctx.fillText((HEROES[item.heroId] && HEROES[item.heroId].name) || item.label, cx + cw / 2, cy + 70);
+        ctx.font = `700 9.5px ${FONT_STACK}`;
+        ctx.fillStyle = isToday ? 'rgba(207,250,254,0.9)' : '#0284c7';
+        ctx.fillText(claimed ? '已领取' : '限定武器', cx + cw / 2, cy + 81);
+      } else {
+        const iconType = iconTypeOf(item.type);
+        const typeName = typeNameOf(item.type);
+        const glow = glowOf(item.type);
+        ctx.fillStyle = isToday ? 'rgba(251,191,36,0.2)' : glow[0];
+        ctx.strokeStyle = isToday ? 'rgba(251,191,36,0.6)' : glow[1];
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(pedX, pedY, pedS, pedS, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.save();
+        if (claimed) ctx.globalAlpha = 0.7;
+        drawResourceIcon(ctx, iconType, pedX + pedS / 2, pedY + pedS / 2, 22);
+        ctx.restore();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.font = `900 12.5px ${FONT_NUM}`;
+        ctx.fillStyle = isToday ? '#fcd34d' : claimed ? '#7c5e3c' : accentOf(item.type);
+        ctx.fillText(`×${item.amount}`, cx + cw / 2, cy + 70);
+        ctx.font = `700 9.5px ${FONT_STACK}`;
+        ctx.fillStyle = isToday ? 'rgba(254,243,199,0.8)' : '#7c4d25';
+        ctx.fillText(claimed ? '已领取' : typeName, cx + cw / 2, cy + 81);
+      }
 
       if (isToday) {
         todayGuideTarget = { x: cx + cw / 2, y: cy + 2 };
@@ -1397,24 +1438,40 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
 
     by += 2 * ch + cardGap + 8;
     // 第 7 天终极大奖卡片：高度大于上方 6 格卡片（116px > 86px），视觉更大更突出
-    const d7 = CHECK_IN_REWARDS[6];
+    const d7 = getCheckInRewardForCycle(6, isFirstCycle);
+    const d7IsWeapon = d7.type === 'weapon';
+    const d7WeaponName = d7IsWeapon ? ((HEROES[d7.heroId] && HEROES[d7.heroId].name) || d7.label) : '';
     const d7Claimed = 6 < cycleCount;
     const d7Today = cycleCount === 6 && canCheckIn;
     const d7H = 116;
     if (!d7Today && !d7Claimed) {
-      ctx.fillStyle = 'rgba(180, 83, 9, 0.2)';
+      ctx.fillStyle = d7IsWeapon ? 'rgba(2, 132, 199, 0.22)' : 'rgba(180, 83, 9, 0.2)';
       ctx.beginPath();
       ctx.roundRect(bx, by + 3, bw, d7H, 16);
       ctx.fill();
-      ctx.fillStyle = makeLinearGradient(ctx, bx, by, bx + bw, by + d7H, [
-        [0, '#fffdf7'],
-        [0.55, '#fff6e0'],
-        [1, '#fde8bd'],
-      ]);
+      ctx.fillStyle = d7IsWeapon
+        ? makeLinearGradient(ctx, bx, by, bx + bw, by + d7H, [
+            [0, '#f0f9ff'],
+            [0.55, '#e0f2fe'],
+            [1, '#bae6fd'],
+          ])
+        : makeLinearGradient(ctx, bx, by, bx + bw, by + d7H, [
+            [0, '#fffdf7'],
+            [0.55, '#fff6e0'],
+            [1, '#fde8bd'],
+          ]);
     } else {
-      ctx.fillStyle = d7Today ? '#3d2312' : '#e8f5e9';
+      ctx.fillStyle = d7Today ? (d7IsWeapon ? '#0c3b4e' : '#3d2312') : '#e8f5e9';
     }
-    ctx.strokeStyle = d7Today ? '#f59e0b' : d7Claimed ? 'rgba(16,185,129,0.7)' : '#d97706';
+    ctx.strokeStyle = d7Today
+      ? d7IsWeapon
+        ? '#22d3ee'
+        : '#f59e0b'
+      : d7Claimed
+        ? 'rgba(16,185,129,0.7)'
+        : d7IsWeapon
+          ? '#0284c7'
+          : '#d97706';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, d7H, 16);
@@ -1424,46 +1481,120 @@ function renderUtilityModal(ctx, W, H, hits, lobby) {
     const d7IconS = 66;
     const d7IconX = bx + 14;
     const d7IconY = by + (d7H - d7IconS) / 2;
-    ctx.fillStyle = d7Today ? 'rgba(251,191,36,0.2)' : '#fff8ea';
-    ctx.strokeStyle = d7Today ? 'rgba(251,191,36,0.7)' : '#e5b869';
+    ctx.fillStyle = d7IsWeapon
+      ? d7Today
+        ? 'rgba(34,211,238,0.2)'
+        : '#f0f9ff'
+      : d7Today
+        ? 'rgba(251,191,36,0.2)'
+        : '#fff8ea';
+    ctx.strokeStyle = d7IsWeapon
+      ? d7Today
+        ? 'rgba(103,232,249,0.78)'
+        : '#38bdf8'
+      : d7Today
+        ? 'rgba(251,191,36,0.7)'
+        : '#e5b869';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.roundRect(d7IconX, d7IconY, d7IconS, d7IconS, 14);
     ctx.fill();
     ctx.stroke();
-    drawResourceIcon(ctx, 'coin', d7IconX + d7IconS / 2, d7IconY + d7IconS / 2, 46);
-    drawVectorIcon(ctx, 'sparkles', d7IconX + d7IconS - 1, d7IconY - 1, 14, '#fbbf24', 2.2);
+    if (d7IsWeapon) {
+      ctx.save();
+      if (d7Claimed) ctx.globalAlpha = 0.72;
+      drawHeroIcon(ctx, d7.heroId, d7IconX + d7IconS / 2, d7IconY + d7IconS / 2, 50);
+      ctx.restore();
+      if (!d7Claimed) {
+        drawVectorIcon(ctx, 'sparkles', d7IconX + d7IconS - 1, d7IconY - 1, 14, '#38bdf8', 2.2);
+      }
+    } else {
+      drawResourceIcon(ctx, iconTypeOf(d7.type), d7IconX + d7IconS / 2, d7IconY + d7IconS / 2, 46);
+      drawVectorIcon(ctx, 'sparkles', d7IconX + d7IconS - 1, d7IconY - 1, 14, '#fbbf24', 2.2);
+    }
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     const d7Tx = d7IconX + d7IconS + 14;
     ctx.font = `900 14px ${FONT_STACK}`;
-    ctx.fillStyle = d7Today ? '#fcd34d' : '#4a2b13';
+    ctx.fillStyle = d7IsWeapon
+      ? d7Today
+        ? '#67e8f9'
+        : '#0c4a6e'
+      : d7Today
+        ? '#fcd34d'
+        : '#4a2b13';
     ctx.fillText('第 7 天', d7Tx, by + 40);
     ctx.font = `700 12px ${FONT_STACK}`;
-    ctx.fillStyle = d7Today ? 'rgba(254,243,199,0.95)' : '#5c3618';
-    ctx.fillText(`海量${typeNameOf(d7.type)}补给 · 助战冲关`, d7Tx, by + 64);
+    ctx.fillStyle = d7IsWeapon
+      ? d7Today
+        ? 'rgba(207,250,254,0.95)'
+        : '#0369a1'
+      : d7Today
+        ? 'rgba(254,243,199,0.95)'
+        : '#5c3618';
+    ctx.fillText(
+      d7IsWeapon ? '限定武器 · 助战冲关' : `海量${typeNameOf(d7.type)}补给 · 助战冲关`,
+      d7Tx,
+      by + 64
+    );
     ctx.font = `600 10.5px ${FONT_STACK}`;
-    ctx.fillStyle = d7Today ? 'rgba(253,230,138,0.75)' : '#8b5a2b';
-    ctx.fillText('连续签到压轴豪礼', d7Tx, by + 84);
+    ctx.fillStyle = d7IsWeapon
+      ? d7Today
+        ? 'rgba(165,243,252,0.82)'
+        : '#0284c7'
+      : d7Today
+        ? 'rgba(253,230,138,0.75)'
+        : '#8b5a2b';
+    ctx.fillText(d7IsWeapon ? '首周压轴 · 重复得10碎片' : '连续签到压轴豪礼', d7Tx, by + 84);
 
     ctx.textAlign = 'right';
-    ctx.font = `900 22px ${FONT_NUM}`;
-    ctx.fillStyle = d7Today ? '#fcd34d' : '#c2410c';
-    ctx.fillText(`×${d7.amount}`, bx + bw - 14, by + 54);
-    const tagTxt = d7Claimed ? '已领取' : d7Today ? '今日可领' : typeNameOf(d7.type);
+    if (d7IsWeapon) {
+      ctx.font = `900 20px ${FONT_STACK}`;
+      ctx.fillStyle = d7Today ? '#67e8f9' : d7Claimed ? '#047857' : '#0369a1';
+      ctx.fillText(d7WeaponName, bx + bw - 14, by + 54);
+    } else {
+      ctx.font = `900 22px ${FONT_NUM}`;
+      ctx.fillStyle = d7Today ? '#fcd34d' : '#c2410c';
+      ctx.fillText(`×${d7.amount}`, bx + bw - 14, by + 54);
+    }
+    const tagTxt = d7Claimed ? '已领取' : d7Today ? '今日可领' : d7IsWeapon ? '限定武器' : typeNameOf(d7.type);
     ctx.font = `700 10px ${FONT_STACK}`;
     const tagW = Math.max(42, ctx.measureText(tagTxt).width + 16);
     const tagX = bx + bw - 14 - tagW;
     const tagY = by + 66;
-    ctx.fillStyle = d7Claimed ? '#d1fae5' : d7Today ? '#fbbf24' : '#faeed6';
-    ctx.strokeStyle = d7Claimed ? '#34d399' : d7Today ? '#fbbf24' : '#dfc39b';
+    ctx.fillStyle = d7Claimed
+      ? '#d1fae5'
+      : d7Today
+        ? d7IsWeapon
+          ? '#22d3ee'
+          : '#fbbf24'
+        : d7IsWeapon
+          ? '#e0f2fe'
+          : '#faeed6';
+    ctx.strokeStyle = d7Claimed
+      ? '#34d399'
+      : d7Today
+        ? d7IsWeapon
+          ? '#22d3ee'
+          : '#fbbf24'
+        : d7IsWeapon
+          ? '#38bdf8'
+          : '#dfc39b';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(tagX, tagY, tagW, 18, 9);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = d7Claimed ? '#047857' : d7Today ? '#2b180c' : '#7c4d25';
+    ctx.fillStyle = d7Claimed
+      ? '#047857'
+      : d7Today
+        ? d7IsWeapon
+          ? '#083344'
+          : '#2b180c'
+        : d7IsWeapon
+          ? '#0369a1'
+          : '#7c4d25';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(tagTxt, tagX + tagW / 2, tagY + 9);

@@ -1,7 +1,7 @@
 import { BATTLE_STAMINA_COST, GAME_IMAGES, HEROES, HERO_CLASSES, MATERIAL_TIERS, MINE_BOSS_CORES, MINE_STAMINA_COST, NPCS, getHeroDefaultWeapon, getTutorialUiFlags } from "../data/gameData";
 import { soundFX } from "../utils/sound";
 import { getDarkSprite, getFlashSprite, getHeroClassAvatarImage, getHeroIcon, getImage, getSprite } from "../utils/spriteLoader";
-import { FONT_NUM, FONT_STACK, draw3DButton, drawBossCoreIcon, drawCoverImage, drawHeroIcon, drawNpcIcon, drawMaterialIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawVectorIcon, drawTutorialGuideArrow, getRarityColors, makeLinearGradient, wrapLines, computeModalBox } from "../utils/canvasUi";
+import { FONT_NUM, FONT_STACK, draw3DButton, drawBossCoreIcon, drawCoverImage, drawNpcIcon, drawMaterialIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawVectorIcon, drawTutorialGuideArrow, getRarityColors, makeLinearGradient, wrapLines, computeModalBox } from "../utils/canvasUi";
 import { BARRICADE_Y, ROAD_LEFT, ROAD_RIGHT, VEHICLE_Y, WORLD_H, WORLD_W } from "./battleWeapons";
 import {
   drawBossWaterCollar,
@@ -3345,10 +3345,8 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     }
   }
 
-  // Right HUD: Stats Button & Active Squad Icons
+  // Right HUD: Stats Button
   {
-    // H5 中「统计」「空位」「N号」均为 items-center / justify-center 居中，
-    // 本块内文字 x 传的都是中心点；上一块末尾为 left，这里统一切回 center。
     ctx.textAlign = 'center';
     const rightX = W - 12;
     const tutUi = getTutorialUiFlags(arena.save && arena.save.tutorialStep);
@@ -3374,57 +3372,6 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       });
     }
 
-    // 配装槽（带编号，空位虚线）—— 与 H5 一致：不额外展示英雄/职业头像，
-    // 只有「统计」按钮 + equippedLoadout 槽位（有英雄则 HeroAvatar + 编号，否则空位）。
-    const sqStartY = tutUi.showBattleStatsBtn ? stY + stH + 10 : stY;
-    const loadout = arena.equippedLoadout || [];
-    const slotCount = Math.max(1, arena.maxLoadoutSlots || 2);
-    for (let i = 0; i < slotCount; i++) {
-      const sy = sqStartY + i * 50;
-      const sx = rightX - 44;
-      const heroId = loadout[i];
-      if (heroId && HEROES[heroId]) {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(sx, sy, 44, 44, 11);
-        ctx.fill();
-        ctx.stroke();
-        drawHeroIcon(ctx, heroId, sx + 22, sy + 22, 30);
-        // H5: absolute -bottom-1 px-1 rounded text-[8px] font-extrabold
-        //     border bg-emerald-500 border-slate-950 text-slate-950
-        ctx.font = `800 8px ${FONT_NUM}`;
-        const badgeText = `${i + 1}号`;
-        const badgeW = Math.ceil(ctx.measureText(badgeText).width) + 8 + 2; // px-1 左右 + border 左右
-        const badgeH = 12;
-        const badgeX = sx + 22 - badgeW / 2;
-        const badgeY = sy + 36; // -bottom-1：底边约 sy+48
-        ctx.fillStyle = '#10b981'; // bg-emerald-500
-        ctx.strokeStyle = '#020617'; // border-slate-950
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#020617'; // text-slate-950
-        ctx.fillText(badgeText, sx + 22, badgeY + badgeH / 2);
-      } else {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
-        ctx.strokeStyle = '#475569';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.roundRect(sx, sy, 44, 44, 11);
-        ctx.fill();
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.font = `700 9px ${FONT_STACK}`;
-        ctx.fillStyle = '#94a3b8';
-        // H5 items-center：垂直居中于 44px 槽位（textBaseline=middle）
-        ctx.fillText('空位', sx + 22, sy + 22);
-      }
-    }
     ctx.textAlign = 'left'; // 恢复，避免影响后续 HUD 绘制
   }
 

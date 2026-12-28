@@ -4,7 +4,7 @@
 import { EQUIPPABLE_WEAPON_ORDER, HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MATERIAL_TIER_ORDER, MAX_HERO_LEVEL, MAX_WEAPON_LEVEL, canHeroClassUpgradeOrBreakthrough, canWeaponUpgradeOrBreakthrough, getHeroActiveLoadout, getHeroBreakthroughCost, getHeroCombatStats, getHeroDefaultWeapon, getHeroMaxLevelForBreakthrough, getHeroMaxSlotCount, getHeroUpgradeCost, getWeaponBreakthroughCost, getWeaponDamageAtLevel, getWeaponMaxLevelForBreakthrough, getWeaponUpgradeCost, hasAnyWeaponUpgradeAvailable, hasUnequippedWeaponWithEmptySlot, isDefaultHeroWeapon } from "../data/gameData";
 import { soundFX } from "../utils/sound";
 import { getHeroClassAvatarImage, getHeroClassPoseImage, getImage, getShopGraphic } from "../utils/spriteLoader";
-import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawMaterialIcon, drawHeroIcon, drawLockBadgeIcon, drawOutlinedText, drawResourceIcon, drawVectorIcon, drawTutorialGuideArrow, makeLinearGradient } from "../utils/canvasUi";
+import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawMaterialIcon, drawHeroIcon, drawLockBadgeIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawVectorIcon, drawTutorialGuideArrow, makeLinearGradient } from "../utils/canvasUi";
 import { GAME_IMAGES } from "../data/gameData";
 
 const STATE_KEY = '_heroDeploy';
@@ -934,13 +934,20 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
     const sy = equipGridTop + Math.floor(i / 2) * (slotH + slotGap);
     const weaponId = !isLocked ? loadout[i] : undefined;
     const wcfg = weaponId ? HEROES[weaponId] : null;
+    const wm = wcfg ? rarityMeta(wcfg.rarity) : null;
     const isGuideEmptySlot = needsEquipSausage && i === targetGuideSlotIdx;
     if (isGuideEmptySlot) {
       st._guideEquipSlotAnchor = { x: sx + slotW / 2, y: sy - 4 };
     }
     ctx.save();
-    ctx.fillStyle = isLocked ? '#e6d5bc' : wcfg ? '#ffffff' : isGuideEmptySlot ? '#fef9c3' : '#f8ebd5';
-    ctx.strokeStyle = isLocked ? '#b99c74' : isGuideEmptySlot ? '#f59e0b' : wcfg ? '#d97706' : '#b78958';
+    ctx.fillStyle = isLocked
+      ? '#e6d5bc'
+      : wm
+        ? makeLinearGradient(ctx, sx, sy, sx, sy + slotH, [[0, wm.cellBg0], [1, wm.cellBg1]])
+        : isGuideEmptySlot
+          ? '#fef9c3'
+          : '#f8ebd5';
+    ctx.strokeStyle = isLocked ? '#b99c74' : isGuideEmptySlot ? '#f59e0b' : wm ? wm.border : '#b78958';
     ctx.lineWidth = isGuideEmptySlot ? 2.5 : 2;
     if (!wcfg && !isLocked && !isGuideEmptySlot) ctx.setLineDash([4, 3]);
     ctx.beginPath(); ctx.roundRect(sx, sy, slotW, slotH, 12); ctx.fill(); ctx.stroke();
@@ -956,7 +963,7 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
     ctx.font = `900 7px ${FONT_NUM}`;
     const badgeW = Math.ceil(ctx.measureText(badgeText).width) + 8;
     const badgeH = 11, badgeX = sx + slotW - 4 - badgeW, badgeY = sy + 2;
-    ctx.fillStyle = '#f5e3c3';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
     ctx.beginPath(); ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 4); ctx.fill();
     ctx.fillStyle = '#7c4d25';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -965,11 +972,12 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
       drawLockBadgeIcon(ctx, sx + slotW / 2, sy + 22, 18);
       ctx.font = `900 8px ${FONT_STACK}`; ctx.fillStyle = '#6b4423';
       ctx.fillText(i === 2 ? '4关/破I' : '6关/破II', sx + slotW / 2, sy + 43);
-    } else if (wcfg) {
+    } else if (wcfg && wm) {
       const iconX = sx + 6, iconY = sy + 12;
-      ctx.fillStyle = '#3d2312'; ctx.strokeStyle = 'rgba(252,211,77,0.6)'; ctx.lineWidth = 1;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+      ctx.strokeStyle = wm.border; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.roundRect(iconX, iconY, 32, 32, 8); ctx.fill(); ctx.stroke();
-      drawHeroIcon(ctx, weaponId, iconX + 16, iconY + 16, 24);
+      drawHeroIcon(ctx, weaponId, iconX + 16, iconY + 16, 25);
       ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = '#2b180c';
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(wcfg.name, iconX + 38, sy + 23, slotW - 50);
@@ -1008,14 +1016,49 @@ function renderEquipTab(ctx, x, y, w, h, hits, lobby, st, info) {
   }
 }
 
+function drawGoldStar(ctx, cx, cy, outerR) {
+  const innerR = outerR * 0.46;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? outerR : innerR;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#facc15';
+  ctx.strokeStyle = '#92400e';
+  ctx.lineWidth = Math.max(0.85, outerR * 0.24);
+  ctx.lineJoin = 'round';
+  ctx.fill();
+  ctx.stroke();
+}
+
 // H5 WEAPON_RARITY_META（HeroDeployModal.tsx 72-106）
 function rarityMeta(rarity) {
   const map = {
-    common: { label: '普通', border: '#8a6a4b', glow0: '#4a3728', glow1: '#2e2016', badgeBg: '#57534e', badgeText: '#ffffff' },
-    uncommon: { label: '精良', border: '#10b981', glow0: '#064e3b', glow1: '#022c22', badgeBg: '#059669', badgeText: '#ffffff' },
-    epic: { label: '史诗', border: '#c084fc', glow0: '#581c87', glow1: '#3b0764', badgeBg: '#9333ea', badgeText: '#ffffff' },
-    rare: { label: '稀有', border: '#fbbf24', glow0: '#92400e', glow1: '#451a03', badgeBg: '#f59e0b', badgeText: '#2b180c' },
-    mythic: { label: '神话', border: '#fb7185', glow0: '#881337', glow1: '#4c0519', badgeBg: '#e11d48', badgeText: '#ffffff' },
+    common: {
+      label: '普通', border: '#948679', glow0: '#4a3728', glow1: '#2e2016', badgeBg: '#57534e', badgeText: '#ffffff',
+      cellBg0: '#faf8f5', cellBg1: '#e7e2dc',
+    },
+    uncommon: {
+      label: '精良', border: '#10b981', glow0: '#064e3b', glow1: '#022c22', badgeBg: '#059669', badgeText: '#ffffff',
+      cellBg0: '#ecfdf5', cellBg1: '#bbf7d0',
+    },
+    epic: {
+      label: '史诗', border: '#a855f7', glow0: '#581c87', glow1: '#3b0764', badgeBg: '#9333ea', badgeText: '#ffffff',
+      cellBg0: '#f5f3ff', cellBg1: '#e9d5ff',
+    },
+    rare: {
+      label: '稀有', border: '#f59e0b', glow0: '#92400e', glow1: '#451a03', badgeBg: '#f59e0b', badgeText: '#2b180c',
+      cellBg0: '#fefce8', cellBg1: '#fde68a',
+    },
+    mythic: {
+      label: '神话', border: '#f43f5e', glow0: '#881337', glow1: '#4c0519', badgeBg: '#e11d48', badgeText: '#ffffff',
+      cellBg0: '#fff1f2', cellBg1: '#fecdd3',
+    },
   };
   return map[rarity] || map.common;
 }
@@ -1040,65 +1083,69 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
   const atWall = lv >= cap && lv < MAX_WEAPON_LEVEL && bt < 3;
   const maxed = lv >= MAX_WEAPON_LEVEL;
   const cost = atWall ? getWeaponBreakthroughCost(sel.id, bt) : getWeaponUpgradeCost(sel.id, lv);
+  const curShards = (save.weaponShards && save.weaponShards[sel.id]) || 0;
+  const needShards = atWall ? (cost.shards || 0) : 0;
+  const enoughShards = !atWall || curShards >= needShards;
   const canUp = unlocked && !atWall && !maxed && (save.materials?.[cost.tier] || 0) >= cost.amount && save.coins >= cost.coins;
-  const canBt = unlocked && atWall && (save.materials?.[cost.tier] || 0) >= cost.amount && save.coins >= cost.coins;
+  const canBt = unlocked && atWall && (save.materials?.[cost.tier] || 0) >= cost.amount && save.coins >= cost.coins && enoughShards;
   const curDmg = getWeaponDamageAtLevel(sel.id, lv, bt);
   const nextDmg = maxed ? curDmg : getWeaponDamageAtLevel(sel.id, atWall ? lv : lv + 1, atWall ? bt + 1 : bt);
-  const cardX = x + pad, cardY = cy, cardH = 94;
+  const cardX = x + pad, cardY = cy, cardH = 122;
   // H5: bg-[#fffdf7] border-2 border-[#b78958] 浅米色羊皮纸，与面板统一
   ctx.fillStyle = '#fffdf7'; ctx.strokeStyle = '#b78958'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(cardX, cardY, innerW, cardH, 12); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(cardX, cardY, innerW, cardH, 13); ctx.fill(); ctx.stroke();
 
-  const ix = cardX + 8, iy = cardY + 8;
-  ctx.fillStyle = makeLinearGradient(ctx, ix, iy, ix, iy + 40, [[0, meta.glow0], [1, meta.glow1]]);
-  ctx.strokeStyle = meta.border; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(ix, iy, 40, 40, 10); ctx.fill(); ctx.stroke();
-  drawHeroIcon(ctx, sel.id, ix + 20, iy + 20, 28, unlocked ? 1 : 0.75);
-  if (bt > 0) {
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath(); ctx.roundRect(ix + 5, iy + 34, 30, 12, 4); ctx.fill();
-    ctx.font = `900 8px ${FONT_NUM}`; ctx.fillStyle = '#2b180c';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(`破${bt}`, ix + 20, iy + 41);
+  const ix = cardX + 9, iy = cardY + 9, iconBoxS = 56;
+  ctx.fillStyle = makeLinearGradient(ctx, ix, iy, ix, iy + iconBoxS, [
+    [0, meta.cellBg0],
+    [1, meta.cellBg1],
+  ]);
+  ctx.strokeStyle = meta.border; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.roundRect(ix, iy, iconBoxS, iconBoxS, 12); ctx.fill(); ctx.stroke();
+  drawHeroIcon(ctx, sel.id, ix + iconBoxS / 2, iy + iconBoxS / 2, 40, 1);
+  if (unlocked && bt > 0) {
+    for (let s = 0; s < bt; s++) {
+      drawGoldStar(ctx, ix + iconBoxS - 8 - s * 10.5, iy + iconBoxS - 8, 5);
+    }
   }
-  const textX = cardX + 54;
-  ctx.font = `900 11px ${FONT_STACK}`; ctx.fillStyle = '#4a2b13';
+  const textX = ix + iconBoxS + 9;
+  ctx.font = `900 13px ${FONT_STACK}`; ctx.fillStyle = '#4a2b13';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const nameW = Math.min(ctx.measureText(sel.name).width, innerW - 150);
-  ctx.fillText(sel.name, textX, cardY + 18, nameW);
-  ctx.font = `900 7px ${FONT_STACK}`;
+  const nameW = Math.min(ctx.measureText(sel.name).width, innerW - 165);
+  ctx.fillText(sel.name, textX, cardY + 25, nameW);
+  ctx.font = `900 7.5px ${FONT_STACK}`;
   const badgeW = ctx.measureText(meta.label).width + 8;
   ctx.fillStyle = meta.badgeBg;
-  ctx.beginPath(); ctx.roundRect(textX + nameW + 4, cardY + 12, badgeW, 12, 3); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(textX + nameW + 5, cardY + 18.5, badgeW, 13, 3.5); ctx.fill();
   ctx.fillStyle = meta.badgeText; ctx.textAlign = 'center';
-  ctx.fillText(meta.label, textX + nameW + 4 + badgeW / 2, cardY + 18);
-  ctx.font = `900 9px ${FONT_NUM}`; ctx.fillStyle = '#b45309';
-  ctx.textAlign = 'right'; ctx.fillText(unlocked ? `Lv.${lv}/${cap}` : '未解锁', cardX + innerW - 8, cardY + 18);
+  ctx.fillText(meta.label, textX + nameW + 5 + badgeW / 2, cardY + 25);
+  ctx.font = `900 10.5px ${FONT_NUM}`; ctx.fillStyle = '#b45309';
+  ctx.textAlign = 'right'; ctx.fillText(unlocked ? `Lv.${lv}/${cap}` : '未解锁', cardX + innerW - 9, cardY + 25);
   // 伤害行（rose / emerald / amber 三段）
   let dx = textX;
-  ctx.font = `700 9px ${FONT_NUM}`; ctx.textAlign = 'left';
+  ctx.font = `700 10.5px ${FONT_NUM}`; ctx.textAlign = 'left';
   ctx.fillStyle = '#7c4d25';
   const dmgText = `伤害 ${curDmg}`;
-  ctx.fillText(dmgText, dx, cardY + 36); dx += ctx.measureText(dmgText).width;
+  ctx.fillText(dmgText, dx, cardY + 47); dx += ctx.measureText(dmgText).width;
   if (!maxed) {
     ctx.fillStyle = '#059669';
     const arrowText = ` → ${nextDmg}`;
-    ctx.fillText(arrowText, dx, cardY + 36); dx += ctx.measureText(arrowText).width;
+    ctx.fillText(arrowText, dx, cardY + 47); dx += ctx.measureText(arrowText).width;
   }
   ctx.fillStyle = '#9a6332';
-  ctx.fillText(`破${bt}/3`, dx + 6, cardY + 36);
+  ctx.fillText(`破${bt}/3`, dx + 7, cardY + 47);
 
-  const uBtnY = cardY + 54, uBtnH = 28, btnGap = 6, eqBtnW = 44;
+  const uBtnY = cardY + 73, uBtnH = 38, btnGap = 6, eqBtnW = 54;
   const showEquipBtn = !force;
   if (!unlocked) {
     ctx.fillStyle = '#faeed6'; ctx.strokeStyle = '#dfc39b'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.roundRect(cardX + 8, uBtnY, innerW - 16, uBtnH, 8); ctx.fill(); ctx.stroke();
-    ctx.font = `700 9px ${FONT_STACK}`; ctx.fillStyle = '#7c4d25';
+    ctx.beginPath(); ctx.roundRect(cardX + 9, uBtnY, innerW - 18, uBtnH, 10); ctx.fill(); ctx.stroke();
+    ctx.font = `700 10px ${FONT_STACK}`; ctx.fillStyle = '#7c4d25';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(`解锁：${sel.unlockNote || '推进关卡或开启宝箱解锁'}`, cardX + innerW / 2, uBtnY + uBtnH / 2, innerW - 24);
+    ctx.fillText(`解锁：${sel.unlockNote || '推进关卡或开启宝箱解锁'}`, cardX + innerW / 2, uBtnY + uBtnH / 2, innerW - 26);
   } else {
-    const uBtnX = cardX + 8;
-    const uBtnW = innerW - 16 - (showEquipBtn ? eqBtnW + btnGap : 0);
+    const uBtnX = cardX + 9;
+    const uBtnW = innerW - 18 - (showEquipBtn ? eqBtnW + btnGap : 0);
     let c0, c1, uStroke;
     if (force) { c0 = '#4ade80'; c1 = '#16a34a'; uStroke = '#14532d'; }
     else if (maxed) { c0 = '#9ca3af'; c1 = '#6b7280'; uStroke = '#374151'; }
@@ -1110,46 +1157,64 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
       uStroke = canUp ? '#78350f' : '#3b1e0a';
     }
     const uBtnPy = draw3DButton(ctx, uBtnX, uBtnY, uBtnW, uBtnH, {
-      radius: 9,
+      radius: 10,
       topColor: c0,
       bottomColor: c1,
       borderColor: '#4a2b13',
       borderWidth: 2,
       lipColor: '#4a2b13',
-      lipDepth: 2.5,
+      lipDepth: 3,
       gloss: true,
     });
-    const label = force ? '点击强化！' : maxed ? `已满级 Lv.${MAX_WEAPON_LEVEL}` : atWall ? `突破${bt + 1}阶` : '强化';
+    const label = force ? '点击强化！' : maxed ? `已满级 Lv.${MAX_WEAPON_LEVEL}` : atWall ? '突破' : '强化';
     const matStr = maxed ? '' : `${save.materials?.[cost.tier] || 0}/${cost.amount}`;
+    const shardStr = maxed || !atWall ? '' : `${curShards}/${needShards}`;
     const coinStr = maxed ? '' : `${cost.coins}`;
-    const iconS = 13;
-    ctx.font = `900 10px ${FONT_STACK}`;
+    const iconS = 14.5;
+    ctx.font = `900 11.5px ${FONT_STACK}`;
     const labelW = ctx.measureText(label).width;
-    ctx.font = `800 11px ${FONT_NUM}`;
+    ctx.font = `800 12px ${FONT_NUM}`;
     const matW = ctx.measureText(matStr).width;
+    const shardW = shardStr ? ctx.measureText(shardStr).width : 0;
     const coinW = ctx.measureText(coinStr).width;
-    const costW = maxed ? 0 : iconS + 3 + matW + 6 + iconS + 2 + coinW;
+    const costW = maxed
+      ? 0
+      : iconS + 3 + matW + (shardStr ? 6 + iconS + 3 + shardW : 0) + 6 + iconS + 2 + coinW;
     const totalW = labelW + (maxed ? 0 : 8 + costW);
-    let tx = uBtnX + Math.max(4, (uBtnW - totalW) / 2);
+    const maxInnerW = Math.max(20, uBtnW - 10);
+    const fitScale = totalW > maxInnerW ? maxInnerW / totalW : 1;
     const midY = uBtnPy + uBtnH / 2;
-    drawOutlinedText(ctx, label, tx, midY + 0.5, {
-      font: `900 10px ${FONT_STACK}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.3, align: 'left',
+
+    ctx.save();
+    ctx.translate(uBtnX + uBtnW / 2, midY);
+    if (fitScale < 1) ctx.scale(fitScale, fitScale);
+    let tx = -totalW / 2;
+    drawOutlinedText(ctx, label, tx, 0.5, {
+      font: `900 11.5px ${FONT_STACK}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.5, align: 'left',
     });
     tx += labelW + 8;
     if (!maxed) {
-      drawMaterialChip(ctx, cost.tier, tx + iconS / 2, midY, iconS);
-      drawOutlinedText(ctx, matStr, tx + iconS + 3, midY + 0.5, {
-        font: `800 11px ${FONT_NUM}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.2, align: 'left',
+      drawMaterialChip(ctx, cost.tier, tx + iconS / 2, 0, iconS);
+      drawOutlinedText(ctx, matStr, tx + iconS + 3, 0.5, {
+        font: `800 12px ${FONT_NUM}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.4, align: 'left',
       });
       tx += iconS + 3 + matW + 6;
-      drawResourceIcon(ctx, 'coin', tx + iconS / 2, midY, iconS);
-      drawOutlinedText(ctx, coinStr, tx + iconS + 2, midY + 0.5, {
-        font: `800 11px ${FONT_NUM}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.2, align: 'left',
+      if (shardStr) {
+        drawShardIcon(ctx, tx + iconS / 2, 0, iconS);
+        drawOutlinedText(ctx, shardStr, tx + iconS + 3, 0.5, {
+          font: `800 12px ${FONT_NUM}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.4, align: 'left',
+        });
+        tx += iconS + 3 + shardW + 6;
+      }
+      drawResourceIcon(ctx, 'coin', tx + iconS / 2, 0, iconS);
+      drawOutlinedText(ctx, coinStr, tx + iconS + 2, 0.5, {
+        font: `800 12px ${FONT_NUM}`, fill: '#ffffff', stroke: uStroke, lineWidth: 2.4, align: 'left',
       });
     }
+    ctx.restore();
     if (force) {
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(uBtnX - 2, uBtnY - 2, uBtnW + 4, uBtnH + 4, 10); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(uBtnX - 2, uBtnY - 2, uBtnW + 4, uBtnH + 4, 11); ctx.stroke();
       // 新手引导：跳动箭头 + 提示语气泡，指向强化按钮（对齐家园引导的 animate-bounce 风格）
       drawTutorialGuideArrow(ctx, uBtnX + uBtnW / 2, uBtnY - 4, '点击这里强化武器！', lobby.animTime || 0, { maxW: canvasW || 420 });
     }
@@ -1168,20 +1233,20 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
       const isEquipped = curLoadout.includes(sel.id);
       const ebX = uBtnX + uBtnW + btnGap;
       const ebPy = draw3DButton(ctx, ebX, uBtnY, eqBtnW, uBtnH, {
-        radius: 9,
+        radius: 10,
         topColor: isEquipped ? '#fb7185' : '#34d399',
         bottomColor: isEquipped ? '#e11d48' : '#059669',
         borderColor: '#4a2b13',
         borderWidth: 2,
         lipColor: '#4a2b13',
-        lipDepth: 2.5,
+        lipDepth: 3,
         gloss: true,
       });
       drawOutlinedText(ctx, isEquipped ? '卸下' : '装备', ebX + eqBtnW / 2, ebPy + uBtnH / 2 + 0.5, {
-        font: `900 10px ${FONT_STACK}`,
+        font: `900 11.5px ${FONT_STACK}`,
         fill: '#ffffff',
         stroke: isEquipped ? '#4c0519' : '#064e3b',
-        lineWidth: 2.3,
+        lineWidth: 2.5,
       });
       hits.add(ebX, uBtnY, eqBtnW, uBtnH + 3, () => {
         soundFX.playClick();
@@ -1198,35 +1263,10 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
   }
   cy += cardH + 6;
 
-  // 筛选 chips（H5 1296-1315）
-  const filters = [
-    { id: 'all', label: `全部 (${EQUIPPABLE_WEAPON_ORDER.length})` },
-    { id: 'owned', label: '已拥有' },
-    { id: 'equipped', label: '已装备' },
-  ];
-  const fGap = 4, fH = 22, fW = (innerW - fGap * 2) / 3;
-  filters.forEach((f, i) => {
-    const fx = x + pad + i * (fW + fGap);
-    const active = st.weaponFilter === f.id;
-    ctx.fillStyle = active ? '#4a2b13' : '#fffdf7';
-    ctx.strokeStyle = active ? '#4a2b13' : '#cfa97c'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.roundRect(fx, cy, fW, fH, 8); ctx.fill(); ctx.stroke();
-    ctx.font = `900 9px ${FONT_STACK}`; ctx.fillStyle = active ? '#fde68a' : '#6b4423';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(f.label, fx + fW / 2, cy + fH / 2);
-    hits.add(fx, cy, fW, fH, () => { soundFX.playClick(); st.weaponFilter = f.id; });
-  });
-  cy += fH + 6;
-
-  // 武器网格（H5 1317-1379）
+  // 武器网格（已移除全部/已拥有/已装备筛选行，空间并入上方升级卡）
   const loadout = getHeroActiveLoadout(save);
   const ownedSet = new Set((save.unlockedHeroes || []).filter((id) => !isDefaultHeroWeapon(id)));
-  let list = EQUIPPABLE_WEAPON_ORDER.filter((id) => {
-    if (st.weaponFilter === 'owned') return ownedSet.has(id);
-    if (st.weaponFilter === 'equipped') return loadout.includes(id);
-    return true;
-  });
-  list = list.slice().sort((a, b) => {
+  const list = EQUIPPABLE_WEAPON_ORDER.slice().sort((a, b) => {
     const aEq = loadout.includes(a) ? -2 : 0, bEq = loadout.includes(b) ? -2 : 0;
     if (aEq !== bEq) return aEq - bEq;
     const aUn = ownedSet.has(a) ? -1 : 0, bUn = ownedSet.has(b) ? -1 : 0;
@@ -1262,38 +1302,55 @@ function renderEnhanceTab(ctx, x, y, w, h, hits, lobby, st, opts) {
     const isUnl = ownedSet.has(id);
     const slotIdx = loadout.indexOf(id);
     const wm = rarityMeta(wcfg.rarity);
-    ctx.fillStyle = isSel ? '#fef3c7' : isUnl ? '#ffffff' : '#e6d5bc';
-    ctx.strokeStyle = isSel ? '#d97706' : (isUnl ? wm.border : '#b99c74');
-    ctx.lineWidth = isSel ? 2 : 1.5;
-    ctx.beginPath(); ctx.roundRect(bx, by, colW, cellH, 10); ctx.fill(); ctx.stroke();
+
+    // 品质以面板渐变底色 + 边框区分（未解锁样式与上方选中武器图标框一致）
+    ctx.fillStyle = makeLinearGradient(ctx, bx, by, bx, by + cellH, [
+      [0, isUnl ? wm.cellBg0 : wm.glow0],
+      [1, isUnl ? wm.cellBg1 : wm.glow1],
+    ]);
+    ctx.beginPath(); ctx.roundRect(bx, by, colW, cellH, 10); ctx.fill();
+
+    const canUp = canWeaponUpgradeOrBreakthrough(save, id);
+    const iconSize = Math.max(30, Math.min(44, colW - 14, cellH - 22));
+    const iconY = isUnl ? by + 28 : by + cellH / 2;
+    drawHeroIcon(ctx, id, bx + colW / 2, iconY, iconSize, isUnl ? 1 : 0.85);
+    if (!isUnl) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+      ctx.beginPath(); ctx.roundRect(bx, by, colW, cellH, 10); ctx.fill();
+      drawVectorIcon(ctx, 'lock', bx + colW / 2, iconY, 20, '#f8fafc', 2.2);
+    }
+
+    ctx.strokeStyle = isSel ? '#d97706' : wm.border;
+    ctx.lineWidth = isSel ? 2.4 : 1.8;
+    ctx.beginPath(); ctx.roundRect(bx, by, colW, cellH, 10); ctx.stroke();
+
     if (isSel) {
-      ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 1;
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.roundRect(bx - 1, by - 1, colW + 2, cellH + 2, 11); ctx.stroke();
     }
-    const canUp = canWeaponUpgradeOrBreakthrough(save, id);
-    // 稀有度徽章（右上，有红点时左移少许避免遮挡文字）
-    ctx.font = `900 7px ${FONT_STACK}`;
-    const rw = ctx.measureText(wm.label).width + 6;
-    const badgeX = bx + colW - rw - (canUp ? 7 : 2);
-    ctx.fillStyle = wm.badgeBg;
-    ctx.beginPath(); ctx.roundRect(badgeX, by + 2, rw, 11, 2); ctx.fill();
-    ctx.fillStyle = wm.badgeText; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(wm.label, badgeX + rw / 2, by + 8);
+    // 左上角已装备图标（替代原槽位数字）
     if (slotIdx >= 0) {
       ctx.fillStyle = '#059669';
-      ctx.beginPath(); ctx.roundRect(bx + 2, by + 2, 12, 11, 2); ctx.fill();
-      ctx.font = `900 7px ${FONT_NUM}`; ctx.fillStyle = '#ffffff';
-      ctx.fillText(String(slotIdx + 1), bx + 8, by + 8);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(bx + 10, by + 10, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      drawVectorIcon(ctx, 'check', bx + 10, by + 10, 8.5, '#ffffff', 2.4);
     }
-    drawHeroIcon(ctx, id, bx + colW / 2, by + 23, 26, isUnl ? 1 : 0.7);
-    ctx.font = `900 9px ${FONT_STACK}`; ctx.fillStyle = '#2b180c';
-    ctx.fillText(wcfg.name, bx + colW / 2, by + 44, colW - 4);
-    ctx.font = `900 8px ${FONT_NUM}`; ctx.fillStyle = '#7c4d25';
     const wl = save.heroLevels[id] || 1, wb = save.weaponBreakthroughs?.[id] || 0;
-    ctx.fillText(isUnl ? `Lv.${wl}${wb > 0 ? `·破${wb}` : ''}` : '未解锁', bx + colW / 2, by + 57);
+    if (isUnl) {
+      ctx.font = `900 9.5px ${FONT_NUM}`; ctx.fillStyle = '#6b4423';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`Lv.${wl}`, bx + colW / 2, by + 58);
+    }
+    // 右下角黄色突破星（每突破 1 阶显示 1 颗）
+    if (isUnl && wb > 0) {
+      for (let s = 0; s < wb; s++) {
+        drawGoldStar(ctx, bx + colW - 8.5, by + cellH - 8.5 - s * 9.5, 4.2);
+      }
+    }
     if (canUp) {
       ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(bx + colW - 4.5, by + 4.5, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(bx + colW - 5, by + 5, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     const tapTop = Math.max(gridInnerTop, by), tapBot = Math.min(gridInnerBot, by + cellH);
     if (tapBot > tapTop) {
@@ -1419,9 +1476,11 @@ function renderPickDrawer(ctx, W, H, hits, lobby, st, opts = {}) {
     if (isSausageGuideCard) {
       sausageGuideAnchor = { x: bx + colW / 2, y: by - 4 };
     }
-    ctx.fillStyle = isSausageGuideCard ? '#fef9c3' : curSlot === idx ? '#fef3c7' : '#ffffff';
+    ctx.fillStyle = isSausageGuideCard
+      ? '#fef9c3'
+      : makeLinearGradient(ctx, bx, by, bx, by + cellH, [[0, wm.cellBg0], [1, wm.cellBg1]]);
     ctx.strokeStyle = isSausageGuideCard ? '#f59e0b' : curSlot === idx ? '#d97706' : wm.border;
-    ctx.lineWidth = isSausageGuideCard || curSlot === idx ? 2.5 : 1.5;
+    ctx.lineWidth = isSausageGuideCard || curSlot === idx ? 2.5 : 1.6;
     ctx.beginPath(); ctx.roundRect(bx, by, colW, cellH, 10); ctx.fill(); ctx.stroke();
     if (isSausageGuideCard) {
       ctx.save();

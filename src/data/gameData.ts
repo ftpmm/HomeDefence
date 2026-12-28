@@ -65,6 +65,9 @@ const ruinsCrystalNode = 'assets/ruins/ruins_crystal_node.jpg';
 const ruinsCofferNode = 'assets/ruins/ruins_coffer_node.jpg';
 const ruinsWellSpring = 'assets/ruins/ruins_well_spring.jpg';
 const ruinsForgeHammer = 'assets/ruins/ruins_forge_hammer.jpg';
+const forgeChamberRed = 'assets/ruins/forge_chamber_red.jpg';
+const forgeChamberBlue = 'assets/ruins/forge_chamber_blue.jpg';
+const forgeChamberGold = 'assets/ruins/forge_chamber_gold.jpg';
 const mistWorldMap = 'assets/mist/mist_world_map.jpg';
 const pierWorldMap = 'assets/pier/pier_world_map.jpg';
 const mineVerticalMap = 'assets/mine/mine_vertical_map.jpg';
@@ -181,6 +184,9 @@ export const GAME_IMAGES = {
   ruinsCofferNode,
   ruinsWellSpring,
   ruinsForgeHammer,
+  forgeChamberRed,
+  forgeChamberBlue,
+  forgeChamberGold,
   mistWorldMap,
   pierWorldMap,
   mineVerticalMap,
@@ -1472,17 +1478,18 @@ export function getWeaponUpgradeCost(
 export function getWeaponBreakthroughCost(
   heroId: HeroId,
   currentRank: number
-): { tier: MaterialTier; amount: number; coins: number; nextCap: number } {
+): { tier: MaterialTier; amount: number; coins: number; shards: number; nextCap: number } {
   const hero = HEROES[heroId];
   const rarityMult = getWeaponRarityCostMultiplier(hero.rarity);
   const tierList: MaterialTier[] = ['blue', 'purple', 'gold'];
   const tier = tierList[Math.min(2, Math.max(0, currentRank))];
   const baseAmount = [4, 6, 8][Math.min(2, Math.max(0, currentRank))];
   const baseCoins = [180, 420, 880][Math.min(2, Math.max(0, currentRank))];
+  const shards = [5, 10, 20][Math.min(2, Math.max(0, currentRank))];
   const amount = scaledMat(Math.max(3, Math.round(baseAmount * rarityMult)));
   const coins = Math.round(baseCoins * (0.8 + rarityMult * 0.25));
   const nextCap = getWeaponMaxLevelForBreakthrough(currentRank + 1);
-  return { tier, amount, coins, nextCap };
+  return { tier, amount, coins, shards, nextCap };
 }
 
 export function getWeaponDamageAtLevel(
@@ -1589,7 +1596,7 @@ export function hasAnyHeroUpgradeAvailable(
 export function canWeaponUpgradeOrBreakthrough(
   save: Pick<
     PlayerSaveData,
-    'unlockedHeroes' | 'heroLevels' | 'weaponBreakthroughs' | 'materials' | 'coins'
+    'unlockedHeroes' | 'heroLevels' | 'weaponBreakthroughs' | 'weaponShards' | 'materials' | 'coins'
   >,
   weaponId: HeroId
 ): boolean {
@@ -1600,16 +1607,23 @@ export function canWeaponUpgradeOrBreakthrough(
   const bt = save.weaponBreakthroughs?.[weaponId] || 0;
   const cap = getWeaponMaxLevelForBreakthrough(bt);
   const atBtWall = lv >= cap && lv < MAX_WEAPON_LEVEL && bt < 3;
-  const cost = atBtWall
-    ? getWeaponBreakthroughCost(weaponId, bt)
-    : getWeaponUpgradeCost(weaponId, lv);
+  if (atBtWall) {
+    const cost = getWeaponBreakthroughCost(weaponId, bt);
+    const curShards = save.weaponShards?.[weaponId] || 0;
+    return (
+      (save.materials?.[cost.tier] || 0) >= cost.amount &&
+      save.coins >= cost.coins &&
+      curShards >= cost.shards
+    );
+  }
+  const cost = getWeaponUpgradeCost(weaponId, lv);
   return (save.materials?.[cost.tier] || 0) >= cost.amount && save.coins >= cost.coins;
 }
 
 export function hasAnyWeaponUpgradeAvailable(
   save: Pick<
     PlayerSaveData,
-    'unlockedHeroes' | 'heroLevels' | 'weaponBreakthroughs' | 'materials' | 'coins'
+    'unlockedHeroes' | 'heroLevels' | 'weaponBreakthroughs' | 'weaponShards' | 'materials' | 'coins'
   >
 ): boolean {
   const unlocked = (save.unlockedHeroes || []).filter((wid) => !isDefaultHeroWeapon(wid));
@@ -2099,7 +2113,7 @@ export const DAILY_SHOP_ITEMS: DailyShopItem[] = [
   {
     id: 'gem_icetea_hero',
     title: '新人好礼1 · 冰茶',
-    subtitle: '提前解锁超强控场武器「冰茶」（已有则转为20碎片）',
+    subtitle: '提前解锁超强控场武器「冰茶」（已有则转为10碎片）',
     currency: 'gems',
     price: 60,
     dailyLimit: 1,
@@ -2109,7 +2123,7 @@ export const DAILY_SHOP_ITEMS: DailyShopItem[] = [
   {
     id: 'gem_caishen_hero',
     title: '新人好礼2 · 财神',
-    subtitle: '解锁稀有散射掉金武器「财神」（已有则转为20碎片）',
+    subtitle: '解锁稀有散射掉金武器「财神」（已有则转为10碎片）',
     currency: 'gems',
     price: 120,
     dailyLimit: 1,
@@ -2747,6 +2761,48 @@ export const CHECK_IN_REWARDS = [
   { day: 6, label: '钻石 x50', type: 'gems' as const, amount: 50 },
   { day: 7, label: '金币 x600', type: 'coins' as const, amount: 600 },
 ];
+
+export type CheckInRewardEntry =
+  | (typeof CHECK_IN_REWARDS)[number]
+  | {
+      day: number;
+      label: string;
+      type: 'weapon';
+      heroId: HeroId;
+      amount: number;
+      shardFallback: number;
+    };
+
+// 新玩家首个七天签到：第 2 天奖励「激光束」，第 7 天奖励「冰茶」（若已拥有则折算为 10 碎片）
+export const CHECK_IN_FIRST_WEEK_OVERRIDES: Record<number, CheckInRewardEntry> = {
+  1: {
+    day: 2,
+    label: '激光束',
+    type: 'weapon',
+    heroId: 'laserbeam',
+    amount: 1,
+    shardFallback: 10,
+  },
+  6: {
+    day: 7,
+    label: '冰茶',
+    type: 'weapon',
+    heroId: 'icetea',
+    amount: 1,
+    shardFallback: 10,
+  },
+};
+
+export function getCheckInRewardForCycle(
+  dayIndex: number,
+  isFirstCycle: boolean
+): CheckInRewardEntry {
+  const idx = ((dayIndex % CHECK_IN_REWARDS.length) + CHECK_IN_REWARDS.length) % CHECK_IN_REWARDS.length;
+  if (isFirstCycle && CHECK_IN_FIRST_WEEK_OVERRIDES[idx]) {
+    return CHECK_IN_FIRST_WEEK_OVERRIDES[idx];
+  }
+  return CHECK_IN_REWARDS[idx];
+}
 
 export const MAX_IDLE_SLOTS = 6;
 export const MAX_IDLE_HOURS = 24;
