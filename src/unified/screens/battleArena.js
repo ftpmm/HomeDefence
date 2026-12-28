@@ -1710,6 +1710,87 @@ class BattleArena {
     void now;
   }
 
+  _fireOceanSirenVolley(s, boss, muzzleX, muzzleY, aimAng, speed, dmg) {
+    const shotCycle = (boss.sirenShotCycle || 0) % 3;
+    boss.sirenShotCycle = shotCycle + 1;
+    if (shotCycle === 0) {
+      // 交叉双浪弹（4 颗紫青色珍珠弹）
+      [-0.28, -0.09, 0.09, 0.28].forEach((angOff, idx) => {
+        const ang = aimAng + angOff;
+        s.enemyBullets.push({
+          id: s.nextId++,
+          x: muzzleX,
+          y: muzzleY,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          radius: 8.5,
+          damage: dmg,
+          color: idx % 2 === 0 ? '#c084fc' : '#2dd4bf',
+          coreColor: '#fef08a',
+          isOceanOrb: true,
+          chillShot: false,
+          age: 0,
+        });
+      });
+    } else if (shotCycle === 1) {
+      // 珍珠大泡·散射（1 颗高速巨型珠 + 2 颗侧翼泡）
+      s.enemyBullets.push({
+        id: s.nextId++,
+        x: muzzleX,
+        y: muzzleY,
+        vx: Math.cos(aimAng) * speed * 1.18,
+        vy: Math.sin(aimAng) * speed * 1.18,
+        radius: 12.5,
+        damage: Math.round(dmg * 1.25),
+        color: '#a855f7',
+        coreColor: '#e0f2fe',
+        isOceanOrb: true,
+        chillShot: false,
+        age: 0,
+      });
+      [-0.24, 0.24].forEach((angOff) => {
+        const ang = aimAng + angOff;
+        s.enemyBullets.push({
+          id: s.nextId++,
+          x: muzzleX,
+          y: muzzleY,
+          vx: Math.cos(ang) * speed * 0.92,
+          vy: Math.sin(ang) * speed * 0.92,
+          radius: 9.5,
+          damage: dmg,
+          color: '#38bdf8',
+          coreColor: '#fef08a',
+          isOceanOrb: true,
+          chillShot: false,
+          age: 0,
+        });
+      });
+    } else {
+      // 珊瑚扇形泡雨（6 颗慢速宽扇珍珠水泡，可走位穿梭）
+      [-0.55, -0.33, -0.11, 0.11, 0.33, 0.55].forEach((angOff, idx) => {
+        const ang = aimAng + angOff;
+        s.enemyBullets.push({
+          id: s.nextId++,
+          x: muzzleX,
+          y: muzzleY,
+          vx: Math.cos(ang) * speed * 0.84,
+          vy: Math.sin(ang) * speed * 0.84,
+          radius: 8,
+          damage: Math.round(dmg * 0.88),
+          color: idx % 2 === 0 ? '#5eead4' : '#c084fc',
+          coreColor: '#fef9c3',
+          isOceanOrb: true,
+          chillShot: false,
+          age: 0,
+        });
+      });
+    }
+    this._spawnParticles(s, muzzleX, muzzleY, '#c084fc', 12);
+    if (s.bubbleVfx) {
+      s.bubbleVfx.push({ kind: 'ring', x: muzzleX, y: muzzleY, r: 8, maxR: 46, color: '#5eead4', lw: 3, life: 0.36, maxLife: 0.36 });
+    }
+  }
+
   _updateBossChapterMechanics(s, boss, dt, now) {
     const mapId = this.stage.mapId;
     if (this.mode === 'mine' || mapId < 2 || boss.isPhantom || boss.bossArchetype === 'beetle' || boss.bossArchetype === 'ocean_diver') return;
@@ -1735,84 +1816,7 @@ class BattleArena {
       let offsets = [0];
 
       if (isOceanSiren) {
-        const shotCycle = (boss.sirenShotCycle || 0) % 3;
-        boss.sirenShotCycle = shotCycle + 1;
-        if (shotCycle === 0) {
-          // 交叉双浪弹（4 颗紫青色珍珠弹）
-          [-0.28, -0.09, 0.09, 0.28].forEach((angOff, idx) => {
-            const ang = aimAng + angOff;
-            s.enemyBullets.push({
-              id: s.nextId++,
-              x: muzzleX,
-              y: muzzleY,
-              vx: Math.cos(ang) * speed,
-              vy: Math.sin(ang) * speed,
-              radius: 8.5,
-              damage: dmg,
-              color: idx % 2 === 0 ? '#c084fc' : '#2dd4bf',
-              coreColor: '#fef08a',
-              isOceanOrb: true,
-              chillShot: false,
-              age: 0,
-            });
-          });
-        } else if (shotCycle === 1) {
-          // 珍珠大泡·散射（1 颗高速巨型珠 + 2 颗侧翼泡）
-          s.enemyBullets.push({
-            id: s.nextId++,
-            x: muzzleX,
-            y: muzzleY,
-            vx: Math.cos(aimAng) * speed * 1.18,
-            vy: Math.sin(aimAng) * speed * 1.18,
-            radius: 12.5,
-            damage: Math.round(dmg * 1.25),
-            color: '#a855f7',
-            coreColor: '#e0f2fe',
-            isOceanOrb: true,
-            chillShot: false,
-            age: 0,
-          });
-          [-0.24, 0.24].forEach((angOff) => {
-            const ang = aimAng + angOff;
-            s.enemyBullets.push({
-              id: s.nextId++,
-              x: muzzleX,
-              y: muzzleY,
-              vx: Math.cos(ang) * speed * 0.92,
-              vy: Math.sin(ang) * speed * 0.92,
-              radius: 9.5,
-              damage: dmg,
-              color: '#38bdf8',
-              coreColor: '#fef08a',
-              isOceanOrb: true,
-              chillShot: false,
-              age: 0,
-            });
-          });
-        } else {
-          // 珊瑚扇形泡雨（6 颗慢速宽扇珍珠水泡，可走位穿梭）
-          [-0.55, -0.33, -0.11, 0.11, 0.33, 0.55].forEach((angOff, idx) => {
-            const ang = aimAng + angOff;
-            s.enemyBullets.push({
-              id: s.nextId++,
-              x: muzzleX,
-              y: muzzleY,
-              vx: Math.cos(ang) * speed * 0.84,
-              vy: Math.sin(ang) * speed * 0.84,
-              radius: 8,
-              damage: Math.round(dmg * 0.88),
-              color: idx % 2 === 0 ? '#5eead4' : '#c084fc',
-              coreColor: '#fef9c3',
-              isOceanOrb: true,
-              chillShot: false,
-              age: 0,
-            });
-          });
-        }
-        this._spawnParticles(s, muzzleX, muzzleY, '#c084fc', 12);
-        if (s.bubbleVfx) {
-          s.bubbleVfx.push({ kind: 'ring', x: muzzleX, y: muzzleY, r: 8, maxR: 46, color: '#5eead4', lw: 3, life: 0.36, maxLife: 0.36 });
-        }
+        this._fireOceanSirenVolley(s, boss, muzzleX, muzzleY, aimAng, speed, dmg);
       } else {
         if (mapId === 2) {
           color = '#38bdf8';
@@ -4145,35 +4149,35 @@ class BattleArena {
             e.diverTimer -= dt;
             e.bossShotTimer = (e.bossShotTimer ?? 1.0) - dt;
             if (e.bossShotTimer <= 0) {
-              e.bossShotTimer = isStage10 ? 1.45 : isStage7 ? 0.95 : 1.15;
+              e.bossShotTimer = isStage10 ? 2.9 : isStage7 ? 0.95 : 1.15;
               const muzzleX = e.x;
               const muzzleY = e.y + 20;
               const aimAng = Math.atan2(VEHICLE_Y - 8 - muzzleY, s.vehicleX - muzzleX);
               const speed = isStage10 ? 268 : isStage7 ? 265 : 242;
               const dmg = Math.round(isStage10 ? 120 : isStage7 ? 102 : 88);
-              const offsets = isStage10
-                ? [-0.26, -0.13, 0, 0.13, 0.26]
-                : isStage7
-                  ? [-0.18, 0, 0.18]
-                  : [-0.14, 0, 0.14];
-              for (const off of offsets) {
-                const ang = aimAng + off;
-                s.enemyBullets.push({
-                  id: s.nextId++,
-                  x: muzzleX,
-                  y: muzzleY,
-                  vx: Math.cos(ang) * speed,
-                  vy: Math.sin(ang) * speed,
-                  radius: 10.5,
-                  damage: dmg,
-                  color: '#38bdf8',
-                  coreColor: '#fef08a',
-                  isOceanOrb: true,
-                  chillShot: false,
-                  age: 0,
-                });
+              if (isStage10) {
+                this._fireOceanSirenVolley(s, e, muzzleX, muzzleY, aimAng, speed, dmg);
+              } else {
+                const offsets = isStage7 ? [-0.18, 0, 0.18] : [-0.14, 0, 0.14];
+                for (const off of offsets) {
+                  const ang = aimAng + off;
+                  s.enemyBullets.push({
+                    id: s.nextId++,
+                    x: muzzleX,
+                    y: muzzleY,
+                    vx: Math.cos(ang) * speed,
+                    vy: Math.sin(ang) * speed,
+                    radius: 10.5,
+                    damage: dmg,
+                    color: '#38bdf8',
+                    coreColor: '#fef08a',
+                    isOceanOrb: true,
+                    chillShot: false,
+                    age: 0,
+                  });
+                }
+                spawnOceanVfx('vortex', muzzleX, muzzleY, 64, 0.34);
               }
-              spawnOceanVfx('vortex', muzzleX, muzzleY, 64, 0.34);
             }
             if (e.diverTimer <= 0) {
               if ((e.diverCyclesDone || 0) >= 2) {

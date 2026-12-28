@@ -1938,9 +1938,9 @@ const STAGE_BALANCE_PRESETS: Record<
   // 第 2 章：海底世界（6-10）
   6: { bossHp: 112000, mobHpMult: 2.55, crateHpMult: 1.65, mobSpeedMult: 1.06, durationSec: 52 },
   7: { bossHp: 136000, mobHpMult: 2.90, crateHpMult: 1.90, mobSpeedMult: 1.10, durationSec: 55 },
-  8: { bossHp: 289800, mobHpMult: 3.45, crateHpMult: 2.25, mobSpeedMult: 1.14, durationSec: 58 },
-  9: { bossHp: 350280, mobHpMult: 3.95, crateHpMult: 2.60, mobSpeedMult: 1.18, durationSec: 62 },
-  10: { bossHp: 459900, mobHpMult: 4.65, crateHpMult: 3.05, mobSpeedMult: 1.22, durationSec: 72 },
+  8: { bossHp: 289800, mobHpMult: 4.83, crateHpMult: 2.25, mobSpeedMult: 1.14, durationSec: 58 },
+  9: { bossHp: 350280, mobHpMult: 5.53, crateHpMult: 2.60, mobSpeedMult: 1.18, durationSec: 62 },
+  10: { bossHp: 459900, mobHpMult: 6.51, crateHpMult: 3.05, mobSpeedMult: 1.22, durationSec: 72 },
   // 第 3 章：失落沙漠（11-15）
   11: { bossHp: 340000, mobHpMult: 4.45, crateHpMult: 3.20, mobSpeedMult: 1.15, durationSec: 54 },
   12: { bossHp: 405000, mobHpMult: 4.95, crateHpMult: 3.55, mobSpeedMult: 1.19, durationSec: 56 },
