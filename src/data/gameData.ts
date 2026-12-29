@@ -76,6 +76,7 @@ import {
   AltarRuneAffixType,
   AltarRuneColor,
   AltarRuneItem,
+  AltarRuneRarity,
   AltarRuneSetId,
   BossSlot,
   CampLandmarkConfig,
@@ -1926,45 +1927,47 @@ export const MAPS: MapConfig[] = MAPS_BASE.map((map) => ({
 }));
 
 // 第 1~5 关保持新手节奏不变；第 6~30 关按「每章前 2 关适应(Boss A) -> 中期 2 关高压(Boss B) -> 末关决战(Boss C)」重新校准曲线。
+// 移除跨关卡移速倍率：主线小怪统一以第 1 关移速倍率 (0.85) 为基准，原移速涨幅等比折算为小怪血量补偿。
+const BASE_MOB_SPEED_MULT = 0.85;
 const STAGE_BALANCE_PRESETS: Record<
   number,
-  { bossHp: number; mobHpMult: number; crateHpMult: number; mobSpeedMult?: number; durationSec: number }
+  { bossHp: number; mobHpMult: number; crateHpMult: number; durationSec: number }
 > = {
-  1: { bossHp: 4800, mobHpMult: 0.42, crateHpMult: 0.42, mobSpeedMult: 0.85, durationSec: 28 },
-  2: { bossHp: 11200, mobHpMult: 0.62, crateHpMult: 0.58, mobSpeedMult: 0.9, durationSec: 34 },
-  3: { bossHp: 13500, mobHpMult: 0.82, crateHpMult: 0.78, mobSpeedMult: 0.95, durationSec: 40 },
-  4: { bossHp: 28000, mobHpMult: 1.15, crateHpMult: 1.05, durationSec: 58 },
-  5: { bossHp: 183985, mobHpMult: 2.74, crateHpMult: 1.55, durationSec: 68 },
+  1: { bossHp: 4800, mobHpMult: 0.42, crateHpMult: 0.42, durationSec: 28 },
+  2: { bossHp: 11200, mobHpMult: 0.66, crateHpMult: 0.58, durationSec: 34 },
+  3: { bossHp: 13500, mobHpMult: 0.92, crateHpMult: 0.78, durationSec: 40 },
+  4: { bossHp: 28000, mobHpMult: 1.52, crateHpMult: 1.05, durationSec: 58 },
+  5: { bossHp: 183985, mobHpMult: 3.71, crateHpMult: 1.55, durationSec: 68 },
   // 第 2 章：海底世界（6-10）
-  6: { bossHp: 112000, mobHpMult: 2.55, crateHpMult: 1.65, mobSpeedMult: 1.06, durationSec: 52 },
-  7: { bossHp: 136000, mobHpMult: 2.90, crateHpMult: 1.90, mobSpeedMult: 1.10, durationSec: 55 },
-  8: { bossHp: 289800, mobHpMult: 4.83, crateHpMult: 2.25, mobSpeedMult: 1.14, durationSec: 58 },
-  9: { bossHp: 350280, mobHpMult: 5.53, crateHpMult: 2.60, mobSpeedMult: 1.18, durationSec: 62 },
-  10: { bossHp: 459900, mobHpMult: 6.51, crateHpMult: 3.05, mobSpeedMult: 1.22, durationSec: 72 },
+  6: { bossHp: 112000, mobHpMult: 3.18, crateHpMult: 1.65, durationSec: 52 },
+  7: { bossHp: 136000, mobHpMult: 3.75, crateHpMult: 1.90, durationSec: 55 },
+  8: { bossHp: 289800, mobHpMult: 6.48, crateHpMult: 2.25, durationSec: 58 },
+  9: { bossHp: 350280, mobHpMult: 7.68, crateHpMult: 2.60, durationSec: 62 },
+  10: { bossHp: 459900, mobHpMult: 9.34, crateHpMult: 3.05, durationSec: 72 },
   // 第 3 章：失落沙漠（11-15）
-  11: { bossHp: 340000, mobHpMult: 4.45, crateHpMult: 3.20, mobSpeedMult: 1.15, durationSec: 54 },
-  12: { bossHp: 405000, mobHpMult: 4.95, crateHpMult: 3.55, mobSpeedMult: 1.19, durationSec: 56 },
-  13: { bossHp: 515000, mobHpMult: 5.65, crateHpMult: 3.95, mobSpeedMult: 1.23, durationSec: 60 },
-  14: { bossHp: 625000, mobHpMult: 6.35, crateHpMult: 4.35, mobSpeedMult: 1.27, durationSec: 64 },
-  15: { bossHp: 810000, mobHpMult: 7.40, crateHpMult: 4.85, mobSpeedMult: 1.31, durationSec: 72 },
+  11: { bossHp: 340000, mobHpMult: 6.02, crateHpMult: 3.20, durationSec: 54 },
+  12: { bossHp: 405000, mobHpMult: 6.93, crateHpMult: 3.55, durationSec: 56 },
+  13: { bossHp: 515000, mobHpMult: 8.18, crateHpMult: 3.95, durationSec: 60 },
+  14: { bossHp: 625000, mobHpMult: 9.49, crateHpMult: 4.35, durationSec: 64 },
+  15: { bossHp: 810000, mobHpMult: 11.40, crateHpMult: 4.85, durationSec: 72 },
   // 第 4 章：幽暗古林（16-20）
-  16: { bossHp: 760000, mobHpMult: 7.10, crateHpMult: 5.05, mobSpeedMult: 1.24, durationSec: 54 },
-  17: { bossHp: 890000, mobHpMult: 7.85, crateHpMult: 5.45, mobSpeedMult: 1.28, durationSec: 56 },
-  18: { bossHp: 1100000, mobHpMult: 8.75, crateHpMult: 5.90, mobSpeedMult: 1.32, durationSec: 60 },
-  19: { bossHp: 1310000, mobHpMult: 9.60, crateHpMult: 6.35, mobSpeedMult: 1.36, durationSec: 64 },
-  20: { bossHp: 1650000, mobHpMult: 11.00, crateHpMult: 6.90, mobSpeedMult: 1.40, durationSec: 72 },
+  16: { bossHp: 760000, mobHpMult: 10.36, crateHpMult: 5.05, durationSec: 54 },
+  17: { bossHp: 890000, mobHpMult: 11.82, crateHpMult: 5.45, durationSec: 56 },
+  18: { bossHp: 1100000, mobHpMult: 13.59, crateHpMult: 5.90, durationSec: 60 },
+  19: { bossHp: 1310000, mobHpMult: 15.36, crateHpMult: 6.35, durationSec: 64 },
+  20: { bossHp: 1650000, mobHpMult: 18.12, crateHpMult: 6.90, durationSec: 72 },
   // 第 5 章：深渊海沟（21-25）
-  21: { bossHp: 1560000, mobHpMult: 10.60, crateHpMult: 7.10, mobSpeedMult: 1.32, durationSec: 54 },
-  22: { bossHp: 1820000, mobHpMult: 11.60, crateHpMult: 7.55, mobSpeedMult: 1.36, durationSec: 56 },
-  23: { bossHp: 2220000, mobHpMult: 12.80, crateHpMult: 8.10, mobSpeedMult: 1.40, durationSec: 60 },
-  24: { bossHp: 2620000, mobHpMult: 13.90, crateHpMult: 8.65, mobSpeedMult: 1.44, durationSec: 64 },
-  25: { bossHp: 3250000, mobHpMult: 15.80, crateHpMult: 9.30, mobSpeedMult: 1.48, durationSec: 72 },
+  21: { bossHp: 1560000, mobHpMult: 16.46, crateHpMult: 7.10, durationSec: 54 },
+  22: { bossHp: 1820000, mobHpMult: 18.56, crateHpMult: 7.55, durationSec: 56 },
+  23: { bossHp: 2220000, mobHpMult: 21.08, crateHpMult: 8.10, durationSec: 60 },
+  24: { bossHp: 2620000, mobHpMult: 23.55, crateHpMult: 8.65, durationSec: 64 },
+  25: { bossHp: 3250000, mobHpMult: 27.51, crateHpMult: 9.30, durationSec: 72 },
   // 第 6 章：法老王陵（26-30）
-  26: { bossHp: 3080000, mobHpMult: 15.20, crateHpMult: 9.50, mobSpeedMult: 1.40, durationSec: 54 },
-  27: { bossHp: 3550000, mobHpMult: 16.40, crateHpMult: 10.00, mobSpeedMult: 1.44, durationSec: 56 },
-  28: { bossHp: 4280000, mobHpMult: 18.00, crateHpMult: 10.60, mobSpeedMult: 1.48, durationSec: 60 },
-  29: { bossHp: 4980000, mobHpMult: 19.60, crateHpMult: 11.20, mobSpeedMult: 1.52, durationSec: 64 },
-  30: { bossHp: 6200000, mobHpMult: 22.50, crateHpMult: 12.00, mobSpeedMult: 1.56, durationSec: 72 },
+  26: { bossHp: 3080000, mobHpMult: 25.04, crateHpMult: 9.50, durationSec: 54 },
+  27: { bossHp: 3550000, mobHpMult: 27.78, crateHpMult: 10.00, durationSec: 56 },
+  28: { bossHp: 4280000, mobHpMult: 31.34, crateHpMult: 10.60, durationSec: 60 },
+  29: { bossHp: 4980000, mobHpMult: 35.05, crateHpMult: 11.20, durationSec: 64 },
+  30: { bossHp: 6200000, mobHpMult: 41.29, crateHpMult: 12.00, durationSec: 72 },
 };
 
 export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
@@ -1977,13 +1980,18 @@ export const STAGES: StageConfig[] = MAPS.flatMap((map) =>
     const preset = STAGE_BALANCE_PRESETS[globalStage];
     const post10Idx = Math.max(1, globalStage - 10);
 
+    const legacySpeedMult = Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03);
     const mobHpMult = preset
       ? preset.mobHpMult
-      : Number((4.77 * Math.pow(1.055, post10Idx - 1) * (isMajorBoss ? 1.05 : 1)).toFixed(2));
-    const mobSpeedMult =
-      preset && preset.mobSpeedMult !== undefined
-        ? preset.mobSpeedMult
-        : Number(Math.min(1.65, 0.92 + map.id * 0.08 + stageInMap * 0.03).toFixed(2));
+      : Number(
+          (
+            4.77 *
+            Math.pow(1.055, post10Idx - 1) *
+            (isMajorBoss ? 1.05 : 1) *
+            (legacySpeedMult / BASE_MOB_SPEED_MULT)
+          ).toFixed(2)
+        );
+    const mobSpeedMult = BASE_MOB_SPEED_MULT;
     const crateHpMult = preset
       ? preset.crateHpMult
       : Number((3.4 * Math.pow(1.056, post10Idx - 1) * (isMajorBoss ? 1.05 : 1)).toFixed(2));
@@ -3911,13 +3919,13 @@ export const ALTAR_TRIAL_FLOORS: AltarTrialFloorConfig[] = Array.from({ length: 
 });
 
 export interface AltarForgeRecipeConfig {
-  tier: 1 | 2 | 3;
+  tier: 1 | 2 | 3 | 4;
   name: string;
   subtitle: string;
   shardCost: number;
   dustCost: number;
   coreCost: number;
-  minRarity: WeaponRarity;
+  minRarity: AltarRuneRarity;
   rarityDesc: string;
 }
 
@@ -3940,7 +3948,7 @@ export const ALTAR_FORGE_RECIPES: AltarForgeRecipeConfig[] = [
     dustCost: 58,
     coreCost: 1,
     minRarity: 'epic',
-    rarityDesc: '65% 史诗 / 35% 稀有',
+    rarityDesc: '65% 史诗 / 35% 传说',
   },
   {
     tier: 3,
@@ -3950,17 +3958,36 @@ export const ALTAR_FORGE_RECIPES: AltarForgeRecipeConfig[] = [
     dustCost: 135,
     coreCost: 3,
     minRarity: 'rare',
-    rarityDesc: '62% 稀有 / 38% 神话',
+    rarityDesc: '62% 传说 / 38% 神话',
+  },
+  {
+    tier: 4,
+    name: '赤霄神品符文',
+    subtitle: '至高红品圣纹（极高概率赤霄）',
+    shardCost: 88,
+    dustCost: 220,
+    coreCost: 5,
+    minRarity: 'mythic',
+    rarityDesc: '55% 神话 / 45% 赤霄',
   },
 ];
 
-export function rollAltarAffix(rarity: WeaponRarity): {
+export function rollAltarAffix(rarity: AltarRuneRarity): {
   affixType: AltarRuneAffixType;
   affixValue: number;
 } {
   const types: AltarRuneAffixType[] = ['boss_dmg', 'fire_rate', 'crit_dmg', 'kill_heal', 'armor_bypass'];
   const affixType = types[Math.floor(Math.random() * types.length)];
-  const rMult = rarity === 'mythic' ? 2.1 : rarity === 'rare' ? 1.55 : rarity === 'epic' ? 1.25 : 1.0;
+  const rMult =
+    rarity === 'crimson'
+      ? 2.8
+      : rarity === 'mythic'
+        ? 2.1
+        : rarity === 'rare'
+          ? 1.55
+          : rarity === 'epic'
+            ? 1.25
+            : 1.0;
   const base =
     affixType === 'boss_dmg'
       ? 6
@@ -3979,23 +4006,36 @@ export function rollAltarAffix(rarity: WeaponRarity): {
 
 export function forgeAltarRune(
   color: AltarRuneColor,
-  tier: 1 | 2 | 3 = 1,
+  tier: 1 | 2 | 3 | 4 = 1,
   forcedSetId?: AltarRuneSetId
 ): AltarRuneItem {
   const rRoll = Math.random();
-  const rarity: WeaponRarity =
-    tier >= 3
-      ? rRoll < 0.38
-        ? 'mythic'
-        : 'rare'
-      : tier === 2
-        ? rRoll < 0.35
-          ? 'rare'
-          : 'epic'
-        : rRoll < 0.3
-          ? 'epic'
-          : 'uncommon';
-  const mult = rarity === 'mythic' ? 2.15 : rarity === 'rare' ? 1.6 : rarity === 'epic' ? 1.3 : 1.0;
+  const rarity: AltarRuneRarity =
+    tier >= 4
+      ? rRoll < 0.45
+        ? 'crimson'
+        : 'mythic'
+      : tier === 3
+        ? rRoll < 0.38
+          ? 'mythic'
+          : 'rare'
+        : tier === 2
+          ? rRoll < 0.35
+            ? 'rare'
+            : 'epic'
+          : rRoll < 0.3
+            ? 'epic'
+            : 'uncommon';
+  const mult =
+    rarity === 'crimson'
+      ? 2.85
+      : rarity === 'mythic'
+        ? 2.15
+        : rarity === 'rare'
+          ? 1.6
+          : rarity === 'epic'
+            ? 1.3
+            : 1.0;
   const pair = ALTAR_SET_IDS_BY_COLOR[color] || ALTAR_SET_IDS_BY_COLOR.red;
   const setId: AltarRuneSetId =
     forcedSetId && ALTAR_RUNE_SETS[forcedSetId]?.color === color
@@ -4014,14 +4054,14 @@ export function forgeAltarRune(
     stars: 1,
     dmgPct: Math.round((color === 'red' ? 9 : 4) * mult),
     shieldDmgPct: Math.round((color === 'gold' ? 16 : 6) * mult),
-    pierce: rarity === 'mythic' || (color === 'gold' && rarity === 'rare') ? 1 : 0,
+    pierce: rarity === 'crimson' ? 2 : rarity === 'mythic' || (color === 'gold' && rarity === 'rare') ? 1 : 0,
     maxHp: Math.round((color === 'blue' ? 160 : 75) * mult),
     critPct: Math.round((color === 'gold' ? 5 : 2) * mult),
     ...affix,
   };
 }
 
-export function rollAltarRune(tier: 1 | 2 | 3 = 1): AltarRuneItem {
+export function rollAltarRune(tier: 1 | 2 | 3 | 4 = 1): AltarRuneItem {
   const colors: AltarRuneColor[] = ['red', 'blue', 'gold'];
   const color = colors[Math.floor(Math.random() * colors.length)];
   return forgeAltarRune(color, tier);

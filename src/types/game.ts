@@ -386,12 +386,14 @@ export type AltarRuneSetId =
   | 'leiji'
   | 'tianhui';
 
+export type AltarRuneRarity = WeaponRarity | 'crimson';
+
 export interface AltarRuneItem {
   id: string;
   name: string;
   color: AltarRuneColor;
   shape?: AltarRuneShape;
-  rarity: WeaponRarity;
+  rarity: AltarRuneRarity;
   level: number;
   stars?: number; // 1..5
   dmgPct: number;

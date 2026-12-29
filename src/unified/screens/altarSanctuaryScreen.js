@@ -437,13 +437,15 @@ function drawAltarCrystalPill(ctx, x, y, w, h, opts = {}) {
       ? { top: '#7dd3fc', mid: '#0ea5e9', bot: '#0369a1', border: active ? '#fef08a' : '#bae6fd', inner: '#0c4a6e' }
       : tone === 'emerald'
         ? { top: '#6ee7b7', mid: '#10b981', bot: '#047857', border: active ? '#fef08a' : '#a7f3d0', inner: '#064e3b' }
-        : tone === 'rose'
-          ? { top: '#fca5a5', mid: '#c2410c', bot: '#7f1d1d', border: active ? '#fef08a' : '#fed7aa', inner: '#450a0a' }
-          : tone === 'bronze'
-            ? { top: '#5a391b', mid: '#3b2410', bot: '#241508', border: active ? '#fde047' : '#d4a346', inner: '#1b0f06' }
-            : tone === 'gold'
-              ? { top: '#fef08a', mid: '#eab308', bot: '#a16207', border: active ? '#fffbeb' : '#fde68a', inner: '#713f12' }
-              : { top: '#fcd34d', mid: '#d97706', bot: '#92400e', border: active ? '#fffbeb' : '#fde68a', inner: '#451a03' };
+        : tone === 'crimson'
+          ? { top: '#ff7a7a', mid: '#dc2626', bot: '#7f1d1d', border: active ? '#fffbeb' : '#fde047', inner: '#450a0a' }
+          : tone === 'rose'
+            ? { top: '#fca5a5', mid: '#c2410c', bot: '#7f1d1d', border: active ? '#fef08a' : '#fed7aa', inner: '#450a0a' }
+            : tone === 'bronze'
+              ? { top: '#5a391b', mid: '#3b2410', bot: '#241508', border: active ? '#fde047' : '#d4a346', inner: '#1b0f06' }
+              : tone === 'gold'
+                ? { top: '#fef08a', mid: '#eab308', bot: '#a16207', border: active ? '#fffbeb' : '#fde68a', inner: '#713f12' }
+                : { top: '#fcd34d', mid: '#d97706', bot: '#92400e', border: active ? '#fffbeb' : '#fde68a', inner: '#451a03' };
 
   const makePath = () => {
     ctx.beginPath();
@@ -502,41 +504,91 @@ function drawAltarCrystalPill(ctx, x, y, w, h, opts = {}) {
   ctx.restore();
 }
 
+function getAltarRuneArtKey(color, rarity, tier) {
+  if (rarity === 'crimson' || tier === 4) {
+    if (color === 'blue') return 'altar_rune_art_crimson_blue';
+    if (color === 'gold') return 'altar_rune_art_crimson_gold';
+    return 'altar_rune_art_crimson';
+  }
+  if (color === 'blue') return 'altar_rune_art_blue';
+  if (color === 'gold') return 'altar_rune_art_gold';
+  return 'altar_rune_art_red';
+}
+
+function getAltarRarityPower(rarity) {
+  if (rarity === 'crimson') return 5;
+  if (rarity === 'mythic') return 4;
+  if (rarity === 'rare') return 3;
+  if (rarity === 'epic') return 2;
+  if (rarity === 'uncommon') return 1;
+  return 0;
+}
+
 function drawAltarMedallion(ctx, color, cx, cy, r, opts = {}) {
   const setDef = opts.setId && ALTAR_RUNE_SETS[opts.setId] ? ALTAR_RUNE_SETS[opts.setId] : null;
   const colMeta = ALTAR_COLOR_META[color] || ALTAR_COLOR_META.gold;
-  const accent = setDef ? setDef.accent : colMeta.color;
+  const accent =
+    opts.rarity === 'crimson' || opts.tier === 4
+      ? '#ff3b3b'
+      : opts.ringColor || (setDef ? setDef.accent : colMeta.color);
   const iconKey = setDef ? setDef.icon : getRuneColorIcon(color);
   const alpha = opts.alpha ?? 1;
+  const spriteKey = getAltarRuneArtKey(color, opts.rarity, opts.tier);
+  const art = getSprite(spriteKey);
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  // Soft inner radial aura
-  const aura = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.18);
-  aura.addColorStop(0, `${accent}55`);
+  // Frameless bespoke AI rune artwork (zero circular brown background!)
+  if (art) {
+    const auraR = r * (opts.auraScale || 1.48);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const aura = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, auraR);
+    aura.addColorStop(0, `${accent}70`);
+    aura.addColorStop(0.55, `${accent}24`);
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const drawSz = r * (opts.artScale || 2.38);
+    const iw = art.naturalWidth || art.width || 1;
+    const ih = art.naturalHeight || art.height || 1;
+    const sc = drawSz / Math.max(iw, ih);
+    const dw = iw * sc;
+    const dh = ih * sc;
+    ctx.drawImage(art, cx - dw / 2, cy - dh / 2, dw, dh);
+    ctx.restore();
+    return;
+  }
+
+  // Sleek shimmering crystal placeholder during the brief load frame (no crude flat vector icon)
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const aura = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r * 1.35);
+  aura.addColorStop(0, `${accent}aa`);
+  aura.addColorStop(0.55, `${accent}33`);
   aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(cx, cy, r * 1.18, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r * 1.35, 0, Math.PI * 2);
   ctx.fill();
-
-  // Dark bronze medallion body
-  ctx.fillStyle = opts.bg || '#241509';
-  ctx.strokeStyle = opts.ringColor || accent;
-  ctx.lineWidth = opts.lineWidth ?? 2.2;
+  ctx.restore();
+  ctx.save();
+  ctx.fillStyle = `${accent}cc`;
+  ctx.strokeStyle = '#fef3c7';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.moveTo(cx, cy - r * 0.55);
+  ctx.lineTo(cx + r * 0.36, cy);
+  ctx.lineTo(cx, cy + r * 0.55);
+  ctx.lineTo(cx - r * 0.36, cy);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-
-  // Inner antique gold ring
-  ctx.strokeStyle = 'rgba(254, 243, 199, 0.52)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(cx, cy, Math.max(4, r - 3.2), 0, Math.PI * 2);
-  ctx.stroke();
-
-  drawVectorIcon(ctx, iconKey, cx, cy, r * (opts.iconScale || 0.92), accent, 2.2);
+  ctx.restore();
   ctx.restore();
 }
 
@@ -851,7 +903,21 @@ class AltarSanctuaryScreen {
       GAME_IMAGES.forgeChamberGold,
       GAME_IMAGES.altarRuneArchBg,
       GAME_IMAGES.altarRuneMandala,
+      'assets/ruins/altar_rune_art_red.jpg',
+      'assets/ruins/altar_rune_art_blue.jpg',
+      'assets/ruins/altar_rune_art_gold.jpg',
+      'assets/ruins/altar_rune_art_crimson.jpg',
+      'assets/ruins/altar_rune_art_crimson_blue.jpg',
+      'assets/ruins/altar_rune_art_crimson_gold.jpg',
     ].forEach((p) => getArt(p));
+    [
+      'altar_rune_art_red',
+      'altar_rune_art_blue',
+      'altar_rune_art_gold',
+      'altar_rune_art_crimson',
+      'altar_rune_art_crimson_blue',
+      'altar_rune_art_crimson_gold',
+    ].forEach((k) => getSprite(k));
   }
 
   get todayKey() {
@@ -2141,6 +2207,7 @@ class AltarSanctuaryScreen {
 
     drawAltarMedallion(ctx, rune.color, gx, gy, r, {
       setId: setDef ? setDef.id : null,
+      rarity: rune.rarity,
       ringColor: dr.hoverNodeId ? '#4ade80' : '#fef08a',
       lineWidth: 2.6,
     });
@@ -2606,8 +2673,15 @@ class AltarSanctuaryScreen {
           setFull ? '#fef08a' : rune ? '#fef3c7' : 'rgba(217, 169, 108, 0.42)',
           1.2
         );
-        if (rune || unlocked) {
-          drawVectorIcon(ctx, rune ? runeIcon : 'plus', cx, cy - 1, r * 0.72, rune ? runeAccent : '#fde68a', 2.4);
+        if (rune) {
+          drawAltarMedallion(ctx, rune.color, cx, cy - 1, r * 0.85, {
+            setId: runeSetDef ? runeSetDef.id : null,
+            rarity: rune.rarity,
+            artScale: 2.35,
+            auraScale: 1.5,
+          });
+        } else if (unlocked) {
+          drawVectorIcon(ctx, 'plus', cx, cy - 1, r * 0.72, '#fde68a', 2.4);
         } else {
           drawVectorIcon(ctx, 'lock', cx, cy - 5, r * 0.48, '#cbd5e1', 2.1);
           drawOutlinedText(ctx, `${n.reqStage}关`, cx, cy + 7, {
@@ -2675,7 +2749,12 @@ class AltarSanctuaryScreen {
         ctx.stroke();
 
         if (rune) {
-          drawVectorIcon(ctx, runeIcon, cx, cy, r * 0.88, runeAccent, 2.2);
+          drawAltarMedallion(ctx, rune.color, cx, cy, r * 0.9, {
+            setId: runeSetDef ? runeSetDef.id : null,
+            rarity: rune.rarity,
+            artScale: 2.3,
+            auraScale: 1.45,
+          });
         } else if (!unlocked) {
           drawOutlinedText(ctx, `${n.reqStage}关`, cx, cy, {
             font: `900 8px ${FONT_NUM}`,
@@ -3081,17 +3160,17 @@ class AltarSanctuaryScreen {
             ctx.fill();
             ctx.stroke();
 
-            // Medallion swatch with set icon & accent ring
-            drawAltarMedallion(ctx, r.color, rx + 18, ry + 26, 12.5, {
+            // Frameless artistic rune icon matching rarity
+            drawAltarMedallion(ctx, r.color, rx + 18, ry + 26, 13.5, {
               setId: rSetDef ? rSetDef.id : null,
-              lineWidth: 1.7,
-              iconScale: 0.9,
+              rarity: r.rarity,
+              artScale: 2.35,
             });
 
             ctx.textAlign = 'left';
             ctx.textBaseline = 'alphabetic';
             ctx.font = `900 9.6px ${FONT_STACK}`;
-            ctx.fillStyle = rar.badge || '#3a200d';
+            ctx.fillStyle = r.rarity === 'crimson' ? '#dc2626' : r.rarity === 'mythic' ? '#be123c' : rar[2] || '#3a200d';
             ctx.fillText(r.name.slice(0, 4), rx + 34, ry + 21, rCardW - 38);
             ctx.font = `800 8.5px ${FONT_NUM}`;
             ctx.fillStyle = placedAnywhere ? '#15803d' : '#6b451c';
@@ -4009,63 +4088,66 @@ class AltarSanctuaryScreen {
   _spawnRarityRevealFx(rarity, elemColor) {
     const fx = this.forgeFx;
     if (!fx) return;
+    const rPow = getAltarRarityPower(rarity);
     const raritySpec = {
-      common: { count: 14, shake: 3, flash: 0.35, color: '#9ef01a', alt: '#ecfccb', rings: 1, beam: 0.28 },
-      uncommon: { count: 22, shake: 4.5, flash: 0.48, color: '#22d3ee', alt: '#bae6fd', rings: 1, beam: 0.42 },
-      epic: { count: 36, shake: 6.5, flash: 0.62, color: '#c084fc', alt: '#f5d0fe', rings: 2, beam: 0.58 },
-      rare: { count: 50, shake: 9, flash: 0.78, color: '#fde047', alt: '#f59e0b', rings: 3, beam: 0.74 },
-      mythic: { count: 72, shake: 12.5, flash: 0.94, color: '#fb7185', alt: '#fde047', rings: 4, beam: 0.92 },
+      common: { count: 14, shake: 3, flash: 0.32, color: '#9ef01a', alt: '#ecfccb', rings: 1, beam: 0.25 },
+      uncommon: { count: 22, shake: 4.5, flash: 0.44, color: '#22d3ee', alt: '#bae6fd', rings: 1, beam: 0.38 },
+      epic: { count: 38, shake: 6.8, flash: 0.6, color: '#c084fc', alt: '#f5d0fe', rings: 2, beam: 0.56 },
+      rare: { count: 56, shake: 9.2, flash: 0.78, color: '#fde047', alt: '#f59e0b', rings: 3, beam: 0.74 },
+      mythic: { count: 80, shake: 12.8, flash: 0.94, color: '#fb7185', alt: '#fde047', rings: 4, beam: 0.92 },
+      crimson: { count: 112, shake: 16.0, flash: 1.0, color: '#ff3b3b', alt: '#fde047', rings: 5, beam: 1.0 },
     };
     const sp = raritySpec[rarity] || raritySpec.uncommon;
 
     fx.shake = Math.max(fx.shake, sp.shake);
     fx.flash = Math.max(fx.flash, sp.flash);
-    fx.flashColor = rarity === 'mythic' ? '#fff1f2' : sp.alt;
+    fx.flashColor = rarity === 'crimson' ? '#fee2e2' : rarity === 'mythic' ? '#fff1f2' : sp.alt;
 
     for (let r = 0; r < sp.rings; r++) {
       fx.rings.push({
         r: 10 + r * 6,
-        maxR: 105 + r * 38,
+        maxR: 108 + r * (rPow >= 5 ? 44 : 38),
         color: r % 2 === 0 ? sp.color : sp.alt,
-        width: rarity === 'mythic' ? 5.2 - r * 0.7 : 4.2 - r * 0.6,
-        life: 0.55 + r * 0.14,
-        maxLife: 0.55 + r * 0.14,
-        tilt: rarity === 'mythic' && r >= 2 ? (r === 2 ? 0.5 : -0.5) : 0,
+        width: (rPow >= 5 ? 6.0 : rarity === 'mythic' ? 5.2 : 4.2) - r * 0.6,
+        life: 0.58 + r * 0.14,
+        maxLife: 0.58 + r * 0.14,
+        tilt: rPow >= 4 && r >= 2 ? (r % 2 === 0 ? 0.52 : -0.52) : 0,
         hex: elemColor === 'blue' && r === 0,
       });
     }
 
-    if (rarity === 'mythic' || rarity === 'rare') {
-      const boltTotal = rarity === 'mythic' ? 6 : 3;
+    if (rPow >= 3) {
+      const boltTotal = rPow >= 5 ? 10 : rPow >= 4 ? 6 : 3;
       for (let b = 0; b < boltTotal; b++) {
         const ang = (Math.PI * 2 * b) / boltTotal + Math.random() * 0.35;
+        const reach = rPow >= 5 ? 160 : 125;
         fx.bolts.push({
-          pts: this._buildForgeBolt(0, 0, Math.cos(ang) * 125, Math.sin(ang) * 125, 16, 6),
-          color: b % 2 === 0 ? '#ffffff' : sp.alt,
-          width: rarity === 'mythic' ? 2.6 : 1.9,
-          life: 0.36,
-          maxLife: 0.36,
+          pts: this._buildForgeBolt(0, 0, Math.cos(ang) * reach, Math.sin(ang) * reach, rPow >= 5 ? 20 : 16, 6),
+          color: b % 3 === 0 ? '#ffffff' : b % 2 === 0 ? sp.color : sp.alt,
+          width: rPow >= 5 ? 3.2 : rPow >= 4 ? 2.6 : 1.9,
+          life: rPow >= 5 ? 0.48 : 0.36,
+          maxLife: rPow >= 5 ? 0.48 : 0.36,
         });
       }
     }
 
     for (let i = 0; i < sp.count; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 75 + Math.random() * (rarity === 'mythic' ? 260 : rarity === 'rare' ? 215 : 160);
-      const isStar = rarity === 'mythic' ? i % 2 === 0 : rarity === 'rare' ? i % 3 === 0 : i % 5 === 0;
+      const spd = 75 + Math.random() * (rPow >= 5 ? 320 : rPow >= 4 ? 260 : rPow >= 3 ? 215 : 160);
+      const isStar = rPow >= 5 ? i % 2 === 0 : rPow >= 4 ? i % 2 === 0 : rPow >= 3 ? i % 3 === 0 : i % 5 === 0;
       fx.particles.push({
         x: 0,
         y: 0,
         vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - (rarity === 'mythic' ? 40 : 25),
-        size: isStar ? 5 + Math.random() * 5 : 2.6 + Math.random() * 3.8,
+        vy: Math.sin(ang) * spd - (rPow >= 5 ? 55 : rPow >= 4 ? 40 : 25),
+        size: isStar ? 5 + Math.random() * (rPow >= 5 ? 6.5 : 5) : 2.6 + Math.random() * (rPow >= 5 ? 4.8 : 3.8),
         color: i % 4 === 0 ? '#ffffff' : i % 2 === 0 ? sp.color : sp.alt,
-        life: 0.58 + Math.random() * (rarity === 'mythic' ? 0.72 : 0.45),
-        maxLife: 1.3,
+        life: 0.58 + Math.random() * (rPow >= 5 ? 0.92 : rPow >= 4 ? 0.72 : 0.45),
+        maxLife: 1.5,
         shape: isStar ? 'star' : i % 3 === 0 ? 'diamond' : 'ember',
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 9,
-        grav: isStar ? 45 : 135,
+        vrot: (Math.random() - 0.5) * (rPow >= 5 ? 11 : 9),
+        grav: isStar ? 42 : 132,
       });
     }
   }
@@ -4192,6 +4274,7 @@ class AltarSanctuaryScreen {
       epic: '史诗',
       rare: '传说',
       mythic: '神话',
+      crimson: '赤霄',
     };
     const rColors = getRarityColors(newRune.rarity, true);
     fx.lastCallout = {
@@ -4445,8 +4528,6 @@ class AltarSanctuaryScreen {
     const shakeX = fx.shake > 0.1 ? (Math.random() - 0.5) * 2 * fx.shake : 0;
     const shakeY = fx.shake > 0.1 ? (Math.random() - 0.5) * 1.5 * fx.shake : 0;
     const cx = cardX + cardW / 2;
-    const anvilY = cardY + Math.round(cardH * 0.445);
-
     const chamberMap = {
       red: getArt(GAME_IMAGES.forgeChamberRed),
       blue: getArt(GAME_IMAGES.forgeChamberBlue),
@@ -4454,6 +4535,34 @@ class AltarSanctuaryScreen {
     };
     const curImg = chamberMap[this.forgeColor];
     const prevImg = chamberMap[this.forgePrevColor];
+
+    // Map normalized image Y (0..1) into exact drawn canvas Y accounting for drawCoverImage
+    const imgRatio = curImg && curImg.width && curImg.height ? curImg.width / curImg.height : 896 / 1200;
+    const targetRatio = cardW / cardH;
+    const drawnH = imgRatio > targetRatio ? cardH : cardW / imgRatio;
+    const drawnOy = cardY + (cardH - drawnH) / 2;
+    const chamberY = (ny) => drawnOy + ny * drawnH;
+
+    // Exact surface Y anchors measured on forge_chamber_{red,blue,gold}.jpg (896x1200):
+    // - red: flat top of the iron blacksmith anvil (打造台) -> float rune cleanly ABOVE it!
+    // - blue: center of the glowing frost pedestal disc
+    // - gold: center of the glowing solar pedestal disc
+    const tierPreview = this.forgeHammering ? this.forgeHammering.tier : this.forgeSelectedTier || 1;
+    const activeRuneR =
+      fx.phase === 'revealing' && this.lastForgedRune
+        ? getAltarRarityPower(this.lastForgedRune.rarity) >= 5
+          ? 60
+          : getAltarRarityPower(this.lastForgedRune.rarity) >= 4
+            ? 54
+            : 46
+        : 44 + tierPreview * 4.5;
+    // Sprite art fills ~88% vertically of drawSz = activeRuneR * 2.38 -> half visible height ≈ activeRuneR * 1.05
+    const runeHalfH = Math.round(activeRuneR * 1.02);
+    const surfaceNormY =
+      this.forgeColor === 'red' ? 0.432 : this.forgeColor === 'blue' ? 0.460 : 0.502;
+    const hoverClearance = this.forgeColor === 'red' ? 12 : 16;
+    const surfaceY = Math.round(chamberY(surfaceNormY));
+    const anvilY = Math.round(surfaceY - runeHalfH - hoverClearance);
 
     // 1. Full-Bleed Illustrated Sanctuary Chamber (clipped with antique bronze frame)
     ctx.save();
@@ -4538,46 +4647,91 @@ class AltarSanctuaryScreen {
     ctx.save();
     ctx.translate(cx, anvilY);
 
-    // Phase-specific background skybeam & god rays behind rune
+    // Phase-specific background skybeam & god rays behind rune (strictly escalating by rarity!)
+    const tierNow = this.forgeHammering ? this.forgeHammering.tier : this.forgeSelectedTier || 1;
+    const elemCol = activeColMeta.color;
+    const tierColors = ['#38bdf8', '#c084fc', '#fde047', '#ff3b3b'];
+    const tierHalo = tierColors[Math.max(0, Math.min(3, tierNow - 1))];
+
     if (fx.phase === 'revealing' && this.lastForgedRune) {
       const lr = this.lastForgedRune;
+      const rPow = getAltarRarityPower(lr.rarity);
       const rt = fx.revealTime;
       const rColors = getRarityColors(lr.rarity, true);
       const beamStrength =
-        lr.rarity === 'mythic' ? 0.92 : lr.rarity === 'rare' ? 0.72 : lr.rarity === 'epic' ? 0.54 : lr.rarity === 'uncommon' ? 0.36 : 0.22;
-      const beamW = lr.rarity === 'mythic' ? 148 : lr.rarity === 'rare' ? 116 : lr.rarity === 'epic' ? 92 : 68;
-      const pulse = 0.88 + 0.12 * Math.sin(rt * 5);
+        rPow >= 5 ? 1.0 : rPow >= 4 ? 0.9 : rPow >= 3 ? 0.72 : rPow >= 2 ? 0.54 : rPow >= 1 ? 0.34 : 0.22;
+      const beamW = rPow >= 5 ? 186 : rPow >= 4 ? 148 : rPow >= 3 ? 116 : rPow >= 2 ? 92 : 68;
+      const pulse = 0.86 + 0.14 * Math.sin(rt * (rPow >= 5 ? 7 : 5));
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       // Rising vertical skybeam pillar
-      const beamGrad = ctx.createLinearGradient(0, -anvilY + cardY, 0, 76);
+      const beamGrad = ctx.createLinearGradient(0, -anvilY + cardY, 0, 82);
       beamGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      beamGrad.addColorStop(0.45, `${rColors[0]}${Math.round(beamStrength * 0.55 * 255).toString(16).padStart(2, '0')}`);
-      beamGrad.addColorStop(0.85, `${rColors[1]}${Math.round(beamStrength * 0.75 * 255).toString(16).padStart(2, '0')}`);
+      beamGrad.addColorStop(0.45, `${rColors[0]}${Math.round(beamStrength * 0.58 * 255).toString(16).padStart(2, '0')}`);
+      beamGrad.addColorStop(0.85, `${rColors[1]}${Math.round(beamStrength * 0.8 * 255).toString(16).padStart(2, '0')}`);
       beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = beamGrad;
       ctx.globalAlpha = pulse * Math.min(1, rt * 4);
-      ctx.fillRect(-beamW / 2, -anvilY + cardY, beamW, anvilY - cardY + 76);
+      ctx.fillRect(-beamW / 2, -anvilY + cardY, beamW, anvilY - cardY + 82);
 
-      // Sweeping rotating god-rays for Epic / Rare / Mythic!
-      if (lr.rarity === 'epic' || lr.rarity === 'rare' || lr.rarity === 'mythic') {
-        const rayCount = lr.rarity === 'mythic' ? 12 : lr.rarity === 'rare' ? 8 : 6;
-        const rayLen = lr.rarity === 'mythic' ? 195 : lr.rarity === 'rare' ? 162 : 122;
+      // Sweeping rotating god-rays for Epic / Rare / Mythic / Crimson!
+      if (rPow >= 2) {
+        const rayCount = rPow >= 5 ? 16 : rPow >= 4 ? 12 : rPow >= 3 ? 8 : 6;
+        const rayLen = rPow >= 5 ? 230 : rPow >= 4 ? 195 : rPow >= 3 ? 162 : 122;
         ctx.save();
-        ctx.rotate(this.animTime * (lr.rarity === 'mythic' ? 0.55 : 0.32));
+        ctx.rotate(this.animTime * (rPow >= 5 ? 0.72 : rPow >= 4 ? 0.55 : 0.32));
         for (let i = 0; i < rayCount; i++) {
           ctx.save();
           ctx.rotate((Math.PI * 2 * i) / rayCount);
           const rg = ctx.createLinearGradient(0, 0, rayLen, 0);
-          rg.addColorStop(0, i % 2 === 0 ? rColors[0] : lr.rarity === 'mythic' ? '#fde047' : rColors[1]);
+          rg.addColorStop(0, i % 2 === 0 ? rColors[0] : rPow >= 4 ? '#fde047' : rColors[1]);
           rg.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = rg;
-          ctx.globalAlpha = (lr.rarity === 'mythic' ? 0.42 : lr.rarity === 'rare' ? 0.32 : 0.22) * pulse;
+          ctx.globalAlpha = (rPow >= 5 ? 0.52 : rPow >= 4 ? 0.42 : rPow >= 3 ? 0.32 : 0.22) * pulse;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.lineTo(rayLen, -14);
-          ctx.lineTo(rayLen, 14);
+          ctx.lineTo(rayLen, rPow >= 5 ? -18 : -14);
+          ctx.lineTo(rayLen, rPow >= 5 ? 18 : 14);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    } else if (fx.phase === 'idle' && tierNow >= 2) {
+      // Live chamber preview energy escalating with selected quality tier!
+      const pStrength = tierNow === 4 ? 0.62 : tierNow === 3 ? 0.38 : 0.2;
+      const pBeamW = tierNow === 4 ? 136 : tierNow === 3 ? 98 : 68;
+      const pulse = 0.85 + 0.15 * Math.sin(this.animTime * (tierNow === 4 ? 4.8 : 3.2));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const bg = ctx.createLinearGradient(0, -anvilY + cardY, 0, 72);
+      bg.addColorStop(0, 'rgba(0,0,0,0)');
+      bg.addColorStop(0.55, `${tierHalo}${Math.round(pStrength * 0.55 * 255).toString(16).padStart(2, '0')}`);
+      bg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bg;
+      ctx.globalAlpha = pulse;
+      ctx.fillRect(-pBeamW / 2, -anvilY + cardY, pBeamW, anvilY - cardY + 72);
+
+      if (tierNow >= 3) {
+        const rays = tierNow === 4 ? 12 : 8;
+        const rLen = tierNow === 4 ? 172 : 126;
+        ctx.save();
+        ctx.rotate(this.animTime * (tierNow === 4 ? 0.42 : 0.24));
+        for (let i = 0; i < rays; i++) {
+          ctx.save();
+          ctx.rotate((Math.PI * 2 * i) / rays);
+          const rg = ctx.createLinearGradient(0, 0, rLen, 0);
+          rg.addColorStop(0, i % 2 === 0 ? tierHalo : '#fde047');
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rg;
+          ctx.globalAlpha = (tierNow === 4 ? 0.28 : 0.16) * pulse;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(rLen, tierNow === 4 ? -13 : -9);
+          ctx.lineTo(rLen, tierNow === 4 ? 13 : 9);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
@@ -4587,91 +4741,158 @@ class AltarSanctuaryScreen {
       ctx.restore();
     }
 
-    // Engraved concentric elemental rings over anvil
-    const tierNow = this.forgeHammering ? this.forgeHammering.tier : this.forgeSelectedTier;
-    const elemCol = activeColMeta.color;
-    const baseRingR = 54;
+    // Engraved concentric elemental rings over anvil (escalating with tier!)
+    const baseRingR = 62;
     if (fx.phase !== 'revealing') {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       const ringCount = fx.phase === 'hammering' || fx.phase === 'infusing' ? Math.max(2, tierNow) : tierNow;
       for (let ri = 0; ri < ringCount; ri++) {
-        const rr = baseRingR + ri * 14 + Math.sin(this.animTime * 2.5 + ri) * 2;
+        const rr = baseRingR + ri * 14 + Math.sin(this.animTime * 2.5 + ri) * 2.2;
+        const ringColor = ri === 0 ? (tierNow === 4 ? '#ff3b3b' : elemCol) : tierHalo;
         ctx.save();
-        ctx.rotate(this.animTime * (ri % 2 === 0 ? 0.45 : -0.62) * (fx.phase === 'infusing' ? 2.4 : 1));
-        ctx.strokeStyle = elemCol;
-        ctx.globalAlpha = fx.phase === 'infusing' ? 0.72 : 0.38 + (ri === 0 ? 0.2 : 0);
-        ctx.lineWidth = ri === 0 ? 2.2 : 1.4;
+        ctx.rotate(this.animTime * (ri % 2 === 0 ? 0.45 : -0.62) * (fx.phase === 'infusing' ? 2.4 : 1 + (tierNow - 1) * 0.25));
+        ctx.strokeStyle = ringColor;
+        ctx.globalAlpha = fx.phase === 'infusing' ? 0.72 : 0.34 + (ri === 0 ? 0.24 : 0) + (tierNow === 4 ? 0.12 : 0);
+        ctx.lineWidth = ri === 0 ? 2.2 + (tierNow === 4 ? 0.6 : 0) : 1.5;
         ctx.setLineDash(this.forgeColor === 'blue' ? [12, 6] : this.forgeColor === 'gold' ? [5, 8] : [18, 8]);
         ctx.beginPath();
         ctx.arc(0, 0, rr, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Elemental glyphs along primary ring
         if (ri === 0) {
-          const tickN = this.forgeColor === 'blue' ? 6 : this.forgeColor === 'gold' ? 8 : 6;
+          const tickN = tierNow === 4 ? 10 : this.forgeColor === 'gold' ? 8 : 6;
           for (let t = 0; t < tickN; t++) {
             const a = (Math.PI * 2 * t) / tickN;
             const px = Math.cos(a) * rr;
             const py = Math.sin(a) * rr;
-            ctx.fillStyle = this.forgeColor === 'red' ? '#fef08a' : this.forgeColor === 'blue' ? '#e0f2fe' : '#ffffff';
+            ctx.fillStyle = tierNow === 4 ? '#fde047' : this.forgeColor === 'blue' ? '#e0f2fe' : '#ffffff';
             ctx.beginPath();
-            if (this.forgeColor === 'red') {
-              ctx.moveTo(Math.cos(a) * (rr + 7), Math.sin(a) * (rr + 7));
-              ctx.lineTo(px + Math.cos(a + 1.5) * 3.5, py + Math.sin(a + 1.5) * 3.5);
-              ctx.lineTo(px + Math.cos(a - 1.5) * 3.5, py + Math.sin(a - 1.5) * 3.5);
-              ctx.closePath();
-            } else {
-              ctx.arc(px, py, 2.6, 0, Math.PI * 2);
-            }
+            ctx.moveTo(Math.cos(a) * (rr + (tierNow === 4 ? 9 : 6.5)), Math.sin(a) * (rr + (tierNow === 4 ? 9 : 6.5)));
+            ctx.lineTo(px + Math.cos(a + 1.5) * 3.5, py + Math.sin(a + 1.5) * 3.5);
+            ctx.lineTo(px + Math.cos(a - 1.5) * 3.5, py + Math.sin(a - 1.5) * 3.5);
+            ctx.closePath();
             ctx.fill();
           }
         }
         ctx.restore();
       }
+      // Tilted sovereign orbit ring on tier 4 crimson preview!
+      if (tierNow === 4 && fx.phase === 'idle') {
+        ctx.save();
+        ctx.rotate(-this.animTime * 0.55);
+        ctx.scale(1, 0.42);
+        ctx.strokeStyle = '#ff3b3b';
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 94, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.rotate(this.animTime * 0.55 + Math.PI / 3);
+        ctx.scale(1, 0.42);
+        ctx.strokeStyle = '#fde047';
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 94, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
     }
 
-    // Center Piece depending on forge phase
-    const bobY = Math.sin(this.animTime * 3.2) * 4;
-    if (fx.phase === 'idle') {
-      const tierHalo = tierNow === 3 ? '#fde047' : tierNow === 2 ? '#38bdf8' : elemCol;
+    // Grounded elliptical bounce-light glow directly on the pedestal / anvil top surface!
+    const bobY = Math.sin(this.animTime * 3.1) * 5;
+    {
+      const localSurfaceY = surfaceY - anvilY;
+      const bounceScale = 1 - bobY * 0.025;
+      const glowW = (54 + tierNow * 8) * bounceScale;
+      const glowH = (12 + tierNow * 2) * bounceScale;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const glow = ctx.createRadialGradient(0, bobY, 6, 0, bobY, 44 + tierNow * 8);
-      glow.addColorStop(0, `${tierHalo}88`);
+      ctx.translate(0, localSurfaceY);
+      ctx.scale(1, glowH / Math.max(1, glowW));
+      const sg = ctx.createRadialGradient(0, 0, 2, 0, 0, glowW);
+      sg.addColorStop(0, `${tierNow === 4 ? '#ff6b6b' : elemCol}cc`);
+      sg.addColorStop(0.45, `${tierHalo}55`);
+      sg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowW, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Center Piece depending on forge phase (FRAMELESS floating bespoke AI rune art!)
+    if (fx.phase === 'idle') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const glowR = 54 + tierNow * 14;
+      const glow = ctx.createRadialGradient(0, bobY, 8, 0, bobY, glowR);
+      glow.addColorStop(0, `${tierHalo}${tierNow === 4 ? 'cc' : '88'}`);
+      glow.addColorStop(0.5, `${elemCol}44`);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(0, bobY, 44 + tierNow * 8, 0, Math.PI * 2);
+      ctx.arc(0, bobY, glowR, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      drawAltarMedallion(ctx, this.forgeColor, 0, bobY, 27 + tierNow * 2, {
-        ringColor: tierNow === 3 ? '#fde047' : tierNow === 2 ? '#7dd3fc' : activeColMeta.color,
-        lineWidth: 2.8,
-        alpha: 0.96,
+      const previewRarity = tierNow === 4 ? 'crimson' : tierNow === 3 ? 'mythic' : tierNow === 2 ? 'rare' : 'uncommon';
+      drawAltarMedallion(ctx, this.forgeColor, 0, bobY, 44 + tierNow * 4.5, {
+        rarity: previewRarity,
+        tier: tierNow,
+        artScale: 2.38,
+        auraScale: 1.55,
+        alpha: 0.99,
       });
-    } else if (fx.phase === 'infusing') {
-      const infP = Math.min(1, fx.timer / fx.infuseDur);
-      const sz = 20 + infP * 14;
+
+      // Orbiting floating sparks/shards escalating with tier!
+      const orbitN = tierNow === 4 ? 8 : tierNow === 3 ? 5 : tierNow === 2 ? 3 : 2;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 38 + infP * 32);
+      for (let k = 0; k < orbitN; k++) {
+        const ang = this.animTime * (0.9 + tierNow * 0.22) + (Math.PI * 2 * k) / orbitN;
+        const ox = Math.cos(ang) * (58 + tierNow * 8);
+        const oy = Math.sin(ang) * (24 + tierNow * 4) + bobY * 0.6;
+        const sz = k % 2 === 0 ? 4 + tierNow * 0.6 : 2.8;
+        ctx.fillStyle = k % 2 === 0 ? '#fde047' : tierHalo;
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 1.4);
+        ctx.lineTo(sz * 0.75, 0);
+        ctx.lineTo(0, sz * 1.4);
+        ctx.lineTo(-sz * 0.75, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    } else if (fx.phase === 'infusing') {
+      const infP = Math.min(1, fx.timer / fx.infuseDur);
+      const sz = 36 + infP * 18;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 48 + infP * 40);
       g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.35, elemCol);
+      g.addColorStop(0.35, tierNow === 4 ? '#ff3b3b' : elemCol);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(0, 0, 38 + infP * 32, 0, Math.PI * 2);
+      ctx.arc(0, 0, 48 + infP * 40, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       drawAltarMedallion(ctx, this.forgeColor, 0, 0, sz, {
-        ringColor: '#fef08a',
-        lineWidth: 3,
-        alpha: 0.92,
+        tier: tierNow,
+        rarity: tierNow === 4 ? 'crimson' : undefined,
+        artScale: 2.38,
+        alpha: 0.96,
       });
 
       // Draw curved flying resource orbs
@@ -4698,14 +4919,14 @@ class AltarSanctuaryScreen {
 
       // Golden Contracting Temper Sweet-Spot Ring!
       const ph = fx.temperPhase % 1;
-      const tRadius = 82 - ph * 48; // contracts toward 34px target
+      const tRadius = 86 - ph * 50;
       const inSweet = ph >= 0.66 && ph <= 0.96;
       ctx.save();
       ctx.strokeStyle = inSweet ? '#fef08a' : 'rgba(255,255,255,0.45)';
       ctx.lineWidth = inSweet ? 3.2 : 1.8;
       ctx.setLineDash(inSweet ? [] : [6, 5]);
       ctx.beginPath();
-      ctx.arc(0, 0, 35, 0, Math.PI * 2);
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.globalAlpha = inSweet ? 0.95 : 0.7;
@@ -4719,22 +4940,23 @@ class AltarSanctuaryScreen {
       ctx.save();
       ctx.scale(squash, 1 / squash);
       ctx.globalCompositeOperation = 'lighter';
-      const coreGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 36 + heatRatio * 24);
+      const coreGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 46 + heatRatio * 32);
       coreGlow.addColorStop(0, '#ffffff');
-      coreGlow.addColorStop(0.4, elemCol);
+      coreGlow.addColorStop(0.4, fh.tier === 4 ? '#ff3b3b' : elemCol);
       coreGlow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = coreGlow;
       ctx.beginPath();
-      ctx.arc(0, 0, 36 + heatRatio * 24, 0, Math.PI * 2);
+      ctx.arc(0, 0, 46 + heatRatio * 32, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       ctx.save();
       ctx.scale(squash, 1 / squash);
-      drawAltarMedallion(ctx, fh.color, 0, 0, 29 + heatRatio * 4, {
-        ringColor: heatRatio >= 0.6 ? '#fef08a' : elemCol,
-        lineWidth: 3.0,
-        alpha: 0.98,
+      drawAltarMedallion(ctx, fh.color, 0, 0, 42 + heatRatio * 7, {
+        tier: fh.tier,
+        rarity: fh.tier === 4 ? 'crimson' : undefined,
+        artScale: 2.38,
+        alpha: 0.99,
       });
       ctx.restore();
 
@@ -4746,20 +4968,17 @@ class AltarSanctuaryScreen {
         if (fx.swingTimer > 0) {
           const p = 1 - fx.swingTimer / fx.swingDur;
           if (p < 0.24) {
-            // Pull back anticipation
             const k = p / 0.24;
             ang = -0.35 + k * 0.85;
             hx = 56 + k * 14;
             hy = -30 - k * 20;
           } else if (p < 0.44) {
-            // Fast slam straight onto anvil!
             const k = (p - 0.24) / 0.2;
             const e = k * k;
             ang = 0.5 - e * 1.48;
             hx = 70 - e * 38;
             hy = -50 + e * 46;
           } else {
-            // Rebound & settle
             const k = (p - 0.44) / 0.56;
             const e = 1 - Math.pow(1 - k, 3);
             ang = -0.98 + e * 0.63;
@@ -4777,66 +4996,78 @@ class AltarSanctuaryScreen {
       const lr = this.lastForgedRune;
       const lrSet = getRuneSetDefFromItem(lr);
       const rColors = getRarityColors(lr.rarity, true);
+      const rPow = getAltarRarityPower(lr.rarity);
       const rt = fx.revealTime;
-      // Elastic overshoot pop-in scale
       const popScale =
         rt < 0.45
-          ? 0.25 + (1 - Math.pow(1 - rt / 0.45, 3)) * 0.75 + Math.sin((rt / 0.45) * Math.PI) * 0.22
-          : 1 + Math.sin(this.animTime * 3.5) * 0.03;
+          ? 0.25 + (1 - Math.pow(1 - rt / 0.45, 3)) * 0.75 + Math.sin((rt / 0.45) * Math.PI) * 0.26
+          : 1 + Math.sin(this.animTime * 3.5) * 0.035;
 
-      // Persistent rarity halos (double crossed astral rings for Mythic!)
+      // Persistent rarity halos (TRIPLE tilted sovereign rings for Crimson Red!)
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      if (lr.rarity === 'mythic' || lr.rarity === 'rare') {
+      if (rPow >= 3) {
         ctx.save();
-        ctx.rotate(this.animTime * 0.9);
-        ctx.strokeStyle = lr.rarity === 'mythic' ? '#fde047' : rColors[0];
-        ctx.lineWidth = lr.rarity === 'mythic' ? 2.6 : 2;
+        ctx.rotate(this.animTime * (rPow >= 5 ? 1.25 : 0.9));
+        ctx.strokeStyle = rPow >= 5 ? '#fde047' : rPow >= 4 ? '#fde047' : rColors[0];
+        ctx.lineWidth = rPow >= 5 ? 3.2 : rPow >= 4 ? 2.6 : 2;
         ctx.setLineDash([14, 8]);
         ctx.beginPath();
-        ctx.arc(0, bobY * 0.6, 54, 0, Math.PI * 2);
+        ctx.arc(0, bobY * 0.6, rPow >= 5 ? 76 : 64, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
-      if (lr.rarity === 'mythic') {
+      if (rPow >= 4) {
         ctx.save();
-        ctx.rotate(-this.animTime * 0.7);
-        ctx.scale(1, 0.46);
-        ctx.strokeStyle = '#fb7185';
-        ctx.lineWidth = 3;
+        ctx.rotate(-this.animTime * 0.75);
+        ctx.scale(1, 0.44);
+        ctx.strokeStyle = rPow >= 5 ? '#ff3b3b' : '#fb7185';
+        ctx.lineWidth = rPow >= 5 ? 3.6 : 3;
         ctx.beginPath();
-        ctx.arc(0, 0, 74, 0, Math.PI * 2);
+        ctx.arc(0, 0, rPow >= 5 ? 92 : 78, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
         ctx.save();
-        ctx.rotate(this.animTime * 0.7 + Math.PI / 3);
-        ctx.scale(1, 0.46);
+        ctx.rotate(this.animTime * 0.75 + Math.PI / 3);
+        ctx.scale(1, 0.44);
         ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = rPow >= 5 ? 2.8 : 2.4;
         ctx.beginPath();
-        ctx.arc(0, 0, 74, 0, Math.PI * 2);
+        ctx.arc(0, 0, rPow >= 5 ? 92 : 78, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (rPow >= 5) {
+        ctx.save();
+        ctx.rotate(this.animTime * 0.95 - Math.PI / 3);
+        ctx.scale(1, 0.44);
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 102, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
       ctx.setLineDash([]);
-      const rGlow = ctx.createRadialGradient(0, bobY * 0.6, 6, 0, bobY * 0.6, lr.rarity === 'mythic' ? 76 : lr.rarity === 'rare' ? 64 : 52);
-      rGlow.addColorStop(0, `${rColors[0]}cc`);
-      rGlow.addColorStop(0.5, `${rColors[1]}55`);
+      const glowRadius = rPow >= 5 ? 104 : rPow >= 4 ? 86 : rPow >= 3 ? 72 : 58;
+      const rGlow = ctx.createRadialGradient(0, bobY * 0.6, 8, 0, bobY * 0.6, glowRadius);
+      rGlow.addColorStop(0, `${rColors[0]}dd`);
+      rGlow.addColorStop(0.45, `${rColors[1]}66`);
       rGlow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rGlow;
       ctx.beginPath();
-      ctx.arc(0, bobY * 0.6, 76, 0, Math.PI * 2);
+      ctx.arc(0, bobY * 0.6, glowRadius, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       ctx.save();
       ctx.translate(0, bobY * 0.6);
       ctx.scale(popScale, popScale);
-      drawAltarMedallion(ctx, lr.color, 0, 0, 38, {
+      drawAltarMedallion(ctx, lr.color, 0, 0, rPow >= 5 ? 60 : rPow >= 4 ? 54 : 46, {
         setId: lrSet ? lrSet.id : null,
-        ringColor: rColors[0],
-        lineWidth: 3.6,
-        iconScale: 1.05,
+        rarity: lr.rarity,
+        artScale: 2.38,
+        auraScale: 1.65,
         alpha: 1,
       });
       ctx.restore();
@@ -4890,7 +5121,7 @@ class AltarSanctuaryScreen {
     // Elemental & Rarity particles
     fx.particles.forEach((p) => this._drawForgeShapeParticle(ctx, p));
 
-    // Floating impact callout (`完美淬火！` / `神话 · 铸成！`)
+    // Floating impact callout (`完美淬火！` / `赤霄 · 铸成！`)
     if (fx.lastCallout) {
       const lc = fx.lastCallout;
       const p = 1 - lc.life / lc.maxLife;
@@ -4898,17 +5129,17 @@ class AltarSanctuaryScreen {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
       drawOutlinedText(ctx, lc.text, 0, lc.yOff - p * 18, {
-        font: `900 15px ${FONT_STACK}`,
+        font: `900 16px ${FONT_STACK}`,
         fill: lc.color,
         stroke: '#160c05',
-        lineWidth: 3.4,
+        lineWidth: 3.6,
       });
       ctx.restore();
     }
 
     ctx.restore(); // end anvil local origin
 
-    // 3. Clean Floating Header & Close Button
+    // 3. Clean Floating Header, Element Dots & Close Button
     const hdrY = cardY + 26;
     drawOutlinedText(ctx, '符文铸炉', cx, hdrY, {
       font: `900 16px ${FONT_STACK}`,
@@ -4929,62 +5160,72 @@ class AltarSanctuaryScreen {
       this.activeStation = null;
     });
 
-    // 4. Three Sculpted Floating Elemental Gem Medallions (炽炎 / 寒霜 / 圣雷)
-    const elemY = cardY + 66;
-    const elemGap = Math.min(92, Math.round(cardW * 0.27));
-    ['red', 'blue', 'gold'].forEach((cid, i) => {
-      const mx = cx + (i - 1) * elemGap;
-      const meta = ALTAR_COLOR_META[cid];
-      const act = this.forgeColor === cid;
-      const canSwitch = fx.phase === 'idle' || fx.phase === 'revealing';
-      const mr = act ? 21 : 17;
-
+    // Subtle floating element indicator directly beneath title (replaces bulky top button bar)
+    const elemOrder = ['red', 'blue', 'gold'];
+    const dotY = cardY + 50;
+    elemOrder.forEach((cid, i) => {
+      const dx = cx + (i - 1) * 18;
+      const isCur = this.forgeColor === cid;
       ctx.save();
-      if (act) {
-        ctx.globalCompositeOperation = 'lighter';
-        const eg = ctx.createRadialGradient(mx, elemY, 4, mx, elemY, 34);
-        eg.addColorStop(0, `${meta.color}88`);
-        eg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = eg;
-        ctx.beginPath();
-        ctx.arc(mx, elemY, 34, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      ctx.save();
-      ctx.fillStyle = act ? 'rgba(38, 22, 10, 0.92)' : 'rgba(18, 10, 5, 0.72)';
-      ctx.strokeStyle = act ? '#fde047' : `${meta.color}aa`;
-      ctx.lineWidth = act ? 2.4 : 1.4;
+      ctx.fillStyle = isCur ? ALTAR_COLOR_META[cid].color : 'rgba(255,255,255,0.28)';
+      ctx.strokeStyle = isCur ? '#fef3c7' : 'rgba(0,0,0,0.45)';
+      ctx.lineWidth = isCur ? 1.6 : 1;
       ctx.beginPath();
-      ctx.arc(mx, elemY, mr, 0, Math.PI * 2);
+      ctx.arc(dx, dotY, isCur ? 4.4 : 2.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
-
-      drawAltarIcon(ctx, cid, mx, elemY - 1, act ? 26 : 21);
-      drawOutlinedText(ctx, `${meta.name.slice(0, 2)} · ${shards[cid] || 0}`, mx, elemY + mr + 10, {
-        font: `900 ${act ? 10 : 9.2}px ${FONT_NUM}`,
-        fill: act ? '#fef08a' : '#e7d5b6',
-        stroke: '#160c05',
-        lineWidth: 2.3,
-      });
-
-      hits.add(mx - 30, elemY - 26, 60, 62, () => {
-        if (!canSwitch) return;
-        soundFX.playClick();
-        if (this.forgeColor !== cid) {
-          this.forgePrevColor = this.forgeColor;
-          this.forgeColor = cid;
-          this.forgeColorFade = 0;
-          this.lastForgedRune = null;
-          fx.phase = 'idle';
-          fx.flash = 0.25;
-          fx.flashColor = meta.color;
-          this._ensureForgeAmbients(cid);
-        }
-      });
     });
+    drawOutlinedText(ctx, `${activeColMeta.name.slice(0, 2)}符文  ·  碎片 ${curShards}`, cx, dotY + 16, {
+      font: `900 11px ${FONT_NUM}`,
+      fill: '#fef08a',
+      stroke: '#160c05',
+      lineWidth: 2.5,
+    });
+
+    // 4. Vertically Centered Left / Right Switch Arrows Flanking the Anvil Stage!
+    const canSwitch = fx.phase === 'idle' || fx.phase === 'revealing';
+    const switchElement = (dir) => {
+      if (!canSwitch) return;
+      const idx = elemOrder.indexOf(this.forgeColor);
+      const nextCid = elemOrder[(idx + dir + elemOrder.length) % elemOrder.length];
+      soundFX.playClick();
+      this.forgePrevColor = this.forgeColor;
+      this.forgeColor = nextCid;
+      this.forgeColorFade = 0;
+      this.lastForgedRune = null;
+      fx.phase = 'idle';
+      fx.flash = 0.25;
+      fx.flashColor = ALTAR_COLOR_META[nextCid].color;
+      this._ensureForgeAmbients(nextCid);
+    };
+    const arrowY = cardY + Math.round(cardH * 0.415);
+    const arrowOffset = Math.min(Math.round(cardW * 0.42), Math.floor(cardW / 2 - 26));
+    const drawForgeArrow = (ax, dir) => {
+      ctx.save();
+      ctx.globalAlpha = canSwitch ? 0.94 : 0.35;
+      ctx.fillStyle = 'rgba(24, 14, 7, 0.78)';
+      ctx.strokeStyle = '#d9a441';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ax, arrowY, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ax - dir * 3.5, arrowY - 7);
+      ctx.lineTo(ax + dir * 4.5, arrowY);
+      ctx.lineTo(ax - dir * 3.5, arrowY + 7);
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawForgeArrow(cx - arrowOffset, -1);
+    drawForgeArrow(cx + arrowOffset, 1);
+    hits.add(cx - arrowOffset - 24, arrowY - 24, 48, 48, () => switchElement(-1));
+    hits.add(cx + arrowOffset - 24, arrowY - 24, 48, 48, () => switchElement(1));
 
     // 5. Lower Carved Stone Ledge Controls (Unboxed typography + sculpted ritual seals)
     const ledgeTopY = cardY + Math.round(cardH * 0.65);
@@ -4994,7 +5235,14 @@ class AltarSanctuaryScreen {
       const lr = this.lastForgedRune;
       const lrSet = getRuneSetDefFromItem(lr);
       const rColors = getRarityColors(lr.rarity, true);
-      const rarityNameMap = { common: '普通', uncommon: '精良', epic: '史诗', rare: '传说', mythic: '神话' };
+      const rarityNameMap = {
+        common: '普通',
+        uncommon: '精良',
+        epic: '史诗',
+        rare: '传说',
+        mythic: '神话',
+        crimson: '赤霄',
+      };
       const rName = rarityNameMap[lr.rarity] || '精良';
       const affixStr = ALTAR_AFFIX_META[lr.affixType]?.format(lr.affixValue) || '';
 
@@ -5109,19 +5357,24 @@ class AltarSanctuaryScreen {
         hits.add(strikeX, strikeY, strikeW, 46, () => this._triggerForgeHammerSwing());
       }
     } else {
-      // Idle State: Quality Hint below anvil + 3 Engraved Tier Seals + Primary Ritual Forge Trigger
+      // Idle State: Quality Hint + Material Row + 4 Sculpted Floating Crystal Tier Seals + Ritual Trigger
       const selTier = this.forgeSelectedTier || 1;
       const selRec = ALTAR_FORGE_RECIPES[selTier - 1] || ALTAR_FORGE_RECIPES[0];
-      const tierOddsLabel = ['精良 ~ 史诗', '史诗 ~ 传说', '传说 ~ 神话'];
-      const tierShort = ['初阶', '古韵', '神铸'];
-      const tierAccent = ['#38bdf8', '#c084fc', '#fde047'];
+      const tierOddsLabel = ['精良 ~ 史诗', '史诗 ~ 传说', '传说 ~ 神话', '神话 ~ 赤霄红品'];
+      const tierShort = ['初阶', '古韵', '神铸', '赤霄'];
+      const tierGemPal = [
+        { top: '#bae6fd', mid: '#38bdf8', bot: '#0369a1', glow: '#38bdf8' },
+        { top: '#f5d0fe', mid: '#c084fc', bot: '#6b21a8', glow: '#c084fc' },
+        { top: '#fef9c3', mid: '#facc15', bot: '#a16207', glow: '#fde047' },
+        { top: '#fecaca', mid: '#ef4444', bot: '#7f1d1d', glow: '#ff3b3b' },
+      ];
       const ok = curShards >= selRec.shardCost && dust >= selRec.dustCost && cores >= selRec.coreCost;
 
       drawOutlinedText(ctx, `${selRec.name.slice(0, 4)}  ·  ${tierOddsLabel[selTier - 1]}`, cx, ledgeTopY - 26, {
-        font: `900 12px ${FONT_STACK}`,
-        fill: tierAccent[selTier - 1],
+        font: `900 ${selTier === 4 ? 13 : 12}px ${FONT_STACK}`,
+        fill: selTier === 4 ? '#ff6b6b' : tierGemPal[selTier - 1].mid,
         stroke: '#160c05',
-        lineWidth: 2.6,
+        lineWidth: 2.8,
       });
 
       // Unboxed Material Balance Line directly on top of stone ledge
@@ -5137,45 +5390,107 @@ class AltarSanctuaryScreen {
         { iconSz: 16, gap: 14, fontSize: 10.5 }
       );
 
-      // 3 Sculpted Circular Tier Sigils resting on the carved stone grooves
+      // Subtle engraved luminous groove across the carved stone ledge uniting all 4 gemstone seals
       const sigilY = ledgeTopY + 34;
-      const sigilGap = Math.min(104, Math.round(cardW * 0.285));
-      ALTAR_FORGE_RECIPES.forEach((rec, idx) => {
-        const sx = cx + (idx - 1) * sigilGap;
-        const isSel = selTier === rec.tier;
-        const canRec = curShards >= rec.shardCost && dust >= rec.dustCost && cores >= rec.coreCost;
-        const sr = isSel ? 23 : 19;
+      const sigilGap = Math.min(82, Math.round((cardW - 56) / 4));
+      const grooveHalf = sigilGap * 1.68;
+      ctx.save();
+      const grooveGrad = ctx.createLinearGradient(cx - grooveHalf, sigilY, cx + grooveHalf, sigilY);
+      grooveGrad.addColorStop(0, 'rgba(217, 164, 65, 0)');
+      grooveGrad.addColorStop(0.25, 'rgba(217, 164, 65, 0.45)');
+      grooveGrad.addColorStop(0.5, `${tierGemPal[selTier - 1].glow}88`);
+      grooveGrad.addColorStop(0.75, 'rgba(217, 164, 65, 0.45)');
+      grooveGrad.addColorStop(1, 'rgba(217, 164, 65, 0)');
+      ctx.strokeStyle = grooveGrad;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - grooveHalf, sigilY + 4);
+      ctx.lineTo(cx + grooveHalf, sigilY + 4);
+      ctx.stroke();
+      ctx.restore();
 
-        ctx.save();
+      // 4 Sculpted Floating Faceted Crystal Gemstone Tier Seals (NO plain circles!)
+      ALTAR_FORGE_RECIPES.forEach((rec, idx) => {
+        const sx = cx + (idx - 1.5) * sigilGap;
+        const isSel = selTier === rec.tier;
+        const pal = tierGemPal[idx];
+        const canRec = curShards >= rec.shardCost && dust >= rec.dustCost && cores >= rec.coreCost;
+        const floatY = isSel ? -4 + Math.sin(this.animTime * 3.8 + idx) * 2.2 : 0;
+        const gy = sigilY + floatY;
+        const gw = isSel ? 17.5 : 13.5;
+        const gh = isSel ? 23 : 17.5;
+
+        // Rising volumetric crystal aura under selected gemstone
         if (isSel) {
+          ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          const sg = ctx.createRadialGradient(sx, sigilY, 4, sx, sigilY, 34);
-          sg.addColorStop(0, `${tierAccent[idx]}77`);
+          const sg = ctx.createRadialGradient(sx, gy, 3, sx, gy, idx === 3 ? 42 : 34);
+          sg.addColorStop(0, `${pal.glow}aa`);
+          sg.addColorStop(0.55, `${pal.mid}44`);
           sg.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = sg;
           ctx.beginPath();
-          ctx.arc(sx, sigilY, 34, 0, Math.PI * 2);
+          ctx.arc(sx, gy, idx === 3 ? 42 : 34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Antique gold filigree cradle bracket sitting under the crystal
+        ctx.save();
+        ctx.strokeStyle = isSel ? '#fde047' : canRec ? 'rgba(217, 164, 65, 0.65)' : 'rgba(120, 113, 108, 0.45)';
+        ctx.lineWidth = isSel ? 2 : 1.3;
+        ctx.beginPath();
+        ctx.moveTo(sx - gw * 1.05, sigilY + 4);
+        ctx.lineTo(sx - gw * 0.55, sigilY + 11);
+        ctx.lineTo(sx + gw * 0.55, sigilY + 11);
+        ctx.lineTo(sx + gw * 1.05, sigilY + 4);
+        ctx.stroke();
+
+        // Faceted Diamond Crystal Body
+        const gg = ctx.createLinearGradient(sx, gy - gh, sx, gy + gh);
+        gg.addColorStop(0, canRec || isSel ? pal.top : '#9ca3af');
+        gg.addColorStop(0.45, canRec || isSel ? pal.mid : '#6b7280');
+        gg.addColorStop(1, canRec || isSel ? pal.bot : '#374151');
+
+        ctx.fillStyle = gg;
+        ctx.strokeStyle = isSel ? '#fffbeb' : 'rgba(24, 14, 7, 0.9)';
+        ctx.lineWidth = isSel ? 2.1 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(sx, gy - gh);
+        ctx.lineTo(sx + gw, gy);
+        ctx.lineTo(sx, gy + gh * 0.85);
+        ctx.lineTo(sx - gw, gy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner specular facet highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+        ctx.beginPath();
+        ctx.moveTo(sx, gy - gh + 2.5);
+        ctx.lineTo(sx - gw * 0.46, gy - 1);
+        ctx.lineTo(sx, gy - 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // Golden sovereign crown tip above tier 4 Crimson crystal!
+        if (idx === 3) {
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(sx, gy - gh - 4.5, isSel ? 3.2 : 2.3, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
 
-        ctx.save();
-        ctx.fillStyle = isSel ? 'rgba(44, 24, 9, 0.94)' : 'rgba(18, 10, 5, 0.72)';
-        ctx.strokeStyle = isSel ? tierAccent[idx] : canRec ? 'rgba(217, 164, 65, 0.65)' : 'rgba(120, 113, 108, 0.5)';
-        ctx.lineWidth = isSel ? 2.6 : 1.5;
-        ctx.beginPath();
-        ctx.arc(sx, sigilY, sr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        drawOutlinedText(ctx, tierShort[idx], sx, sigilY + 0.5, {
-          font: `900 ${isSel ? 12 : 10.5}px ${FONT_STACK}`,
-          fill: isSel ? '#fef08a' : canRec ? '#f5e1b8' : '#a8a29e',
+        // Crisp unboxed tier title directly on crystal face/base
+        drawOutlinedText(ctx, tierShort[idx], sx, gy + 1, {
+          font: `900 ${isSel ? 10.5 : 9}px ${FONT_STACK}`,
+          fill: isSel ? '#fffbeb' : canRec ? '#fef3c7' : '#d6d3d1',
           stroke: '#160c05',
-          lineWidth: 2.4,
+          lineWidth: 2.6,
         });
-        ctx.restore();
 
-        // Compact unboxed cost line directly under each seal
+        // Compact unboxed cost line underneath cradle
         const costs = [
           { kind: this.forgeColor, text: `${rec.shardCost}`, color: curShards >= rec.shardCost ? '#fef3c7' : '#f87171', stroke: '#160c05' },
           { kind: 'dust', text: `${rec.dustCost}`, color: dust >= rec.dustCost ? '#e9d5ff' : '#f87171', stroke: '#160c05' },
@@ -5183,40 +5498,55 @@ class AltarSanctuaryScreen {
         if (rec.coreCost > 0) {
           costs.push({ kind: 'core', text: `${rec.coreCost}`, color: cores >= rec.coreCost ? '#99f6e4' : '#f87171', stroke: '#160c05' });
         }
-        drawIconValueRow(ctx, costs, sx, sigilY + sr + 13, {
-          iconSz: 12.5,
-          gap: 3,
-          fontSize: 8.8,
+        drawIconValueRow(ctx, costs, sx, sigilY + 26, {
+          iconSz: 11,
+          gap: 2.5,
+          fontSize: 8.2,
         });
 
-        hits.add(sx - 34, sigilY - 26, 68, 66, () => {
+        hits.add(sx - sigilGap * 0.48, sigilY - 28, sigilGap * 0.96, 68, () => {
           soundFX.playClick();
           this.forgeSelectedTier = rec.tier;
           fx.rings.push({
-            r: 8,
-            maxR: 64 + idx * 14,
-            color: tierAccent[idx],
-            width: 2.4,
-            life: 0.3,
-            maxLife: 0.3,
-            tilt: 0,
+            r: 10,
+            maxR: 68 + idx * 18,
+            color: pal.glow,
+            width: idx === 3 ? 3.8 : 2.5,
+            life: 0.34,
+            maxLife: 0.34,
+            tilt: idx === 3 ? 0.35 : 0,
           });
+          if (idx === 3) {
+            fx.flash = Math.max(fx.flash, 0.24);
+            fx.flashColor = '#ff3b3b';
+            for (let b = 0; b < 3; b++) {
+              const ang = (Math.PI * 2 * b) / 3 + Math.random() * 0.4;
+              fx.bolts.push({
+                pts: this._buildForgeBolt(0, 0, Math.cos(ang) * 95, Math.sin(ang) * 95, 14, 5),
+                color: b === 0 ? '#fde047' : '#ff3b3b',
+                width: 2.2,
+                life: 0.26,
+                maxLife: 0.26,
+              });
+            }
+          }
         });
       });
 
       // Dominant Ritual Forge Trigger (also clickable straight on the glowing anvil!)
       const forgeBtnW = Math.min(220, cardW - 60);
       const forgeBtnX = Math.round(cx - forgeBtnW / 2 + errOff);
-      const forgeBtnY = cardY + cardH - 64;
+      const forgeBtnY = cardY + cardH - 62;
       drawAltarCrystalPill(ctx, forgeBtnX, forgeBtnY, forgeBtnW, 44, {
-        tone: selTier === 3 ? 'gold' : selTier === 2 ? 'cyan' : 'amber',
+        tone: selTier === 4 ? 'crimson' : selTier === 3 ? 'gold' : selTier === 2 ? 'cyan' : 'amber',
         disabled: !ok,
         faceted: true,
+        active: selTier === 4 && ok,
       });
-      drawOutlinedText(ctx, ok ? '开炉锻造' : '材料不足', cx + errOff, forgeBtnY + 22, {
+      drawOutlinedText(ctx, ok ? (selTier === 4 ? '赤霄开炉' : '开炉锻造') : '材料不足', cx + errOff, forgeBtnY + 22, {
         font: `900 14px ${FONT_STACK}`,
         fill: ok ? '#fffbeb' : '#cbd5e1',
-        stroke: !ok ? '#1e293b' : selTier === 2 ? '#083344' : '#451a03',
+        stroke: !ok ? '#1e293b' : selTier === 4 ? '#450a0a' : selTier === 2 ? '#083344' : '#451a03',
         lineWidth: 2.9,
       });
 
@@ -5238,17 +5568,18 @@ class AltarSanctuaryScreen {
 
     ctx.restore(); // end clip
 
-    // Antique inlaid gold outer border around chamber
+    // Antique inlaid gold outer border around chamber (blazing crimson-gold on tier 4!)
+    const borderGlow = tierNow === 4 ? '#ff3b3b' : activeColMeta.color;
     ctx.save();
     ctx.translate(shakeX, shakeY);
-    ctx.strokeStyle = activeColMeta.color;
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = borderGlow;
+    ctx.globalAlpha = tierNow === 4 ? 0.55 : 0.35;
+    ctx.lineWidth = tierNow === 4 ? 8 : 6;
     ctx.beginPath();
     ctx.roundRect(cardX, cardY, cardW, cardH, 22);
     ctx.stroke();
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = '#d9a441';
+    ctx.strokeStyle = tierNow === 4 ? '#ff6b6b' : '#d9a441';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.roundRect(cardX, cardY, cardW, cardH, 22);

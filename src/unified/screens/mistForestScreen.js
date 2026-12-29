@@ -220,6 +220,104 @@ const LOOT_META = {
   lantern: { label: '行军火把', color: '#fdba74', vector: 'flame' },
 };
 
+const CAULDRON_CHAMBER_META = {
+  thorns: {
+    chamberKey: 'mistCauldronChamberEmerald',
+    accent: '#4ade80',
+    glow: 'rgba(74, 222, 128, 0.55)',
+    rim: '#86efac',
+    dark: '#052e16',
+    title: '荆棘草庐',
+    orbColor: '#22c55e',
+    skillName: '荆棘震爆',
+    skillDesc: '反震眩晕',
+  },
+  frenzy: {
+    chamberKey: 'mistCauldronChamberAmber',
+    accent: '#fb923c',
+    glow: 'rgba(251, 146, 60, 0.58)',
+    rim: '#fde047',
+    dark: '#431407',
+    title: '琥珀火窟',
+    orbColor: '#f59e0b',
+    skillName: '狂热连斩',
+    skillDesc: '疾风充能',
+  },
+  aegis: {
+    chamberKey: 'mistCauldronChamberMoon',
+    accent: '#38bdf8',
+    glow: 'rgba(125, 211, 252, 0.58)',
+    rim: '#e0f2fe',
+    dark: '#082f49',
+    title: '月辉圣龛',
+    orbColor: '#38bdf8',
+    skillName: '月光护盾',
+    skillDesc: '回盾守御',
+  },
+  acid: {
+    chamberKey: 'mistCauldronChamberViolet',
+    accent: '#c084fc',
+    glow: 'rgba(192, 132, 252, 0.58)',
+    rim: '#f3e8ff',
+    dark: '#2e1065',
+    title: '幽渊秘室',
+    orbColor: '#a855f7',
+    skillName: '强酸蚀甲',
+    skillDesc: '破甲增伤',
+  },
+};
+
+const FOREST_ANOMALIES = [
+  {
+    id: 'moon_tide',
+    name: '月华潮汐',
+    shortDesc: '草药与精华+35%',
+    color: '#7dd3fc',
+    tint: 'rgba(56, 189, 248, 0.08)',
+    lootMult: 1.15,
+    herbBonus: 0.35,
+    chargeMult: 1.0,
+    enemyIntervalMult: 1.0,
+    wispInterval: 4.8,
+  },
+  {
+    id: 'shadow_miasma',
+    name: '暗影瘴气',
+    shortDesc: '险境倍增 · 收益+40%',
+    color: '#c084fc',
+    tint: 'rgba(139, 92, 246, 0.10)',
+    lootMult: 1.4,
+    herbBonus: 0.15,
+    chargeMult: 1.05,
+    enemyIntervalMult: 0.86,
+    wispInterval: 5.5,
+  },
+  {
+    id: 'firefly_frenzy',
+    name: '萤火狂欢',
+    shortDesc: '合击充能×1.6',
+    color: '#fde047',
+    tint: 'rgba(250, 204, 21, 0.07)',
+    lootMult: 1.1,
+    herbBonus: 0.0,
+    chargeMult: 1.6,
+    enemyIntervalMult: 1.0,
+    wispInterval: 4.2,
+  },
+  {
+    id: 'ancient_blessing',
+    name: '古树赐福',
+    shortDesc: '护盾上限+1 · 火把+2',
+    color: '#4ade80',
+    tint: 'rgba(74, 222, 128, 0.07)',
+    lootMult: 1.1,
+    herbBonus: 0.15,
+    chargeMult: 1.1,
+    enemyIntervalMult: 1.05,
+    wispInterval: 5.0,
+  },
+];
+
 function getNpcLootProfile(npcId) {
   return NPC_LOOT_PROFILES[npcId] || NPC_LOOT_PROFILES.npc_scout;
 }
@@ -527,6 +625,25 @@ class MistForestScreen {
     this.selectedPotionId = 'thorns';
     this.selectedNpcSlot = 'buddy';
     this.brewing = null;
+    this.cauldronPrevPotionId = 'thorns';
+    this.cauldronFade = 1;
+    this.cauldronFx = {
+      flash: 0,
+      flashColor: '#4ade80',
+      shake: 0,
+      revealTimer: 0,
+      revealBadge: '',
+      revealCrit: false,
+      ambients: Array.from({ length: 24 }, (_, i) => ({
+        nx: Math.random(),
+        ny: 0.12 + Math.random() * 0.72,
+        vy: 0.04 + Math.random() * 0.06,
+        size: 2 + Math.random() * 3.4,
+        phase: i * 0.85,
+        alpha: 0.35 + Math.random() * 0.45,
+      })),
+      bursts: [],
+    };
     this.treeScroll = { offset: 0, maxScroll: 0 };
     this.npcScroll = { offset: 0, maxScroll: 0 };
     this.npcTrayScroll = { offset: 0, maxScroll: 0 };
@@ -542,6 +659,9 @@ class MistForestScreen {
     this.activeBattle = null; // Live on-road skirmish / boss duel
     this.riskChoice = null; // Push-your-luck after beating Boss!
     this.expeditionResult = null;
+    this.roadWisps = []; // Interactive drifting collectible forest wisps during marching
+    this.wispSpawnTimer = 4.2;
+    this.wispStreak = 0;
     this.ambientFireflies = Array.from({ length: 18 }, (_, i) => ({
       x: Math.random(),
       y: 0.12 + Math.random() * 0.68,
@@ -585,6 +705,11 @@ class MistForestScreen {
     getArt(GAME_IMAGES.mistSpiritGuide);
     getArt(GAME_IMAGES.mistRoadEventsSheet);
     getArt(GAME_IMAGES.mistRoadHazardsSheet);
+    getArt(GAME_IMAGES.mistCauldronChamberEmerald);
+    getArt(GAME_IMAGES.mistCauldronChamberAmber);
+    getArt(GAME_IMAGES.mistCauldronChamberMoon);
+    getArt(GAME_IMAGES.mistCauldronChamberViolet);
+    getArt(GAME_IMAGES.mistAlchemyCauldronHero);
     getArt(GAME_IMAGES.activityModalMist);
     getArt(GAME_IMAGES.activityHudMist);
     preloadAsset('assets/sprites/monster_forest.png');
@@ -651,7 +776,8 @@ class MistForestScreen {
 
   _getRunLootMult() {
     if (!this.run) return 1;
-    return (1 + (this.run.depth - 1) * 0.25) * this.run.lootMult * this._getBloomYieldMult();
+    const anomMult = this.run.anomaly?.lootMult || 1;
+    return (1 + (this.run.depth - 1) * 0.25) * this.run.lootMult * anomMult * this._getBloomYieldMult();
   }
 
   _pushLog(text, color = '#3b2410', iconKey = null) {
@@ -887,11 +1013,20 @@ class MistForestScreen {
     const chosen = [...mandatory, ...extras].sort(() => Math.random() - 0.5);
     const mobKeys = ['monster_forest', 'monster_forest_wasp', 'monster_forest_beetle'];
 
+    // Roll a unique Forest Anomaly for this expedition so every run looks & plays differently!
+    const anomaly = FOREST_ANOMALIES[Math.floor(Math.random() * FOREST_ANOMALIES.length)];
+    const hiddenCount = anomaly.id === 'shadow_miasma' ? 3 : 2;
+    const hiddenIndices = new Set(
+      [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, hiddenCount)
+    );
+
     let cursor = FIRST_EVENT_DIST + Math.round(Math.random() * 20);
     chosen.forEach((kind, i) => {
       if (i > 0) {
         cursor += EVENT_GAP_MIN + Math.round(Math.random() * EVENT_GAP_RANGE);
       }
+      const isHidden = hiddenIndices.has(i);
+      const rareTwist = isHidden && Math.random() < 0.35 ? (kind === 'monster' ? 'elite' : 'treasure') : null;
       events.push({
         id: `ev_${i}`,
         kind,
@@ -899,6 +1034,9 @@ class MistForestScreen {
         spriteKey: kind === 'monster' ? mobKeys[i % mobKeys.length] : kind,
         triggered: false,
         resolved: false,
+        hidden: isHidden,
+        revealed: !isHidden,
+        rareTwist,
       });
     });
     const bossDist = cursor + BOSS_GAP_DIST;
@@ -909,6 +1047,8 @@ class MistForestScreen {
       spriteKey: 'mist_boss_wisp',
       triggered: false,
       resolved: false,
+      hidden: false,
+      revealed: true,
     });
 
     this.onUpdateSave((prev) => {
@@ -947,9 +1087,18 @@ class MistForestScreen {
     this.hudIconPulses = {};
     this.hudSparks = [];
     this.lootBanners = [];
+    this.roadWisps = [];
+    this.wispSpawnTimer = 2.8;
+    this.wispStreak = 0;
+
+    const bonusHp = anomaly.id === 'ancient_blessing' ? 1 : 0;
+    const bonusLantern = anomaly.id === 'ancient_blessing' ? 2 : 0;
+    const startHp = 3 + bonusHp;
+    const startLantern = maxLantern + bonusLantern;
 
     this.run = {
       depth,
+      anomaly,
       dist: 0,
       length: bossDist,
       startScrollX: this.roadScrollX,
@@ -963,13 +1112,13 @@ class MistForestScreen {
         deployedCount: Object.values(seatMap).filter((s) => Boolean(s.npcId)).length,
       },
       squadIds,
-      lantern: maxLantern,
-      maxLantern,
-      hp: 3,
-      maxHp: 3,
+      lantern: startLantern,
+      maxLantern: startLantern,
+      hp: startHp,
+      maxHp: startHp,
       atkBonus: 0,
       lootMult: 1,
-      pickupBonus: 0,
+      pickupBonus: anomaly.herbBonus || 0,
       scavengeTimer: 2.6,
       events,
       bossDefeated: false,
@@ -981,8 +1130,9 @@ class MistForestScreen {
         gems: 0,
         tickets: 0,
       },
-      logs: [{ text: `踏上第 ${depth} 层迷雾公路！全队 ${squadIds.length + 1} 人自动前行`, color: '#14532d', t: 0 }],
+      logs: [{ text: `今日天象「${anomaly.name}」· ${anomaly.shortDesc}`, color: '#14532d', t: 0 }],
     };
+    this.showToast(`迷雾天象「${anomaly.name}」· ${anomaly.shortDesc}`);
     soundFX.playUpgrade?.() || soundFX.playClick();
   }
 
@@ -1218,22 +1368,27 @@ class MistForestScreen {
     const run = this.run;
     if (!run) return;
     const eqPot = this.save.mistEquippedPotion || null;
-    const hpBase = isBoss ? (isFrenzy ? 26 : 16) + run.depth * 3 : 8 + run.depth * 2;
+    const isElite = Boolean(!isBoss && ev?.rareTwist === 'elite');
+    const hpBase = isBoss ? (isFrenzy ? 28 : 18) + run.depth * 3 : (isElite ? 13 : 9) + run.depth * 2;
+    const intervalMult = run.anomaly?.enemyIntervalMult || 1;
+    const enemyInterval = +((isFrenzy ? 2.1 : isBoss ? 2.6 : isElite ? 2.5 : 3.0) * intervalMult).toFixed(2);
     this.activeBattle = {
       ev,
       isBoss,
       isFrenzy,
-      name: isFrenzy ? `狂潮守林灵 L${run.depth}` : isBoss ? `迷雾守林灵 L${run.depth}` : '迷雾魔物',
+      isElite,
+      name: isFrenzy ? `狂潮守林灵 L${run.depth}` : isBoss ? `迷雾守林灵 L${run.depth}` : isElite ? `秘雾精英 L${run.depth}` : '迷雾魔物',
       spriteKey: ev?.spriteKey || 'mist_boss_wisp',
       enemyHp: hpBase,
       enemyMaxHp: hpBase,
       enemyHpTrail: hpBase,
       heroHpTrail: run.hp,
       heroHitTimer: 0,
-      charge: eqPot === 'frenzy' ? 40 : 15,
+      charge: eqPot === 'frenzy' ? 45 : 15,
+      comboGraceTimer: 0,
       autoAtkTimer: 0.75,
-      enemyTimer: isFrenzy ? 1.8 : isBoss ? 2.3 : 2.7,
-      enemyInterval: isFrenzy ? 2.1 : isBoss ? 2.6 : 3.0,
+      enemyTimer: Math.max(1.7, enemyInterval - 0.3),
+      enemyInterval,
       warnPhase: 0,
       stunTimer: 0,
       shakeTimer: 0,
@@ -1244,8 +1399,180 @@ class MistForestScreen {
       heroFlash: 0,
       enemyFlash: 0,
       eqPot,
+      tapCooldown: 0,
+      parryCount: 0,
+      potionSkillCd: eqPot ? 1.5 : 0,
+      potionSkillMaxCd: 7.5,
+      armorShredTimer: 0,
+      aegisWard: false,
     };
-    this._pushLog(isBoss ? `迎战关底首领「${this.activeBattle.name}」！` : '小队拔刀迎战公路魔物！', '#b91c1c');
+    this._pushLog(isBoss ? `迎战关底首领「${this.activeBattle.name}」！` : isElite ? '秘雾中现出精英魔物！点击红环格挡!' : '拔刀迎战！点击红环可完美格挡！', '#b91c1c');
+    soundFX.playUpgrade?.() || soundFX.playClick();
+  }
+
+  _dealBattleDamage(rawDmg, isCrit = false, sourceXFrac = 0.74, sourceYFrac = 0.40) {
+    const b = this.activeBattle;
+    if (!b || !this.run) return 0;
+    const shredMult = b.armorShredTimer > 0 ? 1.5 : 1;
+    const dmg = Math.max(1, Math.round(rawDmg * shredMult));
+    b.enemyHp = Math.max(0, b.enemyHp - dmg);
+    b.shakeTimer = Math.max(b.shakeTimer, isCrit ? 0.24 : 0.12);
+    b.enemyFlash = Math.max(b.enemyFlash, isCrit ? 0.22 : 0.14);
+    this._addFloater(
+      sourceXFrac + (Math.random() - 0.5) * 0.08,
+      sourceYFrac,
+      isCrit ? `暴击 -${dmg}!` : b.armorShredTimer > 0 ? `破甲 -${dmg}` : `-${dmg}`,
+      isCrit ? '#fde047' : b.armorShredTimer > 0 ? '#e879f9' : '#fef3c7',
+    );
+    if (b.enemyHp <= 0) this._winBattle();
+    return dmg;
+  }
+
+  _triggerTeamCombo(manual = false) {
+    const b = this.activeBattle;
+    if (!b || !this.run || b.charge < 100) return;
+    const vW = this.viewportW || 390;
+    const vGY = this.lastGroundY || 600;
+    const enemyHitX = vW * 0.74;
+    const enemyHitY = vGY - (b.isBoss ? 52 : 38);
+    const sqIds = this.run.squadIds || [];
+    b.charge = 0;
+    b.comboGraceTimer = 0;
+    const acidBonus = b.eqPot === 'acid' ? 2 : 0;
+    const manualBonus = manual ? 2 : 0;
+    const comboDmg = 5 + this.run.atkBonus + sqIds.length + acidBonus + manualBonus;
+    b.stunTimer = Math.max(b.stunTimer, 1.5);
+    b.warnPhase = 0;
+    b.heroLunge = { t: 0, dur: 0.40, style: 'combo' };
+    sqIds.forEach((id, i) => {
+      b.npcLunges[id] = { t: 0, dur: 0.38 };
+      const nPos = this._getBattleNpcSlotPos(i, vW, vGY);
+      const boltCols = ['#4ade80', '#fde047', '#38bdf8'];
+      this._spawnNpcBolt(nPos.x + 16, nPos.y - 26, enemyHitX, enemyHitY, boltCols[i % boltCols.length]);
+    });
+    this._spawnComboVfx(enemyHitX, enemyHitY);
+    this._addFloater(0.74, 0.25, manual ? `完美合击 -${comboDmg}!` : `全队合击 -${comboDmg}!`, '#fde047');
+    this._pushLog(`小队齐心释放合击技！重创 -${comboDmg}`, '#1d4ed8');
+    soundFX.playChestUnlock?.() || soundFX.playClick();
+    this._dealBattleDamage(comboDmg, manual, 0.74, 0.34);
+  }
+
+  _triggerBattleParry() {
+    const b = this.activeBattle;
+    if (!b || !this.run || b.warnPhase !== 1) return false;
+    const vW = this.viewportW || 390;
+    const vGY = this.lastGroundY || 600;
+    const enemyHitX = vW * 0.74;
+    const enemyHitY = vGY - (b.isBoss ? 52 : 38);
+    const heroHitX = vW * 0.45;
+    const heroHitY = vGY - 34;
+    const chargeMult = this.run.anomaly?.chargeMult || 1;
+
+    b.warnPhase = 0;
+    b.stunTimer = 1.35;
+    b.enemyTimer = b.enemyInterval;
+    b.parryCount = (b.parryCount || 0) + 1;
+    b.charge = Math.min(100, b.charge + Math.round(28 * chargeMult));
+    b.potionSkillCd = Math.max(0, (b.potionSkillCd || 0) - 1.5);
+    b.heroLunge = { t: 0, dur: 0.32, style: 'combo' };
+    this._spawnShieldVfx(heroHitX + 18, heroHitY, true);
+    this._spawnSlashVfx(enemyHitX - 4, enemyHitY, '#67e8f9', 1.35, -0.45);
+    this._addFloater(0.45, 0.30, '完美格挡!', '#67e8f9');
+    this._pushLog('完美格挡反击！敌方眩晕 1.3s', '#0284c7');
+    soundFX.playUpgrade?.() || soundFX.playClick();
+    const counterDmg = 2 + (b.eqPot === 'thorns' ? 2 : 0) + (this.run.atkBonus > 0 ? 1 : 0);
+    this._dealBattleDamage(counterDmg, true, 0.74, 0.36);
+    return true;
+  }
+
+  _triggerBattleSlash() {
+    const b = this.activeBattle;
+    if (!b || !this.run || b.tapCooldown > 0) return;
+    if (b.warnPhase === 1) {
+      this._triggerBattleParry();
+      return;
+    }
+    const vW = this.viewportW || 390;
+    const vGY = this.lastGroundY || 600;
+    const enemyHitX = vW * 0.74;
+    const enemyHitY = vGY - (b.isBoss ? 52 : 38);
+    const chargeMult = this.run.anomaly?.chargeMult || 1;
+    const isCrit = Math.random() < (this.run.anomaly?.id === 'firefly_frenzy' ? 0.35 : 0.2);
+
+    b.tapCooldown = 0.26;
+    b.charge = Math.min(100, b.charge + Math.round(9 * chargeMult));
+    b.potionSkillCd = Math.max(0, (b.potionSkillCd || 0) - 0.35);
+    b.heroLunge = { t: 0, dur: 0.24, style: 'normal' };
+    this._spawnSlashVfx(enemyHitX - 10 + (Math.random() - 0.5) * 14, enemyHitY + (Math.random() - 0.5) * 10, isCrit ? '#fde047' : '#fef3c7', isCrit ? 1.2 : 0.9, (Math.random() - 0.5) * 1.1);
+    soundFX.playClick();
+    this._dealBattleDamage(isCrit ? 2 : 1, isCrit, 0.74, 0.42);
+  }
+
+  _triggerPotionSkill() {
+    const b = this.activeBattle;
+    if (!b || !this.run || !b.eqPot || (b.potionSkillCd || 0) > 0) return;
+    const vW = this.viewportW || 390;
+    const vGY = this.lastGroundY || 600;
+    const enemyHitX = vW * 0.74;
+    const enemyHitY = vGY - (b.isBoss ? 52 : 38);
+    const heroHitX = vW * 0.45;
+    const heroHitY = vGY - 34;
+    const lv = Math.max(1, Number(this.save.mistPotionLevels?.[b.eqPot] || 1));
+    const meta = CAULDRON_CHAMBER_META[b.eqPot] || CAULDRON_CHAMBER_META.thorns;
+
+    b.potionSkillCd = b.potionSkillMaxCd;
+    if (b.eqPot === 'thorns') {
+      const dmg = 4 + lv;
+      b.stunTimer = Math.max(b.stunTimer, 1.1);
+      b.warnPhase = 0;
+      this._spawnComboVfx(enemyHitX, enemyHitY);
+      this._addFloater(0.72, 0.24, `荆棘震爆 -${dmg}!`, meta.accent);
+      soundFX.playChestUnlock?.() || soundFX.playClick();
+      this._dealBattleDamage(dmg, true, 0.74, 0.34);
+    } else if (b.eqPot === 'frenzy') {
+      const dmg = 3 + Math.ceil(lv * 0.8);
+      b.charge = Math.min(100, b.charge + 38);
+      this._spawnSlashVfx(enemyHitX - 12, enemyHitY - 6, '#fde047', 1.35, -0.5);
+      this._spawnSlashVfx(enemyHitX + 4, enemyHitY + 8, '#fb923c', 1.35, 0.5);
+      this._addFloater(0.72, 0.24, `狂热连斩 -${dmg}!`, meta.accent);
+      soundFX.playUpgrade?.() || soundFX.playClick();
+      this._dealBattleDamage(dmg, true, 0.74, 0.34);
+    } else if (b.eqPot === 'aegis') {
+      if (this.run.hp < this.run.maxHp) {
+        this.run.hp += 1;
+        this._addFloater(0.45, 0.26, '月光回盾 +1!', '#7dd3fc', 'hp');
+      } else {
+        b.aegisWard = true;
+        this._addFloater(0.45, 0.26, '月光圣盾护体!', '#7dd3fc');
+      }
+      this._spawnShieldVfx(heroHitX + 12, heroHitY, true);
+      soundFX.playUpgrade?.() || soundFX.playClick();
+    } else if (b.eqPot === 'acid') {
+      const dmg = 3 + lv;
+      b.armorShredTimer = 6.5;
+      this._spawnComboVfx(enemyHitX, enemyHitY);
+      this._addFloater(0.72, 0.24, `强酸蚀甲 +50%易伤!`, meta.accent);
+      soundFX.playUpgrade?.() || soundFX.playClick();
+      this._dealBattleDamage(dmg, false, 0.74, 0.34);
+    }
+  }
+
+  _catchRoadWisp(wisp) {
+    if (!this.run || wisp.caught) return;
+    wisp.caught = true;
+    this.wispStreak = (this.wispStreak || 0) + 1;
+    const bonusEss = this.wispStreak >= 3;
+    if (bonusEss) {
+      this.wispStreak = 0;
+      this._grantRunLoot('essence', 1, '三连灵萤', { xFrac: wisp.xFrac, yOffset: 90, label: '灵萤连击' });
+      this._addFloater(wisp.xFrac, 0.30, '三连捕获! +1精华', '#fde047', 'essence');
+    } else {
+      const key = wisp.itemKey;
+      const amt = key === 'coins' ? 18 + this.run.depth * 4 : 1;
+      this._grantRunLoot(key, amt, '捕捉灵萤', { xFrac: wisp.xFrac, yOffset: 90, label: '捕捉灵萤' });
+      this._addFloater(wisp.xFrac, 0.34, `连拾×${this.wispStreak}`, '#bbf7d0');
+    }
+    this._spawnHudSparks(wisp.xFrac * (this.viewportW || 390), wisp.y, LOOT_META[wisp.itemKey]?.color || '#fde047', 10);
     soundFX.playUpgrade?.() || soundFX.playClick();
   }
 
@@ -1442,8 +1769,15 @@ class MistForestScreen {
       this._grantRunLoot('coins', Math.round(60 * mult), '首领赏金', enemySrc('首领掉落'));
       soundFX.playChestUnlock?.() || soundFX.playClick();
       this.riskChoice = { depth: run.depth };
+    } else if (b.isElite) {
+      this._grantRunLoot('essence', 2 + (b.parryCount >= 2 ? 1 : 0), '精英首级', enemySrc('精英掉落'));
+      this._grantRunLoot('gems', 2, '精英宝石', enemySrc('精英掉落'));
+      this._grantRunLoot('coins', Math.round(48 * mult), '精英赏金', enemySrc('精英掉落'));
+      this._grantRunLoot('sample', Math.max(2, Math.round(2 * mult)), '稀有生态', enemySrc('精英掉落'));
+      soundFX.playChestUnlock?.() || soundFX.playClick();
     } else {
-      this._grantRunLoot('essence', 1, '击退魔物', enemySrc('击退魔物'));
+      const parryBonus = b.parryCount >= 2 ? 1 : 0;
+      this._grantRunLoot('essence', 1 + parryBonus, parryBonus ? '格挡嘉奖' : '击退魔物', enemySrc('击退魔物'));
       this._grantRunLoot('coins', Math.round(28 * mult), '魔物掉落', enemySrc('击退魔物'));
       this._grantRunLoot('sample', Math.max(1, Math.round(1.5 * mult)), '生态记录', enemySrc('击退魔物'));
       soundFX.playChestUnlock?.() || soundFX.playClick();
@@ -1532,6 +1866,33 @@ class MistForestScreen {
     const step = Math.min(0.1, Math.max(0.001, dt || 0.016));
     this.animTime += step;
 
+    // Animate Alchemy Cauldron Sanctuary chamber fade, motes, flashes, shake & bursts
+    if (this.cauldronFade < 1) {
+      this.cauldronFade = Math.min(1, this.cauldronFade + step * 3.6);
+    }
+    const cfx = this.cauldronFx;
+    if (cfx) {
+      if (cfx.flash > 0) cfx.flash = Math.max(0, cfx.flash - step * 2.2);
+      if (cfx.shake > 0) cfx.shake = Math.max(0, cfx.shake - step * 18);
+      if (cfx.revealTimer > 0) cfx.revealTimer = Math.max(0, cfx.revealTimer - step);
+      cfx.ambients.forEach((m) => {
+        m.ny -= m.vy * step;
+        m.nx += Math.sin(this.animTime * 1.4 + m.phase) * 0.012 * step;
+        if (m.ny < 0.06) {
+          m.ny = 0.80 + Math.random() * 0.14;
+          m.nx = 0.12 + Math.random() * 0.76;
+        }
+      });
+      for (let i = cfx.bursts.length - 1; i >= 0; i--) {
+        const pt = cfx.bursts[i];
+        pt.t += step;
+        pt.x += pt.vx * step;
+        pt.y += pt.vy * step;
+        pt.vy += 120 * step;
+        if (pt.t >= pt.dur) cfx.bursts.splice(i, 1);
+      }
+    }
+
     if (this.toastTimer > 0) {
       this.toastTimer -= step;
       if (this.toastTimer <= 0) this.toastMsg = null;
@@ -1593,21 +1954,65 @@ class MistForestScreen {
         this._triggerNpcScavenge(false);
       }
 
+      // Spawn collectible drifting forest wisps along the road!
+      this.wispSpawnTimer -= step;
+      if (this.wispSpawnTimer <= 0 && this.roadWisps.length < 2) {
+        const wInterval = this.run.anomaly?.wispInterval || 5.0;
+        this.wispSpawnTimer = wInterval + Math.random() * 2.4;
+        const pool = ['moonleaf', 'sunspore', 'coins', 'abyssmoss'];
+        const itemKey = pool[Math.floor(Math.random() * pool.length)];
+        const vGY = this.lastGroundY || 600;
+        this.roadWisps.push({
+          id: Math.random(),
+          itemKey,
+          xFrac: 1.08,
+          y: vGY - 115 - Math.random() * 95,
+          phase: Math.random() * Math.PI * 2,
+          spd: 0.14 + Math.random() * 0.05,
+          caught: false,
+        });
+      }
+      for (let i = this.roadWisps.length - 1; i >= 0; i--) {
+        const w = this.roadWisps[i];
+        w.xFrac -= w.spd * step * (this.marchSpeed === 2 ? 1.25 : 1);
+        if (w.caught || w.xFrac < -0.1) {
+          if (!w.caught && w.xFrac < -0.1) this.wispStreak = 0;
+          this.roadWisps.splice(i, 1);
+        }
+      }
+
+      // Reveal shrouded '?' mystery nodes as the party nears them!
+      this.run.events.forEach((ev) => {
+        if (ev.hidden && !ev.revealed && ev.dist - this.run.dist <= 82) {
+          ev.revealed = true;
+          const evTitle = ev.rareTwist === 'elite' ? '秘雾精英伏击!' : ev.rareTwist === 'treasure' ? '奇遇秘藏!' : ROAD_EVENT_DEFS[ev.kind]?.title || '未知奇遇';
+          this._addFloater(0.72, 0.24, `迷雾散去 · ${evTitle}`, ev.rareTwist ? '#fde047' : '#7dd3fc');
+          soundFX.playUpgrade?.() || soundFX.playClick();
+        }
+      });
+
       // Trigger next road encounter when reached
       const nextEv = this.run.events.find((e) => !e.triggered && !e.resolved);
       if (nextEv && this.run.dist >= nextEv.dist) {
         nextEv.triggered = true;
         this.run.dist = nextEv.dist;
+        nextEv.revealed = true;
         if (nextEv.kind === 'boss') {
           this._startOnRoadBattle(nextEv, true, false);
+        } else if (nextEv.rareTwist === 'elite') {
+          this._startOnRoadBattle(nextEv, false, false);
         } else {
+          if (nextEv.rareTwist === 'treasure') {
+            this._grantRunLoot('gems', 2, '秘藏惊喜', { xFrac: 0.72, yOffset: 90, label: '秘藏惊喜' });
+            this._grantRunLoot('essence', 1, '秘藏惊喜', { xFrac: 0.72, yOffset: 76, label: '秘藏惊喜' });
+          }
           this.activeEvent = nextEv;
           soundFX.playClick();
         }
       }
     }
 
-    // Live on-road battle loop (auto hero + NPC attacks + red-ring parry!)
+    // Live on-road battle loop (auto hero + NPC attacks + interactive parry / quick-slash / combo / potion skill!)
     const b = this.activeBattle;
     if (b && this.run) {
       const vW = this.viewportW || 390;
@@ -1616,11 +2021,15 @@ class MistForestScreen {
       const enemyHitY = vGY - (b.isBoss ? 52 : 38);
       const heroHitX = vW * 0.45;
       const heroHitY = vGY - 34;
+      const chargeMult = this.run.anomaly?.chargeMult || 1;
 
       if (b.shakeTimer > 0) b.shakeTimer = Math.max(0, b.shakeTimer - step);
       if (b.heroHitTimer > 0) b.heroHitTimer = Math.max(0, b.heroHitTimer - step);
       if (b.heroFlash > 0) b.heroFlash = Math.max(0, b.heroFlash - step);
       if (b.enemyFlash > 0) b.enemyFlash = Math.max(0, b.enemyFlash - step);
+      if (b.tapCooldown > 0) b.tapCooldown = Math.max(0, b.tapCooldown - step);
+      if (b.potionSkillCd > 0) b.potionSkillCd = Math.max(0, b.potionSkillCd - step);
+      if (b.armorShredTimer > 0) b.armorShredTimer = Math.max(0, b.armorShredTimer - step);
 
       // Advance lunge dash timers
       if (b.heroLunge) {
@@ -1649,12 +2058,16 @@ class MistForestScreen {
         b.stunTimer = Math.max(0, b.stunTimer - step);
       } else {
         b.enemyTimer -= step;
-        if (b.enemyTimer <= 0.9 && b.enemyTimer > 0) b.warnPhase = 1;
+        if (b.enemyTimer <= 0.95 && b.enemyTimer > 0) b.warnPhase = 1;
         else if (b.enemyTimer <= 0) {
           b.warnPhase = 0;
           b.enemyTimer = b.enemyInterval;
           b.enemyLunge = { t: 0, dur: 0.38 };
-          if (b.eqPot === 'aegis' && Math.random() < 0.35) {
+          if (b.aegisWard) {
+            b.aegisWard = false;
+            this._spawnShieldVfx(heroHitX + 12, heroHitY, true);
+            this._addFloater(0.45, 0.34, '月光圣盾抵挡!', '#7dd3fc');
+          } else if (b.eqPot === 'aegis' && Math.random() < 0.35) {
             this._spawnShieldVfx(heroHitX + 12, heroHitY, true);
             this._addFloater(0.45, 0.34, '圣盾格挡!', '#38bdf8');
           } else {
@@ -1672,36 +2085,23 @@ class MistForestScreen {
           }
         }
       }
+
+      // If team combo reaches 100%, allow 2.2s window for player to manually tap it before auto-firing!
+      if (this.activeBattle && b.charge >= 100) {
+        b.comboGraceTimer = (b.comboGraceTimer || 0) + step;
+        if (b.comboGraceTimer >= 2.2) {
+          this._triggerTeamCombo(false);
+        }
+      }
+
       // Hero + NPC squad auto-fire with forward lunges, bolts & crescent slashes!
       b.autoAtkTimer -= step;
       if (b.autoAtkTimer <= 0 && this.activeBattle) {
         b.autoAtkTimer = b.eqPot === 'frenzy' ? 0.65 : 0.88;
         const sqIds = this.run.squadIds || [];
-        if (b.charge >= 100) {
-          b.charge = 0;
-          const acidBonus = b.eqPot === 'acid' ? 1 : 0;
-          const comboDmg = 5 + this.run.atkBonus + sqIds.length + acidBonus;
-          b.enemyHp = Math.max(0, b.enemyHp - comboDmg);
-          b.stunTimer = Math.max(b.stunTimer, 1.5);
-          b.shakeTimer = 0.30;
-          b.enemyFlash = 0.24;
-          b.heroLunge = { t: 0, dur: 0.40, style: 'combo' };
-          sqIds.forEach((id, i) => {
-            b.npcLunges[id] = { t: 0, dur: 0.38 };
-            const nPos = this._getBattleNpcSlotPos(i, vW, vGY);
-            const boltCols = ['#4ade80', '#fde047', '#38bdf8'];
-            this._spawnNpcBolt(nPos.x + 16, nPos.y - 26, enemyHitX, enemyHitY, boltCols[i % boltCols.length]);
-          });
-          this._spawnComboVfx(enemyHitX, enemyHitY);
-          this._addFloater(0.75, 0.28, `全队合击 -${comboDmg}!`, '#fde047');
-          this._pushLog(`小队齐心释放合击技！重创 -${comboDmg}`, '#1d4ed8');
-          soundFX.playChestUnlock?.() || soundFX.playClick();
-        } else {
+        if (b.charge < 100) {
           const sqDmg = Math.max(1, 1 + Math.floor(sqIds.length / 2) + (this.run.atkBonus > 0 ? 1 : 0));
-          b.enemyHp = Math.max(0, b.enemyHp - sqDmg);
-          b.charge = Math.min(100, b.charge + 14);
-          b.shakeTimer = 0.14;
-          b.enemyFlash = 0.16;
+          b.charge = Math.min(100, b.charge + Math.round(14 * chargeMult));
           b.heroLunge = { t: 0, dur: 0.32, style: 'normal' };
           this._spawnSlashVfx(enemyHitX - 6, enemyHitY, '#fde047', 1.0, (Math.random() - 0.5) * 0.7);
           if (sqIds.length > 0) {
@@ -1713,9 +2113,8 @@ class MistForestScreen {
             const boltCols = ['#4ade80', '#38bdf8', '#fbbf24'];
             this._spawnNpcBolt(nPos.x + 14, nPos.y - 26, enemyHitX, enemyHitY, boltCols[pickIdx % boltCols.length]);
           }
-          this._addFloater(0.74 + (Math.random() - 0.5) * 0.08, 0.42, `-${sqDmg}`, '#fef3c7');
+          this._dealBattleDamage(sqDmg, false, 0.74, 0.42);
         }
-        if (b.enemyHp <= 0) this._winBattle();
       }
     }
 
@@ -1842,11 +2241,14 @@ class MistForestScreen {
     if (this.activeDrawer === 'npc') {
       hits.clearGestures?.();
       this._renderTopNpcTray(ctx, W, H, topBarY + topBarH + 8, hits);
+    } else if (this.activeDrawer === 'cauldron') {
+      hits.clearGestures?.();
+      this._renderCauldronSanctuaryModal(ctx, W, H, safeTop, safeBottom, hits);
     } else if (this.activeDrawer) {
       hits.clearGestures?.();
       this._renderActiveDrawer(ctx, W, H, safeTop, safeBottom, hits);
     }
-    if (this.brewing) {
+    if (this.brewing && this.activeDrawer !== 'cauldron') {
       hits.clearGestures?.();
       this._renderBrewingOverlay(ctx, W, H, hits);
     }
@@ -2258,52 +2660,94 @@ class MistForestScreen {
           ctx.restore();
         }
 
+        const isMysteryFog = Boolean(!ev.resolved && ev.hidden && !ev.revealed);
         if (b && b.warnPhase === 1) {
-          ctx.strokeStyle = '#ef4444';
-          ctx.lineWidth = 4;
+          const wProg = Math.max(0, Math.min(1, b.enemyTimer / 0.95));
+          ctx.save();
+          // Outer target golden ring
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(exDraw, drawY + sz * 0.5, 44 + Math.sin(this.animTime * 22) * 5, 0, Math.PI * 2);
+          ctx.arc(exDraw, drawY + sz * 0.5, 40, 0, Math.PI * 2);
           ctx.stroke();
+          // Shrinking crimson parry ring
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.arc(exDraw, drawY + sz * 0.5, 38 + wProg * 36, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
 
-        const sp = ev.kind === 'monster' || ev.kind === 'boss' ? getSprite(ev.spriteKey) : getMistRoadPropIcon(ev.spriteKey);
-        if (sp) {
-          ctx.drawImage(sp, exDraw - sz / 2, drawY, sz, sz);
-          if (b && b.enemyFlash > 0) {
-            ctx.save();
-            ctx.globalAlpha = Math.min(0.65, (b.enemyFlash / 0.22) * 0.65);
-            ctx.fillStyle = '#fffbeb';
-            ctx.beginPath();
-            ctx.arc(exDraw, drawY + sz * 0.5, sz * 0.36, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          }
+        if (isMysteryFog) {
+          // Swirling shrouded mystery fog silhouette until approached!
+          ctx.save();
+          const pulse = 0.85 + 0.15 * Math.sin(this.animTime * 4.5);
+          const fogG = ctx.createRadialGradient(exDraw, drawY + sz * 0.5, 6, exDraw, drawY + sz * 0.5, sz * 0.58 * pulse);
+          fogG.addColorStop(0, 'rgba(167, 243, 208, 0.72)');
+          fogG.addColorStop(0.55, 'rgba(56, 189, 248, 0.34)');
+          fogG.addColorStop(1, 'rgba(15, 23, 42, 0)');
+          ctx.fillStyle = fogG;
+          ctx.beginPath();
+          ctx.arc(exDraw, drawY + sz * 0.5, sz * 0.58 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          drawOutlinedText(ctx, '?', exDraw, drawY + sz * 0.48, {
+            font: `900 32px ${FONT_NUM}`, fill: '#e0f2fe', stroke: '#082f49', lineWidth: 4,
+          });
+          drawOutlinedText(ctx, '迷雾奇遇', exDraw, drawY - 8, {
+            font: `900 10px ${FONT_STACK}`, fill: '#7dd3fc', stroke: '#082f49', lineWidth: 2.6,
+          });
+          ctx.restore();
         } else {
-          drawVectorIcon(ctx, ev.kind === 'chest' ? 'gem' : 'flame', ex, groundY - 34, 30, '#fde047', 2.5);
-        }
+          const sp = ev.kind === 'monster' || ev.kind === 'boss' ? getSprite(ev.spriteKey) : getMistRoadPropIcon(ev.spriteKey);
+          if (sp) {
+            ctx.drawImage(sp, exDraw - sz / 2, drawY, sz, sz);
+            if (b && b.enemyFlash > 0) {
+              ctx.save();
+              ctx.globalAlpha = Math.min(0.65, (b.enemyFlash / 0.22) * 0.65);
+              ctx.fillStyle = '#fffbeb';
+              ctx.beginPath();
+              ctx.arc(exDraw, drawY + sz * 0.5, sz * 0.36, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          } else {
+            drawVectorIcon(ctx, ev.kind === 'chest' ? 'gem' : 'flame', ex, groundY - 34, 30, '#fde047', 2.5);
+          }
 
-        const def = ROAD_EVENT_DEFS[ev.kind];
-        if (b) {
-          const bw = 82;
-          const eRatio = Math.max(0, Math.min(1, b.enemyHp / Math.max(1, b.enemyMaxHp)));
-          const eTrail = Math.max(eRatio, Math.min(1, (b.enemyHpTrail ?? b.enemyHp) / Math.max(1, b.enemyMaxHp)));
-          ctx.fillStyle = '#291708';
-          ctx.beginPath(); ctx.roundRect(ex + jitterX - bw / 2, drawY - 14, bw, 11, 5.5); ctx.fill();
-          if (eTrail > eRatio) {
-            ctx.fillStyle = '#fde68a';
-            ctx.beginPath(); ctx.roundRect(ex + jitterX - bw / 2 + 1.5, drawY - 12.5, (bw - 3) * eTrail, 8, 4); ctx.fill();
+          const def = ROAD_EVENT_DEFS[ev.kind];
+          if (b) {
+            const bw = 82;
+            const eRatio = Math.max(0, Math.min(1, b.enemyHp / Math.max(1, b.enemyMaxHp)));
+            const eTrail = Math.max(eRatio, Math.min(1, (b.enemyHpTrail ?? b.enemyHp) / Math.max(1, b.enemyMaxHp)));
+            ctx.fillStyle = '#291708';
+            ctx.beginPath(); ctx.roundRect(ex + jitterX - bw / 2, drawY - 14, bw, 11, 5.5); ctx.fill();
+            if (eTrail > eRatio) {
+              ctx.fillStyle = '#fde68a';
+              ctx.beginPath(); ctx.roundRect(ex + jitterX - bw / 2 + 1.5, drawY - 12.5, (bw - 3) * eTrail, 8, 4); ctx.fill();
+            }
+            ctx.fillStyle = b.armorShredTimer > 0 ? '#c084fc' : b.isFrenzy ? '#a855f7' : b.isElite ? '#f59e0b' : '#ef4444';
+            if (eRatio > 0) {
+              ctx.beginPath(); ctx.roundRect(ex + jitterX - bw / 2 + 1.5, drawY - 12.5, (bw - 3) * eRatio, 8, 4); ctx.fill();
+            }
+            drawOutlinedText(ctx, `${b.enemyHp}/${b.enemyMaxHp}`, ex + jitterX, drawY - 24, {
+              font: `900 10.5px ${FONT_NUM}`, fill: b.warnPhase === 1 ? '#fca5a5' : '#fef3c7', stroke: '#1c1208', lineWidth: 2.6,
+            });
+            if (b.warnPhase === 1) {
+              drawOutlinedText(ctx, '点击格挡!', exDraw, drawY + sz + 12, {
+                font: `900 12px ${FONT_STACK}`, fill: '#fde047', stroke: '#7f1d1d', lineWidth: 3.2,
+              });
+            }
+            if (hits) {
+              hits.add(exDraw - sz * 0.65, drawY - 16, sz * 1.3, sz + 36, () => {
+                this._triggerBattleSlash();
+              });
+            }
+          } else if (!ev.resolved && def) {
+            drawOutlinedText(ctx, ev.rareTwist === 'treasure' ? '秘藏·' + def.title : ev.rareTwist === 'elite' ? '精英·' + def.title : def.title, ex, drawY - 8, {
+              font: `900 10px ${FONT_STACK}`, fill: ev.rareTwist ? '#fde047' : def.badgeColor, stroke: '#052e16', lineWidth: 2.6,
+            });
           }
-          ctx.fillStyle = b.isFrenzy ? '#a855f7' : '#ef4444';
-          if (eRatio > 0) {
-            ctx.beginPath(); ctx.roundRect(ex + jitterX - bw / 2 + 1.5, drawY - 12.5, (bw - 3) * eRatio, 8, 4); ctx.fill();
-          }
-          drawOutlinedText(ctx, `${b.enemyHp}/${b.enemyMaxHp}`, ex + jitterX, drawY - 24, {
-            font: `900 10.5px ${FONT_NUM}`, fill: b.warnPhase === 1 ? '#fca5a5' : '#fef3c7', stroke: '#1c1208', lineWidth: 2.6,
-          });
-        } else if (!ev.resolved && def) {
-          drawOutlinedText(ctx, def.title, ex, drawY - 8, {
-            font: `900 10px ${FONT_STACK}`, fill: def.badgeColor, stroke: '#052e16', lineWidth: 2.6,
-          });
         }
         ctx.restore();
       });
@@ -2671,8 +3115,12 @@ class MistForestScreen {
       this.run.events.forEach((ev) => {
         const mx = pX + (ev.dist / this.run.length) * pW;
         const def = ROAD_EVENT_DEFS[ev.kind];
-        ctx.fillStyle = ev.resolved ? '#fde047' : def?.badgeColor || '#fef08a';
-        ctx.beginPath(); ctx.arc(mx, progY + 13, ev.kind === 'boss' ? 5.5 : 3.6, 0, Math.PI * 2); ctx.fill();
+        const isUnrevealed = ev.hidden && !ev.revealed && !ev.resolved;
+        ctx.fillStyle = ev.resolved ? '#fde047' : isUnrevealed ? '#7dd3fc' : def?.badgeColor || '#fef08a';
+        ctx.beginPath(); ctx.arc(mx, progY + 13, ev.kind === 'boss' ? 5.5 : isUnrevealed ? 4.4 : 3.6, 0, Math.PI * 2); ctx.fill();
+        if (isUnrevealed) {
+          drawOutlinedText(ctx, '?', mx, progY + 13.5, { font: `900 7.5px ${FONT_NUM}`, fill: '#082f49', stroke: '#e0f2fe', lineWidth: 1.5 });
+        }
       });
       drawOutlinedText(ctx, `${Math.round(this.run.dist)}/${this.run.length}m · L${this.run.depth}`, pX + pW / 2, progY + 13, {
         font: `900 9.5px ${FONT_NUM}`, fill: '#fef3c7', stroke: '#1b1006', lineWidth: 2.3,
@@ -2692,10 +3140,156 @@ class MistForestScreen {
       const stY = progY + 30;
       const pillW = 112;
       drawActivityHeaderPlaque(ctx, 'mist', 12, stY, pillW, 22, { radius: 11, borderWidth: 1.4 });
-
       this._drawTopResourceCell(ctx, 'hp', this.run.hp, 0, '#fca5a5', 26, stY + 11, 14);
       this._drawTopResourceCell(ctx, 'lantern', this.run.lantern, 0, '#fdba74', 76, stY + 11, 14);
+
+      // Compact Forest Anomaly indicator pill next to hp/lantern!
+      if (this.run.anomaly) {
+        const an = this.run.anomaly;
+        const ax = 132;
+        const aw = Math.min(W - ax - 12, 168);
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 20, 16, 0.78)';
+        ctx.strokeStyle = an.color;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.roundRect(ax, stY, aw, 22, 11);
+        ctx.fill();
+        ctx.stroke();
+        drawOutlinedText(ctx, `${an.name} · ${an.shortDesc}`, ax + aw / 2, stY + 11.5, {
+          font: `800 8.5px ${FONT_STACK}`, fill: an.color, stroke: '#09090b', lineWidth: 2, maxWidth: aw - 12,
+        });
+        ctx.restore();
+      }
       ctx.restore();
+
+      // Subtle Forest Anomaly atmospheric tint overlay during the run
+      if (this.run.anomaly?.tint) {
+        ctx.save();
+        ctx.fillStyle = this.run.anomaly.tint;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
+      // Drifting Collectible Forest Wisps (tap mid-stride for bonus loot & streak!)
+      if (!this.activeBattle && !this.activeEvent && this.roadWisps.length > 0) {
+        this.roadWisps.forEach((w) => {
+          const wx = w.xFrac * W;
+          const wy = w.y + Math.sin(this.animTime * 4.5 + w.phase) * 9;
+          const meta = LOOT_META[w.itemKey] || { color: '#fde047' };
+          ctx.save();
+          const wg = ctx.createRadialGradient(wx, wy, 2, wx, wy, 26);
+          wg.addColorStop(0, meta.color);
+          wg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = 0.65 + 0.25 * Math.sin(this.animTime * 7 + w.phase);
+          ctx.fillStyle = wg;
+          ctx.beginPath();
+          ctx.arc(wx, wy, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#fffbeb';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(wx, wy, 17, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          drawLootIcon(ctx, w.itemKey, wx, wy, 21);
+          if (hits) {
+            hits.add(wx - 28, wy - 28, 56, 56, () => this._catchRoadWisp(w));
+          }
+        });
+      }
+
+      // Interactive Combat Controls (Combo Orb + Potion Skill + Parry/Slash!) cleanly placed below the road
+      if (this.activeBattle) {
+        const b = this.activeBattle;
+        const ctrlY = Math.min(H - 62, groundY + 62);
+        const cx = W / 2;
+
+        // 1. Team Combo Orb
+        const comboX = cx - (b.eqPot ? 92 : 58);
+        const comboReady = b.charge >= 100;
+        ctx.save();
+        ctx.fillStyle = comboReady ? 'rgba(180, 83, 9, 0.94)' : 'rgba(15, 23, 42, 0.84)';
+        ctx.strokeStyle = comboReady ? '#fef08a' : 'rgba(250, 204, 21, 0.55)';
+        ctx.lineWidth = comboReady ? 3 : 1.8;
+        if (comboReady) { ctx.shadowColor = '#fde047'; ctx.shadowBlur = 18; }
+        ctx.beginPath();
+        ctx.arc(comboX, ctrlY, 30, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Progress arc
+        const cFrac = Math.min(1, b.charge / 100);
+        ctx.beginPath();
+        ctx.strokeStyle = comboReady ? '#fef08a' : '#facc15';
+        ctx.lineWidth = 4;
+        ctx.arc(comboX, ctrlY, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cFrac);
+        ctx.stroke();
+        ctx.restore();
+        drawOutlinedText(ctx, comboReady ? '合击!' : `${Math.round(b.charge)}%`, comboX, ctrlY, {
+          font: `900 11.5px ${FONT_NUM}`, fill: comboReady ? '#fefce8' : '#fde047', stroke: '#1c1208', lineWidth: 2.6,
+        });
+        drawOutlinedText(ctx, '合击爆发', comboX, ctrlY + 38, {
+          font: `800 8.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#09090b', lineWidth: 2,
+        });
+        if (hits && comboReady) {
+          hits.add(comboX - 34, ctrlY - 34, 68, 68, () => this._triggerTeamCombo(true));
+        }
+
+        // 2. Equipped Potion Active Skill Button
+        if (b.eqPot) {
+          const pMeta = CAULDRON_CHAMBER_META[b.eqPot] || CAULDRON_CHAMBER_META.thorns;
+          const pReady = (b.potionSkillCd || 0) <= 0;
+          const potX = cx;
+          ctx.save();
+          ctx.fillStyle = pReady ? 'rgba(10, 24, 18, 0.90)' : 'rgba(15, 23, 42, 0.80)';
+          ctx.strokeStyle = pReady ? pMeta.accent : 'rgba(148, 163, 184, 0.45)';
+          ctx.lineWidth = pReady ? 2.8 : 1.6;
+          if (pReady) { ctx.shadowColor = pMeta.accent; ctx.shadowBlur = 16; }
+          ctx.beginPath();
+          ctx.arc(potX, ctrlY, 30, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          if (!pReady) {
+            ctx.globalAlpha = 0.4;
+          }
+          drawPotionIcon(ctx, b.eqPot, potX, ctrlY - 1, 36);
+          ctx.restore();
+          if (!pReady) {
+            drawOutlinedText(ctx, `${Math.ceil(b.potionSkillCd)}s`, potX, ctrlY, {
+              font: `900 12px ${FONT_NUM}`, fill: '#ffffff', stroke: '#09090b', lineWidth: 2.8,
+            });
+          }
+          drawOutlinedText(ctx, pMeta.skillName, potX, ctrlY + 38, {
+            font: `800 8.5px ${FONT_STACK}`, fill: pReady ? pMeta.rim : '#94a3b8', stroke: '#09090b', lineWidth: 2,
+          });
+          if (hits && pReady) {
+            hits.add(potX - 34, ctrlY - 34, 68, 68, () => this._triggerPotionSkill());
+          }
+        }
+
+        // 3. Interactive Parry / Quick-Slash Button
+        const actX = cx + (b.eqPot ? 92 : 58);
+        const isWarn = b.warnPhase === 1;
+        const pulseR = isWarn ? 32 + Math.sin(this.animTime * 22) * 3 : 30;
+        ctx.save();
+        ctx.fillStyle = isWarn ? 'rgba(185, 28, 28, 0.94)' : 'rgba(15, 23, 42, 0.84)';
+        ctx.strokeStyle = isWarn ? '#fde047' : '#38bdf8';
+        ctx.lineWidth = isWarn ? 3.2 : 2;
+        if (isWarn) { ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 22; }
+        ctx.beginPath();
+        ctx.arc(actX, ctrlY, pulseR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        drawVectorIcon(ctx, isWarn ? 'shield' : 'flame', actX, ctrlY - 2, 22, isWarn ? '#fde047' : '#7dd3fc', 2.4);
+        drawOutlinedText(ctx, isWarn ? '立即格挡!' : '点击斩击', actX, ctrlY + 38, {
+          font: `900 9px ${FONT_STACK}`, fill: isWarn ? '#fde047' : '#e0f2fe', stroke: isWarn ? '#7f1d1d' : '#082f49', lineWidth: 2.3,
+        });
+        if (hits) {
+          hits.add(actX - 36, ctrlY - 36, 72, 72, () => this._triggerBattleSlash());
+        }
+      }
     }
   }
 
@@ -3114,11 +3708,19 @@ class MistForestScreen {
     const headerH = 38;
     drawMistBanner(ctx, padX, topY + 10, innerW, headerH, `营地同伴 (${deployedCount}/3)`, '按住未上阵同伴向下拖出，松手自动入座');
 
-    const closeX = padX + innerW - 30;
-    const closeY = topY + 16;
-    drawActivityActionButton(ctx, closeX, closeY, 24, 24, { radius: 7, tone: 'rose', lipDepth: 1.5 });
-    drawVectorIcon(ctx, 'x', closeX + 12, closeY + 12, 11, '#fffbeb', 2.4);
-    hits.add(closeX - 6, closeY - 6, 36, 36, () => {
+    const closeCx = padX + innerW - 18;
+    const closeCy = topY + 29;
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 14, 8, 0.76)';
+    ctx.strokeStyle = '#d9a441';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(closeCx, closeCy, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawVectorIcon(ctx, 'close', closeCx, closeCy, 12, '#fef3c7', 2.4);
+    hits.add(closeCx - 20, closeCy - 20, 40, 40, () => {
       soundFX.playClick();
       this.draggingNpc = null;
       this.activeDrawer = null;
@@ -3461,7 +4063,7 @@ class MistForestScreen {
 
     ctx.fillStyle = 'rgba(18, 11, 5, 0.58)';
     ctx.fillRect(0, safeTop + 56, W, Math.max(0, H - safeTop - 56));
-    hits.add(0, safeTop + 56, W, Math.max(0, dy - safeTop - 56), () => { soundFX.playClick(); this.activeDrawer = null; });
+    hits.add(0, 0, W, H, () => { soundFX.playClick(); this.activeDrawer = null; });
     hits.add(dx, dy, dw, drawerH, () => {});
     drawMistPanel(ctx, dx, dy, dw, drawerH, { radius: 16 });
 
@@ -3476,11 +4078,19 @@ class MistForestScreen {
     }[this.activeDrawer];
     drawMistBanner(ctx, padX, bannerY, innerW, bannerH, meta[0], meta[1]);
 
-    const closeX = padX + innerW - 32;
-    const closeY = bannerY + 12;
-    drawActivityActionButton(ctx, closeX, closeY, 26, 26, { radius: 8, tone: 'rose', lipDepth: 1.8 });
-    drawVectorIcon(ctx, 'x', closeX + 13, closeY + 13, 12, '#fffbeb', 2.4);
-    hits.add(closeX - 4, closeY - 4, 34, 34, () => { soundFX.playClick(); this.activeDrawer = null; });
+    const closeCx = padX + innerW - 20;
+    const closeCy = bannerY + 26;
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 14, 8, 0.78)';
+    ctx.strokeStyle = '#d9a441';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(closeCx, closeCy, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawVectorIcon(ctx, 'close', closeCx, closeCy, 13, '#fef3c7', 2.4);
+    hits.add(closeCx - 22, closeCy - 22, 44, 44, () => { soundFX.playClick(); this.activeDrawer = null; });
 
     const bodyY = bannerY + bannerH + 10;
     const bodyH = dy + drawerH - 14 - bodyY;
@@ -3607,97 +4217,637 @@ class MistForestScreen {
     ctx.restore();
   }
 
-  _renderCauldronDrawer(ctx, x, y, w, h, hits) {
+  _spawnCauldronBurst(x, y, color, count = 18, speed = 130) {
+    const cfx = this.cauldronFx;
+    if (!cfx) return;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = speed * (0.4 + Math.random() * 0.8);
+      cfx.bursts.push({
+        x,
+        y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - 65,
+        r: 2.2 + Math.random() * 3.4,
+        color,
+        t: 0,
+        dur: 0.45 + Math.random() * 0.35,
+      });
+    }
+  }
+
+  _selectCauldronPotion(potionId) {
+    if (this.brewing || this.selectedPotionId === potionId) return;
+    this.cauldronPrevPotionId = this.selectedPotionId;
+    this.selectedPotionId = potionId;
+    this.cauldronFade = 0;
+    const meta = CAULDRON_CHAMBER_META[potionId] || CAULDRON_CHAMBER_META.thorns;
+    this.cauldronFx.flash = 0.28;
+    this.cauldronFx.flashColor = meta.accent;
+    this.cauldronFx.revealTimer = 0;
+    soundFX.playClick();
+  }
+
+  _completeCauldronRitual(ritual) {
+    const pot = FOREST_POTIONS.find((p) => p.id === ritual.potionId);
+    if (!pot) { this.brewing = null; return; }
+    const meta = CAULDRON_CHAMBER_META[pot.id] || CAULDRON_CHAMBER_META.thorns;
+    const isRefine = ritual.mode === 'refine';
+    let lucky = false;
+    let nextLevel = 1;
+
+    if (!isRefine) {
+      this.onUpdateSave((prev) => {
+        const nh = { ...(prev.mistHerbs || {}) };
+        Object.entries(pot.craftCost || {}).forEach(([k, v]) => {
+          nh[k] = Math.max(0, (nh[k] || 0) - Number(v || 0));
+        });
+        const nextUnl = Array.from(new Set([...(prev.mistUnlockedPotions || []), pot.id]));
+        const nextLv = { ...(prev.mistPotionLevels || {}) };
+        if (!nextLv[pot.id]) nextLv[pot.id] = 1;
+        return { ...prev, mistHerbs: nh, mistUnlockedPotions: nextUnl, mistPotionLevels: nextLv, mistEquippedPotion: pot.id };
+      });
+      this.cauldronFx.revealBadge = `炼成「${pot.name.slice(0, 4)}」!`;
+      this.cauldronFx.revealCrit = true;
+      this.showToast(`炼成并携带「${pot.name}」！`);
+    } else {
+      const assign = getMistNpcAssign(this.save);
+      const curLv = Math.max(1, Number(this.save.mistPotionLevels?.[pot.id] || 1));
+      lucky = Boolean(assign.cauldron && Math.random() < (getNpcMistAffinity(assign.cauldron, 'cauldron').isPreferred ? 0.25 : 0.12));
+      nextLevel = Math.min(MIST_POTION_MAX_LEVEL, curLv + (lucky ? 2 : 1));
+      this.onUpdateSave((prev) => {
+        const nh = { ...(prev.mistHerbs || {}) };
+        (ritual.costEntries || []).forEach(([hk, hv]) => {
+          nh[hk] = Math.max(0, (nh[hk] || 0) - Number(hv || 0));
+        });
+        const npl = { ...(prev.mistPotionLevels || {}) };
+        npl[pot.id] = nextLevel;
+        return {
+          ...prev,
+          mistHerbs: nh,
+          mistEssence: Math.max(0, (prev.mistEssence || 0) - Number(ritual.needEss || 0)),
+          mistPotionLevels: npl,
+        };
+      });
+      this.cauldronFx.revealBadge = lucky ? `炼金暴击! Lv.${nextLevel}` : `精炼完成 Lv.${nextLevel}`;
+      this.cauldronFx.revealCrit = lucky;
+      this.showToast(lucky ? `炼金暴击！连升 2 级至 Lv.${nextLevel}!` : `精炼至 Lv.${nextLevel}!`);
+    }
+
+    this.cauldronFx.flash = lucky || !isRefine ? 0.92 : 0.65;
+    this.cauldronFx.flashColor = lucky ? '#fde047' : meta.accent;
+    this.cauldronFx.shake = lucky || !isRefine ? 9 : 6;
+    this.cauldronFx.revealTimer = 1.9;
+    this._spawnCauldronBurst(0, 0, lucky ? '#fde047' : meta.accent, lucky ? 34 : 24, 175);
+    this._spawnCauldronBurst(0, -18, '#fffbeb', 12, 120);
+    this.brewing = null;
+    soundFX.playChestUnlock?.() || soundFX.playUpgrade?.() || soundFX.playClick();
+  }
+
+  _renderCauldronSanctuaryModal(ctx, W, H, safeTop, safeBottom, hits) {
     const unlocked = Array.isArray(this.save.mistUnlockedPotions) ? this.save.mistUnlockedPotions : [];
     const equipped = this.save.mistEquippedPotion || null;
     const potLevels = this.save.mistPotionLevels || {};
     const herbs = this.save.mistHerbs || {};
     const ess = this.save.mistEssence || 0;
+    const sel = FOREST_POTIONS.find((p) => p.id === this.selectedPotionId) || FOREST_POTIONS[0];
+    const selMeta = CAULDRON_CHAMBER_META[sel.id] || CAULDRON_CHAMBER_META.thorns;
+    const prevMeta = CAULDRON_CHAMBER_META[this.cauldronPrevPotionId] || selMeta;
+    const selUnl = unlocked.includes(sel.id);
+    const selEq = equipped === sel.id;
+    const selLv = Math.max(1, Number(potLevels[sel.id] || 1));
+    const selStats = getMistPotionStats(sel.id, selLv);
+    const fx = this.cauldronFx;
 
     let totalLv = 0;
     unlocked.forEach((pid) => { totalLv += Math.max(1, Math.min(MIST_POTION_MAX_LEVEL, Number(potLevels[pid] || 1))); });
-    drawParchmentCard(ctx, x, y, w, 28, { radius: 8, fill: '#ecfdf5', border: '#16a34a' });
-    ctx.font = `900 10px ${FONT_STACK}`; ctx.fillStyle = '#14532d'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(`炼金共鸣总等级 ${totalLv} · 全队伤害 +${(totalLv * 1.2).toFixed(1)}% · 防线耐久 +${totalLv * 25}`, x + w / 2, y + 14);
 
-    const gridY = y + 36; const gap = 8; const cw = (w - gap) / 2;
-    const ch = Math.max(60, Math.min(82, Math.floor((h - 36 - 10 - gap - 112) / 2)));
-    FOREST_POTIONS.forEach((pot, idx) => {
-      const cx = x + (idx % 2) * (cw + gap); const cy = gridY + Math.floor(idx / 2) * (ch + gap);
-      const isUnl = unlocked.includes(pot.id); const isEq = equipped === pot.id; const isSel = this.selectedPotionId === pot.id;
-      const lv = Math.max(1, Number(potLevels[pot.id] || 1));
-      drawParchmentCard(ctx, cx, cy, cw, ch, { radius: 10, active: isSel, fill: isEq ? '#ecfdf5' : '#f6eedb', border: isEq ? '#16a34a' : '#a47e50' });
-      const iconSz = Math.min(50, ch - 12);
-      ctx.save(); if (!isUnl) ctx.globalAlpha = 0.55; drawPotionIcon(ctx, pot.id, cx + 12 + iconSz / 2, cy + ch / 2, iconSz); ctx.restore();
-      const tx = cx + 18 + iconSz;
-      ctx.textAlign = 'left'; ctx.font = `900 10.5px ${FONT_STACK}`; ctx.fillStyle = '#3b2410';
-      ctx.fillText(pot.name.slice(0, 4), tx, cy + ch * 0.28);
-      ctx.font = `800 9px ${FONT_NUM}`; ctx.fillStyle = isEq ? '#15803d' : isUnl ? '#b45309' : '#78716c';
-      ctx.fillText(isEq ? `携带 L${lv}` : isUnl ? `Lv.${lv}/${MIST_POTION_MAX_LEVEL}` : '待炼制', tx, cy + ch * 0.54);
-      ctx.font = `700 8px ${FONT_STACK}`; ctx.fillStyle = '#5c3a1a';
-      ctx.fillText(pot.subtitle, tx, cy + ch * 0.78);
-      hits.add(cx, cy, cw, ch, () => { soundFX.playClick(); this.selectedPotionId = pot.id; });
+    // Full-screen atmospheric scrim
+    ctx.save();
+    ctx.fillStyle = 'rgba(6, 12, 9, 0.86)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    const cardW = Math.min(W - 14, 384);
+    const availH = Math.max(460, H - safeTop - safeBottom - 24);
+    const cardH = Math.min(Math.round(cardW * 1.48), availH);
+    const cardX = Math.round((W - cardW) / 2);
+    const cardY = Math.round(safeTop + 12 + Math.max(0, (availH - cardH) / 2));
+
+    hits.add(0, 0, W, H, () => {
+      soundFX.playClick();
+      this.brewing = null;
+      this.activeDrawer = null;
     });
+    hits.add(cardX, cardY, cardW, cardH, () => {});
 
-    const sel = FOREST_POTIONS.find((p) => p.id === this.selectedPotionId) || FOREST_POTIONS[0];
-    const selUnl = unlocked.includes(sel.id); const selEq = equipped === sel.id;
-    const selLv = Math.max(1, Number(potLevels[sel.id] || 1));
-    const selStats = getMistPotionStats(sel.id, selLv);
-    const detY = gridY + ch * 2 + gap + 8; const detH = y + h - detY;
-    drawParchmentCard(ctx, x, detY, w, detH, { radius: 11 });
-    drawPotionIcon(ctx, sel.id, x + 28, detY + 28, 38);
-    ctx.font = `900 11.5px ${FONT_STACK}`; ctx.fillStyle = '#3b2410'; ctx.textAlign = 'left';
-    ctx.fillText(`${sel.name} ${selUnl ? `Lv.${selLv}` : ''}`, x + 54, detY + 18);
-    ctx.font = `700 9px ${FONT_STACK}`; ctx.fillStyle = '#15803d';
-    ctx.fillText(selStats.summary, x + 54, detY + 36, w - 64);
+    const shakeX = fx.shake > 0.1 ? (Math.random() - 0.5) * 2 * fx.shake : 0;
+    const shakeY = fx.shake > 0.1 ? (Math.random() - 0.5) * 1.4 * fx.shake : 0;
+    const cx = cardX + cardW / 2;
+    const pedestalY = cardY + Math.round(cardH * 0.555);
 
-    const isMax = selUnl && selLv >= MIST_POTION_MAX_LEVEL;
-    let costEntries = []; let needEss = 0;
-    if (!selUnl) costEntries = Object.entries(sel.craftCost || {});
-    else if (!isMax) { const rc = getMistPotionRefineCost(sel.id, selLv + 1); needEss = rc.essence; costEntries = Object.entries(rc.herbs); }
-    let ix = x + 18;
-    if (needEss > 0) {
-      drawLootIcon(ctx, 'essence', ix, detY + 58, 17);
-      ctx.font = `800 9.5px ${FONT_NUM}`; ctx.fillStyle = ess >= needEss ? '#15803d' : '#b91c1c';
-      ctx.fillText(`${ess}/${needEss}`, ix + 12, detY + 58); ix += 60;
+    const curImg = getArt(GAME_IMAGES[selMeta.chamberKey]);
+    const prevImg = getArt(GAME_IMAGES[prevMeta.chamberKey]);
+    const cauldronSpr = getSprite('mist_alchemy_cauldron_hero');
+    if (!cauldronSpr) getArt(GAME_IMAGES.mistAlchemyCauldronHero);
+
+    // 1. Full-Bleed Illustrated Alchemy Sanctuary Chamber
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 22);
+    ctx.clip();
+
+    if (prevImg && this.cauldronFade < 1) {
+      drawCoverImage(ctx, prevImg, cardX, cardY, cardW, cardH, 1.0);
+    } else if (!curImg) {
+      ctx.fillStyle = '#0e1f17';
+      ctx.fillRect(cardX, cardY, cardW, cardH);
     }
-    costEntries.forEach(([hk, hv]) => {
-      drawLootIcon(ctx, hk, ix, detY + 58, 17);
-      ctx.fillStyle = (herbs[hk] || 0) >= Number(hv) ? '#15803d' : '#b91c1c';
-      ctx.fillText(`${herbs[hk] || 0}/${hv}`, ix + 12, detY + 58); ix += 62;
+    if (curImg) {
+      ctx.globalAlpha = this.cauldronFade;
+      drawCoverImage(ctx, curImg, cardX, cardY, cardW, cardH, 1.0);
+      ctx.globalAlpha = 1;
+    }
+
+    // Top & bottom contrast scrims (zero opaque box framing!)
+    const topVig = ctx.createLinearGradient(0, cardY, 0, cardY + 94);
+    topVig.addColorStop(0, 'rgba(5, 10, 8, 0.84)');
+    topVig.addColorStop(1, 'rgba(5, 10, 8, 0)');
+    ctx.fillStyle = topVig;
+    ctx.fillRect(cardX, cardY, cardW, 94);
+
+    const botVig = ctx.createLinearGradient(0, cardY + cardH * 0.60, 0, cardY + cardH);
+    botVig.addColorStop(0, 'rgba(5, 10, 8, 0)');
+    botVig.addColorStop(0.38, 'rgba(5, 10, 8, 0.62)');
+    botVig.addColorStop(1, 'rgba(5, 10, 8, 0.94)');
+    ctx.fillStyle = botVig;
+    ctx.fillRect(cardX, cardY + cardH * 0.60, cardW, cardH * 0.40);
+
+    // Rising elemental chamber motes
+    fx.ambients.forEach((m) => {
+      const mx = cardX + m.nx * cardW;
+      const my = cardY + m.ny * cardH;
+      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 3.8 + m.phase);
+      ctx.save();
+      ctx.globalAlpha = m.alpha * (0.4 + pulse * 0.6);
+      if (sel.id === 'aegis') {
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(mx, my, m.size * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (sel.id === 'acid') {
+        ctx.fillStyle = pulse > 0.55 ? '#f5d0fe' : '#c084fc';
+        ctx.beginPath();
+        ctx.arc(mx, my, m.size * (0.65 + pulse * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = pulse > 0.6 ? '#fef9c3' : selMeta.accent;
+        ctx.beginPath();
+        ctx.arc(mx, my, m.size * (0.6 + pulse * 0.42), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     });
+
+    // Dramatic god-ray & radial aura flash on brew/refine reveal
+    if (fx.revealTimer > 0) {
+      const rt = fx.revealTimer;
+      const glowA = Math.min(0.85, (rt / 1.9) * 0.85);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(cx, pedestalY - 46);
+      const rayGrad = ctx.createLinearGradient(0, -(pedestalY - cardY), 0, 90);
+      rayGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      rayGrad.addColorStop(0.55, fx.revealCrit ? 'rgba(253, 224, 71, 0.34)' : selMeta.glow);
+      rayGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = glowA;
+      ctx.fillStyle = rayGrad;
+      ctx.fillRect(-68, -(pedestalY - cardY), 136, pedestalY - cardY + 90);
+      for (let i = 0; i < 8; i++) {
+        ctx.save();
+        ctx.rotate(this.animTime * 0.65 + (i * Math.PI) / 4);
+        ctx.fillStyle = fx.revealCrit ? 'rgba(254, 240, 138, 0.22)' : 'rgba(255,255,255,0.16)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-14, -155);
+        ctx.lineTo(14, -155);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // 2. Central Pedestal Cauldron & Levitating Potion Vessel Stage
+    const isRitual = Boolean(this.brewing && this.brewing.potionId === sel.id);
+    const ritualProg = isRitual ? this.brewing.stirs / Math.max(1, this.brewing.maxStirs) : 0;
+
+    // Warm ground contact glow beneath the bronze cauldron
+    ctx.save();
+    const pedGlow = ctx.createRadialGradient(cx, pedestalY + 8, 8, cx, pedestalY + 8, 88);
+    pedGlow.addColorStop(0, selMeta.glow);
+    pedGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = pedGlow;
+    ctx.beginPath();
+    ctx.ellipse(cx, pedestalY + 12, 92, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Subtle pulsing rune halo behind the cauldron
+    ctx.save();
+    ctx.translate(cx, pedestalY - 24);
+    ctx.strokeStyle = isRitual ? '#fde047' : selMeta.accent;
+    ctx.globalAlpha = isRitual ? 0.55 + Math.sin(this.animTime * 10) * 0.25 : 0.28 + Math.sin(this.animTime * 2.5) * 0.08;
+    ctx.lineWidth = isRitual ? 2.6 : 1.6;
+    ctx.setLineDash([8, 6]);
+    ctx.rotate(this.animTime * (isRitual ? 1.4 : 0.35));
+    ctx.beginPath();
+    ctx.arc(0, 0, isRitual ? 74 - ritualProg * 10 : 66, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Ornate Bronze Alchemy Cauldron Sprite resting directly on the stone altar
+    const cBounce = isRitual ? Math.sin(this.animTime * 18) * 3 : Math.sin(this.animTime * 2.2) * 1.4;
+    const cSz = Math.round(Math.min(138, cardW * 0.37));
+    if (cauldronSpr) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.48)';
+      ctx.beginPath();
+      ctx.ellipse(cx, pedestalY + 14, cSz * 0.37, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(cauldronSpr, cx - cSz / 2, pedestalY - cSz * 0.72 + cBounce, cSz, cSz);
+      ctx.restore();
+    }
+
+    // Color-tinted bubbling glow rising from inside the cauldron mouth
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const mouthY = pedestalY - cSz * 0.44 + cBounce;
+    const brewGrad = ctx.createRadialGradient(cx, mouthY, 4, cx, mouthY - 12, isRitual ? 64 : 46);
+    brewGrad.addColorStop(0, selMeta.rim);
+    brewGrad.addColorStop(0.45, selMeta.glow);
+    brewGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = isRitual ? 0.78 + ritualProg * 0.2 : 0.48 + Math.sin(this.animTime * 3.5) * 0.1;
+    ctx.fillStyle = brewGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, mouthY - 4, isRitual ? 54 : 38, isRitual ? 36 : 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Rising boiling bubbles over cauldron mouth
+    for (let i = 0; i < (isRitual ? 9 : 5); i++) {
+      const sp = isRitual ? 1.15 : 0.55;
+      const p = (this.animTime * sp + i * 0.19) % 1;
+      const bx = cx + Math.sin(this.animTime * 3.2 + i * 1.9) * (16 + p * 18);
+      const by = mouthY - p * (isRitual ? 82 : 52);
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.fillStyle = i % 2 === 0 ? selMeta.rim : selMeta.accent;
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.2 + (1 - p) * (isRitual ? 4.4 : 2.6), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Selected Potion Vessel gently levitating above the cauldron mouth!
+    const potHoverY = pedestalY - cSz * 0.76 - 24 + Math.sin(this.animTime * 3.1) * 5;
+    const potSz = isRitual ? 74 + ritualProg * 14 : 70;
+    ctx.save();
+    if (!selUnl && !isRitual) ctx.globalAlpha = 0.62;
+    if (selEq || isRitual || fx.revealTimer > 0) {
+      ctx.shadowColor = fx.revealCrit && fx.revealTimer > 0 ? '#fde047' : selMeta.accent;
+      ctx.shadowBlur = isRitual ? 26 : 18;
+    }
+    drawPotionIcon(ctx, sel.id, cx, potHoverY, potSz);
+    ctx.restore();
+
+    // Floating status tag above the vessel (unboxed crisp typography)
+    if (fx.revealTimer > 0 && fx.revealBadge) {
+      const popScale = 1 + Math.max(0, (fx.revealTimer - 1.4) * 0.5);
+      ctx.save();
+      ctx.translate(cx, potHoverY - potSz * 0.66);
+      ctx.scale(popScale, popScale);
+      drawOutlinedText(ctx, fx.revealBadge, 0, 0, {
+        font: `900 14px ${FONT_STACK}`,
+        fill: fx.revealCrit ? '#fde047' : '#ffffff',
+        stroke: selMeta.dark,
+        lineWidth: 3.6,
+      });
+      ctx.restore();
+    } else if (!isRitual) {
+      const statusTxt = selEq ? `出战中 · Lv.${selLv}` : selUnl ? `Lv.${selLv}/${MIST_POTION_MAX_LEVEL}` : '待开炉炼制';
+      drawOutlinedText(ctx, statusTxt, cx, potHoverY - potSz * 0.58, {
+        font: `900 10.5px ${FONT_NUM}`,
+        fill: selEq ? '#fde047' : selUnl ? selMeta.rim : '#e7e5e4',
+        stroke: '#09090b',
+        lineWidth: 2.8,
+      });
+    }
+
+    // Burst sparks from ritual taps & crit reveals
+    fx.bursts.forEach((pt) => {
+      const alpha = Math.max(0, 1 - pt.t / pt.dur);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(cx + pt.x, mouthY + pt.y, pt.r * alpha + 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Interactive 3-Orb Ritual Overlay directly inside the sanctuary chamber!
+    if (isRitual) {
+      const ritual = this.brewing;
+      const orbDefs = [
+        { ang: -Math.PI * 0.84, label: '月光草', icon: 'moonleaf' },
+        { ang: -Math.PI * 0.5, label: '荧光孢', icon: 'sunspore' },
+        { ang: -Math.PI * 0.16, label: '精华', icon: 'essence' },
+      ];
+      // Show glowing progress dots & crisp instruction right beneath cauldron
+      drawOutlinedText(ctx, `点击灵材投入坩埚 (${ritual.stirs}/${ritual.maxStirs})`, cx, pedestalY + 38, {
+        font: `900 11.5px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#052e16', lineWidth: 3.2,
+      });
+      orbDefs.forEach((orb, idx) => {
+        if (ritual.tapped?.[idx]) return;
+        const bob = Math.sin(this.animTime * 4.2 + idx * 1.7) * 6;
+        const ox = cx + Math.cos(orb.ang) * 102;
+        const oy = pedestalY - 62 + Math.sin(orb.ang) * 64 + bob;
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 22, 16, 0.72)';
+        ctx.strokeStyle = selMeta.rim;
+        ctx.lineWidth = 2.4;
+        ctx.shadowColor = selMeta.accent;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        drawLootIcon(ctx, orb.icon, ox, oy - 2, 26);
+        drawOutlinedText(ctx, orb.label, ox, oy + 20, {
+          font: `800 8.5px ${FONT_STACK}`, fill: '#fef9c3', stroke: '#09090b', lineWidth: 2.2,
+        });
+        hits.add(ox - 30, oy - 30, 60, 60, () => {
+          ritual.tapped[idx] = true;
+          ritual.stirs += 1;
+          fx.flash = 0.42;
+          fx.flashColor = selMeta.accent;
+          fx.shake = 5.5;
+          this._spawnCauldronBurst(ox - cx, oy - mouthY, selMeta.rim, 14, 130);
+          soundFX.playUpgrade?.() || soundFX.playClick();
+          if (ritual.stirs >= ritual.maxStirs) {
+            this._completeCauldronRitual(ritual);
+          }
+        });
+      });
+      // Tapping the cauldron directly also plunges the next remaining orb smoothly
+      hits.add(cx - 58, pedestalY - 96, 116, 110, () => {
+        const nextIdx = [0, 1, 2].find((i) => !ritual.tapped?.[i]);
+        if (nextIdx === undefined) return;
+        ritual.tapped[nextIdx] = true;
+        ritual.stirs += 1;
+        fx.flash = 0.45;
+        fx.flashColor = selMeta.accent;
+        fx.shake = 6;
+        this._spawnCauldronBurst(0, -10, selMeta.rim, 16, 135);
+        soundFX.playUpgrade?.() || soundFX.playClick();
+        if (ritual.stirs >= ritual.maxStirs) {
+          this._completeCauldronRitual(ritual);
+        }
+      });
+    }
+
+    // Chamber Flash Bloom
+    if (fx.flash > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(0.82, fx.flash);
+      const fl = ctx.createRadialGradient(cx, pedestalY - 40, 10, cx, pedestalY - 40, cardW * 0.72);
+      fl.addColorStop(0, '#ffffff');
+      fl.addColorStop(0.28, fx.flashColor);
+      fl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = fl;
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+      ctx.restore();
+    }
+
+    // 3. Top Header Overlay (clean, unboxed over dark gradient scrim)
+    drawOutlinedText(ctx, `炼金圣殿 · ${selMeta.title}`, cardX + 20, cardY + 30, {
+      font: `900 16px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#09090b', lineWidth: 3.4, align: 'left',
+    });
+    drawOutlinedText(ctx, `共鸣 ${totalLv} · 伤害+${(totalLv * 1.2).toFixed(1)}% · 耐久+${totalLv * 25}`, cardX + 20, cardY + 52, {
+      font: `800 10px ${FONT_NUM}`, fill: selMeta.rim, stroke: '#09090b', lineWidth: 2.6, align: 'left',
+    });
+    const closeCx = cardX + cardW - 30;
+    const closeCy = cardY + 32;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 18, 14, 0.78)';
+    ctx.strokeStyle = '#d9a441';
+    ctx.lineWidth = 1.9;
+    ctx.shadowColor = selMeta.accent;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(closeCx, closeCy, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(closeCx - 5.2, closeCy - 5.2);
+    ctx.lineTo(closeCx + 5.2, closeCy + 5.2);
+    ctx.moveTo(closeCx + 5.2, closeCy - 5.2);
+    ctx.lineTo(closeCx - 5.2, closeCy + 5.2);
+    ctx.stroke();
+    ctx.restore();
+    hits.add(closeCx - 24, closeCy - 24, 48, 48, () => {
+      soundFX.playClick();
+      this.brewing = null;
+      this.activeDrawer = null;
+    });
+
+    // Left/Right Arrow Potion Switcher centered vertically flanking the cauldron stage!
+    const selIdx = Math.max(0, FOREST_POTIONS.findIndex((p) => p.id === sel.id));
+    const infoY = cardY + cardH - 122;
+    if (!isRitual) {
+      const arrowY = cardY + Math.round(cardH * 0.43);
+      const arrowOffset = Math.min(Math.round(cardW * 0.415), Math.round(cardW / 2) - 30);
+      const arrowDirs = [
+        { dir: -1, x: cx - arrowOffset },
+        { dir: 1, x: cx + arrowOffset },
+      ];
+      arrowDirs.forEach(({ dir, x: ax }) => {
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 18, 14, 0.78)';
+        ctx.strokeStyle = '#d9a441';
+        ctx.lineWidth = 1.9;
+        ctx.shadowColor = selMeta.accent;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(ax, arrowY, 21, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Crisp hand-drawn antique gold chevron arrow
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ax - dir * 4, arrowY - 7.5);
+        ctx.lineTo(ax + dir * 5, arrowY);
+        ctx.lineTo(ax - dir * 4, arrowY + 7.5);
+        ctx.stroke();
+        ctx.restore();
+        hits.add(ax - 28, arrowY - 28, 56, 56, () => {
+          const nextIdx = (selIdx + dir + FOREST_POTIONS.length) % FOREST_POTIONS.length;
+          this._selectCauldronPotion(FOREST_POTIONS[nextIdx].id);
+        });
+      });
+
+      // Subtle 4-dot progress indicator centered right above the active potion title
+      const dotGap = 16;
+      const dotStartX = cx - ((FOREST_POTIONS.length - 1) * dotGap) / 2;
+      const dotY = infoY - 22;
+      FOREST_POTIONS.forEach((pot, idx) => {
+        const dx = dotStartX + idx * dotGap;
+        const pMeta = CAULDRON_CHAMBER_META[pot.id] || CAULDRON_CHAMBER_META.thorns;
+        const isActive = idx === selIdx;
+        const isEq = equipped === pot.id;
+        const isUnl = unlocked.includes(pot.id);
+        ctx.save();
+        ctx.fillStyle = isActive ? pMeta.accent : isUnl ? 'rgba(255,255,255,0.58)' : 'rgba(148,163,184,0.34)';
+        ctx.beginPath();
+        ctx.arc(dx, dotY, isActive ? 4.4 : 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        if (isEq) {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(dx, dotY, isActive ? 6.8 : 5.0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      // Active Potion Title & Effect neatly anchored on lower dark scrim
+      drawOutlinedText(ctx, `${sel.name}  ${selUnl ? `Lv.${selLv}` : '待炼制'}`, cx, infoY, {
+        font: `900 14.5px ${FONT_STACK}`, fill: '#ffffff', stroke: '#09090b', lineWidth: 3.2,
+      });
+      drawOutlinedText(ctx, `${selStats.summary} · 主动技【${selMeta.skillName}】`, cx, infoY + 21, {
+        font: `800 9.8px ${FONT_STACK}`, fill: selMeta.rim, stroke: '#09090b', lineWidth: 2.6, maxWidth: cardW - 28,
+      });
+    }
+
+    // 5. Compact Cost Row + Primary Action Button(s)
+    const isMax = selUnl && selLv >= MIST_POTION_MAX_LEVEL;
+    let costEntries = [];
+    let needEss = 0;
+    if (!selUnl) costEntries = Object.entries(sel.craftCost || {});
+    else if (!isMax) {
+      const rc = getMistPotionRefineCost(sel.id, selLv + 1);
+      needEss = rc.essence;
+      costEntries = Object.entries(rc.herbs);
+    }
+
+    const costY = cardY + cardH - 74;
+    if (!isRitual && (needEss > 0 || costEntries.length > 0)) {
+      const chips = [];
+      if (needEss > 0) chips.push({ key: 'essence', have: ess, need: needEss });
+      costEntries.forEach(([hk, hv]) => chips.push({ key: hk, have: herbs[hk] || 0, need: Number(hv || 0) }));
+      const stepW = Math.min(82, (cardW - 40) / Math.max(1, chips.length));
+      const startX = cx - ((chips.length - 1) * stepW) / 2;
+      chips.forEach((ch, ci) => {
+        const ix = startX + ci * stepW - 14;
+        drawLootIcon(ctx, ch.key, ix, costY, 18);
+        drawOutlinedText(ctx, `${ch.have}/${ch.need}`, ix + 12, costY, {
+          font: `900 10px ${FONT_NUM}`,
+          fill: ch.have >= ch.need ? '#86efac' : '#fca5a5',
+          stroke: '#09090b',
+          lineWidth: 2.6,
+          align: 'left',
+        });
+      });
+    }
+
     const canAct = !isMax && ess >= needEss && costEntries.every(([k, v]) => (herbs[k] || 0) >= Number(v || 0));
-    const btnY = detY + detH - 42;
-    if (!selUnl) {
-      drawActivityActionButton(ctx, x + 12, btnY, w - 24, 34, { radius: 9, tone: 'emerald', disabled: !canAct, lipDepth: 2.2 });
-      drawOutlinedText(ctx, canAct ? `开炉炼制「${sel.name.slice(0, 4)}」` : '素材不足', x + w / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#ffffff', stroke: '#052e16', lineWidth: 2.4 });
-      hits.add(x + 12, btnY, w - 24, 36, () => {
+    const btnY = cardY + cardH - 50;
+    const btnH = 38;
+    if (isRitual) {
+      drawActivityActionButton(ctx, cardX + 20, btnY, cardW - 40, btnH, { radius: 11, tone: 'slate', lipDepth: 2 });
+      drawOutlinedText(ctx, '取消仪式', cx, btnY + btnH / 2, {
+        font: `900 11px ${FONT_STACK}`, fill: '#e2e8f0', stroke: '#0f172a', lineWidth: 2.4,
+      });
+      hits.add(cardX + 20, btnY, cardW - 40, btnH + 4, () => {
+        soundFX.playClick();
+        this.brewing = null;
+      });
+    } else if (!selUnl) {
+      drawActivityActionButton(ctx, cardX + 20, btnY, cardW - 40, btnH, {
+        radius: 11, tone: 'emerald', faceted: true, disabled: !canAct, lipDepth: 2.4,
+      });
+      drawOutlinedText(ctx, canAct ? `开炉炼制「${sel.name.slice(0, 4)}」` : '灵材不足 · 公路采集', cx, btnY + btnH / 2, {
+        font: `900 11.5px ${FONT_STACK}`, fill: '#fefce8', stroke: '#052e16', lineWidth: 2.6,
+      });
+      hits.add(cardX + 20, btnY, cardW - 40, btnH + 4, () => {
         if (!canAct) { this.showToast('材料不足，出发公路冒险收集！'); return; }
         soundFX.playClick();
-        this.brewing = { potionId: sel.id, stirs: 0, maxStirs: 3 };
+        this.brewing = { mode: 'craft', potionId: sel.id, stirs: 0, maxStirs: 3, tapped: {} };
       });
     } else {
-      const bw = (w - 32) / 2;
-      drawActivityActionButton(ctx, x + 12, btnY, bw, 34, { radius: 9, tone: selEq ? 'amber' : 'emerald', lipDepth: 2.2 });
-      drawOutlinedText(ctx, selEq ? '卸下灵液' : '携带出战', x + 12 + bw / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#ffffff', stroke: selEq ? '#451a03' : '#052e16', lineWidth: 2.3 });
-      hits.add(x + 12, btnY, bw, 36, () => { soundFX.playClick(); this.onUpdateSave((p) => ({ ...p, mistEquippedPotion: selEq ? null : sel.id })); });
-      drawActivityActionButton(ctx, x + 20 + bw, btnY, bw, 34, { radius: 9, tone: isMax ? 'gold' : 'blue', disabled: !canAct && !isMax, lipDepth: 2.2 });
-      drawOutlinedText(ctx, isMax ? '已满级' : `精炼 Lv.${selLv + 1}`, x + 20 + bw + bw / 2, btnY + 17, { font: `900 10.5px ${FONT_STACK}`, fill: '#ffffff', stroke: isMax ? '#451a03' : '#082f49', lineWidth: 2.3 });
-      hits.add(x + 20 + bw, btnY, bw, 36, () => {
+      const bw = (cardW - 50) / 2;
+      drawActivityActionButton(ctx, cardX + 20, btnY, bw, btnH, {
+        radius: 11, tone: selEq ? 'amber' : 'emerald', faceted: true, lipDepth: 2.4,
+      });
+      drawOutlinedText(ctx, selEq ? '卸下灵液' : '携带出战', cardX + 20 + bw / 2, btnY + btnH / 2, {
+        font: `900 11px ${FONT_STACK}`, fill: '#fffbeb', stroke: selEq ? '#451a03' : '#052e16', lineWidth: 2.5,
+      });
+      hits.add(cardX + 20, btnY, bw, btnH + 4, () => {
+        soundFX.playClick();
+        this.onUpdateSave((p) => ({ ...p, mistEquippedPotion: selEq ? null : sel.id }));
+        this.cauldronFx.flash = 0.25;
+        this.cauldronFx.flashColor = selEq ? '#fbbf24' : selMeta.accent;
+      });
+      drawActivityActionButton(ctx, cardX + 30 + bw, btnY, bw, btnH, {
+        radius: 11, tone: isMax ? 'gold' : 'blue', faceted: true, disabled: !canAct && !isMax, lipDepth: 2.4,
+      });
+      drawOutlinedText(ctx, isMax ? '已达巅峰' : `入炉精炼 Lv.${selLv + 1}`, cardX + 30 + bw + bw / 2, btnY + btnH / 2, {
+        font: `900 11px ${FONT_STACK}`, fill: '#ffffff', stroke: isMax ? '#451a03' : '#082f49', lineWidth: 2.5,
+      });
+      hits.add(cardX + 30 + bw, btnY, bw, btnH + 4, () => {
         if (isMax || !canAct) { this.showToast(isMax ? '已满级！' : '林灵精华或素材不足！'); return; }
-        const assign = getMistNpcAssign(this.save);
-        const lucky = assign.cauldron && Math.random() < (getNpcMistAffinity(assign.cauldron, 'cauldron').isPreferred ? 0.25 : 0.12);
-        const nextLevel = Math.min(MIST_POTION_MAX_LEVEL, selLv + (lucky ? 2 : 1));
-        soundFX.playUpgrade?.() || soundFX.playClick();
-        this.onUpdateSave((prev) => {
-          const nh = { ...(prev.mistHerbs || {}) };
-          costEntries.forEach(([hk, hv]) => { nh[hk] = Math.max(0, (nh[hk] || 0) - Number(hv || 0)); });
-          const npl = { ...(prev.mistPotionLevels || {}) }; npl[sel.id] = nextLevel;
-          return { ...prev, mistHerbs: nh, mistEssence: Math.max(0, (prev.mistEssence || 0) - needEss), mistPotionLevels: npl };
-        });
-        this.showToast(lucky ? `炼金暴击！连升 2 级至 Lv.${nextLevel}!` : `精炼至 Lv.${nextLevel}!`);
+        soundFX.playClick();
+        this.brewing = { mode: 'refine', potionId: sel.id, stirs: 0, maxStirs: 3, tapped: {}, costEntries, needEss };
       });
     }
+
+    ctx.restore(); // clip
+
+    // Outer antique bronze-and-gold bevel frame
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
+    ctx.strokeStyle = '#d9a441';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 22);
+    ctx.stroke();
+    ctx.strokeStyle = selMeta.accent;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(cardX + 4, cardY + 4, cardW - 8, cardH - 8, 18);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _renderCauldronDrawer(ctx, x, y, w, h, hits) {
+    // Fallback delegator (actual cauldron now renders via full-bleed _renderCauldronSanctuaryModal)
+    this._renderCauldronSanctuaryModal(ctx, this.viewportW || 390, this.viewportH || 780, 0, 0, hits);
   }
 
   _renderNpcDrawer(ctx, x, y, w, h, hits) {
@@ -3764,37 +4914,8 @@ class MistForestScreen {
   }
 
   _renderBrewingOverlay(ctx, W, H, hits) {
-    const pot = FOREST_POTIONS.find((p) => p.id === this.brewing.potionId);
-    if (!pot) { this.brewing = null; return; }
-    ctx.fillStyle = 'rgba(18, 11, 5, 0.78)';
-    ctx.fillRect(0, 0, W, H);
-    hits.add(0, 0, W, H, () => {});
-    const pw = Math.min(280, W - 40);
-    const ph = 224;
-    const px = (W - pw) / 2;
-    const py = (H - ph) / 2;
-    drawMistPanel(ctx, px, py, pw, ph, { radius: 18 });
-    drawOutlinedText(ctx, `开炉熬炼 · ${pot.name}`, W / 2, py + 34, { font: `900 14px ${FONT_STACK}`, fill: '#3b2110', stroke: '#fef3c7', lineWidth: 2.2 });
-    drawPotionIcon(ctx, pot.id, W / 2, py + 104 + Math.sin(this.animTime * 14) * 5, 82);
-    drawActivityActionButton(ctx, W / 2 - 84, py + 158, 168, 42, { radius: 11, tone: 'amber', faceted: true, tintColor: pot.accentColor, tintAlpha: 0.25, lipDepth: 2.2 });
-    drawOutlinedText(ctx, `搅拌激发 (${this.brewing.stirs}/${this.brewing.maxStirs})`, W / 2, py + 179, { font: `900 12px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#451a03', lineWidth: 2.6 });
-    hits.add(px, py, pw, ph, () => {
-      this.brewing.stirs += 1;
-      soundFX.playUpgrade?.() || soundFX.playClick();
-      if (this.brewing.stirs >= this.brewing.maxStirs) {
-        this.onUpdateSave((prev) => {
-          const nh = { ...(prev.mistHerbs || {}) };
-          Object.entries(pot.craftCost || {}).forEach(([k, v]) => { nh[k] = Math.max(0, (nh[k] || 0) - Number(v || 0)); });
-          const nextUnl = Array.from(new Set([...(prev.mistUnlockedPotions || []), pot.id]));
-          const nextLv = { ...(prev.mistPotionLevels || {}) };
-          if (!nextLv[pot.id]) nextLv[pot.id] = 1;
-          return { ...prev, mistHerbs: nh, mistUnlockedPotions: nextUnl, mistPotionLevels: nextLv, mistEquippedPotion: pot.id };
-        });
-        this.brewing = null;
-        soundFX.playChestUnlock?.() || soundFX.playClick();
-        this.showToast(`炼成并携带「${pot.name}」！`);
-      }
-    });
+    // Fallback only; crafting/refining now runs directly inside _renderCauldronSanctuaryModal!
+    if (this.activeDrawer !== 'cauldron') this._completeCauldronRitual(this.brewing);
   }
 
   _renderRiskChoiceModal(ctx, W, H, hits) {

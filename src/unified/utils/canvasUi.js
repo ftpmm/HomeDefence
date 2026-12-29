@@ -359,6 +359,11 @@ function getRarityColors(rarity, unlocked) {
       ? ['#fde047', '#eab308', '#b45309']
       : ['#d9be63', '#bda14b', '#8a7230'];
   }
+  if (rarity === 'crimson') {
+    return unlocked
+      ? ['#ff3b3b', '#dc2626', '#fde047']
+      : ['#dc2626', '#991b1b', '#b45309'];
+  }
   return unlocked
     ? ['#fb7185', '#e11d48', '#9f1239']
     : ['#c76a74', '#a7525c', '#7c3740'];

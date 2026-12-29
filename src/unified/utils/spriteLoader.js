@@ -53,10 +53,17 @@ const SPRITE_FILES = {
   altar_shard_gold: 'assets/icons/altar_shard_gold.jpg',
   altar_dust: 'assets/icons/altar_dust.jpg',
   altar_core: 'assets/icons/altar_core.jpg',
+  altar_rune_art_red: 'assets/ruins/altar_rune_art_red.jpg',
+  altar_rune_art_blue: 'assets/ruins/altar_rune_art_blue.jpg',
+  altar_rune_art_gold: 'assets/ruins/altar_rune_art_gold.jpg',
+  altar_rune_art_crimson: 'assets/ruins/altar_rune_art_crimson.jpg',
+  altar_rune_art_crimson_blue: 'assets/ruins/altar_rune_art_crimson_blue.jpg',
+  altar_rune_art_crimson_gold: 'assets/ruins/altar_rune_art_crimson_gold.jpg',
   ruins_forge_hammer: 'assets/ruins/ruins_forge_hammer.jpg',
   mine_crack_overlay: 'assets/sprites/mine_crack_overlay.jpg',
   mist_fog_node: 'assets/mist/mist_fog_node.jpg',
   mist_boss_wisp: 'assets/mist/mist_boss_wisp.jpg',
+  mist_alchemy_cauldron_hero: 'assets/mist/mist_alchemy_cauldron_hero.jpg',
   desert_fire_brazier: 'assets/sprites/desert_fire_brazier.jpg',
   desert_fire_lizard: 'assets/sprites/desert_fire_lizard.jpg',
   desert_hedgehog: 'assets/sprites/desert_hedgehog.jpg',
@@ -125,6 +132,10 @@ const TEXTURE_FILES = [
   'assets/mist/mist_spirit_guide.jpg',
   'assets/mist/mist_road_events_sheet.jpg',
   'assets/mist/mist_road_hazards_sheet.jpg',
+  'assets/mist/mist_cauldron_chamber_emerald.jpg',
+  'assets/mist/mist_cauldron_chamber_amber.jpg',
+  'assets/mist/mist_cauldron_chamber_moon.jpg',
+  'assets/mist/mist_cauldron_chamber_violet.jpg',
   'assets/pier/pier_world_map.jpg',
   'assets/mine/mine_vertical_map.jpg',
   'assets/mine/mine_tile_soil_cel.jpg',
@@ -184,10 +195,17 @@ const WHITE_KEY_SPRITES = new Set([
   'altar_shard_gold',
   'altar_dust',
   'altar_core',
+  'altar_rune_art_red',
+  'altar_rune_art_blue',
+  'altar_rune_art_gold',
+  'altar_rune_art_crimson',
+  'altar_rune_art_crimson_blue',
+  'altar_rune_art_crimson_gold',
   'ruins_forge_hammer',
   'mine_crack_overlay',
   'mist_fog_node',
   'mist_boss_wisp',
+  'mist_alchemy_cauldron_hero',
   'desert_fire_brazier',
   'desert_fire_lizard',
   'desert_hedgehog',
@@ -628,11 +646,19 @@ function processSpriteKey(key, img) {
 
   let baseImg = isWhiteKey && processedSpriteCache.has(key) ? processedSpriteCache.get(key) : img;
   if (isWhiteKey && !processedSpriteCache.has(key)) {
+    const isHighResRuneArt =
+      key === 'altar_rune_art_red' ||
+      key === 'altar_rune_art_blue' ||
+      key === 'altar_rune_art_gold' ||
+      key === 'altar_rune_art_crimson' ||
+      key === 'altar_rune_art_crimson_blue' ||
+      key === 'altar_rune_art_crimson_gold';
     const isBeetleBossSprite =
       key === 'boss_beetle_emerald' ||
       key === 'boss_ocean_siren' ||
       key === 'boss_ocean_emperor' ||
-      key === 'mist_boss_wisp';
+      key === 'mist_boss_wisp' ||
+      isHighResRuneArt;
     const isActivityHudBanner =
       key === 'activity_hud_mine' ||
       key === 'activity_hud_mist' ||
@@ -668,7 +694,8 @@ function processSpriteKey(key, img) {
     const removeInterior =
       key === 'wooden_trap_cage' ||
       key === 'mine_crack_overlay' ||
-      key === 'forest_briar_wheel';
+      key === 'forest_briar_wheel' ||
+      isHighResRuneArt;
     const processed = buildWhiteKeyCanvas(img, tw, th, removeInterior);
     processedSpriteCache.set(key, processed);
     baseImg = processed;
@@ -693,10 +720,25 @@ function getImage(src) {
   return imageCache.get(key) || null;
 }
 
+const spriteLoadTriggered = new Set();
+
 function getSprite(key) {
   if (processedSpriteCache.has(key)) return processedSpriteCache.get(key) || null;
   const src = SPRITE_FILES[key];
-  return src ? getImage(src) : null;
+  if (!src) return null;
+  const raw = getImage(src);
+  if (raw) {
+    if (WHITE_KEY_SPRITES.has(key)) {
+      processSpriteKey(key, raw);
+      return processedSpriteCache.get(key) || null;
+    }
+    return raw;
+  }
+  if (!spriteLoadTriggered.has(key)) {
+    spriteLoadTriggered.add(key);
+    preloadAsset(src);
+  }
+  return null;
 }
 
 function getFlashSprite(key) {
@@ -1095,7 +1137,7 @@ function getAllImageTaskEntries(options = {}) {
   addTask('assets/ruins/ruins_well_spring.jpg');
   addTask('assets/sprites/altar_rune_arch_bg.jpg');
   addTask('assets/sprites/altar_rune_mandala.jpg');
-  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'mine_crack_overlay', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_golem_red', 'ruins_golem_gold', 'ruins_golem_blue', 'altar_shard_red', 'altar_shard_blue', 'altar_shard_gold', 'altar_dust', 'altar_core', 'ruins_forge_hammer'].forEach((key) => {
+  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'mine_crack_overlay', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_golem_red', 'ruins_golem_gold', 'ruins_golem_blue', 'altar_shard_red', 'altar_shard_blue', 'altar_shard_gold', 'altar_dust', 'altar_core', 'altar_rune_art_red', 'altar_rune_art_blue', 'altar_rune_art_gold', 'altar_rune_art_crimson', 'altar_rune_art_crimson_blue', 'altar_rune_art_crimson_gold', 'ruins_forge_hammer'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }
