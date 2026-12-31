@@ -9,6 +9,7 @@ import {
 } from '../data/gameData';
 import { soundFX } from '../utils/sound';
 import { spendBattleStamina } from '../utils/staminaSystem';
+import { drawHomelandBackPill, drawHomelandTopBar } from '../utils/homelandTopBar';
 import {
   getHeroClassAvatarImage,
   getHeroClassChibiImage,
@@ -173,6 +174,7 @@ class CreekPierScreen {
     this.animTime = 0;
     this.toastMsg = null;
     this.toastTimer = 0;
+    this.showStaminaCountdown = false;
 
     // On-map interactive states (ZERO popup modals!)
     this.activeStation = null; // null | 'pier' | 'ship' | 'lighthouse'
@@ -1516,66 +1518,20 @@ class CreekPierScreen {
   }
 
   _renderMapHud(ctx, W, H, safeTop, safeBottom, hits) {
-    const seaCoins = this.save.pierSeaCoins || 0;
-    const bait = this.save.pierBaitCount || 0;
-    const fishLeft = Math.max(0, DAILY_FISH_LIMIT - (this.save.pierDailyFishFreeUsed || 0));
-    const equipped = Array.isArray(this.save.pierEquippedRelics) ? this.save.pierEquippedRelics : [];
     const endAt = this.save.pierVoyageEndAt || 0;
     const shipReady = endAt > 0 && Date.now() >= endAt;
-    const pierHudSprite = getSprite('activity_hud_pier');
-    if (!pierHudSprite) getArt(GAME_IMAGES.activityHudPier);
 
-    const barX = 16;
-    const barY = safeTop + 20;
-    const barW = W - 32;
-    const barH = 56;
-    drawActivityHudBanner(ctx, pierHudSprite, 'pier', barX, barY, barW, barH);
+    const bar = drawHomelandTopBar(ctx, W, safeTop, hits, this.save, {
+      showStaminaCountdown: this.showStaminaCountdown,
+      blockPopover: Boolean(this.activeStation),
+      onSetStaminaCountdown: (val) => { this.showStaminaCountdown = val; },
+      onToast: (msg) => this.showToast(msg),
+    });
 
-    const exitX = barX + 10;
-    const exitW = 66;
-    drawActivityActionButton(ctx, exitX, barY + 11, exitW, 34, {
-      radius: 9,
-      tone: 'bronze',
-      faceted: true,
-      lipDepth: 1.5,
-    });
-    drawVectorIcon(ctx, 'arrowLeft', exitX + 14, barY + 28, 12, '#fef3c7', 2.4);
-    drawOutlinedText(ctx, '回村', exitX + 25, barY + 28, {
-      font: `900 11px ${FONT_STACK}`,
-      fill: '#fef3c7',
-      stroke: '#1b1006',
-      lineWidth: 2.3,
-      align: 'left',
-    });
-    hits.add(exitX, barY + 10, exitW, 36, () => {
+    drawHomelandBackPill(ctx, 12, bar.bottomY + 8, '回村', hits, () => {
       soundFX.playClick();
       if (this.onExitToHomeland) this.onExitToHomeland();
     });
-
-    const hudTextX = exitX + exitW + 8;
-    const hudTextW = barX + barW - 10 - hudTextX;
-    drawOutlinedText(ctx, '隐秘码头 · 实景海湾', hudTextX, barY + 20, {
-      font: `900 12px ${FONT_STACK}`,
-      fill: '#fef3c7',
-      stroke: '#1b1006',
-      lineWidth: 2.4,
-      align: 'left',
-      maxWidth: hudTextW,
-    });
-    drawOutlinedText(
-      ctx,
-      `渔汛${fishLeft}/${DAILY_FISH_LIMIT} · 海币${seaCoins} · 饵${bait} · 佩${equipped.length}/4`,
-      hudTextX,
-      barY + 38,
-      {
-        font: `800 10px ${FONT_NUM}`,
-        fill: '#fde68a',
-        stroke: '#1b1006',
-        lineWidth: 2.1,
-        align: 'left',
-        maxWidth: hudTextW,
-      }
-    );
 
     const botY = H - safeBottom - 62;
     const botW = W - 20;

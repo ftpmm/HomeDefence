@@ -109,7 +109,13 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
   const bgImg = getImage(mapCfg.battleBg);
   if (bgImg) {
     const stretchX =
-      mapCfg.bossType === 'bee' ? 1.68 : mapCfg.bossType === 'pharaoh' ? 1.36 : 1.24;
+      mapCfg.bossType === 'stone_guardian'
+        ? 1.36
+        : mapCfg.bossType === 'bee'
+          ? 1.68
+          : mapCfg.bossType === 'pharaoh'
+            ? 1.36
+            : 1.24;
     drawBattleBackground(ctx, bgImg, W, H, stretchX);
   } else {
     ctx.fillStyle = '#0f172a';
@@ -517,6 +523,11 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       const isMajor = e.kind === 'boss';
       const isBeetle = e.bossArchetype === 'beetle';
       const isOceanDiver = e.bossArchetype === 'ocean_diver';
+      const isStoneGuardian = e.bossArchetype === 'stone_guardian';
+      if (isStoneGuardian) {
+        ctx.restore();
+        continue;
+      }
       const drawSize = isMajor ? 124 : isBeetle ? 108 : 90;
       const isFlyingBoss = !isBeetle && !isOceanDiver && mapCfg.bossType === 'bee';
       const bossState = e.bossState || 'patrol';
@@ -687,15 +698,21 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     } else {
       const species = e.species || (e.kind === 'crab' ? 'armored' : 'primary');
       const isElite = species === 'armored' || e.kind === 'crab';
-      const drawSize = e.isHedgehog
-        ? 68
-        : e.isFireLizard
-          ? 56
-          : isElite
-            ? 58
-            : species === 'agile'
-              ? 50
-              : 48;
+      const drawSize = e.isStoneGolem
+        ? 98
+        : e.isHedgehog
+          ? 68
+          : e.isFireLizard
+            ? 56
+            : isElite
+              ? 58
+              : species === 'agile'
+                ? 50
+                : 48;
+      if (e.isStoneGolem) {
+        ctx.restore();
+        continue;
+      }
       const isSpawning = (e.spawnAnimTimer || 0) > 0 && (e.spawnAnimDuration || 0) > 0;
       const spawnP = isSpawning ? 1 - (e.spawnAnimTimer || 0) / (e.spawnAnimDuration || 0.45) : 1;
       const spawnArcY = isSpawning ? -Math.sin(spawnP * Math.PI) * (e.isFireLizard ? 54 : 34) : 0;
@@ -1130,10 +1147,11 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       const isMajor = e.kind === 'boss';
       const isBeetle = e.bossArchetype === 'beetle';
       const isOceanDiver = e.bossArchetype === 'ocean_diver';
+      const isStoneGuardian = e.bossArchetype === 'stone_guardian';
       const activeBossSpriteKey = e.bossSpriteKey || bossSpriteKey;
       const activeBossSprite = getSprite(activeBossSpriteKey) || bossSprite;
-      const drawSize = isMajor ? 124 : isBeetle ? 108 : 90;
-      const isFlyingBoss = !isBeetle && !isOceanDiver && mapCfg.bossType === 'bee';
+      const drawSize = isStoneGuardian ? 192 : isMajor ? 124 : isBeetle ? 108 : 90;
+      const isFlyingBoss = !isBeetle && !isOceanDiver && !isStoneGuardian && mapCfg.bossType === 'bee';
       const bossState = e.bossState || 'patrol';
       if (isOceanDiver && bossState === 'submerged') {
         ctx.restore();
@@ -1142,35 +1160,43 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       const submergeP = isOceanDiver
         ? Math.max(0, Math.min(1, e.diverSubmergeProgress || 0))
         : 0;
-      const stepPhase = e.age * (isFlyingBoss ? 9 : 6) + e.wobbleOffset;
-      const hoverBob = isBeetle
-        ? 0
-        : isOceanDiver
-          ? bossState === 'submerging' || bossState === 'emerging'
-            ? 0
-            : Math.sin(e.age * 3.0) * 2.5
-          : bossState === 'stunned'
-            ? Math.sin(simNowMs * 0.018) * 1.5
-            : bossState === 'charge' || bossState === 'charge_warn'
+      const stepPhase = e.age * (isFlyingBoss ? 9 : isStoneGuardian ? 1.85 : 6) + e.wobbleOffset;
+      const hoverBob = isStoneGuardian
+        ? bossState === 'laser_cast'
+          ? 0
+          : -Math.abs(Math.sin(stepPhase)) * 3.2
+        : isBeetle
+          ? 0
+          : isOceanDiver
+            ? bossState === 'submerging' || bossState === 'emerging'
               ? 0
-              : bossState === 'sieging'
-                ? Math.sin(stepPhase * 0.7) * 2
-                : bossState === 'returning'
-                  ? Math.sin(stepPhase * 1.4) * 3
-                  : isFlyingBoss
-                    ? Math.sin(stepPhase) * 4.5
-                    : -Math.abs(Math.sin(stepPhase)) * 4.5;
+              : Math.sin(e.age * 3.0) * 2.5
+            : bossState === 'stunned'
+              ? Math.sin(simNowMs * 0.018) * 1.5
+              : bossState === 'charge' || bossState === 'charge_warn'
+                ? 0
+                : bossState === 'sieging'
+                  ? Math.sin(stepPhase * 0.7) * 2
+                  : bossState === 'returning'
+                    ? Math.sin(stepPhase * 1.4) * 3
+                    : isFlyingBoss
+                      ? Math.sin(stepPhase) * 4.5
+                      : -Math.abs(Math.sin(stepPhase)) * 4.5;
 
       const retP =
         bossState === 'returning'
           ? Math.min(1, (e.returnElapsed || 0) / (isBeetle ? 1.35 : 1.65))
           : 0;
-      const altArc = !isBeetle && !isOceanDiver && bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
+      const altArc = !isBeetle && !isOceanDiver && !isStoneGuardian && bossState === 'returning' ? Math.sin(retP * Math.PI) : 0;
       const returnScale = 1 + altArc * 0.24;
 
       let siegeStretchX = 1;
       let siegeStretchY = 1;
-      if (bossState === 'charge_warn') {
+      if (isStoneGuardian && (e.castAnimTimer || 0) > 0) {
+        const pulse = Math.sin(simNowMs * 0.028);
+        siegeStretchX = 1.05 + pulse * 0.04;
+        siegeStretchY = 0.95 - pulse * 0.04;
+      } else if (bossState === 'charge_warn') {
         siegeStretchX = 1.07;
         siegeStretchY = 0.92;
       } else if (bossState === 'charge') {
@@ -1196,48 +1222,82 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
 
       const leanTilt = isOceanDiver
         ? 0
-        : isBeetle
-          ? bossState === 'stunned'
-            ? Math.sin(simNowMs * 0.018) * 0.08
-            : bossState === 'charge'
-              ? 0
-              : bossState === 'charge_warn'
-                ? Math.sin(simNowMs * 0.045) * 0.04
-                : bossState === 'returning'
-                  ? Math.sin(simNowMs * 0.032) * 0.085
-                  : Math.max(
-                      -0.08,
-                      Math.min(0.08, (e.vx || 0) * 0.001 + Math.sin(stepPhase * 1.35) * 0.045)
+        : isStoneGuardian
+          ? bossState === 'laser_cast'
+            ? 0
+            : Math.max(-0.07, Math.min(0.07, Math.sin(stepPhase) * 0.044))
+          : isBeetle
+            ? bossState === 'stunned'
+              ? Math.sin(simNowMs * 0.018) * 0.08
+              : bossState === 'charge'
+                ? 0
+                : bossState === 'charge_warn'
+                  ? Math.sin(simNowMs * 0.045) * 0.04
+                  : bossState === 'returning'
+                    ? Math.sin(simNowMs * 0.032) * 0.085
+                    : Math.max(
+                        -0.08,
+                        Math.min(0.08, (e.vx || 0) * 0.001 + Math.sin(stepPhase * 1.35) * 0.045)
+                      )
+            : bossState === 'stunned'
+              ? Math.sin(simNowMs * 0.016) * 0.14
+              : bossState === 'charge'
+                ? 0
+                : Math.max(
+                    -0.18,
+                    Math.min(
+                      0.18,
+                      (e.vx || 0) * 0.0018 + Math.sin(stepPhase) * (isFlyingBoss ? 0.03 : 0.05)
                     )
-          : bossState === 'stunned'
-            ? Math.sin(simNowMs * 0.016) * 0.14
-            : bossState === 'charge'
-              ? 0
-              : Math.max(
-                  -0.18,
-                  Math.min(
-                    0.18,
-                    (e.vx || 0) * 0.0018 + Math.sin(stepPhase) * (isFlyingBoss ? 0.03 : 0.05)
-                  )
-                );
+                  );
       const crawlOsc = isOceanDiver
         ? 0
-        : isBeetle
-          ? bossState === 'returning'
-            ? Math.sin(simNowMs * 0.064) * 0.035
-            : bossState === 'patrol'
-              ? Math.sin(stepPhase * 2.7) * 0.025
-              : 0
-          : isFlyingBoss
+        : isStoneGuardian
+          ? bossState === 'laser_cast'
             ? 0
-            : Math.sin(stepPhase * 2) * 0.035;
+            : Math.sin(stepPhase * 2) * 0.032
+          : isBeetle
+            ? bossState === 'returning'
+              ? Math.sin(simNowMs * 0.064) * 0.035
+              : bossState === 'patrol'
+                ? Math.sin(stepPhase * 2.7) * 0.025
+                : 0
+            : isFlyingBoss
+              ? 0
+              : Math.sin(stepPhase * 2) * 0.035;
       const stretchY = (1 + crawlOsc) * siegeStretchY * returnScale;
       const stretchX = (1 - crawlOsc) * siegeStretchX * returnScale;
 
       ctx.translate(e.x, e.y + hoverBob - altArc * 16);
 
+      if (isStoneGuardian) {
+        const castGlow = (e.castAnimTimer || 0) > 0;
+        if (castGlow) {
+          const glowColor =
+            e.castAnimKind === 'laser'
+              ? 'rgba(103, 232, 249, 0.34)'
+              : e.castAnimKind === 'summon'
+                ? 'rgba(214, 194, 154, 0.34)'
+                : 'rgba(251, 191, 36, 0.28)';
+          const auraR = 98 + Math.sin(simNowMs * 0.02) * 8;
+          const aura = ctx.createRadialGradient(0, 0, 18, 0, 0, auraR);
+          aura.addColorStop(0, glowColor);
+          aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Single grounded contact shadow aligned tightly underneath the Stone Guardian's soles
+        ctx.fillStyle = 'rgba(28, 16, 8, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(0, drawSize * 0.335 - hoverBob, drawSize * 0.30, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       const showDashGhost =
-        activeBossSprite && !isOceanDiver && (bossState === 'charge' || (!isBeetle && bossState === 'returning'));
+        activeBossSprite && !isOceanDiver && !isStoneGuardian && (bossState === 'charge' || (!isBeetle && bossState === 'returning'));
       if (showDashGhost) {
         const ghostStepY = bossState === 'charge' ? -18 : 16;
         for (const ghostIdx of [2, 1]) {
@@ -1363,7 +1423,7 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.restore();
         continue;
       }
-      const bossBarW = isMajor ? 76 : 64;
+      const bossBarW = isStoneGuardian ? 96 : isMajor ? 76 : 64;
       const bossBarH = 7;
       const bossBarY = Math.max(-e.y + 18, -drawSize / 2 - 11 + submergeP * 38);
       const hpRatio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
@@ -1478,20 +1538,25 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     } else {
       const species = e.species || (e.kind === 'crab' ? 'armored' : 'primary');
       const isElite = species === 'armored' || e.kind === 'crab';
-      const drawSize = e.isHedgehog
-        ? 68
-        : e.isFireLizard
-          ? 56
-          : isElite
-            ? 58
-            : species === 'agile'
-              ? 50
-              : 48;
-      const mobKey = getBiomeMobSpriteKey(mapCfg.bossType, species);
+      const drawSize = e.isStoneGolem
+        ? 98
+        : e.isHedgehog
+          ? 68
+          : e.isFireLizard
+            ? 56
+            : isElite
+              ? 58
+              : species === 'agile'
+                ? 50
+                : 48;
+      const mobKey = e.spriteKey || getBiomeMobSpriteKey(mapCfg.bossType, species);
       const isSpawning = (e.spawnAnimTimer || 0) > 0 && (e.spawnAnimDuration || 0) > 0;
       const spawnP = isSpawning ? 1 - (e.spawnAnimTimer || 0) / (e.spawnAnimDuration || 0.45) : 1;
-      const spawnArcY = isSpawning ? -Math.sin(spawnP * Math.PI) * (e.isFireLizard ? 54 : 34) : 0;
-      const spawnScale = isSpawning
+      const isGroundEmerge = Boolean(e.emergeFromGround && isSpawning);
+      const spawnArcY = isSpawning && !e.emergeFromGround
+        ? -Math.sin(spawnP * Math.PI) * (e.isFireLizard ? 54 : 34)
+        : 0;
+      const spawnScale = isSpawning && !e.emergeFromGround
         ? spawnP < 0.72
           ? 0.25 + (spawnP / 0.72) * 0.92
           : 1.17 - ((spawnP - 0.72) / 0.28) * 0.17
@@ -1499,14 +1564,16 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
 
       const isEnragedHedgehog = e.isHedgehog && e.hedgehogState === 'enraged';
       const isStunnedHedgehog = e.isHedgehog && e.hedgehogState === 'stunned';
-      const stepPhase = e.age * (isEnragedHedgehog ? 18 : species === 'agile' ? 11 : 7.5) + e.wobbleOffset;
+      const stepPhase = e.age * (isEnragedHedgehog ? 18 : e.isStoneGolem ? 4.8 : species === 'agile' ? 11 : 7.5) + e.wobbleOffset;
       const hopY = isSpawning
         ? spawnArcY
         : isStunnedHedgehog
           ? 0
           : -Math.abs(Math.sin(stepPhase)) * (isEnragedHedgehog ? 4.5 : species === 'agile' ? 3.5 : 2.2);
       const walkTilt = isSpawning
-        ? (1 - spawnP) * (e.wobbleOffset % 2 === 0 ? -0.35 : 0.35)
+        ? e.emergeFromGround
+          ? Math.sin(spawnP * 26) * (1 - spawnP) * 0.08
+          : (1 - spawnP) * (e.wobbleOffset % 2 === 0 ? -0.35 : 0.35)
         : isStunnedHedgehog
           ? Math.sin(simNowMs * 0.012 + e.id) * 0.08
           : Math.max(
@@ -1517,6 +1584,101 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       const squashX = (1 - Math.sin(stepPhase * 2) * (isEnragedHedgehog ? 0.08 : 0.045)) * spawnScale;
 
       ctx.translate(e.x, e.y + hopY);
+
+      // Slow struggling crawl-out animation for Stone Golem rising out of cracked sandstone road
+      const pitY = drawSize * 0.34;
+      const pitOpen = isGroundEmerge
+        ? spawnP < 0.14
+          ? spawnP / 0.14
+          : spawnP < 0.86
+            ? 1
+            : Math.max(0, 1 - (spawnP - 0.86) / 0.14)
+        : 0;
+      const pitScale = 0.25 + pitOpen * 0.78;
+      const pitRx = drawSize * 0.48 * pitScale;
+      const pitRy = 14.5 * pitScale;
+      const seed = (e.id || 1) * 1.73;
+
+      if (isGroundEmerge) {
+        ctx.save();
+        // 1. Radial hand-drawn sandstone cracks etched into the road
+        const crackAlpha = Math.min(0.95, pitOpen * 1.2);
+        const crackCount = 7;
+        for (let ci = 0; ci < crackCount; ci++) {
+          const ang = (ci / crackCount) * Math.PI * 2 + (seed % 1.2);
+          const len = (drawSize * (0.44 + ((ci * 37) % 10) * 0.028)) * pitScale;
+          const x1 = Math.cos(ang) * pitRx * 0.75;
+          const y1 = pitY + Math.sin(ang) * pitRy * 0.75;
+          const mx = Math.cos(ang + 0.14) * len * 0.58;
+          const my = pitY + Math.sin(ang + 0.14) * len * 0.34;
+          const x2 = Math.cos(ang - 0.08) * len;
+          const y2 = pitY + Math.sin(ang - 0.08) * len * 0.52;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = `rgba(245, 224, 178, ${(crackAlpha * 0.55).toFixed(2)})`;
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1 + 1.2);
+          ctx.lineTo(mx, my + 1.2);
+          ctx.lineTo(x2, y2 + 1.2);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(74, 46, 26, ${(crackAlpha * 0.88).toFixed(2)})`;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(mx, my);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+
+        // 2. Pushed-up warm sandstone soil lip & dark recessed earth crater
+        ctx.fillStyle = `rgba(186, 152, 106, ${(0.86 * pitOpen).toFixed(2)})`;
+        ctx.strokeStyle = `rgba(78, 48, 26, ${(0.72 * pitOpen).toFixed(2)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(0, pitY + 1, pitRx * 1.12, pitRy * 1.22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const pitGrad = ctx.createRadialGradient(0, pitY - 2, 2, 0, pitY + 2, Math.max(4, pitRx));
+        pitGrad.addColorStop(0, `rgba(42, 24, 12, ${(0.96 * pitOpen).toFixed(2)})`);
+        pitGrad.addColorStop(0.68, `rgba(82, 52, 28, ${(0.9 * pitOpen).toFixed(2)})`);
+        pitGrad.addColorStop(1, `rgba(130, 92, 56, ${(0.75 * pitOpen).toFixed(2)})`);
+        ctx.fillStyle = pitGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, pitY, Math.max(2, pitRx), Math.max(2, pitRy), 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Soft continuous churning cartoon dust puffs rising BEHIND the emerging golem
+        const tSec = simNowMs * 0.001;
+        for (let pi = 0; pi < 5; pi++) {
+          const cycle = ((tSec * 1.05 + pi * 0.2 + seed) % 1);
+          const side = pi % 2 === 0 ? -1 : 1;
+          const spread = 0.22 + (pi % 3) * 0.24;
+          const px = side * pitRx * spread * (0.65 + cycle * 0.72);
+          const py = pitY - 4 - cycle * 34;
+          const pr = (10 + (pi % 3) * 3.5) * (0.55 + Math.sin(cycle * Math.PI) * 0.75) * pitOpen;
+          const pa = Math.sin(cycle * Math.PI) * 0.78 * pitOpen;
+          if (pr > 1.5 && pa > 0.04) {
+            ctx.fillStyle = `rgba(216, 188, 142, ${pa.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(px, py + 1.8, pr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = `rgba(246, 232, 200, ${(pa * 0.92).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(px - pr * 0.16, py - pr * 0.12, pr * 0.76, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      } else if (e.isStoneGolem) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(28, 16, 8, 0.34)';
+        ctx.beginPath();
+        ctx.ellipse(0, drawSize * 0.34, drawSize * 0.31, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Berserk crimson pulsing aura behind enraged desert hedgehog
       if (isEnragedHedgehog) {
@@ -1531,13 +1693,49 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
       }
 
       ctx.save();
-      if (isSpawning) {
+      let emergeWalkTilt = walkTilt;
+      let emergeScaleX = squashX;
+      let emergeScaleY = squashY;
+      if (isGroundEmerge) {
+        // Clip along the curved front lip of the earth pit so the golem visibly climbs OUT of the hole
+        ctx.beginPath();
+        ctx.moveTo(-drawSize, -drawSize * 1.4);
+        ctx.lineTo(drawSize, -drawSize * 1.4);
+        ctx.lineTo(drawSize, pitY);
+        ctx.ellipse(0, pitY, Math.max(2, pitRx * 1.06), Math.max(2, pitRy * 0.95), 0, 0, Math.PI, false);
+        ctx.lineTo(-drawSize, pitY);
+        ctx.closePath();
+        ctx.clip();
+
+        // 3-stage slow climbing curve: tremble in hole -> 3 heavy push-up heaves -> triumphant pop out
+        let riseFrac = 0;
+        if (spawnP < 0.14) {
+          riseFrac = 0.04 * Math.sin((spawnP / 0.14) * Math.PI);
+          emergeWalkTilt = Math.sin(spawnP * 90 + seed) * 0.03;
+        } else if (spawnP < 0.86) {
+          const ct = (spawnP - 0.14) / 0.72;
+          const heaveStep = Math.sin(ct * Math.PI * 6) * 0.028 * (1 - ct * 0.35);
+          riseFrac = Math.min(1.02, ct * ct * (3 - 2 * ct) + heaveStep);
+          emergeWalkTilt = Math.sin(ct * Math.PI * 3 + seed) * 0.085;
+          const strain = Math.max(0, Math.sin(ct * Math.PI * 6));
+          emergeScaleY = 1 + strain * 0.045;
+          emergeScaleX = 1 - strain * 0.035;
+        } else {
+          const st = (spawnP - 0.86) / 0.14;
+          riseFrac = 1 + Math.sin(st * Math.PI) * 0.06;
+          emergeWalkTilt = Math.sin(st * Math.PI) * 0.03;
+          const bounce = Math.sin(st * Math.PI);
+          emergeScaleY = 1 - bounce * 0.05;
+          emergeScaleX = 1 + bounce * 0.06;
+        }
+        ctx.translate(0, (1 - riseFrac) * (drawSize * 0.88));
+      } else if (isSpawning) {
         ctx.globalAlpha = Math.min(1, 0.25 + spawnP * 1.4);
       } else if (e.cloaked) {
         ctx.globalAlpha = 0.42;
       }
-      ctx.rotate(walkTilt);
-      ctx.scale(squashX, squashY);
+      ctx.rotate(emergeWalkTilt);
+      ctx.scale(emergeScaleX, emergeScaleY);
       if (!drawSpriteWithFlash(ctx, mobKey, -drawSize / 2, -drawSize / 2, drawSize, drawSize, e.hitFlash > 0 ? 0.7 : 0)) {
         ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : isElite ? '#a855f7' : '#4ade80';
         ctx.strokeStyle = '#3d2314';
@@ -1555,6 +1753,93 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
         ctx.stroke();
       }
       ctx.restore();
+
+      // Foreground sandstone rubble mounds, churning cartoon dust puffs, and leaping pebbles (persists the entire climb!)
+      if (isGroundEmerge) {
+        const tSec = simNowMs * 0.001;
+        ctx.save();
+        // Rounded sandstone clods/cobbles pushed up along the front rim matching the map's cobble outlines
+        const clods = [
+          { x: -0.78, y: 0.45, rx: 9.5, ry: 6.5, c: '#c4a47a' },
+          { x: -0.44, y: 0.82, rx: 11.5, ry: 7.2, c: '#b08f64' },
+          { x: 0.04, y: 0.96, rx: 10.0, ry: 6.2, c: '#c9ab82' },
+          { x: 0.46, y: 0.8, rx: 12.0, ry: 7.5, c: '#ab885d' },
+          { x: 0.8, y: 0.42, rx: 9.0, ry: 6.2, c: '#bfa076' },
+        ];
+        for (let ci = 0; ci < clods.length; ci++) {
+          const cl = clods[ci];
+          const rattle = Math.sin(tSec * 22 + ci * 2.1 + seed) * (spawnP < 0.85 ? 1.15 : 0.3);
+          const cx = cl.x * pitRx;
+          const cy = pitY + cl.y * pitRy + rattle;
+          ctx.globalAlpha = Math.min(1, pitOpen * 1.15);
+          ctx.fillStyle = cl.c;
+          ctx.strokeStyle = '#4a2e1a';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, cl.rx * pitScale, cl.ry * pitScale, (ci - 2) * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(248, 236, 210, 0.38)';
+          ctx.beginPath();
+          ctx.ellipse(cx - cl.rx * 0.22 * pitScale, cy - cl.ry * 0.24 * pitScale, cl.rx * 0.38 * pitScale, cl.ry * 0.28 * pitScale, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Billowing front cartoon dust puffs rolling continuously off the crater rim
+        for (let pi = 0; pi < 7; pi++) {
+          const speed = 0.92 + (pi % 3) * 0.24;
+          const cycle = (tSec * speed + pi * 0.143 + seed * 0.7) % 1;
+          const side = pi % 2 === 0 ? -1 : 1;
+          const baseFrac = (pi - 3) * 0.26;
+          const px = baseFrac * pitRx + side * cycle * 16;
+          const py = pitY + 4 + (pi % 2) * 3 - cycle * 26;
+          const pr = (8.5 + (pi % 3) * 3.2) * (0.45 + Math.sin(cycle * Math.PI) * 0.82) * pitOpen;
+          const pa = Math.sin(cycle * Math.PI) * 0.86 * pitOpen;
+          if (pr > 1.2 && pa > 0.04) {
+            ctx.fillStyle = `rgba(196, 166, 122, ${(pa * 0.85).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(px, py + 2, pr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = `rgba(247, 234, 206, ${(pa * 0.96).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(px - pr * 0.18, py - pr * 0.1, pr * 0.78, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = `rgba(104, 70, 42, ${(pa * 0.36).toFixed(2)})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(px, py, pr * 0.96, 0.2, Math.PI - 0.1);
+            ctx.stroke();
+          }
+        }
+
+        // Bouncing little sandstone pebbles popping out of the pit rim
+        for (let ri = 0; ri < 6; ri++) {
+          const cycle = (tSec * 1.45 + ri * 0.17 + seed * 0.5) % 1;
+          const side = ri % 2 === 0 ? -1 : 1;
+          const startX = (ri - 2.5) * 0.28 * pitRx;
+          const vx = side * (16 + (ri % 3) * 10);
+          const rx = startX + vx * cycle;
+          const ry = pitY + 2 - (44 + (ri % 3) * 14) * cycle * (1 - cycle);
+          const rr = (3.4 + (ri % 2) * 1.5) * pitOpen;
+          const ra = Math.sin(cycle * Math.PI) * pitOpen;
+          if (ra > 0.08 && rr > 0.8) {
+            ctx.save();
+            ctx.translate(rx, ry);
+            ctx.rotate(cycle * Math.PI * 2 * side);
+            ctx.globalAlpha = ra;
+            ctx.fillStyle = ri % 2 === 0 ? '#a88963' : '#c8aa80';
+            ctx.strokeStyle = '#4a2e1a';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.roundRect(-rr, -rr * 0.75, rr * 2, rr * 1.5, rr * 0.45);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
 
       // Spinning stun stars & countdown above stunned desert hedgehog
       if (isStunnedHedgehog) {
@@ -2335,6 +2620,410 @@ function renderBattleWorld(ctx, s, mapCfg, simNowMs, W, H) {
     const laneEndY = BARRICADE_Y + 26;
     for (let wi = 0; wi < s.tidalWaves.length; wi++) {
       drawOceanTidalWave(ctx, s.tidalWaves[wi], simNowMs, laneEndY);
+    }
+  }
+
+  // Procedural Map-Matched Cartoon Sandstone Dust Puff Bursts (no flat sticker)
+  if (s.groundDustVfx && s.groundDustVfx.length > 0) {
+    for (let di = 0; di < s.groundDustVfx.length; di++) {
+      const dv = s.groundDustVfx[di];
+      const p = Math.max(0, Math.min(1, dv.age / Math.max(0.01, dv.life)));
+      const easeOut = 1 - Math.pow(1 - p, 2.2);
+      const sc = dv.scale || 1;
+      const alpha = p < 0.16 ? p / 0.16 : Math.max(0, 1 - (p - 0.16) / 0.84);
+      const seed = dv.seed || 0;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // Expanding ground shock ring matching warm sandstone earth
+      ctx.strokeStyle = `rgba(244, 224, 180, ${(alpha * 0.65).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1.2, 4 * (1 - p));
+      ctx.beginPath();
+      ctx.ellipse(dv.x, dv.y, (18 + easeOut * 56) * sc, (6 + easeOut * 16) * sc, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Multi-lobe billowing cartoon dust puffs
+      for (let pi = 0; pi < 8; pi++) {
+        const ang = (pi / 8) * Math.PI * 2 + seed;
+        const dist = (10 + easeOut * 44) * sc;
+        const px = dv.x + Math.cos(ang) * dist;
+        const py = dv.y + Math.sin(ang) * dist * 0.34 - easeOut * (14 + (pi % 3) * 7) * sc;
+        const pr = (11 + (pi % 3) * 4) * sc * (0.65 + easeOut * 0.55) * (1 - p * 0.25);
+        if (pr <= 1.2) continue;
+        ctx.fillStyle = '#c4a478';
+        ctx.beginPath();
+        ctx.arc(px, py + 2.2, pr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f6ead0';
+        ctx.beginPath();
+        ctx.arc(px - pr * 0.18, py - pr * 0.14, pr * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(92, 60, 34, 0.32)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(px, py, pr * 0.96, 0.2, Math.PI - 0.1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Stone Guardian Energy Laser Beams (Warning Line -> Radiant Vertical Laser)
+  if (s.guardianLasers && s.guardianLasers.length > 0) {
+    const laserSpr = getSprite('guardian_laser_beam_fx');
+    for (let li = 0; li < s.guardianLasers.length; li++) {
+      const lz = s.guardianLasers[li];
+      const topBeamY = lz.originY || 168;
+      const botBeamY = Math.max(BARRICADE_Y + 95, WORLD_H + 12);
+      const beamH = botBeamY - topBeamY;
+      ctx.save();
+      if (lz.phase === 'warn') {
+        const p = 1 - Math.max(0, lz.phaseTimer / Math.max(0.01, lz.warnDuration));
+        const flash = 0.55 + Math.sin(simNowMs * (0.02 + p * 0.04)) * 0.35;
+        // Soft hazard corridor
+        const corGrad = ctx.createLinearGradient(lz.x - lz.halfWidth, 0, lz.x + lz.halfWidth, 0);
+        corGrad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+        corGrad.addColorStop(0.5, `rgba(251, 113, 133, ${(0.18 + p * 0.24) * flash})`);
+        corGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = corGrad;
+        ctx.fillRect(lz.x - lz.halfWidth, topBeamY, lz.halfWidth * 2, beamH);
+
+        // Edge warning lines
+        ctx.strokeStyle = `rgba(253, 224, 71, ${(0.55 + p * 0.4).toFixed(2)})`;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(lz.x - lz.halfWidth, topBeamY);
+        ctx.lineTo(lz.x - lz.halfWidth, botBeamY);
+        ctx.moveTo(lz.x + lz.halfWidth, topBeamY);
+        ctx.lineTo(lz.x + lz.halfWidth, botBeamY);
+        ctx.stroke();
+
+        // Crisp center laser sightline
+        ctx.setLineDash([]);
+        ctx.strokeStyle = `rgba(254, 202, 202, ${(0.7 + flash * 0.3).toFixed(2)})`;
+        ctx.lineWidth = 2.6 + p * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(lz.x, topBeamY);
+        ctx.lineTo(lz.x, botBeamY);
+        ctx.stroke();
+
+        // Charging core orb & bottom reticle
+        const orbR = 12 + p * 16;
+        const orbGrad = ctx.createRadialGradient(lz.x, topBeamY, 2, lz.x, topBeamY, orbR);
+        orbGrad.addColorStop(0, '#fffbeb');
+        orbGrad.addColorStop(0.55, '#fde047');
+        orbGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath();
+        ctx.arc(lz.x, topBeamY, orbR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(lz.x, VEHICLE_Y, lz.halfWidth * (0.9 + (1 - p) * 0.35), 11, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        const remain = Math.max(0, lz.phaseTimer / Math.max(0.01, lz.fireDuration));
+        const widthScale = remain < 0.2 ? remain / 0.2 : 1;
+        const wobble = Math.sin(simNowMs * 0.055) * 4;
+        const bw = (lz.halfWidth * 1.15 + wobble) * widthScale;
+
+        // Outer turquoise-gold beam aura
+        const beamGrad = ctx.createLinearGradient(lz.x - bw, 0, lz.x + bw, 0);
+        beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        beamGrad.addColorStop(0.22, 'rgba(34, 211, 238, 0.72)');
+        beamGrad.addColorStop(0.42, 'rgba(253, 224, 71, 0.94)');
+        beamGrad.addColorStop(0.5, '#ffffff');
+        beamGrad.addColorStop(0.58, 'rgba(253, 224, 71, 0.94)');
+        beamGrad.addColorStop(0.78, 'rgba(34, 211, 238, 0.72)');
+        beamGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(lz.x - bw, topBeamY, bw * 2, beamH);
+
+        // White-hot inner core
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.fillRect(lz.x - Math.max(4, bw * 0.26), topBeamY, Math.max(8, bw * 0.52), beamH);
+
+        // Artistic AI laser burst sprite overlay at muzzle & beam spine
+        if (laserSpr) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.85 * widthScale;
+          const muzzleSz = 92 * widthScale;
+          ctx.drawImage(laserSpr, lz.x - muzzleSz / 2, topBeamY - muzzleSz * 0.3, muzzleSz, muzzleSz);
+          ctx.drawImage(laserSpr, lz.x - bw * 1.35, topBeamY + 20, bw * 2.7, Math.min(260, beamH * 0.65));
+          ctx.restore();
+        }
+        // Impact flare on barricade road
+        const impactGrad = ctx.createRadialGradient(lz.x, VEHICLE_Y, 4, lz.x, VEHICLE_Y, 46 * widthScale);
+        impactGrad.addColorStop(0, '#ffffff');
+        impactGrad.addColorStop(0.45, 'rgba(253, 224, 71, 0.85)');
+        impactGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = impactGrad;
+        ctx.beginPath();
+        ctx.arc(lz.x, VEHICLE_Y, 46 * widthScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Stone Guardian Giant Straight-Rolling Runic Boulder (true forward-rolling sphere kinematics)
+  if (s.stoneBoulders && s.stoneBoulders.length > 0) {
+    const boulderSpr = getSprite('guardian_boulder_fx');
+    const wrapRad = (a) => {
+      let r = (a + Math.PI) % (Math.PI * 2);
+      if (r < 0) r += Math.PI * 2;
+      return r - Math.PI;
+    };
+    const boulderFeatures = [
+      // Pebble craters / dimples distributed across both hemispheres
+      { kind: 'crater', lat: -0.78, lon: -0.52, r: 9.5 },
+      { kind: 'crater', lat: -0.92, lon: 0.46, r: 6.5 },
+      { kind: 'crater', lat: 0.72, lon: 0.48, r: 8.5 },
+      { kind: 'crater', lat: 1.05, lon: -0.35, r: 7.0 },
+      { kind: 'crater', lat: 2.05, lon: -0.25, r: 10.0 },
+      { kind: 'crater', lat: 2.38, lon: 0.55, r: 7.5 },
+      { kind: 'crater', lat: -2.18, lon: 0.15, r: 8.5 },
+      { kind: 'crater', lat: -1.68, lon: -0.58, r: 6.2 },
+      { kind: 'crater', lat: 2.86, lon: -0.45, r: 7.8 },
+      { kind: 'crater', lat: -2.72, lon: 0.38, r: 8.0 },
+      // Cute rounded moss tufts with tiny golden flowers matching Stone Guardian
+      { kind: 'moss', lat: -0.82, lon: -0.18, r: 13.0, flower: true },
+      { kind: 'moss', lat: 0.88, lon: 0.62, r: 12.0, flower: true },
+      { kind: 'moss', lat: 2.15, lon: -0.55, r: 13.5, flower: true },
+      { kind: 'moss', lat: -2.28, lon: 0.32, r: 11.5, flower: false },
+      { kind: 'moss', lat: 2.95, lon: 0.18, r: 12.5, flower: true },
+      // Small carved cracks
+      { kind: 'crack', lat: -0.52, lon: 0.28, r: 15 },
+      { kind: 'crack', lat: 0.65, lon: -0.42, r: 14 },
+      { kind: 'crack', lat: 2.52, lon: 0.05, r: 16 },
+      { kind: 'crack', lat: -1.95, lon: -0.18, r: 14 },
+    ];
+    for (let bi = 0; bi < s.stoneBoulders.length; bi++) {
+      const bd = s.stoneBoulders[bi];
+      const R = bd.radius;
+      const roll = bd.rollAngle || 0;
+      const bobY = -Math.abs(Math.sin(roll * 2)) * 2.2;
+      const squash = Math.sin(roll * 2) * 0.016;
+
+      ctx.save();
+      // Subtle straight rolling path danger cue ahead of the giant boulder
+      const trackTop = bd.y + R * 0.25;
+      const trackBot = BARRICADE_Y;
+      if (trackBot > trackTop) {
+        const trackGrad = ctx.createLinearGradient(bd.x, trackTop, bd.x, trackBot);
+        trackGrad.addColorStop(0, 'rgba(251, 191, 36, 0.22)');
+        trackGrad.addColorStop(0.7, 'rgba(245, 158, 11, 0.13)');
+        trackGrad.addColorStop(1, 'rgba(239, 68, 68, 0.26)');
+        ctx.fillStyle = trackGrad;
+        ctx.fillRect(bd.x - R * 0.92, trackTop, R * 1.84, trackBot - trackTop);
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -(roll * R);
+        ctx.beginPath();
+        ctx.moveTo(bd.x - R * 0.92, trackTop);
+        ctx.lineTo(bd.x - R * 0.92, trackBot);
+        ctx.moveTo(bd.x + R * 0.92, trackTop);
+        ctx.lineTo(bd.x + R * 0.92, trackBot);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Ground rolling dust streaks trailing straight behind the boulder
+      const wakeLen = Math.min(130, 36 + bd.age * 110);
+      const wakeGrad = ctx.createLinearGradient(bd.x, bd.y - wakeLen, bd.x, bd.y);
+      wakeGrad.addColorStop(0, 'rgba(214, 194, 154, 0)');
+      wakeGrad.addColorStop(1, 'rgba(214, 194, 154, 0.34)');
+      ctx.fillStyle = wakeGrad;
+      ctx.beginPath();
+      ctx.roundRect(bd.x - R * 0.88, bd.y - wakeLen, R * 1.76, wakeLen, R * 0.45);
+      ctx.fill();
+
+      // Big heavy grounded contact shadow
+      ctx.fillStyle = 'rgba(28, 16, 8, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(bd.x, bd.y + R * 0.84, R * 1.04, R * 0.33, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Soft warm amber runic halo
+      const halo = ctx.createRadialGradient(bd.x, bd.y, R * 0.3, bd.x, bd.y, R * 1.48);
+      halo.addColorStop(0, 'rgba(253, 224, 71, 0.28)');
+      halo.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(bd.x, bd.y, R * 1.48, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sphere body with tiny rolling thump/squash
+      ctx.translate(bd.x, bd.y + bobY);
+      ctx.scale(1 + squash, 1 - squash);
+
+      // Clip to exact circular boulder sphere
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Warm limestone base sphere matching guardian_boss_stone.jpg
+      const baseGrad = ctx.createRadialGradient(-R * 0.34, -R * 0.36, R * 0.08, 0, 0, R * 1.06);
+      baseGrad.addColorStop(0, '#efe5d4');
+      baseGrad.addColorStop(0.45, '#cab9a3');
+      baseGrad.addColorStop(0.82, '#9c8369');
+      baseGrad.addColorStop(1, '#6f5139');
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(-R, -R, R * 2, R * 2);
+
+      // Project equatorial glowing carved rune band around lat = 0 (completes 1 full turn per 2*PI*R!)
+      const bandCenterPhi = wrapRad(roll);
+      const bandHalfSpan = 0.24;
+      const topPhi = bandCenterPhi - bandHalfSpan;
+      const botPhi = bandCenterPhi + bandHalfSpan;
+      // Draw recessed stone rune belt slice-by-slice with exact spherical foreshortening
+      if (Math.cos(bandCenterPhi) > -0.25) {
+        const yTop = Math.cos(topPhi) >= 0 ? R * Math.sin(topPhi) : Math.sin(topPhi) > 0 ? R : -R;
+        const yBot = Math.cos(botPhi) >= 0 ? R * Math.sin(botPhi) : Math.sin(botPhi) > 0 ? R : -R;
+        const beltTop = Math.min(yTop, yBot);
+        const beltBot = Math.max(yTop, yBot);
+        if (beltBot - beltTop > 1.5 && Math.cos(bandCenterPhi) > -0.24) {
+          ctx.save();
+          // Curved belt ridge silhouette
+          const beltGrad = ctx.createLinearGradient(-R, beltTop, R, beltBot);
+          beltGrad.addColorStop(0, '#967c63');
+          beltGrad.addColorStop(0.35, '#bfa88d');
+          beltGrad.addColorStop(0.7, '#b1977b');
+          beltGrad.addColorStop(1, '#6c4d35');
+          ctx.fillStyle = beltGrad;
+          ctx.fillRect(-R, beltTop, R * 2, beltBot - beltTop);
+
+          // Sample crisp equatorial carved runes directly from the clean AI boulder sprite when facing forward
+          const facing = Math.max(0, Math.cos(bandCenterPhi));
+          if (boulderSpr && boulderSpr.width > 0 && facing > 0.08) {
+            const sx = boulderSpr.width * 0.14;
+            const sw = boulderSpr.width * 0.72;
+            const sy = boulderSpr.height * 0.415;
+            const sh = boulderSpr.height * 0.175;
+            ctx.globalAlpha = Math.min(1, 0.35 + facing * 0.72);
+            ctx.drawImage(boulderSpr, sx, sy, sw, sh, -R * 1.02, beltTop, R * 2.04, beltBot - beltTop);
+            ctx.globalAlpha = 1;
+          }
+
+          // Top and bottom recessed groove outlines
+          ctx.strokeStyle = '#5a3822';
+          ctx.lineWidth = Math.max(1.5, 2.8 * Math.max(0.35, facing));
+          ctx.beginPath();
+          ctx.moveTo(-R, beltTop);
+          ctx.lineTo(R, beltTop);
+          ctx.moveTo(-R, beltBot);
+          ctx.lineTo(R, beltBot);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Draw back-hemisphere decorative seam ring (at lat = PI) so front vs back is distinct
+      const backRingPhi = wrapRad(roll + Math.PI);
+      if (Math.cos(backRingPhi) > 0.05) {
+        const ry = R * Math.sin(backRingPhi);
+        const foreshorten = Math.cos(backRingPhi);
+        ctx.save();
+        ctx.strokeStyle = `rgba(92, 58, 34, ${(0.42 * foreshorten).toFixed(2)})`;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([10, 9]);
+        ctx.beginPath();
+        ctx.moveTo(-R, ry);
+        ctx.lineTo(R, ry);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Draw spherical-projected craters, moss tufts, and stone cracks locked to exact rollAngle
+      for (let fi = 0; fi < boulderFeatures.length; fi++) {
+        const f = boulderFeatures[fi];
+        const phi = wrapRad(f.lat + roll);
+        const depth = Math.cos(phi);
+        if (depth <= 0.06) continue;
+        const py = R * Math.sin(phi);
+        const maxChord = Math.sqrt(Math.max(0, 1 - Math.sin(phi) * Math.sin(phi)));
+        const px = R * f.lon * (0.72 + 0.28 * maxChord);
+        const scaleY = Math.max(0.16, depth);
+        const fade = Math.min(1, depth * 1.45);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(1, scaleY);
+        ctx.globalAlpha = fade;
+        if (f.kind === 'crater') {
+          ctx.fillStyle = 'rgba(116, 86, 62, 0.32)';
+          ctx.strokeStyle = 'rgba(78, 49, 29, 0.45)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, f.r, f.r * 0.78, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(248, 240, 224, 0.32)';
+          ctx.beginPath();
+          ctx.ellipse(-f.r * 0.25, -f.r * 0.2, f.r * 0.4, f.r * 0.25, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (f.kind === 'moss') {
+          ctx.fillStyle = '#5c9330';
+          ctx.strokeStyle = '#3b2416';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(-f.r * 0.35, 1, f.r * 0.48, 0, Math.PI * 2);
+          ctx.arc(f.r * 0.28, 2, f.r * 0.44, 0, Math.PI * 2);
+          ctx.arc(0, -f.r * 0.18, f.r * 0.56, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#84c442';
+          ctx.beginPath();
+          ctx.arc(-f.r * 0.15, -f.r * 0.26, f.r * 0.32, 0, Math.PI * 2);
+          ctx.arc(f.r * 0.24, -f.r * 0.05, f.r * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+          if (f.flower) {
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(f.r * 0.15, -f.r * 0.14, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (f.kind === 'crack') {
+          ctx.strokeStyle = 'rgba(78, 49, 29, 0.55)';
+          ctx.lineWidth = 1.7;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-f.r * 0.6, -f.r * 0.2);
+          ctx.lineTo(-f.r * 0.1, f.r * 0.1);
+          ctx.lineTo(f.r * 0.35, -f.r * 0.08);
+          ctx.lineTo(f.r * 0.65, f.r * 0.24);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Cel-shaded static lighting overlay (stays fixed toward sun as boulder rolls!)
+      const specGrad = ctx.createRadialGradient(-R * 0.36, -R * 0.38, R * 0.04, -R * 0.3, -R * 0.32, R * 0.65);
+      specGrad.addColorStop(0, 'rgba(255, 250, 235, 0.42)');
+      specGrad.addColorStop(1, 'rgba(255, 250, 235, 0)');
+      ctx.fillStyle = specGrad;
+      ctx.fillRect(-R, -R, R * 2, R * 2);
+
+      const shadeGrad = ctx.createRadialGradient(-R * 0.25, -R * 0.3, R * 0.45, 0, 0, R * 1.02);
+      shadeGrad.addColorStop(0, 'rgba(62, 36, 18, 0)');
+      shadeGrad.addColorStop(0.76, 'rgba(62, 36, 18, 0.16)');
+      shadeGrad.addColorStop(1, 'rgba(48, 26, 12, 0.52)');
+      ctx.fillStyle = shadeGrad;
+      ctx.fillRect(-R, -R, R * 2, R * 2);
+      ctx.restore();
+
+      // Chunky hand-drawn outer brown cartoon outline matching guardian_boss_stone.jpg
+      ctx.strokeStyle = '#4a2b18';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
     }
   }
 
@@ -3296,9 +3985,11 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     const stageStr =
       arena.mode === 'mine' && arena.mineTier
         ? `矿洞·${arena.mineTier.name}`
-        : arena.mode === 'dungeon'
-          ? `悬赏·${stage.bossName}`
-          : `第${stage.globalStage}关${stage.isMajorBoss ? ' · 大Boss' : ''}`;
+        : arena.mode === 'altar_trial' && arena.altarFloorCfg
+          ? `守卫圣门·第${arena.altarFloorCfg.floor}层`
+          : arena.mode === 'dungeon'
+            ? `悬赏·${stage.bossName}`
+            : `第${stage.globalStage}关${stage.isMajorBoss ? ' · 大Boss' : ''}`;
     const coinStr = String(arena.coinsEarned);
     // H5 顶部胶囊按内容自适应（px-3.5 / gap-3）；按文本宽度测量，保留安全上限避免与左右按钮/胶囊重叠
     ctx.font = `800 12px ${FONT_STACK}`;
@@ -3634,7 +4325,9 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     const infoStr =
       arena.mode === 'mine' && arena.mineTier
         ? `废弃矿洞 · ${arena.mineTier.name} · 进度 ${arena.progressPct}% · 耐久 ${arena.barricadeHp}/${arena.maxBarricadeHp}`
-        : `第 ${stage.globalStage} 关 · 进度 ${arena.progressPct}% · 防线耐久 ${arena.barricadeHp}/${arena.maxBarricadeHp}`;
+        : arena.mode === 'altar_trial' && arena.altarFloorCfg
+          ? `守卫圣门 · 第 ${arena.altarFloorCfg.floor} 层 · 首领击破 ${arena.progressPct}% · 耐久 ${arena.barricadeHp}/${arena.maxBarricadeHp}`
+          : `第 ${stage.globalStage} 关 · 进度 ${arena.progressPct}% · 防线耐久 ${arena.barricadeHp}/${arena.maxBarricadeHp}`;
     const infoLines = wrapLines(ctx, infoStr, mw - 44);
     infoLines.forEach((ln, i) => ctx.fillText(ln, W / 2, my + 58 + i * 15));
 
@@ -3643,11 +4336,17 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
           { label: '继续战斗', icon: 'play', top: '#fbbf24', bot: '#f59e0b', stroke: '#78350f', act: () => arena.togglePause() },
           { label: '撤退返回家园', icon: 'home', top: '#fb7185', bot: '#e11d48', stroke: '#4c0519', act: () => arena.onExitToLobby() },
         ]
-      : [
-          { label: '继续战斗', icon: 'play', top: '#fbbf24', bot: '#f59e0b', stroke: '#78350f', act: () => arena.togglePause() },
-          { label: '重新开始', icon: 'rotateCcw', top: '#784824', bot: '#4a2b13', stroke: '#2b180c', act: () => arena.initSimulation() },
-          { label: '撤退返回主界面', icon: 'home', top: '#fb7185', bot: '#e11d48', stroke: '#4c0519', act: () => arena.onExitToLobby() },
-        ];
+      : arena.mode === 'altar_trial'
+        ? [
+            { label: '继续战斗', icon: 'play', top: '#fbbf24', bot: '#f59e0b', stroke: '#78350f', act: () => arena.togglePause() },
+            { label: '重新挑战', icon: 'rotateCcw', top: '#784824', bot: '#4a2b13', stroke: '#2b180c', act: () => arena.initSimulation() },
+            { label: '撤退返回圣坛', icon: 'home', top: '#fb7185', bot: '#e11d48', stroke: '#4c0519', act: () => arena.onExitToLobby() },
+          ]
+        : [
+            { label: '继续战斗', icon: 'play', top: '#fbbf24', bot: '#f59e0b', stroke: '#78350f', act: () => arena.togglePause() },
+            { label: '重新开始', icon: 'rotateCcw', top: '#784824', bot: '#4a2b13', stroke: '#2b180c', act: () => arena.initSimulation() },
+            { label: '撤退返回主界面', icon: 'home', top: '#fb7185', bot: '#e11d48', stroke: '#4c0519', act: () => arena.onExitToLobby() },
+          ];
     btns.forEach((b, idx) => {
       const by = my + 92 + idx * 48;
       const py = draw3DButton(ctx, mx + 20, by, mw - 40, 40, {
@@ -3707,11 +4406,21 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     const unlockedHeroEntries = Array.isArray(res.unlockedHeroClasses)
       ? res.unlockedHeroClasses.filter((cid) => Boolean(HERO_CLASSES[cid]))
       : [];
+    const altarRw = res.altarTrialRewards || null;
+    const altarDropItems = altarRw
+      ? [
+          { key: 'shard_main', color: altarRw.mainColor, label: `${altarRw.mainColorName.slice(0, 2)}碎片`, amt: altarRw.mainShards },
+          { key: 'shard_side', color: altarRw.sideColor, label: `${altarRw.sideColorName.slice(0, 2)}碎片`, amt: altarRw.sideShards },
+          { key: 'dust', color: 'dust', label: '星纹粉尘', amt: altarRw.dustGain },
+          ...(altarRw.coreGain > 0 ? [{ key: 'core', color: 'core', label: '星刻古石', amt: altarRw.coreGain }] : []),
+        ]
+      : [];
     const itemCount =
       unlockedHeroEntries.length +
       rescuedNpcEntries.length +
       npcShardEntries.length +
       materialDropEntries.length +
+      altarDropItems.length +
       (bossCoreCfg ? 1 : 0);
     // H5: flex-wrap gap-2，w-13 h-13(52px)，弹窗内宽每行约 4 个
     const itemRows = itemCount > 0 ? Math.ceil(itemCount / 4) : 0;
@@ -3749,13 +4458,20 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
     ctx.stroke();
 
     const isMineSettlement = arena.mode === 'mine' && Boolean(arena.mineTier);
+    const isAltarTrialSettlement = arena.mode === 'altar_trial' && Boolean(arena.altarFloorCfg);
     const badgeText = isMineSettlement
       ? res.victory
         ? '采掘胜利'
         : '采掘撤离'
-      : res.victory
-        ? '胜利结算'
-        : '失败结算';
+      : isAltarTrialSettlement
+        ? res.victory
+          ? altarRw && altarRw.isFirstClear
+            ? '圣门首通'
+            : '试炼胜利'
+          : '试炼失败'
+        : res.victory
+          ? '胜利结算'
+          : '失败结算';
     ctx.font = `800 10px ${FONT_STACK}`;
     const badgeW = ctx.measureText(badgeText).width + 16;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
@@ -3773,16 +4489,22 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
       ? res.victory
         ? '矿洞晶石采掘成功！'
         : '携带部分晶矿撤离'
-      : res.victory
-        ? '防线守护成功！'
-        : '防线被攻破了';
+      : isAltarTrialSettlement
+        ? res.victory
+          ? '守卫圣门挑战成功！'
+          : '守卫者击破了防线'
+        : res.victory
+          ? '防线守护成功！'
+          : '防线被攻破了';
     ctx.fillText(settleTitle, cx, my + 48);
 
     ctx.font = `600 10px ${FONT_NUM}`;
     ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
     const sub = isMineSettlement
       ? `废弃矿洞 · ${arena.mineTier.name} · 进度 ${res.progressPct}% · 击退 ${res.kills} 怪`
-      : `第 ${stage.globalStage} 关（${mapCfg.name}）· 进度 ${res.progressPct}% · 击退 ${res.kills} 怪`;
+      : isAltarTrialSettlement
+        ? `守卫圣门 · 第 ${arena.altarFloorCfg.floor} 层（${stage.bossName}）· 击破进度 ${res.progressPct}%`
+        : `第 ${stage.globalStage} 关（${mapCfg.name}）· 进度 ${res.progressPct}% · 击退 ${res.kills} 怪`;
     const subLines = wrapLines(ctx, sub, mw - 40);
     ctx.fillText(subLines[0] || '', cx, my + 68);
 
@@ -4041,6 +4763,54 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
           null
         );
       });
+      // 守卫圣门符文试炼掉落（属性碎片 / 星纹粉尘 / 星刻古石）
+      altarDropItems.forEach((it) => {
+        const rarity = it.color === 'core' ? 'epic' : it.color === 'dust' ? 'rare' : 'common';
+        const tint =
+          it.color === 'red'
+            ? '#fb7185'
+            : it.color === 'blue'
+              ? '#38bdf8'
+              : it.color === 'gold'
+                ? '#fbbf24'
+                : it.color === 'dust'
+                  ? '#c084fc'
+                  : '#2dd4bf';
+        const sprKey =
+          it.color === 'red'
+            ? 'altar_shard_red'
+            : it.color === 'blue'
+              ? 'altar_shard_blue'
+              : it.color === 'gold'
+                ? 'altar_shard_gold'
+                : it.color === 'dust'
+                  ? 'altar_dust'
+                  : 'altar_core';
+        const iconSpr = getSprite(sprKey);
+        drawItemCard(
+          rarity,
+          (bx, by) => {
+            const icx = bx + cardSize / 2;
+            const icy = by + cardSize / 2 - 2;
+            const iconSz = 36;
+            if (iconSpr) {
+              ctx.save();
+              ctx.drawImage(iconSpr, icx - iconSz / 2, icy - iconSz / 2, iconSz, iconSz);
+              ctx.restore();
+            } else {
+              ctx.save();
+              ctx.fillStyle = tint;
+              ctx.beginPath();
+              ctx.arc(icx, icy, 13, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+            drawCountBadge(bx, by, it.amt);
+          },
+          it.color === 'core' ? '古石' : null,
+          tint
+        );
+      });
       curY += itemBoxH + 10;
     }
 
@@ -4125,6 +4895,74 @@ function renderBattleHud(arena, ctx, W, H, safeTop, safeBottom, hits) {
           font: `800 13.5px ${FONT_STACK}`,
           fill: '#ffffff',
           stroke: '#78350f',
+          lineWidth: 2.8,
+        });
+        hits.add(mx + 20, btnY, fullW, 43, () => {
+          soundFX.playClick();
+          arena.onExitToLobby();
+        });
+      }
+    } else if (isAltarTrialSettlement) {
+      const canRetry = !res.victory && Boolean(arena.onRetryTrial);
+      if (canRetry) {
+        const btnW = (mw - 48) / 2;
+        const pyLeft = draw3DButton(ctx, mx + 20, btnY, btnW, 40, {
+          radius: 12,
+          topColor: '#fbbf24',
+          bottomColor: '#f59e0b',
+          borderColor: '#4a2b13',
+          borderWidth: 2.2,
+          lipColor: '#78350f',
+          lipDepth: 3,
+          gloss: true,
+        });
+        drawOutlinedText(ctx, '再战本层', mx + 20 + btnW / 2, pyLeft + 20.5, {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: '#78350f',
+          lineWidth: 2.8,
+        });
+        hits.add(mx + 20, btnY, btnW, 43, () => {
+          soundFX.playClick();
+          arena.onRetryTrial(arena.altarFloorCfg);
+        });
+
+        const pyRight = draw3DButton(ctx, mx + 20 + btnW + 8, btnY, btnW, 40, {
+          radius: 12,
+          topColor: '#784824',
+          bottomColor: '#4a2b13',
+          borderColor: '#4a2b13',
+          borderWidth: 2.2,
+          lipColor: '#2b180c',
+          lipDepth: 3,
+          gloss: true,
+        });
+        drawOutlinedText(ctx, '返回圣坛', mx + 20 + btnW + 8 + btnW / 2, pyRight + 20.5, {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: '#2b180c',
+          lineWidth: 2.8,
+        });
+        hits.add(mx + 20 + btnW + 8, btnY, btnW, 43, () => {
+          soundFX.playClick();
+          arena.onExitToLobby();
+        });
+      } else {
+        const fullW = mw - 40;
+        const py = draw3DButton(ctx, mx + 20, btnY, fullW, 40, {
+          radius: 12,
+          topColor: res.victory ? '#4ade80' : '#fbbf24',
+          bottomColor: res.victory ? '#16a34a' : '#f59e0b',
+          borderColor: '#4a2b13',
+          borderWidth: 2.2,
+          lipColor: '#4a2b13',
+          lipDepth: 3,
+          gloss: true,
+        });
+        drawOutlinedText(ctx, '返回遗迹圣坛', mx + 20 + fullW / 2, py + 20.5, {
+          font: `800 13.5px ${FONT_STACK}`,
+          fill: '#ffffff',
+          stroke: res.victory ? '#14532d' : '#78350f',
           lineWidth: 2.8,
         });
         hits.add(mx + 20, btnY, fullW, 43, () => {

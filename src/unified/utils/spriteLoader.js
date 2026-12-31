@@ -60,6 +60,11 @@ const SPRITE_FILES = {
   altar_rune_art_crimson_blue: 'assets/ruins/altar_rune_art_crimson_blue.jpg',
   altar_rune_art_crimson_gold: 'assets/ruins/altar_rune_art_crimson_gold.jpg',
   ruins_forge_hammer: 'assets/ruins/ruins_forge_hammer.jpg',
+  guardian_boss_stone: 'assets/ruins/guardian_boss_stone.jpg',
+  guardian_minion_stone: 'assets/ruins/guardian_minion_stone.jpg',
+  guardian_boulder_fx: 'assets/ruins/guardian_boulder_fx.jpg',
+  guardian_laser_beam_fx: 'assets/ruins/guardian_laser_beam_fx.jpg',
+  guardian_dust_burst_fx: 'assets/ruins/guardian_dust_burst_fx.jpg',
   mine_crack_overlay: 'assets/sprites/mine_crack_overlay.jpg',
   mist_fog_node: 'assets/mist/mist_fog_node.jpg',
   mist_boss_wisp: 'assets/mist/mist_boss_wisp.jpg',
@@ -115,7 +120,10 @@ const TEXTURE_FILES = [
   'assets/mine/mine_crystal_cluster.jpg',
   'assets/ruins/ruins_guardian_emblem.jpg',
   'assets/ruins/ruins_world_map.jpg',
+  'assets/ruins/altar_roadblock_west.png',
+  'assets/ruins/altar_roadblock_south.png',
   'assets/ruins/ruins_well_spring.jpg',
+  'assets/ruins/guardian_trial_arena_bg.jpg',
   'assets/mist/mist_world_map.jpg',
   'assets/mist/mist_ui_panel.jpg',
   'assets/mist/mist_ui_banner.jpg',
@@ -202,6 +210,11 @@ const WHITE_KEY_SPRITES = new Set([
   'altar_rune_art_crimson_blue',
   'altar_rune_art_crimson_gold',
   'ruins_forge_hammer',
+  'guardian_boss_stone',
+  'guardian_minion_stone',
+  'guardian_boulder_fx',
+  'guardian_laser_beam_fx',
+  'guardian_dust_burst_fx',
   'mine_crack_overlay',
   'mist_fog_node',
   'mist_boss_wisp',
@@ -658,6 +671,11 @@ function processSpriteKey(key, img) {
       key === 'boss_ocean_siren' ||
       key === 'boss_ocean_emperor' ||
       key === 'mist_boss_wisp' ||
+      key === 'guardian_boss_stone' ||
+      key === 'guardian_minion_stone' ||
+      key === 'guardian_boulder_fx' ||
+      key === 'guardian_laser_beam_fx' ||
+      key === 'guardian_dust_burst_fx' ||
       isHighResRuneArt;
     const isActivityHudBanner =
       key === 'activity_hud_mine' ||
@@ -1134,10 +1152,13 @@ function getAllImageTaskEntries(options = {}) {
   addTask('assets/mine/mine_tile_bedrock.jpg');
   addTask('assets/ruins/ruins_guardian_emblem.jpg');
   addTask('assets/ruins/ruins_world_map.jpg');
+  addTask('assets/ruins/altar_roadblock_west.png');
+  addTask('assets/ruins/altar_roadblock_south.png');
   addTask('assets/ruins/ruins_well_spring.jpg');
+  addTask('assets/ruins/guardian_trial_arena_bg.jpg');
   addTask('assets/sprites/altar_rune_arch_bg.jpg');
   addTask('assets/sprites/altar_rune_mandala.jpg');
-  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'mine_crack_overlay', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_golem_red', 'ruins_golem_gold', 'ruins_golem_blue', 'altar_shard_red', 'altar_shard_blue', 'altar_shard_gold', 'altar_dust', 'altar_core', 'altar_rune_art_red', 'altar_rune_art_blue', 'altar_rune_art_gold', 'altar_rune_art_crimson', 'altar_rune_art_crimson_blue', 'altar_rune_art_crimson_gold', 'ruins_forge_hammer'].forEach((key) => {
+  ['mine_mob_mole', 'mine_mob_spore', 'mine_mob_crystal', 'mine_mob_golem', 'mine_crack_overlay', 'ruins_crystal_node', 'ruins_coffer_node', 'ruins_golem_red', 'ruins_golem_gold', 'ruins_golem_blue', 'altar_shard_red', 'altar_shard_blue', 'altar_shard_gold', 'altar_dust', 'altar_core', 'altar_rune_art_red', 'altar_rune_art_blue', 'altar_rune_art_gold', 'altar_rune_art_crimson', 'altar_rune_art_crimson_blue', 'altar_rune_art_crimson_gold', 'ruins_forge_hammer', 'guardian_boss_stone', 'guardian_minion_stone', 'guardian_boulder_fx', 'guardian_laser_beam_fx', 'guardian_dust_burst_fx'].forEach((key) => {
     if (SPRITE_FILES[key]) {
       addTask(SPRITE_FILES[key], () => loadImage(SPRITE_FILES[key], (img) => processSpriteKey(key, img)));
     }

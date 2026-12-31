@@ -1,9 +1,21 @@
-import { HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, computeLandmarkCombatBonuses, getBarricadeMaxHp, getHeroActiveLoadout, getHeroAffixEffects, getHeroClassForDefaultWeapon, getHeroDefaultWeapon, isDefaultHeroWeapon } from "../data/gameData";
+import { ALTAR_COLOR_META, ALTAR_TRIAL_FLOORS, GAME_IMAGES, HEROES, HERO_CLASSES, HERO_CLASS_ORDER, MAPS, MATERIAL_ECONOMY_MULTIPLIER, MATERIAL_TIERS, MINE_ACTIVITY_TIERS, NPCS, STAGES, computeLandmarkCombatBonuses, getBarricadeMaxHp, getHeroActiveLoadout, getHeroAffixEffects, getHeroClassForDefaultWeapon, getHeroDefaultWeapon, isDefaultHeroWeapon } from "../data/gameData";
 import { pickStageRescueNpc } from "../utils/idleSystem";
 import { soundFX } from "../utils/sound";
 import { getImage, preloadAsset, preloadBiomeSprites } from "../utils/spriteLoader";
 import { BARRICADE_Y, DIVIDER_HALF, LEFT_LANE_CENTER, RIGHT_LANE_CENTER, ROAD_LEFT, ROAD_RIGHT, VEHICLE_Y, WORLD_H, WORLD_W, fireHeroWeapon, updateBulletsAndEffects } from "./battleWeapons";
 import { getBattleTransform, renderBattleHud, renderBattleWorld } from "./battleRenderer";
+
+function randIntInclusive(min, max) {
+  const lo = Math.ceil(Math.min(min, max));
+  const hi = Math.floor(Math.max(min, max));
+  return lo + Math.floor(Math.random() * (hi - lo + 1));
+}
+
+function getAltarSecondaryColors(primary) {
+  if (primary === 'red') return ['gold', 'blue'];
+  if (primary === 'blue') return ['red', 'gold'];
+  return ['red', 'blue'];
+}
 
 // ===== 章节生态词缀与小怪变种库（第 6~30 关启用，第 1~5 关保持原生节奏）=====
 const CHAPTER_MOB_VARIANTS = {
@@ -351,6 +363,10 @@ class BattleArena {
     this.onNextStage = onNextStage;
     this.onExitToLobby = onExitToLobby;
     this.onReplayMine = this.options.onReplayMine || null;
+    this.onRetryTrial = this.options.onRetryTrial || null;
+    this.altarFloorCfg = this.options.altarFloorCfg || null;
+    this.altarCostStamina = Number(this.options.altarCostStamina || 0);
+    this.altarCostGems = Number(this.options.altarCostGems || 0);
 
     this.lockedStageNum = save.selectedStage || 1;
     if (this.mode === 'mine') {
@@ -372,6 +388,32 @@ class BattleArena {
         rewardGems: 0,
         mechanic: MAPS[0].mechanic,
       };
+    } else if (this.mode === 'altar_trial') {
+      this.mineTier = null;
+      const floorNum = Math.max(1, Math.min(20, (this.altarFloorCfg && this.altarFloorCfg.floor) || save.altarSelectedFloor || 1));
+      this.altarFloorCfg = this.altarFloorCfg || ALTAR_TRIAL_FLOORS[floorNum - 1] || ALTAR_TRIAL_FLOORS[0];
+      this.mapCfg = {
+        ...MAPS[0],
+        id: 99,
+        name: '守卫圣门',
+        battleBg: GAME_IMAGES.guardianTrialArenaBg,
+        bossType: 'stone_guardian',
+      };
+      this.stage = {
+        globalStage: this.altarFloorCfg.floor,
+        mapId: 1,
+        stageInMap: this.altarFloorCfg.floor,
+        isMajorBoss: true,
+        durationSec: 1,
+        mobHpMult: 1,
+        mobSpeedMult: 1,
+        crateHpMult: Math.max(1, 0.85 + this.altarFloorCfg.floor * 0.14),
+        bossName: this.altarFloorCfg.guardianTitle || '石头守卫',
+        bossHp: this.altarFloorCfg.hp,
+        rewardCoins: 80 + this.altarFloorCfg.floor * 28,
+        rewardGems: 0,
+        mechanic: null,
+      };
     } else {
       this.mineTier = null;
       this.stage = STAGES.find((s) => s.globalStage === this.lockedStageNum) || STAGES[0];
@@ -390,7 +432,7 @@ class BattleArena {
     const hBt = (save.heroCharacterBreakthroughs && save.heroCharacterBreakthroughs[hid]) || 0;
     this.landmarkBonuses = computeLandmarkCombatBonuses(
       save,
-      this.mode === 'mine' ? 1 : this.stage.mapId
+      this.mode === 'mine' || this.mode === 'altar_trial' ? 1 : this.stage.mapId
     );
     this.maxBarricadeHp = getBarricadeMaxHp(save, hid, hLv, hBt);
     this.bgReady = Boolean(getImage(this.mapCfg.battleBg));
@@ -399,7 +441,15 @@ class BattleArena {
         this.bgReady = true;
       });
     }
-    preloadBiomeSprites(this.mapCfg.bossType);
+    if (this.mode === 'altar_trial') {
+      preloadAsset('assets/ruins/guardian_boss_stone.jpg');
+      preloadAsset('assets/ruins/guardian_minion_stone.jpg');
+      preloadAsset('assets/ruins/guardian_boulder_fx.jpg');
+      preloadAsset('assets/ruins/guardian_laser_beam_fx.jpg');
+      preloadAsset('assets/ruins/guardian_dust_burst_fx.jpg');
+    } else {
+      preloadBiomeSprites(this.mapCfg.bossType);
+    }
 
     this.paused = false;
     this.showStats = false;
@@ -415,11 +465,13 @@ class BattleArena {
     this.bannerNotice =
       this.mode === 'mine' && this.mineTier
         ? `废弃矿洞 · ${this.mineTier.name}（击碎晶矿箱收集材料）`
-        : this.mode === 'dungeon'
-          ? `首领悬赏试炼 · ${this.stage.bossName}`
-          : `第 ${this.stage.globalStage} 关 (${this.stage.mapId}-${this.stage.stageInMap}) · ${
-              this.stage.isMajorBoss ? '大Boss决战' : '前哨突围'
-            }`;
+        : this.mode === 'altar_trial' && this.altarFloorCfg
+          ? `守卫圣门 · 第 ${this.altarFloorCfg.floor} 层 · ${this.stage.bossName}`
+          : this.mode === 'dungeon'
+            ? `首领悬赏试炼 · ${this.stage.bossName}`
+            : `第 ${this.stage.globalStage} 关 (${this.stage.mapId}-${this.stage.stageInMap}) · ${
+                this.stage.isMajorBoss ? '大Boss决战' : '前哨突围'
+              }`;
     this.bannerTimer = 2.4;
 
     this.simNowMs = 0;
@@ -473,15 +525,18 @@ class BattleArena {
     const isStage1Tutorial =
       this.stage.globalStage === 1 &&
       (curSave.tutorialStep === 'STAGE_1' || curSave.tutorialStep === 'INTRO_COMIC');
-    const duration = Math.max(
-      20,
-      (this.mode === 'dungeon' ? 62 : this.stage.durationSec) -
-        stageModifiers(this.stage.mechanic).bossLead
-    );
+    const duration =
+      this.mode === 'altar_trial'
+        ? 0.01
+        : Math.max(
+            20,
+            (this.mode === 'dungeon' ? 62 : this.stage.durationSec) -
+              stageModifiers(this.stage.mechanic).bossLead
+          );
 
     const lm = computeLandmarkCombatBonuses(
       curSave,
-      this.mode === 'mine' ? 1 : this.stage.mapId
+      this.mode === 'mine' || this.mode === 'altar_trial' ? 1 : this.stage.mapId
     );
     this.landmarkBonuses = lm;
     this.maxBarricadeHp = getBarricadeMaxHp(curSave, activeHeroId, heroLv, heroBt);
@@ -524,7 +579,8 @@ class BattleArena {
       mobSeq: 0,
       traps: [],
       bubbleVfx: [],
-      trapSpawnTimer: this.mode !== 'mine' && this.stage.mapId >= 2 ? 3.2 : 999,
+      trapSpawnTimer:
+        this.mode !== 'mine' && this.mode !== 'altar_trial' && this.stage.mapId >= 2 ? 3.2 : 999,
       muzzleFlash: 0,
       heroHitFlash: 0,
       screenShake: 0,
@@ -551,6 +607,9 @@ class BattleArena {
       floaters: [],
       oceanVfx: [],
       tidalWaves: [],
+      stoneBoulders: [],
+      guardianLasers: [],
+      groundDustVfx: [],
       nextId: 1,
       waveTimer: 0.5,
       bossSummonTimer: 4.5,
@@ -590,9 +649,9 @@ class BattleArena {
       bottomOverflow: getBattleTransform(this.viewportW, this.viewportH).bottomOverflow,
     };
 
-    const openRows = this.stage.globalStage <= 2 ? 2 : 3;
+    const openRows = this.mode === 'altar_trial' ? 0 : this.stage.globalStage <= 2 ? 2 : 3;
     const openSm = stageModifiers(this.stage.mechanic);
-    const isPost5Map = this.mode !== 'mine' && this.stage.mapId >= 2;
+    const isPost5Map = this.mode !== 'mine' && this.mode !== 'altar_trial' && this.stage.mapId >= 2;
     for (let row = 0; row < openRows; row++) {
       for (let col = 0; col < 3; col++) {
         const prefSpecies = row === 0 && col !== 1 ? 'agile' : 'primary';
@@ -652,100 +711,102 @@ class BattleArena {
       ? loadout.find((id) => id !== defaultWeapon && HEROES[id]) || null
       : null;
 
-    const crateHpMultAdj = 1 - Math.min(0.45, lm.crateHpReduction || 0);
-    if (this.mode === 'mine' && this.mineTier) {
-      const oreDrop = pickWeightedMineDrop(this.mineTier);
-      const oreTierCfg = MATERIAL_TIERS[oreDrop.tier];
-      s.crates.push({
-        id: s.nextId++,
-        lane: 1,
-        x: RIGHT_LANE_CENTER,
-        y: 255,
-        w: 70,
-        h: 48,
-        hp: Math.round(145 * this.stage.crateHpMult * crateHpMultAdj),
-        maxHp: Math.round(145 * this.stage.crateHpMult * crateHpMultAdj),
-        speed: 24,
-        hitFlash: 0,
-        isGolden: false,
-        isMineOre: true,
-        dropTier: oreDrop.tier,
-        dropAmount: oreDrop.amount,
-        rewardType: 'material',
-        badgeLabel: `${(oreTierCfg && oreTierCfg.shortName) || oreDrop.tier}+${oreDrop.amount}`,
-      });
-    } else {
-      s.crates.push({
-        id: s.nextId++,
-        lane: 1,
-        x: RIGHT_LANE_CENTER,
-        y: 255,
-        w: 68,
-        h: 46,
-        hp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
-        maxHp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
-        speed: 24,
-        hitFlash: 0,
-        isGolden: false,
-        rewardType: 'stream',
-        badgeLabel: '弹道+1',
-      });
-    }
+    if (this.mode !== 'altar_trial') {
+      const crateHpMultAdj = 1 - Math.min(0.45, lm.crateHpReduction || 0);
+      if (this.mode === 'mine' && this.mineTier) {
+        const oreDrop = pickWeightedMineDrop(this.mineTier);
+        const oreTierCfg = MATERIAL_TIERS[oreDrop.tier];
+        s.crates.push({
+          id: s.nextId++,
+          lane: 1,
+          x: RIGHT_LANE_CENTER,
+          y: 255,
+          w: 70,
+          h: 48,
+          hp: Math.round(145 * this.stage.crateHpMult * crateHpMultAdj),
+          maxHp: Math.round(145 * this.stage.crateHpMult * crateHpMultAdj),
+          speed: 24,
+          hitFlash: 0,
+          isGolden: false,
+          isMineOre: true,
+          dropTier: oreDrop.tier,
+          dropAmount: oreDrop.amount,
+          rewardType: 'material',
+          badgeLabel: `${(oreTierCfg && oreTierCfg.shortName) || oreDrop.tier}+${oreDrop.amount}`,
+        });
+      } else {
+        s.crates.push({
+          id: s.nextId++,
+          lane: 1,
+          x: RIGHT_LANE_CENTER,
+          y: 255,
+          w: 68,
+          h: 46,
+          hp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
+          maxHp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
+          speed: 24,
+          hitFlash: 0,
+          isGolden: false,
+          rewardType: 'stream',
+          badgeLabel: '弹道+1',
+        });
+      }
 
-    if (recruitCandidate) {
-      s.crates.push({
-        id: s.nextId++,
-        lane: 1,
-        x: RIGHT_LANE_CENTER,
-        y: 145,
-        w: 72,
-        h: 48,
-        hp: Math.round(280 * this.stage.crateHpMult * crateHpMultAdj),
-        maxHp: Math.round(280 * this.stage.crateHpMult * crateHpMultAdj),
-        speed: 24,
-        hitFlash: 0,
-        isGolden: true,
-        rewardHero: recruitCandidate,
-        rewardType: 'hero',
-        badgeLabel: (HEROES[recruitCandidate] && HEROES[recruitCandidate].name) || recruitCandidate,
-      });
-    } else if (this.mode === 'mine' && this.mineTier) {
-      const oreDrop2 = pickWeightedMineDrop(this.mineTier);
-      const oreTierCfg2 = MATERIAL_TIERS[oreDrop2.tier];
-      s.crates.push({
-        id: s.nextId++,
-        lane: 1,
-        x: RIGHT_LANE_CENTER,
-        y: 145,
-        w: 70,
-        h: 48,
-        hp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
-        maxHp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
-        speed: 24,
-        hitFlash: 0,
-        isGolden: false,
-        isMineOre: true,
-        dropTier: oreDrop2.tier,
-        dropAmount: oreDrop2.amount,
-        rewardType: 'material',
-        badgeLabel: `${(oreTierCfg2 && oreTierCfg2.shortName) || oreDrop2.tier}+${oreDrop2.amount}`,
-      });
-    } else {
-      s.crates.push({
-        id: s.nextId++,
-        lane: 1,
-        x: RIGHT_LANE_CENTER,
-        y: 145,
-        w: 68,
-        h: 46,
-        hp: Math.round(170 * this.stage.crateHpMult * crateHpMultAdj),
-        maxHp: Math.round(170 * this.stage.crateHpMult * crateHpMultAdj),
-        speed: 24,
-        hitFlash: 0,
-        isGolden: false,
-        rewardType: 'damage',
-        badgeLabel: '火力+12%',
-      });
+      if (recruitCandidate) {
+        s.crates.push({
+          id: s.nextId++,
+          lane: 1,
+          x: RIGHT_LANE_CENTER,
+          y: 145,
+          w: 72,
+          h: 48,
+          hp: Math.round(280 * this.stage.crateHpMult * crateHpMultAdj),
+          maxHp: Math.round(280 * this.stage.crateHpMult * crateHpMultAdj),
+          speed: 24,
+          hitFlash: 0,
+          isGolden: true,
+          rewardHero: recruitCandidate,
+          rewardType: 'hero',
+          badgeLabel: (HEROES[recruitCandidate] && HEROES[recruitCandidate].name) || recruitCandidate,
+        });
+      } else if (this.mode === 'mine' && this.mineTier) {
+        const oreDrop2 = pickWeightedMineDrop(this.mineTier);
+        const oreTierCfg2 = MATERIAL_TIERS[oreDrop2.tier];
+        s.crates.push({
+          id: s.nextId++,
+          lane: 1,
+          x: RIGHT_LANE_CENTER,
+          y: 145,
+          w: 70,
+          h: 48,
+          hp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
+          maxHp: Math.round(160 * this.stage.crateHpMult * crateHpMultAdj),
+          speed: 24,
+          hitFlash: 0,
+          isGolden: false,
+          isMineOre: true,
+          dropTier: oreDrop2.tier,
+          dropAmount: oreDrop2.amount,
+          rewardType: 'material',
+          badgeLabel: `${(oreTierCfg2 && oreTierCfg2.shortName) || oreDrop2.tier}+${oreDrop2.amount}`,
+        });
+      } else {
+        s.crates.push({
+          id: s.nextId++,
+          lane: 1,
+          x: RIGHT_LANE_CENTER,
+          y: 145,
+          w: 68,
+          h: 46,
+          hp: Math.round(170 * this.stage.crateHpMult * crateHpMultAdj),
+          maxHp: Math.round(170 * this.stage.crateHpMult * crateHpMultAdj),
+          speed: 24,
+          hitFlash: 0,
+          isGolden: false,
+          rewardType: 'damage',
+          badgeLabel: '火力+12%',
+        });
+      }
     }
 
     this.sim = s;
@@ -843,9 +904,16 @@ class BattleArena {
 
   _finishBattle(s, victory) {
     if (s.ended) return;
+    const activeBossForPct = s.enemies.find((e) => e.kind === 'boss' || e.kind === 'miniboss');
     const pct = victory
       ? 100
-      : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
+      : this.mode === 'altar_trial'
+        ? activeBossForPct
+          ? Math.min(99, Math.max(0, Math.round((1 - activeBossForPct.hp / Math.max(1, activeBossForPct.maxHp)) * 100)))
+          : s.bossSpawned
+            ? 100
+            : 0
+        : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
     const luckyCatBonus = s.squad.includes('luckycat') ? 1.2 : 1;
     const lootMult = luckyCatBonus * ((s.affixFx && s.affixFx.lootMult) || 1);
     const baseWinCoins = Math.round(this.stage.rewardCoins * (this.mode === 'dungeon' ? 1.6 : 1));
@@ -909,6 +977,37 @@ class BattleArena {
       if (newlyUnlocked.length > 0) unlockedHeroClasses = newlyUnlocked;
     }
 
+    let altarTrialRewards;
+    if (this.mode === 'altar_trial' && victory && this.altarFloorCfg) {
+      const fc = this.altarFloorCfg;
+      const isFirstClear = fc.floor > (this.save.altarDeepestFloor || 0);
+      const dustGain =
+        randIntInclusive(fc.rewardDust[0], fc.rewardDust[1]) +
+        (isFirstClear ? fc.firstClearDust : 0);
+      const mainShards =
+        randIntInclusive(fc.rewardShards[0], fc.rewardShards[1]) +
+        (isFirstClear ? fc.firstClearShards : 0);
+      const secColors = getAltarSecondaryColors(fc.guardianColor);
+      const sideColor = secColors[Math.floor(Math.random() * secColors.length)];
+      const sideShards = Math.max(2, Math.floor(mainShards * 0.45));
+      const rolledCore = Math.random() < fc.coreChance ? 1 : 0;
+      const coreGain = rolledCore + (isFirstClear ? fc.firstClearCores : 0);
+      altarTrialRewards = {
+        floor: fc.floor,
+        isFirstClear,
+        mainColor: fc.guardianColor,
+        mainColorName: (ALTAR_COLOR_META[fc.guardianColor] && ALTAR_COLOR_META[fc.guardianColor].name) || '符文',
+        mainShards,
+        sideColor,
+        sideColorName: (ALTAR_COLOR_META[sideColor] && ALTAR_COLOR_META[sideColor].name) || '符文',
+        sideShards,
+        dustGain,
+        coreGain,
+        costStamina: this.altarCostStamina,
+        costGems: this.altarCostGems,
+      };
+    }
+
     const summary = {
       victory,
       globalStage: this.stage.globalStage,
@@ -924,6 +1023,8 @@ class BattleArena {
       materialDrops,
       bossCoreDrop,
       unlockedHeroClasses,
+      altarTrialRewards,
+      altarTrialFloor: this.mode === 'altar_trial' && this.altarFloorCfg ? this.altarFloorCfg.floor : undefined,
       mineTierId: this.mineTier ? this.mineTier.id : undefined,
       mineTierName: this.mineTier ? this.mineTier.name : undefined,
     };
@@ -949,6 +1050,9 @@ class BattleArena {
     s.traps = [];
     s.oceanVfx = [];
     s.tidalWaves = [];
+    s.stoneBoulders = [];
+    s.guardianLasers = [];
+    s.groundDustVfx = [];
 
     const debris = [];
     for (let i = 0; i < 10; i++) {
@@ -1012,6 +1116,9 @@ class BattleArena {
     s.enemyBullets = [];
     s.oceanVfx = [];
     s.tidalWaves = [];
+    s.stoneBoulders = [];
+    s.guardianLasers = [];
+    s.groundDustVfx = [];
     soundFX.playExplosion(true);
 
     const debris = [];
@@ -3058,20 +3165,19 @@ class BattleArena {
       : Math.min(1.75, Math.max(0.85, 0.72 + Math.sqrt(dpsRatio) * 0.32));
 
     // Spawn waves & Pre-Boss Warning (only after first half ends AND all small mobs are cleared) -> Boss
+    const isAltarTrial = this.mode === 'altar_trial';
     const progress = s.elapsed / s.totalDuration;
     const activeMobsNow = s.enemies.length;
-    if (
-      !s.bossSpawned &&
-      !s.bossWarningShown &&
-      s.elapsed >= s.totalDuration &&
-      activeMobsNow === 0
-    ) {
+    const readyForBossWarning = isAltarTrial
+      ? s.battleActiveSec >= 0.12
+      : s.elapsed >= s.totalDuration && activeMobsNow === 0;
+    if (!s.bossSpawned && !s.bossWarningShown && readyForBossWarning) {
       s.bossWarningShown = true;
-      s.bossSpawnAt = s.battleActiveSec + 2.8;
-      s.bossWarningUntil = s.battleActiveSec + 2.5;
+      s.bossSpawnAt = s.battleActiveSec + (isAltarTrial ? 2.25 : 2.8);
+      s.bossWarningUntil = s.battleActiveSec + (isAltarTrial ? 2.05 : 2.5);
       soundFX.playBossWarning();
       this.bossWarningActive = true;
-      s.screenShake = Math.max(s.screenShake, 5);
+      s.screenShake = Math.max(s.screenShake, isAltarTrial ? 6.5 : 5);
 
       if (this.mode === 'normal' && !s.bossVillager) {
         const knownOwned = [
@@ -3118,18 +3224,21 @@ class BattleArena {
       s.bossSummonTimer = 3.8;
       const bossHp = Math.round(this.stage.bossHp * (this.mode === 'dungeon' ? 1.35 : 1));
       const initLane = Math.random() < 0.5 ? 0 : 1;
+      const isStoneGuardianBoss = this.mode === 'altar_trial';
       const isBeetleBoss =
-        this.stage.globalStage === 1 || this.stage.globalStage === 2;
+        !isStoneGuardianBoss &&
+        (this.stage.globalStage === 1 || this.stage.globalStage === 2);
       const isOceanDiverBoss =
+        !isStoneGuardianBoss &&
         this.mode !== 'mine' &&
         (this.stage.globalStage === 6 || this.stage.globalStage === 7 || this.stage.globalStage === 10);
       const isOceanSirenBoss =
-        this.stage.mapId === 2 && this.stage.bossSlot === 'B';
+        !isStoneGuardianBoss && this.stage.mapId === 2 && this.stage.bossSlot === 'B';
       const isOceanEmperorBoss =
-        this.stage.mapId === 2 && this.stage.bossSlot === 'C';
+        !isStoneGuardianBoss && this.stage.mapId === 2 && this.stage.bossSlot === 'C';
       const beetleVariant = this.stage.globalStage === 2 ? 2 : 1;
       const startLaneX =
-        isBeetleBoss || isOceanDiverBoss || this.mapCfg.bossType === 'bee'
+        isStoneGuardianBoss || isBeetleBoss || isOceanDiverBoss || this.mapCfg.bossType === 'bee'
           ? WORLD_W / 2
           : initLane === 0
             ? LEFT_LANE_CENTER
@@ -3140,7 +3249,7 @@ class BattleArena {
         lane: initLane,
         x: startLaneX,
         y: -(s.topOverflow || 0) - 70,
-        radius: this.stage.isMajorBoss ? 48 : isBeetleBoss ? 42 : isOceanDiverBoss ? 42 : 36,
+        radius: isStoneGuardianBoss ? 68 : this.stage.isMajorBoss ? 48 : isBeetleBoss ? 42 : isOceanDiverBoss ? 42 : 36,
         hp: bossHp,
         maxHp: bossHp,
         speed: (this.stage.isMajorBoss ? 14 : 18) * Math.min(1.25, this.stage.mobSpeedMult),
@@ -3151,20 +3260,28 @@ class BattleArena {
         nextActionAt: 3.6,
         vx: 0,
         targetX: startLaneX,
-        targetY: isOceanDiverBoss ? 166 : 162,
+        targetY: isOceanDiverBoss ? 166 : isStoneGuardianBoss ? 176 : 162,
         stepDustTimer: 0.35,
-        bossState: isOceanDiverBoss ? 'entering' : 'patrol',
+        bossState: isOceanDiverBoss || isStoneGuardianBoss ? 'entering' : 'patrol',
         bossInvulnerable: isOceanDiverBoss ? true : false,
-        bossArchetype: isBeetleBoss ? 'beetle' : isOceanDiverBoss ? 'ocean_diver' : undefined,
-        bossSpriteKey: isBeetleBoss
-          ? beetleVariant === 2
-            ? 'boss_beetle_cobalt'
-            : 'boss_beetle_emerald'
-          : isOceanSirenBoss
-            ? 'boss_ocean_siren'
-            : isOceanEmperorBoss
-              ? 'boss_ocean_emperor'
+        bossArchetype: isStoneGuardianBoss
+          ? 'stone_guardian'
+          : isBeetleBoss
+            ? 'beetle'
+            : isOceanDiverBoss
+              ? 'ocean_diver'
               : undefined,
+        bossSpriteKey: isStoneGuardianBoss
+          ? 'guardian_boss_stone'
+          : isBeetleBoss
+            ? beetleVariant === 2
+              ? 'boss_beetle_cobalt'
+              : 'boss_beetle_emerald'
+            : isOceanSirenBoss
+              ? 'boss_ocean_siren'
+              : isOceanEmperorBoss
+                ? 'boss_ocean_emperor'
+                : undefined,
         beetleVariant: isBeetleBoss ? beetleVariant : 0,
         enteredArena: false,
         patrolPhase: 0,
@@ -3176,6 +3293,13 @@ class BattleArena {
         mapId: this.stage.mapId,
         bossShotTimer: isOceanDiverBoss ? 0.9 : 2.5,
         bossSkillTimer: 4.8,
+        // Stone Guardian Boss ability cooldowns
+        boulderTimer: 2.3,
+        laserTimer: 4.6,
+        summonTimer: 6.2,
+        castAnimTimer: 0,
+        castAnimKind: '',
+        trialFloor: isStoneGuardianBoss && this.altarFloorCfg ? this.altarFloorCfg.floor : 1,
         diverTimer: isOceanDiverBoss ? 2.6 : 0,
         diverCyclesDone: 0,
         diverPendingWaveReset: false,
@@ -3189,8 +3313,27 @@ class BattleArena {
         diverWaveSide: 0,
         diverVortexSpawned: false,
       });
+      if (isStoneGuardianBoss) {
+        s.groundDustVfx.push({
+          x: startLaneX,
+          y: 185,
+          age: 0,
+          life: 0.95,
+          scale: 1.35,
+          seed: Math.random() * 6.28,
+        });
+        this._spawnParticles(s, startLaneX, 150, '#fbbf24', 18);
+        this._addFloatingText(
+          s,
+          startLaneX,
+          122,
+          `${this.stage.bossName} 降临！`,
+          '#fde047',
+          1.25
+        );
+      }
       // ===== 七日新鲜感：Boss 登场初始化机制（与 H5 一致）=====
-      if (this.stage.globalStage >= 4 && this.stage.mechanic) {
+      if (!isStoneGuardianBoss && this.stage.globalStage >= 4 && this.stage.mechanic) {
         const bm = this.stage.mechanic.bossMechanic;
         s.mech.gauntletPhase = 0;
         s.mech.shieldSkillTimer = 6.5;
@@ -3240,6 +3383,7 @@ class BattleArena {
       const bossCanSummon = Boolean(
         activeBoss &&
           activeBoss.bossArchetype !== 'beetle' &&
+          activeBoss.bossArchetype !== 'stone_guardian' &&
           this.stage.globalStage <= 5 &&
           s.scriptedLossPhase === 0 &&
           (activeBoss.bossState || 'patrol') === 'patrol'
@@ -3339,7 +3483,7 @@ class BattleArena {
           }
         }
       }
-    } else if (!s.bossSpawned && !s.bossWarningShown && s.elapsed < s.totalDuration - 2.0) {
+    } else if (this.mode !== 'altar_trial' && !s.bossSpawned && !s.bossWarningShown && s.elapsed < s.totalDuration - 2.0) {
       s.waveTimer -= dt;
       const activeMobs = s.enemies.length;
       if (s.waveTimer <= 0 && activeMobs < 28) {
@@ -3436,10 +3580,10 @@ class BattleArena {
     const isLaneTopBusy = (checkLane) =>
       s.crates.some((c) => c.lane === checkLane && c.y < 105);
 
-    if (!s.bossWarningShown || s.bossSpawned) {
+    if (this.mode !== 'altar_trial' && (!s.bossWarningShown || s.bossSpawned)) {
       s.crateTimer -= dt;
     }
-    if ((!s.bossWarningShown || s.bossSpawned) && s.crateTimer <= 0) {
+    if (this.mode !== 'altar_trial' && (!s.bossWarningShown || s.bossSpawned) && s.crateTimer <= 0) {
       let lane = Math.random() < 0.5 ? 0 : 1;
       if (isLaneTopBusy(lane)) {
         const alt = lane === 0 ? 1 : 0;
@@ -3755,6 +3899,121 @@ class BattleArena {
       }
     }
 
+    // Update Stone Guardian Ground-Eruption Dust VFX
+    if (s.groundDustVfx && s.groundDustVfx.length > 0) {
+      for (let di = s.groundDustVfx.length - 1; di >= 0; di--) {
+        const dv = s.groundDustVfx[di];
+        dv.age += dt;
+        if (dv.age >= dv.life) {
+          s.groundDustVfx.splice(di, 1);
+        }
+      }
+    }
+
+    // Update Stone Guardian Giant Straight-Rolling Runic Boulder
+    if (s.stoneBoulders && s.stoneBoulders.length > 0) {
+      let rollingBoulderRumble = 0;
+      for (let bi = s.stoneBoulders.length - 1; bi >= 0; bi--) {
+        const bd = s.stoneBoulders[bi];
+        bd.age += dt;
+        const dy = bd.vy * dt;
+        bd.y += dy;
+        // Exact rolling kinematics: 1 full turn (2*PI rad) per circumference (2*PI*R) traveled
+        bd.rollAngle = (bd.rollAngle || 0) + dy / Math.max(1, bd.radius);
+        rollingBoulderRumble = Math.max(
+          rollingBoulderRumble,
+          2.25 + Math.sin(bd.rollAngle * 4) * 0.65
+        );
+        bd.trailTimer = (bd.trailTimer || 0) - dt;
+        if (bd.trailTimer <= 0) {
+          bd.trailTimer = 0.04;
+          const side = Math.random() < 0.5 ? -1 : 1;
+          s.particles.push({
+            x: bd.x + side * bd.radius * (0.42 + Math.random() * 0.52),
+            y: bd.y - bd.radius * (0.28 + Math.random() * 0.28),
+            vx: side * (16 + Math.random() * 28),
+            vy: -38 - Math.random() * 34,
+            life: 0.44,
+            maxLife: 0.44,
+            color: Math.random() < 0.28 ? '#fde047' : '#d6c29a',
+            size: 5 + Math.random() * 4,
+          });
+        }
+        if (bd.y + bd.radius >= BARRICADE_Y) {
+          s.groundDustVfx.push({
+            x: bd.x,
+            y: BARRICADE_Y - 2,
+            age: 0,
+            life: 0.95,
+            scale: 1.45,
+            seed: Math.random() * 6.28,
+          });
+          this._spawnParticles(s, bd.x, BARRICADE_Y - 2, '#fbbf24', 24);
+          this._spawnParticles(s, bd.x, BARRICADE_Y, '#a8a29e', 18);
+          s.stoneBoulders.splice(bi, 1);
+          soundFX.playDamage();
+          if (this._damageBarricade(s, bd.damage, '巨石撞击', false, '#fde047', 15.5)) {
+            return;
+          }
+        }
+      }
+      if (rollingBoulderRumble > 0) {
+        s.screenShake = Math.max(s.screenShake, rollingBoulderRumble);
+      }
+    }
+
+    // Update Stone Guardian Energy Laser Beams (Warning Corridor -> Active Damage Beam)
+    if (s.guardianLasers && s.guardianLasers.length > 0) {
+      const liveBoss = s.enemies.find((en) => en.bossArchetype === 'stone_guardian');
+      for (let li = s.guardianLasers.length - 1; li >= 0; li--) {
+        const lz = s.guardianLasers[li];
+        lz.age += dt;
+        lz.phaseTimer -= dt;
+        if (liveBoss) {
+          lz.originX = liveBoss.x;
+          lz.x = liveBoss.x;
+          lz.originY = liveBoss.y + 18;
+        }
+        if (lz.phase === 'warn') {
+          if (lz.phaseTimer <= 0) {
+            lz.phase = 'fire';
+            lz.phaseTimer = lz.fireDuration;
+            lz.damageTickTimer = 0;
+            s.screenShake = Math.max(s.screenShake, 8.5);
+            soundFX.playExplosion(false);
+            this._spawnParticles(s, lz.x, VEHICLE_Y, '#67e8f9', 14);
+            this._spawnParticles(s, lz.x, VEHICLE_Y, '#fde047', 12);
+          }
+        } else if (lz.phase === 'fire') {
+          lz.damageTickTimer -= dt;
+          if (Math.random() < 0.65) {
+            s.particles.push({
+              x: lz.x + (Math.random() - 0.5) * lz.halfWidth * 1.4,
+              y: VEHICLE_Y + (Math.random() - 0.5) * 14,
+              vx: (Math.random() - 0.5) * 90,
+              vy: -50 - Math.random() * 65,
+              life: 0.28,
+              maxLife: 0.28,
+              color: Math.random() < 0.5 ? '#fde047' : '#67e8f9',
+              size: 3.8,
+            });
+          }
+          if (lz.damageTickTimer <= 0) {
+            lz.damageTickTimer = 0.24;
+            if (Math.abs(s.vehicleX - lz.x) <= lz.halfWidth + 16) {
+              soundFX.playDamage();
+              if (this._damageBarricade(s, lz.tickDamage, '符文激光', false, '#67e8f9', 7)) {
+                return;
+              }
+            }
+          }
+          if (lz.phaseTimer <= 0) {
+            s.guardianLasers.splice(li, 1);
+          }
+        }
+      }
+    }
+
     // Move enemies & Boss patterns
     for (let i = s.enemies.length - 1; i >= 0; i--) {
       const e = s.enemies[i];
@@ -3851,15 +4110,215 @@ class BattleArena {
         const bossState = e.bossState || 'patrol';
         const isBeetle = e.bossArchetype === 'beetle';
         const isOceanDiver = e.bossArchetype === 'ocean_diver';
-        const trailColor = isBeetle
+        const isStoneGuardian = e.bossArchetype === 'stone_guardian';
+        const trailColor = isStoneGuardian
           ? '#d6c29a'
-          : this.mapCfg.bossType === 'bee'
-            ? '#fde047'
-            : this.mapCfg.bossType === 'puffer'
-              ? '#67e8f9'
-              : '#fef08a';
+          : isBeetle
+            ? '#d6c29a'
+            : this.mapCfg.bossType === 'bee'
+              ? '#fde047'
+              : this.mapCfg.bossType === 'puffer'
+                ? '#67e8f9'
+                : '#fef08a';
 
-        if (isBeetle) {
+        if (isStoneGuardian) {
+          if (e.castAnimTimer > 0) {
+            e.castAnimTimer = Math.max(0, e.castAnimTimer - dt);
+            if (e.castAnimTimer <= 0) e.castAnimKind = '';
+          }
+          if (bossState === 'entering') {
+            const targetY = e.targetY || 176;
+            const enterStep = 64 * dt;
+            e.y = Math.min(targetY, e.y + enterStep);
+            e.stepDustTimer = (e.stepDustTimer !== undefined ? e.stepDustTimer : 0.4) - dt;
+            if (e.stepDustTimer <= 0 && e.y > 10) {
+              e.stepDustTimer = 0.65;
+              s.screenShake = Math.max(s.screenShake, 2.8);
+              this._spawnParticles(s, e.x + (Math.random() - 0.5) * 58, e.y + 58, '#d6c29a', 10);
+            }
+            if (Math.abs(e.y - targetY) < 2) {
+              e.y = targetY;
+              e.bossState = 'patrol';
+              e.enteredArena = true;
+              e.stepDustTimer = 0.85;
+              s.screenShake = Math.max(s.screenShake, 13);
+              this._spawnParticles(s, e.x, e.y + 56, '#d6c29a', 26);
+              this._spawnParticles(s, e.x, e.y + 38, '#fde047', 14);
+            }
+          } else {
+            const floorNum = e.trialFloor || 1;
+            const enrage = e.hp / Math.max(1, e.maxHp) < 0.55;
+            const isLaserActive = Boolean(s.guardianLasers && s.guardianLasers.length > 0);
+
+            if (isLaserActive || bossState === 'laser_cast') {
+              // Lock boss completely still while laser warning line and beam are active
+              e.vx = 0;
+              if (!isLaserActive) {
+                e.bossState = 'patrol';
+              }
+            } else if (bossState === 'laser_aim') {
+              const aimX = Math.max(
+                ROAD_LEFT + 72,
+                Math.min(ROAD_RIGHT - 72, e.laserAimTargetX !== undefined ? e.laserAimTargetX : e.x)
+              );
+              const dx = aimX - e.x;
+              const maxStep = 64 * dt; // Ponderous heavy stone shuffle into firing lane
+              e.laserAimTimer = Math.max(0, (e.laserAimTimer || 0) - dt);
+              e.stepDustTimer = (e.stepDustTimer !== undefined ? e.stepDustTimer : 0.4) - dt;
+              if (e.stepDustTimer <= 0 && Math.abs(dx) > 4) {
+                e.stepDustTimer = 0.52;
+                s.screenShake = Math.max(s.screenShake, 2.4);
+                this._spawnParticles(s, e.x + (Math.random() - 0.5) * 60, e.y + 58, '#d6c29a', 8);
+              }
+              if (Math.abs(dx) <= maxStep || e.laserAimTimer <= 0) {
+                if (Math.abs(dx) <= maxStep) e.x = aimX;
+                e.vx = 0;
+                e.bossState = 'laser_cast';
+                e.castAnimTimer = 2.15;
+                e.castAnimKind = 'laser';
+                s.screenShake = Math.max(s.screenShake, 4.8);
+                const tickDmg = Math.min(
+                  Math.round(s.maxBarricadeHp * 0.09),
+                  Math.round(46 + floorNum * 7)
+                );
+                s.guardianLasers.push({
+                  id: s.nextId++,
+                  originX: e.x,
+                  originY: e.y + 18,
+                  x: e.x,
+                  halfWidth: 28,
+                  phase: 'warn',
+                  phaseTimer: 1.18,
+                  warnDuration: 1.18,
+                  fireDuration: 0.96,
+                  damageTickTimer: 0,
+                  tickDamage: tickDmg,
+                  age: 0,
+                });
+                soundFX.playBossWarning();
+                this._addFloatingText(s, e.x, e.y - 78, '⚠ 符文激光锁定！', '#fca5a5', 1.22);
+              } else {
+                e.x += Math.sign(dx) * maxStep;
+              }
+            } else {
+              const swaySpeed = enrage ? 0.34 : 0.24;
+              const targetX = WORLD_W / 2 + Math.sin(e.age * swaySpeed) * 56;
+              const targetY = 176 + Math.sin(e.age * 0.72) * 3.5;
+              const dx = targetX - e.x;
+              const dy = targetY - e.y;
+              const maxPatrolX = (enrage ? 26 : 18) * slowFactor * dt;
+              const maxPatrolY = 10 * slowFactor * dt;
+              e.x += Math.max(-maxPatrolX, Math.min(maxPatrolX, dx));
+              e.y += Math.max(-maxPatrolY, Math.min(maxPatrolY, dy));
+              e.x = Math.max(ROAD_LEFT + 72, Math.min(ROAD_RIGHT - 72, e.x));
+              if (Math.abs(dx) > 1.2) {
+                e.stepDustTimer = (e.stepDustTimer !== undefined ? e.stepDustTimer : 0.8) - dt;
+                if (e.stepDustTimer <= 0) {
+                  e.stepDustTimer = enrage ? 0.78 : 1.05;
+                  s.screenShake = Math.max(s.screenShake, 2.0);
+                  this._spawnParticles(s, e.x + (Math.random() - 0.5) * 62, e.y + 58, '#d6c29a', 7);
+                }
+              }
+
+              // Skill 1: Single Giant Straight-Rolling Runic Boulder crashing into barricade
+              e.boulderTimer = (e.boulderTimer !== undefined ? e.boulderTimer : 2.8) - dt;
+              if (e.boulderTimer <= 0) {
+                e.boulderTimer = Math.max(3.8, 5.2 - floorNum * 0.08 - (enrage ? 0.55 : 0));
+                e.castAnimTimer = 0.55;
+                e.castAnimKind = 'boulder';
+                const boulderR = 52;
+                const baseDmg = Math.min(
+                  Math.round(s.maxBarricadeHp * 0.18),
+                  Math.round(115 + floorNum * 14)
+                );
+                const spawnX = Math.max(
+                  ROAD_LEFT + boulderR + 6,
+                  Math.min(ROAD_RIGHT - boulderR - 6, e.x)
+                );
+                const spawnY = e.y + 58;
+                const rollSpeed = Math.min(250, 178 + floorNum * 4 + (enrage ? 18 : 0));
+                s.stoneBoulders.push({
+                  id: s.nextId++,
+                  x: spawnX,
+                  y: spawnY,
+                  vx: 0,
+                  vy: rollSpeed,
+                  radius: boulderR,
+                  rollAngle: 0,
+                  damage: baseDmg,
+                  age: 0,
+                  trailTimer: 0.02,
+                });
+                s.screenShake = Math.max(s.screenShake, 6.2);
+                this._spawnParticles(s, spawnX, spawnY + 12, '#d6c29a', 14);
+                this._spawnParticles(s, spawnX, spawnY + 6, '#fde047', 12);
+                this._addFloatingText(s, e.x, e.y - 78, '巨石滚袭！', '#fde047', 1.22);
+              }
+
+              // Skill 2: Warning-Line Energy Laser (shuffle into lane -> stop & fire straight down)
+              e.laserTimer = (e.laserTimer !== undefined ? e.laserTimer : 5.2) - dt;
+              if (e.laserTimer <= 0) {
+                e.laserTimer = Math.max(5.4, 7.2 - floorNum * 0.1 - (enrage ? 0.6 : 0));
+                e.bossState = 'laser_aim';
+                e.laserAimTargetX = Math.max(ROAD_LEFT + 72, Math.min(ROAD_RIGHT - 72, s.vehicleX));
+                e.laserAimTimer = 1.45;
+                e.castAnimTimer = 1.45;
+                e.castAnimKind = 'laser';
+              }
+
+              // Skill 3: Ground-Emerging High-HP Stone Golems with Dust Burst VFX
+              e.summonTimer = (e.summonTimer !== undefined ? e.summonTimer : 6.4) - dt;
+              const liveGolems = s.enemies.filter((en) => en.isStoneGolem).length;
+              if (e.summonTimer <= 0 && liveGolems < 3 && bossState === 'patrol') {
+                e.summonTimer = Math.max(7.2, 9.2 - (enrage ? 0.9 : 0));
+                e.castAnimTimer = 0.62;
+                e.castAnimKind = 'summon';
+                const maxCanSpawn = 3 - liveGolems;
+                const desired = enrage || floorNum >= 3 ? 2 : 1;
+                const spawnCount = Math.min(maxCanSpawn, desired);
+                const golemHp = Math.round(e.maxHp * 0.25);
+                for (let gi = 0; gi < spawnCount; gi++) {
+                  const lane = spawnCount === 1 ? (Math.random() < 0.5 ? 0 : 1) : gi % 2;
+                  const laneCenter = lane === 0 ? LEFT_LANE_CENTER : RIGHT_LANE_CENTER;
+                  const gx = laneCenter + (Math.random() - 0.5) * 32;
+                  const gy = 278 + Math.random() * 54;
+                  s.enemies.push({
+                    id: s.nextId++,
+                    kind: 'crab',
+                    species: 'armored',
+                    spriteKey: 'guardian_minion_stone',
+                    isStoneGolem: true,
+                    emergeFromGround: true,
+                    lane,
+                    x: gx,
+                    y: gy,
+                    radius: 36,
+                    hp: golemHp,
+                    maxHp: golemHp,
+                    speed: 20,
+                    hitFlash: 0,
+                    wobbleOffset: Math.random() * 6.28,
+                    coinValue: 18,
+                    age: 0,
+                    vx: 0,
+                    stepDustTimer: 0.48,
+                    spawnAnimTimer: 2.35,
+                    spawnAnimDuration: 2.35,
+                    spawnOriginX: gx,
+                    spawnOriginY: gy,
+                    spawnLandX: gx,
+                    spawnLandY: gy,
+                    emergeShakeTick: 0.18,
+                  });
+                  this._spawnParticles(s, gx, gy + 22, '#e8d5b0', 12);
+                  this._spawnParticles(s, gx, gy + 20, '#8d6540', 8);
+                }
+                s.screenShake = Math.max(s.screenShake, 5.5);
+                this._addFloatingText(s, e.x, e.y - 78, '石人破土召唤！', '#f5e6c8', 1.2);
+              }
+            }
+          }
+        } else if (isBeetle) {
           if (bossState === 'charge_warn') {
             e.chargeWarnTimer = Math.max(0, (e.chargeWarnTimer || 0) - dt);
             const warnDur = 0.65;
@@ -4550,15 +5009,58 @@ class BattleArena {
         if ((e.spawnAnimTimer || 0) > 0 && e.spawnAnimDuration) {
           e.spawnAnimTimer = Math.max(0, (e.spawnAnimTimer || 0) - dt);
           const p = 1 - e.spawnAnimTimer / e.spawnAnimDuration;
-          const easeOut = 1 - Math.pow(1 - p, 2);
-          const sx = e.spawnOriginX !== undefined ? e.spawnOriginX : e.x;
-          const sy = e.spawnOriginY !== undefined ? e.spawnOriginY : e.y;
-          const lx = e.spawnLandX !== undefined ? e.spawnLandX : e.x;
-          const ly = e.spawnLandY !== undefined ? e.spawnLandY : e.y;
-          e.x = sx + (lx - sx) * easeOut;
-          e.y = sy + (ly - sy) * easeOut;
-          if (e.spawnAnimTimer <= 0) {
-            this._spawnParticles(s, e.x, e.y + 12, '#fde047', 6);
+          if (e.emergeFromGround) {
+            // Continuous lively sandstone dust, rubble chips, and subtle tremors during the entire crawl
+            const rimY = e.y + 30;
+            e.emergeShakeTick = (e.emergeShakeTick !== undefined ? e.emergeShakeTick : 0.25) - dt;
+            if (e.emergeShakeTick <= 0) {
+              e.emergeShakeTick = p < 0.82 ? 0.34 : 0.5;
+              s.screenShake = Math.max(s.screenShake, p < 0.16 ? 2.2 : 1.75);
+            }
+            if (Math.random() < (p < 0.88 ? 0.72 : 0.35)) {
+              const side = Math.random() < 0.5 ? -1 : 1;
+              const isChip = Math.random() < 0.26;
+              s.particles.push({
+                x: e.x + side * (8 + Math.random() * 34),
+                y: rimY + (Math.random() - 0.5) * 10,
+                vx: side * (16 + Math.random() * 38),
+                vy: isChip ? -58 - Math.random() * 44 : -18 - Math.random() * 24,
+                life: isChip ? 0.52 : 0.58,
+                maxLife: isChip ? 0.52 : 0.58,
+                color: isChip
+                  ? Math.random() < 0.5
+                    ? '#a68863'
+                    : '#7b5838'
+                  : Math.random() < 0.18
+                    ? '#fde68a'
+                    : '#f0dfbe',
+                size: isChip ? 3.2 + Math.random() * 2.2 : 5 + Math.random() * 4.5,
+              });
+            }
+            if (e.spawnAnimTimer <= 0) {
+              s.screenShake = Math.max(s.screenShake, 4.5);
+              this._spawnParticles(s, e.x, rimY - 2, '#f0dfbe', 14);
+              this._spawnParticles(s, e.x, rimY - 4, '#a68863', 10);
+              s.groundDustVfx.push({
+                x: e.x,
+                y: rimY,
+                age: 0,
+                life: 0.72,
+                scale: 0.95,
+                seed: Math.random() * 6.28,
+              });
+            }
+          } else {
+            const easeOut = 1 - Math.pow(1 - p, 2);
+            const sx = e.spawnOriginX !== undefined ? e.spawnOriginX : e.x;
+            const sy = e.spawnOriginY !== undefined ? e.spawnOriginY : e.y;
+            const lx = e.spawnLandX !== undefined ? e.spawnLandX : e.x;
+            const ly = e.spawnLandY !== undefined ? e.spawnLandY : e.y;
+            e.x = sx + (lx - sx) * easeOut;
+            e.y = sy + (ly - sy) * easeOut;
+            if (e.spawnAnimTimer <= 0) {
+              this._spawnParticles(s, e.x, e.y + 12, '#fde047', 6);
+            }
           }
         } else if (e.isHedgehog && (e.hedgehogState === 'rebound' || e.hedgehogState === 'stunned')) {
           if (e.hedgehogState === 'rebound') {
@@ -4947,9 +5449,17 @@ class BattleArena {
     this.hudTick += dt;
     if (this.hudTick > 0.12) {
       this.hudTick = 0;
-      const pct = s.bossDefeated
-        ? 100
-        : Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
+      let pct;
+      if (s.bossDefeated) {
+        pct = 100;
+      } else if (this.mode === 'altar_trial') {
+        const b = s.enemies.find((en) => en.kind === 'boss' || en.kind === 'miniboss');
+        pct = b
+          ? Math.min(99, Math.max(0, Math.round((1 - b.hp / Math.max(1, b.maxHp)) * 100)))
+          : 0;
+      } else {
+        pct = Math.min(99, Math.round((s.elapsed / s.totalDuration) * 100));
+      }
       this.progressPct = pct;
       this.barricadeHp = Math.max(0, Math.round(s.barricadeHp));
       this.coinsEarned = s.coins;

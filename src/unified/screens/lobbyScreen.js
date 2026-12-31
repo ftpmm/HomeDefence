@@ -5,11 +5,12 @@ import * as cloudSave from "../utils/cloudSave";
 import { calculateAccumulatedIdleRewards, rollWeaponShardDistribution } from "../utils/idleSystem";
 import { getStaminaRegenStatus, spendBattleStamina } from "../utils/staminaSystem";
 import { getHeroClassAvatarImage, getImage, getShopGraphic } from "../utils/spriteLoader";
-import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawHeroIcon, drawLockBadgeIcon, drawOutlinedText, drawPlusBadge, drawResourceIcon, drawShardIcon, drawTutorialGuideArrow, drawVectorIcon, getRarityColors, makeLinearGradient } from "../utils/canvasUi";
+import { FONT_NUM, FONT_STACK, draw3DButton, drawCoverImage, drawHeroIcon, drawLockBadgeIcon, drawOutlinedText, drawResourceIcon, drawShardIcon, drawTutorialGuideArrow, drawVectorIcon, getRarityColors, makeLinearGradient } from "../utils/canvasUi";
 import { renderLobbyModals } from "./lobbyModals";
 import { renderHomelandTab, updateHomelandState } from "./idleModal";
 import { renderHeroDeployPanel } from "./heroDeployPanel";
 import { applyAltarStarterGift } from "../utils/altarGuide";
+import { drawHomelandTopBar } from "../utils/homelandTopBar";
 
 class LobbyScreen {
   constructor(save, onUpdateSave, onStartBattle, onResetSave, onReplaceSave, options = {}) {
@@ -1886,55 +1887,91 @@ class LobbyScreen {
     const uiFlags = this.uiFlags;
     let pillsX = 12;
 
-    if (isShop) {
-      // Top-left "← 家园" back button
-      const backW = 72;
-      const backH = 38;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(12, topBarY, backW, backH, 11);
-      ctx.fill();
-      ctx.stroke();
-
-      drawVectorIcon(ctx, 'arrowLeft', 26, topBarY + backH / 2, 16, '#fde68a', 2.4);
-      ctx.font = `800 12px ${FONT_STACK}`;
-      ctx.fillStyle = '#fde68a';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('家园', 39, topBarY + backH / 2 + 0.5);
-
-      hits.add(12, topBarY, backW, backH, () => {
-        soundFX.playClick();
-        this.showStaminaCountdown = false;
-        this.activeTab = 'IDLE';
+    if (!isShop) {
+      drawHomelandTopBar(ctx, W, 0, hits, this.save, {
+        topBarY,
+        showStaminaCountdown: this.showStaminaCountdown,
+        blockPopover: this.hasBlockingModal(),
+        onSetStaminaCountdown: (val) => { this.showStaminaCountdown = val; },
+        onToast: (msg) => this.showToast(msg),
+        onTapAvatar: () => {
+          if (!uiFlags.showSideRails) return;
+          soundFX.playClick();
+          this.showStaminaCountdown = false;
+          this.modal = 'PROFILE';
+        },
+        onTapMeatIcon: (staminaRegenStatus) => {
+          if (!uiFlags.showTopResourceAddBtns) return;
+          soundFX.playClick();
+          this.showStaminaCountdown = false;
+          if (this.hasShopUnlocked) {
+            this.activeTab = 'SHOP';
+          } else if (staminaRegenStatus.isFullOrOver) {
+            this.showToast(`体力已满（${this.save.stamina}/${this.save.maxStamina}）`);
+          } else {
+            this.showToast(`每 ${STAMINA_REGEN_MINUTES} 分钟回复 1 点体力（${staminaRegenStatus.nextLabel} 后 +1）`);
+          }
+        },
+        onTapMeatText: () => {
+          soundFX.playClick();
+          this.showStaminaCountdown = !this.showStaminaCountdown;
+        },
+        onTapCoin: () => {
+          if (!uiFlags.showShopTab) return;
+          soundFX.playClick();
+          this.showStaminaCountdown = false;
+          if (!this.hasShopUnlocked) {
+            this.showToast('通关第 5 关解锁珍宝商店后可兑换金币');
+            return;
+          }
+          this.activeTab = 'SHOP';
+        },
+        onTapGem: () => {
+          if (!uiFlags.showShopTab) return;
+          soundFX.playClick();
+          this.showStaminaCountdown = false;
+          if (!this.hasShopUnlocked) {
+            this.showToast('通关第 5 关解锁珍宝商店后可使用钻石');
+            return;
+          }
+          if (ADS_ENABLED) this.openAdShopItem(DAILY_SHOP_ITEMS[0]);
+          else this.activeTab = 'SHOP';
+        },
+        onTapTicket: () => {
+          if (!uiFlags.showIdleTab) return;
+          soundFX.playClick();
+          this.showStaminaCountdown = false;
+          this.activeTab = 'IDLE';
+          this.showToast('探索券已存入背包，可用于后续家园探险玩法');
+        },
       });
-      pillsX = 90;
-    } else {
-      // Avatar square button (48x48)
-      ctx.fillStyle = '#e2e8f0';
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(12, topBarY, 48, 48, 12);
-      ctx.fill();
-      ctx.stroke();
-      const avatarClassId = this.save.avatarHeroClass || this.save.activeHeroClass || 'gun';
-      const classAvatar = getHeroClassAvatarImage(avatarClassId);
-      if (classAvatar) {
-        drawCoverImage(ctx, classAvatar, 14, topBarY + 2, 44, 44);
-      } else {
-        drawHeroIcon(ctx, getHeroDefaultWeapon(this.save.activeHeroClass || 'gun'), 36, topBarY + 24, 36);
-      }
-      hits.add(12, topBarY, 48, 48, () => {
-        if (!uiFlags.showSideRails) return;
-        soundFX.playClick();
-        this.showStaminaCountdown = false;
-        this.modal = 'PROFILE';
-      });
-      pillsX = 68;
+      return;
     }
+
+    // Shop mode keeps the "← 家园" back button on top-left
+    const backW = 72;
+    const backH = 38;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(12, topBarY, backW, backH, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    drawVectorIcon(ctx, 'arrowLeft', 26, topBarY + backH / 2, 16, '#fde68a', 2.4);
+    ctx.font = `800 12px ${FONT_STACK}`;
+    ctx.fillStyle = '#fde68a';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('家园', 39, topBarY + backH / 2 + 0.5);
+
+    hits.add(12, topBarY, backW, backH, () => {
+      soundFX.playClick();
+      this.showStaminaCountdown = false;
+      this.activeTab = 'IDLE';
+    });
+    pillsX = 90;
 
     const pillsW = W - pillsX - 12;
     const gap = 5;
@@ -2035,7 +2072,6 @@ class LobbyScreen {
       ctx.stroke();
 
       drawResourceIcon(ctx, p.type, px + 14, pillY + 14, 18);
-      if (p.plus) drawPlusBadge(ctx, px + 20, pillY + 21, 5);
 
       drawOutlinedText(ctx, p.text, px + 27, pillY + 14.5, {
         font: `800 10.5px ${FONT_NUM}`,

@@ -79,6 +79,7 @@ export function applyAltarStarterGift(prev: PlayerSaveData): PlayerSaveData {
     altarGuideBasePower: basePower,
     altarDust: (prev.altarDust || 0) + 50,
     altarCores: (prev.altarCores || 0) + 1,
+    coins: (prev.coins || 0) + 200,
     altarShards: {
       red: (prevShards.red || 0) + 16,
       blue: (prevShards.blue || 0) + 6,

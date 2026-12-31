@@ -14,6 +14,7 @@ import {
 } from '../data/gameData';
 import { soundFX } from '../utils/sound';
 import { spendBattleStamina } from '../utils/staminaSystem';
+import { drawHomelandBackPill, drawHomelandTopBar } from '../utils/homelandTopBar';
 import {
   getHeroClassChibiImage,
   getImage,
@@ -617,6 +618,7 @@ class MistForestScreen {
     this.animTime = 0;
     this.toastMsg = null;
     this.toastTimer = 0;
+    this.showStaminaCountdown = false;
 
     // Bottom drawers: null | 'tree' | 'cauldron' | 'npc'
     this.activeDrawer = null;
@@ -2198,8 +2200,8 @@ class MistForestScreen {
     const groundY = Math.round(bgY + roadLineFrac * bgH);
     this.lastGroundY = groundY;
 
-    const topBarY = safeTop + 14;
-    const topBarH = 58;
+    const topBarY = safeTop + 10;
+    const topBarH = 48;
     this.lastTopBarBottom = topBarY + topBarH;
     const bottomPad = safeBottom + 12;
     const blocked = this.hasBlockingModal();
@@ -2235,7 +2237,7 @@ class MistForestScreen {
     }
 
     // 4. Loot Attribution Chips + Flying Icons arcing right to top HUD icons + Landing Sparks
-    this._renderLootFeedbackLayer(ctx, W, topBarY + topBarH + (this.run ? 66 : 12));
+    this._renderLootFeedbackLayer(ctx, W, topBarY + topBarH + (this.run ? 66 : 44));
 
     // 5. System Drawers & Result Modals
     if (this.activeDrawer === 'npc') {
@@ -2322,51 +2324,20 @@ class MistForestScreen {
     }
   }
 
-  _renderTopBar(ctx, W, y, h, hits) {
-    const herbs = this.save.mistHerbs || { moonleaf: 0, sunspore: 0, abyssmoss: 0 };
-    const essence = this.save.mistEssence || 0;
-    const sampleSum = Object.values(this.save.mistSamples || {}).reduce((s, v) => s + Number(v || 0), 0);
-    const runBag = this.run?.bag;
-    const runSampleSum = runBag ? Object.values(runBag.samples || {}).reduce((s, v) => s + Number(v || 0), 0) : 0;
-    const barX = 16;
-    const barW = W - 32;
-    const mistHudSprite = getSprite('activity_hud_mist');
-    if (!mistHudSprite) getArt(GAME_IMAGES.activityHudMist);
+  _renderTopBar(ctx, W, y, _h, hits) {
+    const safeTopGuess = Math.max(0, y - 10);
+    const bar = drawHomelandTopBar(ctx, W, safeTopGuess, hits, this.save, {
+      topBarY: y,
+      showStaminaCountdown: this.showStaminaCountdown,
+      blockPopover: this.hasBlockingModal(),
+      onSetStaminaCountdown: (val) => { this.showStaminaCountdown = val; },
+      onToast: (msg) => this.showToast(msg),
+    });
 
-    drawActivityHudBanner(ctx, mistHudSprite, 'mist', barX, y, barW, h);
-    const btnX = barX + 10;
-    const btnW = 54;
-    drawActivityActionButton(ctx, btnX, y + 10, btnW, h - 20, { radius: 9, tone: 'bronze', faceted: true, lipDepth: 1.5 });
-    drawVectorIcon(ctx, 'arrowLeft', btnX + 12, y + h / 2, 11.5, '#fef3c7', 2.4);
-    drawOutlinedText(ctx, '回村', btnX + 21, y + h / 2, { font: `900 10px ${FONT_STACK}`, fill: '#fef3c7', stroke: '#1b1006', lineWidth: 2.3, align: 'left' });
-    hits.add(btnX - 2, y + 6, btnW + 4, h - 12, () => {
+    drawHomelandBackPill(ctx, 12, bar.bottomY + 8, '回村', hits, () => {
       soundFX.playClick();
       if (this.run) this._finishRun(true, '已携带沿途收获回到村庄！', false);
       if (this.onExitToHomeland) this.onExitToHomeland();
-    });
-
-    const row1 = [
-      { key: 'moonleaf', val: herbs.moonleaf || 0, add: runBag?.herbs?.moonleaf || 0, color: '#86efac' },
-      { key: 'sunspore', val: herbs.sunspore || 0, add: runBag?.herbs?.sunspore || 0, color: '#7dd3fc' },
-      { key: 'abyssmoss', val: herbs.abyssmoss || 0, add: runBag?.herbs?.abyssmoss || 0, color: '#d8b4fe' },
-      { key: 'essence', val: essence, add: runBag?.essence || 0, color: '#fde047' },
-    ];
-    const row2 = [
-      { key: 'coins', val: Math.floor(this.save.coins || 0), add: runBag?.coins || 0, color: '#fef08a' },
-      { key: 'gems', val: Math.floor(this.save.gems || 0), add: runBag?.gems || 0, color: '#93c5fd' },
-      { key: 'sample', val: sampleSum, add: runSampleSum, color: '#5eead4' },
-      { key: 'tickets', val: Math.floor(this.save.tickets || 0), add: runBag?.tickets || 0, color: '#fda4af' },
-    ];
-
-    const startX = btnX + btnW + 8;
-    const sw = (barX + barW - 10 - startX) / 4;
-    row1.forEach((it, idx) => {
-      const ix = startX + idx * sw + 10;
-      this._drawTopResourceCell(ctx, it.key, it.val, it.add, it.color, ix, y + 19, 15.5);
-    });
-    row2.forEach((it, idx) => {
-      const ix = startX + idx * sw + 10;
-      this._drawTopResourceCell(ctx, it.key, it.val, it.add, it.color, ix, y + 40, 14.5);
     });
   }
 

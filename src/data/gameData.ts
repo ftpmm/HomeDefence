@@ -68,6 +68,7 @@ const ruinsForgeHammer = 'assets/ruins/ruins_forge_hammer.jpg';
 const forgeChamberRed = 'assets/ruins/forge_chamber_red.jpg';
 const forgeChamberBlue = 'assets/ruins/forge_chamber_blue.jpg';
 const forgeChamberGold = 'assets/ruins/forge_chamber_gold.jpg';
+const guardianTrialArenaBg = 'assets/ruins/guardian_trial_arena_bg.jpg';
 const mistWorldMap = 'assets/mist/mist_world_map.jpg';
 const pierWorldMap = 'assets/pier/pier_world_map.jpg';
 const mineVerticalMap = 'assets/mine/mine_vertical_map.jpg';
@@ -188,6 +189,7 @@ export const GAME_IMAGES = {
   forgeChamberRed,
   forgeChamberBlue,
   forgeChamberGold,
+  guardianTrialArenaBg,
   mistWorldMap,
   pierWorldMap,
   mineVerticalMap,
@@ -3895,7 +3897,7 @@ export const ALTAR_TRIAL_FLOORS: AltarTrialFloorConfig[] = Array.from({ length: 
   const floor = i + 1;
   const flav = GUARDIAN_FLAVORS[i % GUARDIAN_FLAVORS.length];
   const recommendedPower = Math.round(620 + i * 320 + Math.pow(i, 1.55) * 185);
-  const hp = Math.round(2800 + i * 2400 + Math.pow(i, 1.85) * 1450);
+  const hp = Math.round(150000 + i * 38000 + Math.pow(i, 1.65) * 16000);
   const baseDust = 16 + floor * 3;
   const baseShard = 4 + Math.floor(floor * 0.65);
   const milestoneCore = floor % 3 === 0 || floor >= 15 ? 1 : 0;
@@ -3925,6 +3927,7 @@ export interface AltarForgeRecipeConfig {
   shardCost: number;
   dustCost: number;
   coreCost: number;
+  coinCost: number;
   minRarity: AltarRuneRarity;
   rarityDesc: string;
 }
@@ -3937,6 +3940,7 @@ export const ALTAR_FORGE_RECIPES: AltarForgeRecipeConfig[] = [
     shardCost: 12,
     dustCost: 24,
     coreCost: 0,
+    coinCost: 80,
     minRarity: 'uncommon',
     rarityDesc: '70% 精良 / 30% 史诗',
   },
@@ -3947,6 +3951,7 @@ export const ALTAR_FORGE_RECIPES: AltarForgeRecipeConfig[] = [
     shardCost: 28,
     dustCost: 58,
     coreCost: 1,
+    coinCost: 200,
     minRarity: 'epic',
     rarityDesc: '65% 史诗 / 35% 传说',
   },
@@ -3957,6 +3962,7 @@ export const ALTAR_FORGE_RECIPES: AltarForgeRecipeConfig[] = [
     shardCost: 54,
     dustCost: 135,
     coreCost: 3,
+    coinCost: 480,
     minRarity: 'rare',
     rarityDesc: '62% 传说 / 38% 神话',
   },
@@ -3967,6 +3973,7 @@ export const ALTAR_FORGE_RECIPES: AltarForgeRecipeConfig[] = [
     shardCost: 88,
     dustCost: 220,
     coreCost: 5,
+    coinCost: 900,
     minRarity: 'mythic',
     rarityDesc: '55% 神话 / 45% 赤霄',
   },

@@ -1040,6 +1040,15 @@ function drawVectorIcon(ctx, name, cx, cy, size = 18, color = '#ffffff', lineWid
       ctx.lineTo(12, 5);
       ctx.stroke();
       break;
+    case 'arrowRight':
+      ctx.beginPath();
+      ctx.moveTo(5, 12);
+      ctx.lineTo(19, 12);
+      ctx.moveTo(12, 5);
+      ctx.lineTo(19, 12);
+      ctx.lineTo(12, 19);
+      ctx.stroke();
+      break;
     case 'arrowDown':
       ctx.beginPath();
       ctx.moveTo(12, 5);

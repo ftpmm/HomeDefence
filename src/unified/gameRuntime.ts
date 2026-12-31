@@ -698,7 +698,11 @@ function sanitizeSaveObject(parsed: any): any {
         dailyShopBought: parsed.dailyShopBought || {},
         firstRechargeClaimed: parsed.firstRechargeClaimed || {},
         altarDust: Math.max(0, Math.floor(parsed.altarDust || 0)),
-        altarDailyFreeUsed: Math.max(0, Math.floor(parsed.altarDailyFreeUsed || 0)),
+        altarDailyFreeUsed:
+          parsed.altarTrialResetToken === '2026-12-30-r1'
+            ? Math.max(0, Math.floor(parsed.altarDailyFreeUsed || 0))
+            : 0,
+        altarTrialResetToken: '2026-12-30-r1',
         altarExploreUsedToday: Math.max(0, Math.floor(parsed.altarExploreUsedToday || 0)),
         altarWellBlessedDate:
           typeof parsed.altarWellBlessedDate === 'string' ? parsed.altarWellBlessedDate : '',
@@ -927,8 +931,14 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
   let loadingTarget = 'LOBBY';
   let lobbyForcedTab: string | null = null;
   let pendingLobbyToast: string | null = null;
-  let battleMode: 'normal' | 'dungeon' | 'mine' = 'normal';
-  let battleOptions: { mineTierId?: number; staminaCharged?: number } = {};
+  let battleMode: 'normal' | 'dungeon' | 'mine' | 'altar_trial' = 'normal';
+  let battleOptions: {
+    mineTierId?: number;
+    staminaCharged?: number;
+    altarFloorCfg?: any;
+    altarCostStamina?: number;
+    altarCostGems?: number;
+  } = {};
   let activeScreen: any = null;
   const hits = makeHitRegistry();
 
@@ -947,6 +957,11 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
   applyCanvasSize();
 
   let save = loadSaveData();
+  try {
+    setStorage(SAVE_KEY, JSON.stringify(save));
+  } catch {
+    // ignore storage errors
+  }
   soundFX.setSoundEnabled(save.soundEnabled !== false);
   soundFX.setSoundVolume(typeof save.soundVolume === 'number' ? save.soundVolume : 0.85);
   soundFX.setMusicEnabled(save.musicEnabled !== false);
@@ -1049,13 +1064,18 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
           (t) => t.id === (battleOptions.mineTierId || save.mineActivitySelectedTier || 1)
         ) || MINE_ACTIVITY_TIERS[0];
       const isMineLoading = loadingTarget === 'MINE';
+      const isAltarTrialLoading = loadingTarget === 'BATTLE' && battleMode === 'altar_trial';
+      const trialFloorCfg = battleOptions.altarFloorCfg || null;
       const battleLabel = isMineLoading
         ? `正在启动圣晶钻探车 · ${mineTier.name}`
-        : battleMode === 'dungeon'
-          ? `正在部署首领悬赏试炼 · ${targetStage.bossName}`
-          : `正在部署第 ${save.selectedStage} 关英雄与怪潮`;
-      const battleBg = targetMap.battleBg;
-      const biomeType = loadingTarget === 'BATTLE' ? targetMap.bossType : undefined;
+        : isAltarTrialLoading
+          ? `正在进入守卫圣门 · 第 ${(trialFloorCfg && trialFloorCfg.floor) || 1} 层`
+          : battleMode === 'dungeon'
+            ? `正在部署首领悬赏试炼 · ${targetStage.bossName}`
+            : `正在部署第 ${save.selectedStage} 关英雄与怪潮`;
+      const battleBg = isAltarTrialLoading ? GAME_IMAGES.guardianTrialArenaBg : targetMap.battleBg;
+      const biomeType =
+        loadingTarget === 'BATTLE' && !isAltarTrialLoading ? targetMap.bossType : undefined;
       const preloadUrls = isMineLoading
         ? [
             GAME_IMAGES.mineCavernBackdrop,
@@ -1067,10 +1087,19 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
             GAME_IMAGES.mineMobCrystal,
             GAME_IMAGES.mineMobGolem,
           ]
-        : [loadingTarget === 'BATTLE' ? battleBg : GAME_IMAGES.campWorldMap];
+        : isAltarTrialLoading
+          ? [
+              GAME_IMAGES.guardianTrialArenaBg,
+              'assets/ruins/guardian_boss_stone.jpg',
+              'assets/ruins/guardian_minion_stone.jpg',
+              'assets/ruins/guardian_boulder_fx.jpg',
+              'assets/ruins/guardian_laser_beam_fx.jpg',
+              'assets/ruins/guardian_dust_burst_fx.jpg',
+            ]
+          : [loadingTarget === 'BATTLE' ? battleBg : GAME_IMAGES.campWorldMap];
       activeScreen = new LoadingScreen({
         label: loadingTarget === 'BATTLE' || isMineLoading ? battleLabel : '正在进入游戏主界面',
-        durationMs: isMineLoading ? 750 : loadingTarget === 'BATTLE' ? 950 : 1100,
+        durationMs: isMineLoading ? 750 : isAltarTrialLoading ? 820 : loadingTarget === 'BATTLE' ? 950 : 1100,
         preloadUrls,
         biomeType,
         onComplete: () => {
@@ -1188,10 +1217,24 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
     if (nextState === 'ALTAR_MAP') {
       soundFX.setBgmDucked(false);
       soundFX.playBgm('lobby');
-      activeScreen = new AltarSanctuaryScreen(save, updateSave, () => {
-        lobbyForcedTab = 'IDLE';
-        enterScreen('LOBBY');
-      });
+      activeScreen = new AltarSanctuaryScreen(
+        save,
+        updateSave,
+        () => {
+          lobbyForcedTab = 'IDLE';
+          enterScreen('LOBBY');
+        },
+        (floorCfg: any, costStamina: number, costGems: number) => {
+          battleMode = 'altar_trial';
+          battleOptions = {
+            altarFloorCfg: floorCfg,
+            altarCostStamina: costStamina,
+            altarCostGems: costGems,
+          };
+          loadingTarget = 'BATTLE';
+          enterScreen('LOADING');
+        }
+      );
       if (activeScreen && activeScreen.setViewport) {
         activeScreen.setViewport(viewport.logicalW, viewport.logicalH);
       }
@@ -1249,16 +1292,18 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
           }
           updateSave((prev) => {
             const isMineMode = battleMode === 'mine';
+            const isAltarTrialMode = battleMode === 'altar_trial';
+            const isSpecialMode = isMineMode || isAltarTrialMode;
             const cleared =
-              !isMineMode && result.victory && !prev.clearedStages.includes(result.globalStage)
+              !isSpecialMode && result.victory && !prev.clearedStages.includes(result.globalStage)
                 ? [...prev.clearedStages, result.globalStage]
                 : prev.clearedStages;
             const nextUnlock =
-              !isMineMode && result.victory
+              !isSpecialMode && result.victory
                 ? Math.min(30, Math.max(prev.maxUnlockedStage, result.globalStage + 1))
                 : prev.maxUnlockedStage;
             const nextSelected =
-              !isMineMode && result.victory && battleMode === 'normal'
+              !isSpecialMode && result.victory && battleMode === 'normal'
                 ? Math.min(30, result.globalStage + 1)
                 : prev.selectedStage;
 
@@ -1391,14 +1436,14 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
 
             // 第 5 关首次挑战失败后：记录 stage5LostPending，同时首次开启家园「废弃矿洞」新玩法并触发 NPC 引导剧情！
             let nextStage5LostPending = Boolean(prev.stage5LostPending);
-            if (!isMineMode && result.globalStage === 5 && result.victory) {
+            if (!isSpecialMode && result.globalStage === 5 && result.victory) {
               nextStage5LostPending = false;
-            } else if (!isMineMode && result.globalStage === 5 && !result.victory && !cleared.includes(5)) {
+            } else if (!isSpecialMode && result.globalStage === 5 && !result.victory && !cleared.includes(5)) {
               nextStage5LostPending = true;
             }
 
             const isFirstStage5Defeat =
-              !isMineMode &&
+              !isSpecialMode &&
               battleMode === 'normal' &&
               result.globalStage === 5 &&
               !result.victory &&
@@ -1414,15 +1459,15 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
                 : prev.mineActivityClears || 0;
 
             let nextStage3VictoryGuidePending = Boolean(prev.stage3VictoryGuidePending);
-            if (!isMineMode && result.globalStage === 3 && result.victory && !cleared.includes(4)) {
+            if (!isSpecialMode && result.globalStage === 3 && result.victory && !cleared.includes(4)) {
               nextStage3VictoryGuidePending = true;
-            } else if (!isMineMode && result.globalStage >= 4 && result.victory) {
+            } else if (!isSpecialMode && result.globalStage >= 4 && result.victory) {
               nextStage3VictoryGuidePending = false;
             }
 
             // 第 5 关 & 第 10 关大 Boss 击破掉落矿具升阶核心（蜂王核心 / 深海晶核）
             const nextMineBossCores = { ...(prev.mineBossCores || {}) };
-            if (!isMineMode && result.victory) {
+            if (!isSpecialMode && result.victory) {
               if (
                 result.globalStage === 5 &&
                 (prev.minePickaxeTier || 1) < 2 &&
@@ -1439,7 +1484,7 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
               }
             }
 
-            if (!isMineMode && result.victory) {
+            if (!isSpecialMode && result.victory) {
               const prevUnlocked = new Set(prev.unlockedHeroClasses || ['gun']);
               const newlyUnlockedHeroes = (nextBaseSave.unlockedHeroClasses || []).filter(
                 (cid: string) => !prevUnlocked.has(cid) && Boolean((HERO_CLASSES as any)[cid])
@@ -1484,8 +1529,43 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
               ? true
               : Boolean(prev.mistGuidePending);
 
+            let finalAltarPatch: any = {};
+            let baseAfterAltarSpend = refundedBaseSave;
+            if (isAltarTrialMode && result.victory && result.altarTrialRewards) {
+              const rw = result.altarTrialRewards;
+              if (rw.costStamina > 0) {
+                baseAfterAltarSpend = spendBattleStamina(baseAfterAltarSpend, rw.costStamina);
+              }
+              if (rw.costGems > 0) {
+                baseAfterAltarSpend = {
+                  ...baseAfterAltarSpend,
+                  gems: Math.max(0, (Number(baseAfterAltarSpend.gems) || 0) - rw.costGems),
+                };
+              }
+              const prevShards = baseAfterAltarSpend.altarShards || { red: 0, blue: 0, gold: 0 };
+              const nextShards = {
+                red: Math.max(0, Math.floor(prevShards.red || 0)),
+                blue: Math.max(0, Math.floor(prevShards.blue || 0)),
+                gold: Math.max(0, Math.floor(prevShards.gold || 0)),
+              };
+              nextShards[rw.mainColor as 'red' | 'blue' | 'gold'] =
+                (nextShards[rw.mainColor as 'red' | 'blue' | 'gold'] || 0) + rw.mainShards;
+              nextShards[rw.sideColor as 'red' | 'blue' | 'gold'] =
+                (nextShards[rw.sideColor as 'red' | 'blue' | 'gold'] || 0) + rw.sideShards;
+              finalAltarPatch = {
+                altarDust: (baseAfterAltarSpend.altarDust || 0) + rw.dustGain,
+                altarShards: nextShards,
+                altarCores: (baseAfterAltarSpend.altarCores || 0) + rw.coreGain,
+                altarDeepestFloor: Math.max(baseAfterAltarSpend.altarDeepestFloor || 0, rw.floor),
+                altarSelectedFloor: Math.min(20, Math.max(baseAfterAltarSpend.altarSelectedFloor || 1, rw.floor)),
+                altarPuzzlesCleared: (baseAfterAltarSpend.altarPuzzlesCleared || 0) + 1,
+                altarDailyFreeUsed: (baseAfterAltarSpend.altarDailyFreeUsed || 0) + 1,
+              };
+            }
+
             return {
-              ...refundedBaseSave,
+              ...baseAfterAltarSpend,
+              ...finalAltarPatch,
               stage5LostPending: nextStage5LostPending,
               stage3VictoryGuidePending: nextStage3VictoryGuidePending,
               mineActivityUnlocked: nextMineUnlocked,
@@ -1519,6 +1599,10 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
           enterScreen('LOADING');
         },
         () => {
+          if (battleMode === 'altar_trial') {
+            enterScreen('ALTAR_MAP');
+            return;
+          }
           if (save.tutorialStep === 'POST_1_RESCUE_COMIC') {
             enterScreen('COMIC');
             return;
@@ -1528,6 +1612,16 @@ export function startUnifiedGame(container?: HTMLElement | null): UnifiedGameHan
         },
         {
           ...battleOptions,
+          onRetryTrial: (floorCfg: any) => {
+            battleMode = 'altar_trial';
+            battleOptions = {
+              altarFloorCfg: floorCfg || battleOptions.altarFloorCfg,
+              altarCostStamina: battleOptions.altarCostStamina || 0,
+              altarCostGems: battleOptions.altarCostGems || 0,
+            };
+            loadingTarget = 'BATTLE';
+            enterScreen('LOADING');
+          },
           onReplayMine: (tierId: number) => {
             const today = getTodayKey();
             const current = syncDailyCounters(applyTimedStaminaRegen(save), today);

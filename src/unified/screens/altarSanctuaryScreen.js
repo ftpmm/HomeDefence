@@ -22,6 +22,7 @@ import {
 import { soundFX } from '../utils/sound';
 import { getTodayKey } from '../utils/adapter';
 import { spendBattleStamina } from '../utils/staminaSystem';
+import { drawHomelandTopBar } from '../utils/homelandTopBar';
 import {
   getHeroClassAvatarImage,
   getHeroClassChibiImage,
@@ -36,6 +37,7 @@ import {
   FONT_STACK,
   drawCoverImage,
   drawOutlinedText,
+  drawResourceIcon,
   drawTutorialGuideArrow,
   drawVectorIcon,
   getRarityColors,
@@ -97,7 +99,7 @@ const LANDMARKS = [
   {
     id: 'well',
     name: '祈愿圣泉',
-    tag: '涌泉炼化',
+    tag: '每日祈福',
     xPct: 81,
     yPct: 73,
     standXPct: 51,
@@ -116,13 +118,13 @@ const ALTAR_ARCH_PATH = [
   [60, 26], [76, 26], [77, 38], [59, 38],
 ];
 const ALTAR_WEST_PATH = [
-  [10, 43], [28, 43], [28, 51], [10, 51],
+  [19, 43], [28, 43], [28, 51], [19, 51],
 ];
 const ALTAR_SW_STONES = [
   [26, 54], [40, 54], [39, 65], [25, 65],
 ];
 const ALTAR_SOUTH_ROAD = [
-  [41, 61], [54, 61], [50, 77], [38, 86], [24, 86], [34, 74],
+  [41, 61], [54, 61], [51, 74], [38, 76], [30, 74], [34, 68],
 ];
 const ALTAR_EAST_PATH = [
   [72, 42], [90, 42], [90, 49], [72, 50],
@@ -153,8 +155,43 @@ const CRYSTAL_SPOTS = [
 
 const COFFER_SPOTS = [
   { xPct: 71, yPct: 65, label: '溪畔铭文匣' },
-  { xPct: 40, yPct: 81, label: '古碑封印匣' },
+  { xPct: 45, yPct: 70, label: '古碑封印匣' },
   { xPct: 83, yPct: 49, label: '石林密藏匣' },
+];
+
+const BLOCKED_EXITS = [
+  {
+    id: 'west_exit',
+    spritePath: 'assets/ruins/altar_roadblock_west.png',
+    xPct: 13.4,
+    yPct: 48.2,
+    drawWPct: 11.8,
+    rotationDeg: -10,
+    wPct: 17,
+    hPct: 14,
+    labelYOffset: -26,
+    warnings: [
+      '⚠ 前方黑雾翻涌，魔气肆虐，过于危险暂无法前往！',
+      '⚠ 断林禁地已被封锁，暗藏强敌，请勿贸然靠近！',
+      '⚠ 此处道路崩塌且凶险万分，暂不可通行！',
+    ],
+  },
+  {
+    id: 'south_exit',
+    spritePath: 'assets/ruins/altar_roadblock_south.png',
+    xPct: 46.3,
+    yPct: 86.3,
+    drawWPct: 15.8,
+    rotationDeg: 24,
+    wPct: 21,
+    hPct: 14,
+    labelYOffset: -28,
+    warnings: [
+      '⚠ 深渊荒谷魔物盘踞，极其危险，无法前往！',
+      '⚠ 前方已被紧急封锁，传出低沉嘶吼，请原路返回！',
+      '⚠ 此处妖雾弥漫，凶险异常，暂未开放通行！',
+    ],
+  },
 ];
 
 function randInt(min, max) {
@@ -350,47 +387,103 @@ function getRuneColorIcon(color) {
 }
 
 function drawAltarBarPanel(ctx, x, y, w, h, opts = {}) {
-  const radius = opts.radius ?? 12;
-  const borderColor = opts.borderColor || '#d9a441';
-  const borderWidth = opts.borderWidth ?? 2;
+  const radius = Math.min(h / 2, opts.radius ?? 16);
+  const borderColor = opts.borderColor || '#e8b658';
+  const borderWidth = opts.borderWidth ?? 2.4;
   const innerLine = opts.innerLine !== false;
+  const showGems = Boolean(opts.cornerGems || opts.cornerDiamonds);
   ctx.save();
-  const grad = ctx.createLinearGradient(x, y, x, y + h);
-  grad.addColorStop(0, opts.bgTop || '#3c2410');
-  grad.addColorStop(0.55, opts.bgMid || '#2b180b');
-  grad.addColorStop(1, opts.bgBot || '#1b0f06');
+
+  // Soft warm cartoon drop shadow
+  ctx.fillStyle = 'rgba(42, 22, 10, 0.28)';
+  ctx.beginPath();
+  ctx.roundRect(x, y + 3.5, w, h, radius);
+  ctx.fill();
+
+  // Warm chocolate outer cartoon ink outline
+  ctx.fillStyle = '#4a2810';
+  ctx.beginPath();
+  ctx.roundRect(x - 1.5, y - 1.5, w + 3, h + 3, radius + 1.5);
+  ctx.fill();
+
+  // Bright honey-gold plump outer bezel
+  const frameGrad = ctx.createLinearGradient(x, y, x, y + h);
+  frameGrad.addColorStop(0, opts.frameTop || '#ffe999');
+  frameGrad.addColorStop(0.5, borderColor);
+  frameGrad.addColorStop(1, opts.frameBot || '#c98524');
+  ctx.fillStyle = frameGrad;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+
+  // Cozy plump warm caramel-mocha inner cushion panel
+  const inset = Math.max(2.6, Math.min(4.2, borderWidth + 1.1));
+  const innerR = Math.max(4, radius - inset);
+  const ix = x + inset;
+  const iy = y + inset;
+  const iw = Math.max(0, w - inset * 2);
+  const ih = Math.max(0, h - inset * 2);
+  const grad = ctx.createLinearGradient(ix, iy, ix, iy + ih);
+  grad.addColorStop(0, opts.bgTop || '#6f4526');
+  grad.addColorStop(0.55, opts.bgMid || '#52311a');
+  grad.addColorStop(1, opts.bgBot || '#402412');
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
+  ctx.roundRect(ix, iy, iw, ih, innerR);
   ctx.fill();
 
-  // Subtle top gilded sheen
-  ctx.fillStyle = 'rgba(253, 224, 71, 0.08)';
+  // Subtle soft inner lip
+  ctx.strokeStyle = 'rgba(56, 28, 12, 0.55)';
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
-  ctx.roundRect(x + 2, y + 2, Math.max(0, w - 4), Math.max(4, h * 0.34), Math.max(2, radius - 2));
-  ctx.fill();
-
-  ctx.strokeStyle = borderColor;
-  ctx.lineWidth = borderWidth;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
+  ctx.roundRect(ix, iy, iw, ih, innerR);
   ctx.stroke();
 
-  if (innerLine && w > 18 && h > 16) {
-    ctx.strokeStyle = 'rgba(245, 208, 122, 0.34)';
+  // Cute jelly-cream glossy top cushion highlight
+  if (iw > 16 && ih > 12) {
+    ctx.fillStyle = 'rgba(255, 248, 220, 0.18)';
+    ctx.beginPath();
+    ctx.roundRect(ix + 4, iy + 2, iw - 8, Math.max(4, ih * 0.3), Math.max(3, innerR - 2));
+    ctx.fill();
+  }
+
+  // Optional delicate cream inner highlight line
+  if (innerLine && iw > 24 && ih > 18) {
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.22)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(x + 3, y + 3, w - 6, h - 6, Math.max(2, radius - 3));
+    ctx.roundRect(ix + 2, iy + 2, iw - 4, ih - 4, Math.max(3, innerR - 2));
     ctx.stroke();
   }
 
-  if (opts.cornerDiamonds) {
-    const dOff = Math.max(7, radius * 0.65);
-    const dr = 3.6;
-    drawDiamondBtn(ctx, x + dOff, y + dOff, dr, { fill: '#f5d07a', stroke: '#4e2e14', strokeWidth: 0.9 });
-    drawDiamondBtn(ctx, x + w - dOff, y + dOff, dr, { fill: '#f5d07a', stroke: '#4e2e14', strokeWidth: 0.9 });
-    drawDiamondBtn(ctx, x + dOff, y + h - dOff, dr, { fill: '#f5d07a', stroke: '#4e2e14', strokeWidth: 0.9 });
-    drawDiamondBtn(ctx, x + w - dOff, y + h - dOff, dr, { fill: '#f5d07a', stroke: '#4e2e14', strokeWidth: 0.9 });
+  // Cute round amber & sapphire cabochon gems (matching altar_rune_arch_bg.jpg!)
+  if (showGems && w >= 48 && h >= 28) {
+    const gOff = Math.max(7.5, Math.min(11, radius * 0.48));
+    const gr = Math.min(3.5, Math.max(2.6, h * 0.065));
+    const gems = [
+      { gx: x + gOff, gy: y + gOff, top: '#93c5fd', mid: '#3b82f6', bot: '#1e40af' },
+      { gx: x + w - gOff, gy: y + gOff, top: '#fde68a', mid: '#f59e0b', bot: '#92400e' },
+      { gx: x + gOff, gy: y + h - gOff, top: '#fde68a', mid: '#f59e0b', bot: '#92400e' },
+      { gx: x + w - gOff, gy: y + h - gOff, top: '#93c5fd', mid: '#3b82f6', bot: '#1e40af' },
+    ];
+    gems.forEach((g) => {
+      ctx.beginPath();
+      ctx.arc(g.gx, g.gy, gr + 0.9, 0, Math.PI * 2);
+      ctx.fillStyle = '#3b2110';
+      ctx.fill();
+      const gg = ctx.createRadialGradient(g.gx - gr * 0.3, g.gy - gr * 0.35, 0.4, g.gx, g.gy, gr);
+      gg.addColorStop(0, g.top);
+      gg.addColorStop(0.55, g.mid);
+      gg.addColorStop(1, g.bot);
+      ctx.beginPath();
+      ctx.arc(g.gx, g.gy, gr, 0, Math.PI * 2);
+      ctx.fillStyle = gg;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(g.gx - gr * 0.32, g.gy - gr * 0.32, gr * 0.32, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.fill();
+    });
   }
   ctx.restore();
 }
@@ -428,79 +521,199 @@ function drawAltarCrystalPill(ctx, x, y, w, h, opts = {}) {
   const tone = opts.tone || 'amber';
   const disabled = Boolean(opts.disabled);
   const active = Boolean(opts.active);
-  const radius = opts.radius ?? 8;
-  const cut = opts.faceted ? Math.min(10, h * 0.34) : 0;
+  // Always use plump Q-style rounded corners (never sharp gothic hexagons)
+  const radius = Math.min(h / 2, opts.radius ?? Math.round(h * 0.44));
 
   const palette = disabled
-    ? { top: '#64748b', mid: '#475569', bot: '#334155', border: '#94a3b8', inner: '#1e293b' }
+    ? { top: '#94a3b8', mid: '#64748b', bot: '#475569', border: '#cbd5e1', lip: '#334155', ink: '#1e293b' }
     : tone === 'cyan' || tone === 'blue'
-      ? { top: '#7dd3fc', mid: '#0ea5e9', bot: '#0369a1', border: active ? '#fef08a' : '#bae6fd', inner: '#0c4a6e' }
+      ? { top: '#93e1ff', mid: '#22a6e8', bot: '#0b6da6', border: active ? '#fef08a' : '#d8f4ff', lip: '#084e78', ink: '#1d3247' }
       : tone === 'emerald'
-        ? { top: '#6ee7b7', mid: '#10b981', bot: '#047857', border: active ? '#fef08a' : '#a7f3d0', inner: '#064e3b' }
+        ? { top: '#86efac', mid: '#16b981', bot: '#058458', border: active ? '#fef08a' : '#d1fae5', lip: '#06573b', ink: '#12382b' }
         : tone === 'crimson'
-          ? { top: '#ff7a7a', mid: '#dc2626', bot: '#7f1d1d', border: active ? '#fffbeb' : '#fde047', inner: '#450a0a' }
+          ? { top: '#ff9696', mid: '#e2433d', bot: '#a8221e', border: active ? '#fffbeb' : '#ffe4e6', lip: '#711412', ink: '#3d1512' }
           : tone === 'rose'
-            ? { top: '#fca5a5', mid: '#c2410c', bot: '#7f1d1d', border: active ? '#fef08a' : '#fed7aa', inner: '#450a0a' }
+            ? { top: '#fdb5a0', mid: '#dc5d3a', bot: '#9e3319', border: active ? '#fef08a' : '#ffedd5', lip: '#6c2010', ink: '#3b1810' }
             : tone === 'bronze'
-              ? { top: '#5a391b', mid: '#3b2410', bot: '#241508', border: active ? '#fde047' : '#d4a346', inner: '#1b0f06' }
+              ? { top: '#b8844c', mid: '#80532c', bot: '#56341a', border: active ? '#fde047' : '#f4cf7a', lip: '#3b2110', ink: '#2c1709' }
               : tone === 'gold'
-                ? { top: '#fef08a', mid: '#eab308', bot: '#a16207', border: active ? '#fffbeb' : '#fde68a', inner: '#713f12' }
-                : { top: '#fcd34d', mid: '#d97706', bot: '#92400e', border: active ? '#fffbeb' : '#fde68a', inner: '#451a03' };
-
-  const makePath = () => {
-    ctx.beginPath();
-    if (cut > 0) {
-      ctx.moveTo(x + cut, y);
-      ctx.lineTo(x + w - cut, y);
-      ctx.lineTo(x + w, y + h / 2);
-      ctx.lineTo(x + w - cut, y + h);
-      ctx.lineTo(x + cut, y + h);
-      ctx.lineTo(x, y + h / 2);
-      ctx.closePath();
-    } else {
-      ctx.roundRect(x, y, w, h, radius);
-    }
-  };
+                ? { top: '#fef08a', mid: '#f5b82e', bot: '#c57f14', border: active ? '#fffbeb' : '#fef3c7', lip: '#8a530b', ink: '#3b2110' }
+                : { top: '#fdd876', mid: '#ec9c2c', bot: '#bc6d12', border: active ? '#fffbeb' : '#fef08a', lip: '#84490a', ink: '#3b2110' };
 
   ctx.save();
-  // Slight recessed bevel underneath
-  ctx.fillStyle = palette.inner;
+  // Soft drop shadow
+  ctx.fillStyle = 'rgba(28, 15, 6, 0.3)';
   ctx.beginPath();
-  if (cut > 0) {
-    ctx.moveTo(x + cut, y + 1.5);
-    ctx.lineTo(x + w - cut, y + 1.5);
-    ctx.lineTo(x + w, y + h / 2 + 1.5);
-    ctx.lineTo(x + w - cut, y + h + 1.5);
-    ctx.lineTo(x + cut, y + h + 1.5);
-    ctx.lineTo(x, y + h / 2 + 1.5);
-    ctx.closePath();
-  } else {
-    ctx.roundRect(x, y + 1.5, w, h, radius);
-  }
+  ctx.roundRect(x, y + 3.5, w, h, radius);
   ctx.fill();
 
+  // Chunky warm dark-brown outer cartoon outline
+  ctx.fillStyle = palette.ink;
+  ctx.beginPath();
+  ctx.roundRect(x - 1.4, y - 1.4, w + 2.8, h + 4.4, radius + 1.4);
+  ctx.fill();
+
+  // Plump 3D cushion bottom lip
+  ctx.fillStyle = palette.lip;
+  ctx.beginPath();
+  ctx.roundRect(x, y + 2.2, w, h, radius);
+  ctx.fill();
+
+  // Main glossy rounded body
   const grad = ctx.createLinearGradient(x, y, x, y + h);
   grad.addColorStop(0, palette.top);
-  grad.addColorStop(0.46, palette.mid);
+  grad.addColorStop(0.52, palette.mid);
   grad.addColorStop(1, palette.bot);
-  makePath();
   ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h - 1, radius);
   ctx.fill();
 
-  // Top crystalline highlight facet
-  if (!disabled) {
+  // Cute top jelly-cream specular highlight arc
+  if (!disabled && w > 22 && h > 16) {
     ctx.save();
-    makePath();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h - 1, radius);
     ctx.clip();
-    ctx.fillStyle = tone === 'bronze' ? 'rgba(253, 224, 71, 0.14)' : 'rgba(255, 255, 255, 0.24)';
-    ctx.fillRect(x, y, w, h * 0.44);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+    ctx.beginPath();
+    ctx.roundRect(x + 4, y + 2, w - 8, Math.max(5, h * 0.36), Math.max(4, radius - 3));
+    ctx.fill();
     ctx.restore();
   }
 
-  makePath();
+  // Warm rounded rim highlight
   ctx.strokeStyle = opts.borderColor || palette.border;
-  ctx.lineWidth = active ? 2.1 : 1.5;
+  ctx.lineWidth = active ? 2.0 : 1.3;
+  ctx.beginPath();
+  ctx.roundRect(x + 0.6, y + 0.6, w - 1.2, h - 2.2, Math.max(3, radius - 0.6));
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawFourPointStar(ctx, cx, cy, r, fill = '#fef08a') {
+  ctx.save();
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.quadraticCurveTo(cx + r * 0.16, cy - r * 0.16, cx + r, cy);
+  ctx.quadraticCurveTo(cx + r * 0.16, cy + r * 0.16, cx, cy + r);
+  ctx.quadraticCurveTo(cx - r * 0.16, cy + r * 0.16, cx - r, cy);
+  ctx.quadraticCurveTo(cx - r * 0.16, cy - r * 0.16, cx, cy - r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawAltarQMedallionBtn(ctx, img, cx, cy, r, opts = {}) {
+  const pulse = opts.pulse ?? 0;
+  const isActive = Boolean(opts.active);
+  const isGuide = Boolean(opts.guideTarget);
+  const accent = opts.accent || '#fde047';
+  const time = opts.time || 0;
+  const bob = opts.bob ?? 0;
+  const cyDraw = cy + bob;
+  const scale = isGuide ? 1.07 + pulse * 0.06 : isActive ? 1.05 : 1;
+  const rr = r * scale;
+
+  ctx.save();
+  // Soft cute ground shadow ellipse
+  ctx.fillStyle = 'rgba(38, 20, 8, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + r * 0.96, rr * 0.72, rr * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Soft luminous halo behind button
+  const haloR = rr + (isGuide ? 8 + pulse * 6 : isActive ? 6 + pulse * 3 : 3.5 + pulse * 2);
+  const halo = ctx.createRadialGradient(cx, cyDraw, rr * 0.75, cx, cyDraw, haloR + 5);
+  if (isGuide) {
+    halo.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+    halo.addColorStop(0.65, 'rgba(250, 204, 21, 0.38)');
+    halo.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  } else if (isActive) {
+    halo.addColorStop(0, 'rgba(254, 240, 138, 0.58)');
+    halo.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  } else {
+    halo.addColorStop(0, 'rgba(255, 250, 224, 0.34)');
+    halo.addColorStop(1, 'rgba(255, 250, 224, 0)');
+  }
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cyDraw, haloR + 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pulsing guide/active ring
+  if (isGuide || isActive) {
+    ctx.strokeStyle = isGuide ? '#fef08a' : accent;
+    ctx.lineWidth = isGuide ? 2.6 : 2.0;
+    ctx.globalAlpha = 0.8 + pulse * 0.2;
+    ctx.beginPath();
+    ctx.arc(cx, cyDraw, rr + 4 + pulse * 2.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // Cute chunky chocolate cartoon outer outline
+  ctx.beginPath();
+  ctx.arc(cx, cyDraw, rr + 3.6, 0, Math.PI * 2);
+  ctx.fillStyle = '#4a2810';
+  ctx.fill();
+
+  // Plump glossy honey-cream button bezel (uniform crisp roundness across all buttons!)
+  const rimGrad = ctx.createLinearGradient(cx, cyDraw - rr - 2, cx, cyDraw + rr + 2);
+  rimGrad.addColorStop(0, '#fff7d6');
+  rimGrad.addColorStop(0.42, isGuide || isActive ? '#fde047' : '#f7c552');
+  rimGrad.addColorStop(1, '#c87e22');
+  ctx.beginPath();
+  ctx.arc(cx, cyDraw, rr + 2.1, 0, Math.PI * 2);
+  ctx.fillStyle = rimGrad;
+  ctx.fill();
+
+  // Inner subtle chocolate divider ring
+  ctx.beginPath();
+  ctx.arc(cx, cyDraw, rr - 0.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#5c3317';
+  ctx.fill();
+
+  // Full-bleed adorable Q-style chibi icon clipped cleanly into a crisp circle
+  const innerR = rr - 1.5;
+  if (img && img.width && img.height) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cyDraw, innerR, 0, Math.PI * 2);
+    ctx.clip();
+    const drawSz = innerR * 2.04;
+    ctx.drawImage(img, cx - drawSz / 2, cyDraw - drawSz / 2, drawSz, drawSz);
+
+    // Cute bubbly jelly glass highlight arc across upper curve
+    const shine = ctx.createLinearGradient(cx, cyDraw - innerR, cx, cyDraw - innerR * 0.22);
+    shine.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
+    shine.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = shine;
+    ctx.beginPath();
+    ctx.ellipse(cx, cyDraw - innerR * 0.58, innerR * 0.62, innerR * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  } else if (opts.fallbackIcon) {
+    drawVectorIcon(ctx, opts.fallbackIcon, cx, cyDraw, innerR * 0.9, accent, 2.4);
+  }
+
+  // Tiny crisp white specular sparkle dot on top-left bezel
+  ctx.beginPath();
+  ctx.arc(cx - rr * 0.58, cyDraw - rr * 0.62, Math.max(1.3, rr * 0.08), 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.fill();
+
+  // Tiny twinkling cartoon stars when guide target or active
+  if (isGuide || isActive) {
+    for (let s = 0; s < 3; s++) {
+      const ang = time * 1.5 + (s * Math.PI * 2) / 3;
+      const sx = cx + Math.cos(ang) * (rr + 6);
+      const sy = cyDraw + Math.sin(ang) * (rr + 6);
+      const sr = (isGuide ? 3.8 : 2.8) * (0.75 + 0.25 * Math.sin(time * 5 + s * 2));
+      drawFourPointStar(ctx, sx, sy, sr, '#fef08a');
+    }
+  }
   ctx.restore();
 }
 
@@ -695,6 +908,10 @@ function getAltarItemIcon(kind) {
 }
 
 function drawAltarIcon(ctx, kind, cx, cy, size) {
+  if (kind === 'coin') {
+    drawResourceIcon(ctx, 'coin', cx, cy, size);
+    return;
+  }
   const spr = getAltarItemIcon(kind);
   if (spr) {
     ctx.drawImage(spr, cx - size / 2, cy - size / 2, size, size);
@@ -711,32 +928,94 @@ function drawAltarIcon(ctx, kind, cx, cy, size) {
   }
 }
 
-function drawAltarItemPill(ctx, kind, text, x, y, w, h, opts = {}) {
-  const bg = opts.bg || 'rgba(32, 17, 7, 0.72)';
-  const border = opts.border || 'rgba(217, 169, 108, 0.65)';
-  const textColor = opts.textColor || '#fffbeb';
-  const strokeColor = opts.strokeColor || '#1c1008';
-  const iconSz = opts.iconSz || Math.min(h - 6, 20);
-  const fontSize = opts.fontSize || 10.5;
+function drawAltarCostButtonContent(ctx, label, costs, x, y, w, h, opts = {}) {
+  const fill = opts.fill || '#ffffff';
+  const stroke = opts.stroke || '#0b3c5d';
+  const labelSize = opts.labelSize || 12.5;
+  const costSize = opts.costSize || 10.5;
+  const iconSz = opts.iconSz || 13.5;
+  const costGap = opts.costGap ?? 6;
+  const midGap = opts.midGap ?? 8;
+  const cy = y + h / 2;
+
   ctx.save();
+  ctx.font = `900 ${labelSize}px ${FONT_STACK}`;
+  const labelW = ctx.measureText(label).width;
+
+  ctx.font = `900 ${costSize}px ${FONT_NUM}`;
+  const itemWidths = costs.map((c) => iconSz + 2.5 + ctx.measureText(String(c.amount)).width);
+  const costsW = itemWidths.reduce((a, b) => a + b, 0) + costGap * Math.max(0, costs.length - 1);
+
+  const rawTotalW = labelW + (costs.length > 0 ? midGap + costsW : 0);
+  const maxContentW = Math.max(40, w - 18);
+  const scale = rawTotalW > maxContentW ? maxContentW / rawTotalW : 1;
+
+  ctx.translate(x + w / 2, cy);
+  if (scale < 1) ctx.scale(scale, scale);
+
+  let curX = -rawTotalW / 2;
+  drawOutlinedText(ctx, label, curX, 0.5, {
+    font: `900 ${labelSize}px ${FONT_STACK}`,
+    fill,
+    stroke,
+    lineWidth: 2.2,
+    align: 'left',
+  });
+  curX += labelW + midGap;
+
+  costs.forEach((c, idx) => {
+    drawAltarIcon(ctx, c.kind, curX + iconSz / 2, 0, iconSz);
+    drawOutlinedText(ctx, `${c.amount}`, curX + iconSz + 2.5, 0.5, {
+      font: `900 ${costSize}px ${FONT_NUM}`,
+      fill: c.color || fill,
+      stroke,
+      lineWidth: 2.0,
+      align: 'left',
+    });
+    curX += itemWidths[idx] + costGap;
+  });
+  ctx.restore();
+}
+
+function drawAltarItemPill(ctx, kind, text, x, y, w, h, opts = {}) {
+  const bg = opts.bg || 'rgba(42, 23, 11, 0.86)';
+  const border = opts.border || 'rgba(232, 182, 88, 0.78)';
+  const textColor = opts.textColor || '#fffbeb';
+  const strokeColor = opts.strokeColor || '#261408';
+  const iconSz = opts.iconSz || Math.min(h - 4, 20);
+  const fontSize = opts.fontSize || 10.5;
+  const r = Math.min(h / 2, opts.radius ?? Math.round(h / 2));
+  ctx.save();
+  // Soft plump recessed well
   ctx.fillStyle = bg;
-  ctx.strokeStyle = border;
-  ctx.lineWidth = opts.borderWidth || 1.3;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, opts.radius || Math.round(h / 2));
+  ctx.roundRect(x, y, w, h, r);
   ctx.fill();
+
+  // Subtle top glossy curve inside well
+  if (w > 18 && h > 14) {
+    ctx.fillStyle = 'rgba(255, 244, 204, 0.1)';
+    ctx.beginPath();
+    ctx.roundRect(x + 3, y + 1.5, w - 6, Math.max(4, h * 0.34), Math.max(2, r - 2));
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = border;
+  ctx.lineWidth = opts.borderWidth || 1.4;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
   ctx.stroke();
 
-  const iconX = x + 6 + iconSz / 2;
+  const iconX = x + 5.5 + iconSz / 2;
   const cy = y + h / 2;
   drawAltarIcon(ctx, kind, iconX, cy, iconSz);
-  drawOutlinedText(ctx, text, iconX + iconSz / 2 + 5, cy + 0.5, {
+  drawOutlinedText(ctx, text, iconX + iconSz / 2 + 4.5, cy + 0.5, {
     font: `900 ${fontSize}px ${FONT_NUM}`,
     fill: textColor,
     stroke: strokeColor,
     lineWidth: 2.3,
     align: 'left',
-    maxWidth: Math.max(20, w - iconSz - 16),
+    maxWidth: Math.max(18, w - iconSz - 13),
   });
   ctx.restore();
 }
@@ -785,13 +1064,24 @@ function drawIconValueRow(ctx, items, cx, cy, opts = {}) {
 
 
 class AltarSanctuaryScreen {
-  constructor(save, onUpdateSave, onExitToHomeland) {
+  /**
+   * @param {any} save
+   * @param {any} onUpdateSave
+   * @param {any} onExitToHomeland
+   * @param {((floorCfg: any, costStamina: number, costGems: number) => void) | null} [onStartTrial]
+   */
+  constructor(save, onUpdateSave, onExitToHomeland, onStartTrial = null) {
     this.save = save;
     this.onUpdateSave = onUpdateSave;
     this.onExitToHomeland = onExitToHomeland;
+    this.onStartTrial = onStartTrial;
     this.animTime = 0;
     this.toastMsg = null;
     this.toastTimer = 0;
+    this.toastTone = 'default';
+    this.showStaminaCountdown = false;
+    this._blockedPulse = {};
+    this._blockedWarnIdx = {};
 
     // On-map tactile station states (ZERO popup modals!)
     this.activeStation = null; // null | 'matrix' | 'forge' | 'trial' | 'well'
@@ -832,8 +1122,38 @@ class AltarSanctuaryScreen {
       ambientColor: null,
     };
     this.lastForgedRune = null;
-    this.wellConvertTarget = 'red';
-    this.wellRipple = 0;
+    this.wellFx = {
+      ripples: [],
+      particles: [],
+      ambients: [],
+      wisps: [],
+      coin: null,
+      bloom: 0,
+      flash: 0,
+      callout: null,
+      idleRippleTimer: 0.4,
+      lastDragAt: 0,
+      lastDragPt: null,
+      attract: null, // { x, y, timer }
+      pool: null,    // { cx, cy, rx, ry, cardX, cardY, cardW, cardH }
+      petalRotation: 0,
+    };
+    this.matrixFx = {
+      rings: [],
+      particles: [],
+      bolts: [],
+      beams: [],
+      callouts: [],
+      nodePop: {},
+      ambients: [],
+      flash: 0,
+      flashColor: '#fde047',
+      shake: 0,
+      thunderTick: 0.9,
+      elementTick: 0.2,
+      prevKey: null,
+      lastGeom: null,
+    };
 
     // On-map Trial Guardian Siege
     this.trialBoss = null;
@@ -898,6 +1218,11 @@ class AltarSanctuaryScreen {
       GAME_IMAGES.ruinsGuardianEmblem,
       GAME_IMAGES.ruinsWellSpring,
       GAME_IMAGES.ruinsForgeHammer,
+      GAME_IMAGES.altarBtnMatrix,
+      GAME_IMAGES.altarBtnForge,
+      GAME_IMAGES.altarBtnTrial,
+      GAME_IMAGES.altarBtnWell,
+      GAME_IMAGES.altarBtnSearch,
       GAME_IMAGES.forgeChamberRed,
       GAME_IMAGES.forgeChamberBlue,
       GAME_IMAGES.forgeChamberGold,
@@ -1105,9 +1430,30 @@ class AltarSanctuaryScreen {
     this.viewportH = h;
   }
 
-  showToast(msg) {
+  showToast(msg, tone = 'default') {
     this.toastMsg = msg;
-    this.toastTimer = 2.4;
+    this.toastTimer = tone === 'danger' ? 2.8 : 2.4;
+    this.toastTone = tone;
+  }
+
+  /** 判断被封锁的祭坛路口是否已解锁（解锁后独立路障物件会自动清除） */
+  isExitUnlocked(exitId) {
+    return Array.isArray(this.save?.altarUnlockedExits) && this.save.altarUnlockedExits.includes(exitId);
+  }
+
+  /** 解锁指定祭坛路口并移除对应独立路障物件 */
+  unlockExit(exitId) {
+    if (!exitId || this.isExitUnlocked(exitId)) return false;
+    const prev = Array.isArray(this.save?.altarUnlockedExits) ? this.save.altarUnlockedExits : [];
+    const next = [...prev, exitId];
+    this.save = { ...this.save, altarUnlockedExits: next };
+    if (this.onUpdateSave) {
+      this.onUpdateSave((cur) => ({
+        ...cur,
+        altarUnlockedExits: Array.from(new Set([...(cur.altarUnlockedExits || []), exitId])),
+      }));
+    }
+    return true;
   }
 
   hasBlockingModal() {
@@ -1463,11 +1809,22 @@ class AltarSanctuaryScreen {
 
     if (this.toastTimer > 0) {
       this.toastTimer -= step;
-      if (this.toastTimer <= 0) this.toastMsg = null;
+      if (this.toastTimer <= 0) {
+        this.toastMsg = null;
+        this.toastTone = 'default';
+      }
     }
-    if (this.wellRipple > 0) this.wellRipple = Math.max(0, this.wellRipple - step);
+    if (this._blockedPulse) {
+      for (const k of Object.keys(this._blockedPulse)) {
+        if (this._blockedPulse[k] > 0) {
+          this._blockedPulse[k] = Math.max(0, this._blockedPulse[k] - step);
+        }
+      }
+    }
+    this._updateWellFx(step);
     if (this.forgeHammerAnim > 0) this.forgeHammerAnim = Math.max(0, this.forgeHammerAnim - step);
     this._updateForgeFx(step);
+    this._updateMatrixFx(step);
     if (this._powerPulse > 0) this._powerPulse = Math.max(0, this._powerPulse - step * 1.15);
     if (this.powerGainBanner) {
       this.powerGainBanner.timer -= step;
@@ -1632,7 +1989,7 @@ class AltarSanctuaryScreen {
     const enc = this.activeEncounter;
     if (!enc) return;
     const node = this.mapNodes.find((n) => n.id === enc.nodeId && !n.cleared);
-    if (!node || Math.hypot(this.heroPos.xPct - node.xPct, this.heroPos.yPct - node.yPct) > 22) {
+    if (!node) {
       this.activeEncounter = null;
       return;
     }
@@ -1645,8 +2002,8 @@ class AltarSanctuaryScreen {
         const dmg = Math.round(enc.dps * 0.45);
         enc.hp = Math.max(0, enc.hp - dmg);
         this.bolts.push({
-          sx: this.heroPos.xPct,
-          sy: this.heroPos.yPct,
+          sx: node.xPct,
+          sy: Math.min(94, node.yPct + 12),
           tx: node.xPct,
           ty: node.yPct,
           t: 0,
@@ -1907,16 +2264,18 @@ class AltarSanctuaryScreen {
       this.save.altarDeepestFloor || 0
     );
 
-    // 1. Base tap-to-walk terrain layer (added first so every map element on top takes priority)
-    hits.add(0, safeTop + 76, W, Math.max(0, H - safeTop - safeBottom - 138), (pt) => {
-      if (!pt) return;
-      const tapXPct = ((pt.x - ox) / mapW) * 100;
-      const tapYPct = ((pt.y - oy) / mapH) * 100;
-      this._walkHeroTo(tapXPct, tapYPct, null);
-    });
+    // 1. Base tap-to-walk terrain layer (only active during on-map Trial Boss dodge phase)
+    if (this.trialBoss) {
+      hits.add(0, safeTop + 62, W, Math.max(0, H - safeTop - safeBottom - 124), (pt) => {
+        if (!pt) return;
+        const tapXPct = ((pt.x - ox) / mapW) * 100;
+        const tapYPct = ((pt.y - oy) / mapH) * 100;
+        this._walkHeroTo(tapXPct, tapYPct, null);
+      });
+    }
 
-    // 2. Hero destination ripple & Boss ground-slam telegraph hazard right on terrain!
-    if (this.heroPos.rippleTimer > 0) {
+    // 2. Hero destination ripple (only during Trial Boss) & Boss ground-slam telegraph hazard right on terrain!
+    if (this.trialBoss && this.heroPos.rippleTimer > 0) {
       const rx = ox + (this.heroPos.rippleX / 100) * mapW;
       const ry = oy + (this.heroPos.rippleY / 100) * mapH;
       const p = 1 - this.heroPos.rippleTimer / 0.7;
@@ -1989,7 +2348,9 @@ class AltarSanctuaryScreen {
       ctx.fill();
       ctx.restore();
     });
-    this._renderHeroOnMap(ctx, ox, oy, mapW, mapH, zoom);
+    if (this.trialBoss) {
+      this._renderHeroOnMap(ctx, ox, oy, mapW, mapH, zoom);
+    }
     this.floaters.forEach((ft) => {
       const fx = ox + (ft.xPct / 100) * mapW;
       const fy = oy + (ft.yPct / 100) * mapH;
@@ -2041,23 +2402,33 @@ class AltarSanctuaryScreen {
     }
 
     if (this.toastMsg) {
+      const isDanger = this.toastTone === 'danger';
       ctx.save();
       ctx.font = `800 12px ${FONT_STACK}`;
       const tw = Math.min(W - 32, Math.max(180, ctx.measureText(this.toastMsg).width + 36));
       const tx = (W - tw) / 2;
       const guideOpen = this._getGuideStep() > 0 && !this.trialBoss && !this.activeEncounter;
-      const ty = safeTop + (guideOpen ? 128 : 80) + (this._topResOffset || 0) + (this.powerGainBanner ? 38 : 0);
-      drawAltarBarPanel(ctx, tx, ty, tw, 34, {
-        radius: 10,
-        borderColor: '#f5d07a',
-        borderWidth: 1.7,
-        cornerDiamonds: true,
-      });
+      const ty = safeTop + (guideOpen ? 112 : 66) + (this.powerGainBanner ? 38 : 0);
+      drawAltarBarPanel(ctx, tx, ty, tw, 34, isDanger
+        ? {
+            radius: 12,
+            borderColor: '#f87171',
+            frameTop: '#fecaca',
+            frameBot: '#b91c1c',
+            borderWidth: 2,
+            cornerDiamonds: false,
+          }
+        : {
+            radius: 10,
+            borderColor: '#f5d07a',
+            borderWidth: 1.7,
+            cornerDiamonds: true,
+          });
       drawOutlinedText(ctx, this.toastMsg, W / 2, ty + 17, {
-        font: `800 11.5px ${FONT_STACK}`,
-        fill: '#fef3c7',
-        stroke: '#1b1006',
-        lineWidth: 2.5,
+        font: `900 11.5px ${FONT_STACK}`,
+        fill: isDanger ? '#ffe4e6' : '#fef3c7',
+        stroke: isDanger ? '#450a0a' : '#1b1006',
+        lineWidth: 2.6,
         maxWidth: tw - 24,
       });
       ctx.restore();
@@ -2071,6 +2442,653 @@ class AltarSanctuaryScreen {
 
   _getConstellationMap(runes, placements) {
     return mapAltarPlacementsToConstellation(runes, placements);
+  }
+
+  _updateMatrixFx(dt) {
+    const fx = this.matrixFx;
+    if (!fx) return;
+    if (this.activeStation !== 'matrix') {
+      fx.prevKey = null;
+      return;
+    }
+    if (fx.flash > 0) fx.flash = Math.max(0, fx.flash - dt * 2.2);
+    if (fx.shake > 0) fx.shake = Math.max(0, fx.shake - dt * 28);
+
+    // Decay socket pop spring impulses
+    Object.keys(fx.nodePop).forEach((k) => {
+      fx.nodePop[k] = Math.max(0, fx.nodePop[k] - dt * 3.2);
+      if (fx.nodePop[k] <= 0) delete fx.nodePop[k];
+    });
+
+    // Update rings
+    for (let i = fx.rings.length - 1; i >= 0; i--) {
+      const r = fx.rings[i];
+      r.life -= dt;
+      if (r.life <= 0) {
+        fx.rings.splice(i, 1);
+        continue;
+      }
+      const p = 1 - r.life / r.maxLife;
+      const ease = 1 - Math.pow(1 - p, 2.4);
+      r.r = r.startR + (r.maxR - r.startR) * ease;
+      r.rot += (r.vRot || 0) * dt;
+    }
+
+    // Update beams
+    for (let i = fx.beams.length - 1; i >= 0; i--) {
+      const b = fx.beams[i];
+      b.life -= dt;
+      if (b.life <= 0) fx.beams.splice(i, 1);
+    }
+
+    // Update bolts
+    for (let i = fx.bolts.length - 1; i >= 0; i--) {
+      const b = fx.bolts[i];
+      b.life -= dt;
+      if (b.life <= 0) fx.bolts.splice(i, 1);
+    }
+
+    // Update particles
+    for (let i = fx.particles.length - 1; i >= 0; i--) {
+      const pt = fx.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        fx.particles.splice(i, 1);
+        continue;
+      }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += (pt.gravity || 0) * dt;
+      pt.vx *= Math.pow(pt.drag || 0.92, dt * 60);
+      pt.rot += (pt.vRot || 0) * dt;
+    }
+
+    // Update floating artistic callout banners
+    for (let i = fx.callouts.length - 1; i >= 0; i--) {
+      const c = fx.callouts[i];
+      c.life -= dt;
+      c.y -= (c.rise || 18) * dt;
+      if (c.life <= 0) fx.callouts.splice(i, 1);
+    }
+
+    // Spawn & drift cozy floating starlight motes inside the arched sanctuary
+    const g = fx.lastGeom;
+    if (g) {
+      while (fx.ambients.length < 22) {
+        const edgeSide = Math.random() < 0.5 ? 0 : 1;
+        fx.ambients.push({
+          x: g.cardX + 36 + Math.random() * Math.max(40, g.cardW - 72),
+          y: g.cardY + 46 + Math.random() * Math.max(60, g.archH - 96),
+          vx: (Math.random() - 0.5) * 10,
+          vy: -6 - Math.random() * 14,
+          size: 1.5 + Math.random() * 2.4,
+          phase: Math.random() * Math.PI * 2,
+          color: edgeSide === 0 ? '#fde68a' : '#e0f2fe',
+          alpha: 0.25 + Math.random() * 0.45,
+        });
+      }
+      for (let i = 0; i < fx.ambients.length; i++) {
+        const a = fx.ambients[i];
+        a.phase += dt * 2.4;
+        a.x += (a.vx + Math.sin(a.phase * 0.8) * 6) * dt;
+        a.y += a.vy * dt;
+        if (a.y < g.cardY + 34 || a.x < g.cardX + 20 || a.x > g.cardX + g.cardW - 20) {
+          a.x = g.cardX + 36 + Math.random() * Math.max(40, g.cardW - 72);
+          a.y = g.cardY + g.archH - 42;
+          const activeColors = g.activeElementColors || [];
+          a.color = activeColors.length > 0 && Math.random() < 0.55
+            ? activeColors[Math.floor(Math.random() * activeColors.length)]
+            : Math.random() < 0.72
+              ? '#fde68a'
+              : '#bae6fd';
+        }
+      }
+
+      // Live persistent elemental wisps rising around active set runes
+      fx.elementTick -= dt;
+      if (fx.elementTick <= 0 && g.activeSetNodes && g.activeSetNodes.length > 0) {
+        fx.elementTick = 0.26;
+        const pick = g.activeSetNodes[Math.floor(Math.random() * g.activeSetNodes.length)];
+        const ang = Math.random() * Math.PI * 2;
+        if (pick.color === 'red') {
+          fx.particles.push({
+            x: pick.cx + Math.cos(ang) * pick.r * 0.82,
+            y: pick.cy + Math.sin(ang) * pick.r * 0.65,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -24 - Math.random() * 20,
+            size: 2.8 + Math.random() * 2.4,
+            color: Math.random() < 0.5 ? '#fb923c' : '#fde047',
+            life: 0.72,
+            maxLife: 0.72,
+            kind: 'ember',
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 4,
+            gravity: -12,
+          });
+        } else if (pick.color === 'blue') {
+          fx.particles.push({
+            x: pick.cx + Math.cos(ang) * pick.r * 0.92,
+            y: pick.cy + Math.sin(ang) * pick.r * 0.92,
+            vx: Math.cos(ang) * 8,
+            vy: -12 - Math.random() * 14,
+            size: 3.2 + Math.random() * 2.2,
+            color: Math.random() < 0.5 ? '#7dd3fc' : '#e0f2fe',
+            life: 0.92,
+            maxLife: 0.92,
+            kind: 'crystal',
+            rot: Math.random() * Math.PI,
+            vRot: (Math.random() - 0.5) * 2.5,
+            gravity: 6,
+          });
+        } else {
+          fx.particles.push({
+            x: pick.cx + Math.cos(ang) * pick.r * 0.95,
+            y: pick.cy + Math.sin(ang) * pick.r * 0.95,
+            vx: Math.cos(ang) * 20,
+            vy: Math.sin(ang) * 20,
+            size: 3.0 + Math.random() * 2.0,
+            color: Math.random() < 0.5 ? '#fef08a' : '#facc15',
+            life: 0.48,
+            maxLife: 0.48,
+            kind: 'star',
+            rot: Math.random() * Math.PI,
+            vRot: 5,
+            gravity: 0,
+          });
+        }
+      }
+
+      // Periodic brief golden micro-lightning arcing between active Thunder set runes
+      fx.thunderTick -= dt;
+      if (fx.thunderTick <= 0) {
+        fx.thunderTick = 1.35 + Math.random() * 1.1;
+        const goldNodes = (g.activeSetNodes || []).filter((n) => n.color === 'gold');
+        if (goldNodes.length >= 2) {
+          const a = goldNodes[Math.floor(Math.random() * goldNodes.length)];
+          const others = goldNodes.filter((o) => o !== a);
+          const b = others[Math.floor(Math.random() * others.length)];
+          if (a && b) {
+            fx.bolts.push({
+              x1: a.cx,
+              y1: a.cy,
+              x2: b.cx,
+              y2: b.cy,
+              color: '#fef08a',
+              life: 0.28,
+              maxLife: 0.28,
+              width: 2.2,
+              seed: Math.random() * 99,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  _spawnMatrixNodeBurst(cx, cy, color, elementKind = 'star', scale = 1) {
+    const fx = this.matrixFx;
+    if (!fx) return;
+    if (elementKind === 'blue') {
+      fx.rings.push({
+        x: cx, y: cy, r: 10, startR: 10, maxR: 78 * scale,
+        color: '#7dd3fc', life: 0.88, maxLife: 0.88, kind: 'snowflake', rot: Math.random() * Math.PI, vRot: 1.4, width: 2.4,
+      });
+      fx.rings.push({
+        x: cx, y: cy, r: 8, startR: 8, maxR: 56 * scale,
+        color: '#e0f2fe', life: 0.64, maxLife: 0.64, kind: 'shock', rot: 0, vRot: 0, width: 3.0,
+      });
+    } else if (elementKind === 'red') {
+      fx.rings.push({
+        x: cx, y: cy, r: 10, startR: 10, maxR: 72 * scale,
+        color: '#fb923c', life: 0.72, maxLife: 0.72, kind: 'double', rot: 0, vRot: 0, width: 3.4,
+      });
+      fx.rings.push({
+        x: cx, y: cy, r: 8, startR: 8, maxR: 92 * scale,
+        color: '#f43f5e', life: 0.84, maxLife: 0.84, kind: 'shock', rot: 0, vRot: 0, width: 2.2,
+      });
+    } else if (elementKind === 'gold') {
+      fx.rings.push({
+        x: cx, y: cy, r: 10, startR: 10, maxR: 84 * scale,
+        color: '#fde047', life: 0.68, maxLife: 0.68, kind: 'mandala', rot: Math.random(), vRot: -2.2, width: 2.6,
+      });
+    } else if (elementKind === 'affix') {
+      fx.rings.push({
+        x: cx, y: cy, r: 10, startR: 10, maxR: 74 * scale,
+        color: '#c4b5fd', life: 0.76, maxLife: 0.76, kind: 'mandala', rot: 0, vRot: 3.2, width: 2.4,
+      });
+      fx.rings.push({
+        x: cx, y: cy, r: 12, startR: 12, maxR: 92 * scale,
+        color: '#67e8f9', life: 0.88, maxLife: 0.88, kind: 'double', rot: 0, vRot: 0, width: 2.0,
+      });
+    } else {
+      fx.rings.push({
+        x: cx, y: cy, r: 12, startR: 12, maxR: 88 * scale,
+        color: color || '#fde047', life: 0.82, maxLife: 0.82, kind: 'mandala', rot: 0, vRot: 1.6, width: 2.6,
+      });
+    }
+    const count = Math.round(16 * scale);
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const spd = (55 + Math.random() * 95) * scale;
+      const kind = elementKind === 'red'
+        ? Math.random() < 0.6 ? 'ember' : 'petal'
+        : elementKind === 'blue'
+          ? 'crystal'
+          : elementKind === 'gold'
+            ? 'star'
+            : Math.random() < 0.5 ? 'star' : 'crystal';
+      fx.particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (elementKind === 'red' ? 28 : 10),
+        size: (3.2 + Math.random() * 3.4) * Math.min(1.25, scale),
+        color: i % 3 === 0 ? '#fffbeb' : color || '#fde047',
+        life: 0.56 + Math.random() * 0.42,
+        maxLife: 0.98,
+        kind,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 7,
+        gravity: elementKind === 'red' ? -36 : elementKind === 'blue' ? 14 : 8,
+        drag: 0.91,
+      });
+    }
+  }
+
+  _spawnMatrixSetBanner(x, y, text, sub = '', color = '#fde047', stroke = '#4a1d08') {
+    const fx = this.matrixFx;
+    if (!fx) return;
+    fx.callouts.push({
+      x,
+      y,
+      text,
+      sub,
+      color,
+      stroke,
+      life: 1.85,
+      maxLife: 1.85,
+      rise: 16,
+    });
+  }
+
+  _triggerMatrixInlayFx(nodeId, rune) {
+    const fx = this.matrixFx;
+    if (!fx) return;
+    fx.nodePop[nodeId] = 1;
+    const g = fx.lastGeom;
+    const pos = g && g.nodePos ? g.nodePos[nodeId] : null;
+    if (!pos) return;
+    const colHex = ALTAR_COLOR_META[rune.color]?.color || '#fde047';
+    this._spawnMatrixNodeBurst(pos.cx, pos.cy, colHex, rune.color, 0.92);
+    fx.flash = Math.max(fx.flash, 0.2);
+    fx.flashColor = colHex;
+    // Snap energy pulse beams toward all connected lit neighbors
+    const nodeMap = this._getConstellationMap(this.save.altarRunes || [], this.save.altarPlacements || []);
+    CONSTELLATION_EDGES.forEach(([aId, bId]) => {
+      const otherId = aId === nodeId ? bId : bId === nodeId ? aId : null;
+      if (!otherId || !nodeMap[otherId] || !g.nodePos[otherId]) return;
+      const np = g.nodePos[otherId];
+      fx.beams.push({
+        x1: pos.cx, y1: pos.cy, x2: np.cx, y2: np.cy,
+        color: colHex, life: 0.45, maxLife: 0.45,
+      });
+    });
+  }
+
+  _triggerMatrixActionFx(kind, nodeId, color, title, sub = '') {
+    const fx = this.matrixFx;
+    if (!fx) return;
+    if (nodeId) fx.nodePop[nodeId] = 1;
+    const g = fx.lastGeom;
+    const pos = nodeId && g && g.nodePos ? g.nodePos[nodeId] : null;
+    const cx = pos ? pos.cx : g ? g.triCx : 200;
+    const cy = pos ? pos.cy : g ? g.triCy : 260;
+    if (kind === 'starup') {
+      this._spawnMatrixNodeBurst(cx, cy, '#fde047', 'star', 1.38);
+      fx.flash = Math.max(fx.flash, 0.34);
+      fx.flashColor = '#fde047';
+      fx.shake = Math.max(fx.shake, 4.5);
+    } else if (kind === 'reforge') {
+      this._spawnMatrixNodeBurst(cx, cy, color || '#c4b5fd', 'affix', 1.2);
+      fx.flash = Math.max(fx.flash, 0.26);
+      fx.flashColor = '#c4b5fd';
+      fx.shake = Math.max(fx.shake, 2.5);
+    } else {
+      this._spawnMatrixNodeBurst(cx, cy, color || '#38bdf8', 'star', 1.0);
+      fx.flash = Math.max(fx.flash, 0.18);
+      fx.flashColor = color || '#38bdf8';
+    }
+    if (title) {
+      this._spawnMatrixSetBanner(cx, Math.max(84, cy - 38), title, sub, kind === 'reforge' ? '#e9d5ff' : '#fef08a', '#2e1606');
+    }
+  }
+
+  _detectMatrixStateTransitions(matrix, nodePos, nodeMap, triCx, triCy) {
+    const fx = this.matrixFx;
+    if (!fx) return;
+    const namedMap = {};
+    (matrix.activeNamedSets || []).forEach((ns) => {
+      namedMap[ns.def.id] = ns.tier;
+    });
+    const coreMap = {};
+    Object.entries(matrix.coreSets || {}).forEach(([cid, cs]) => {
+      if (cs && cs.active) coreMap[cid] = cs.tier;
+    });
+    const starKey = (matrix.centerStarSet && matrix.centerStarSet.key) || 'none';
+    const nextSnap = { namedMap, coreMap, starKey };
+
+    if (!fx.prevKey) {
+      fx.prevKey = nextSnap;
+      return;
+    }
+
+    const prev = fx.prevKey;
+    fx.prevKey = nextSnap;
+
+    // 1. Newly activated or upgraded Named Set (2pc / 4pc)!
+    (matrix.activeNamedSets || []).forEach((ns) => {
+      const prevTier = prev.namedMap[ns.def.id] || 0;
+      if (ns.tier > prevTier) {
+        const elColor = ns.def.color;
+        const accent = ns.def.accent || ALTAR_COLOR_META[elColor]?.color || '#fde047';
+        const matchNodes = RUNE_CONSTELLATION_NODES
+          .filter((n) => {
+            const e = nodeMap[n.id];
+            const def = e ? getRuneSetDefFromItem(e.rune) : null;
+            return def && def.id === ns.def.id && nodePos[n.id];
+          })
+          .map((n) => ({ id: n.id, ...nodePos[n.id] }));
+
+        matchNodes.forEach((mn) => {
+          fx.nodePop[mn.id] = 1;
+          this._spawnMatrixNodeBurst(mn.cx, mn.cy, accent, elColor, ns.tier >= 4 ? 1.38 : 1.15);
+        });
+        // Arc lightning / energy beams connecting every matching set rune!
+        for (let i = 0; i < matchNodes.length; i++) {
+          const a = matchNodes[i];
+          const b = matchNodes[(i + 1) % matchNodes.length];
+          if (a && b && a !== b) {
+            if (elColor === 'gold') {
+              fx.bolts.push({ x1: a.cx, y1: a.cy, x2: b.cx, y2: b.cy, color: '#fef08a', life: 0.65, maxLife: 0.65, width: 3.2, seed: Math.random() * 99 });
+            } else {
+              fx.beams.push({ x1: a.cx, y1: a.cy, x2: b.cx, y2: b.cy, color: accent, life: 0.72, maxLife: 0.72 });
+            }
+          }
+        }
+        fx.flash = Math.max(fx.flash, ns.tier >= 4 ? 0.36 : 0.24);
+        fx.flashColor = accent;
+        fx.shake = Math.max(fx.shake, ns.tier >= 4 ? 6.5 : 3.8);
+        const iconMark = elColor === 'red' ? '✦' : elColor === 'blue' ? '❄' : '⚡';
+        this._spawnMatrixSetBanner(
+          triCx,
+          triCy - 46,
+          `${iconMark} ${ns.def.shortName} · ${ns.tier}件${ns.tier >= 4 ? '圆满' : '激活'} ${iconMark}`,
+          ns.tier >= 4 ? '四件套装共鸣已开启！' : '独立套装词条已生效',
+          elColor === 'blue' ? '#bae6fd' : elColor === 'red' ? '#fed7aa' : '#fef08a',
+          '#291205'
+        );
+      }
+    });
+
+    // 2. Newly activated or upgraded Core Set (tier 1 / tier 2)!
+    Object.entries(matrix.coreSets || {}).forEach(([cid, cs]) => {
+      if (!cs || !cs.active) return;
+      const prevTier = prev.coreMap[cid] || 0;
+      if (cs.tier > prevTier && nodePos[cid]) {
+        const cp = nodePos[cid];
+        const col = cs.def.edgeColor || '#fde047';
+        fx.nodePop[cid] = 1;
+        this._spawnMatrixNodeBurst(cp.cx, cp.cy, col, cs.def.color || 'star', cs.tier === 2 ? 1.48 : 1.2);
+        (cs.def.neighbors || []).forEach((nid) => {
+          if (nodePos[nid] && nodeMap[nid]) {
+            fx.beams.push({ x1: cp.cx, y1: cp.cy, x2: nodePos[nid].cx, y2: nodePos[nid].cy, color: col, life: 0.78, maxLife: 0.78 });
+          }
+        });
+        fx.beams.push({ x1: cp.cx, y1: cp.cy, x2: triCx, y2: triCy, color: '#fef08a', life: 0.85, maxLife: 0.85 });
+        fx.shake = Math.max(fx.shake, cs.tier === 2 ? 6.0 : 3.5);
+        this._spawnMatrixSetBanner(
+          cp.cx,
+          Math.max(82, cp.cy - 44),
+          `❖ ${cs.def.shortName}核心 · ${cs.tier === 2 ? '圆满' : '启灵'} ❖`,
+          cs.matchedPipIds && cs.matchedPipIds.length >= 2 ? '同套共鸣额外 +15%!' : '',
+          '#fef08a',
+          '#2b1506'
+        );
+      }
+    });
+
+    // 3. Central 8-Pointed Star transformation!
+    if (starKey !== 'none' && starKey !== prev.starKey) {
+      const sCol = (matrix.centerStarSet && matrix.centerStarSet.haloColor) || '#fde047';
+      this._spawnMatrixNodeBurst(triCx, triCy, sCol, 'star', 1.85);
+      fx.rings.push({
+        x: triCx, y: triCy, r: 18, startR: 18, maxR: 190,
+        color: '#fef08a', life: 1.05, maxLife: 1.05, kind: 'mandala', rot: 0, vRot: -1.1, width: 3.0,
+      });
+      fx.flash = Math.max(fx.flash, 0.42);
+      fx.flashColor = sCol;
+      fx.shake = Math.max(fx.shake, 7.5);
+      this._spawnMatrixSetBanner(
+        triCx,
+        triCy - 68,
+        `★ 中枢「${matrix.centerStarSet.name}」觉醒 ★`,
+        matrix.centerStarSet.summary || '',
+        '#fffbeb',
+        '#3b1b06'
+      );
+    }
+  }
+
+  _renderMatrixFxOverlay(ctx, cardX, cardY, cardW, archH) {
+    const fx = this.matrixFx;
+    if (!fx) return;
+
+    // Gentle soft screen flash glow on activations
+    if (fx.flash > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = fx.flash * 0.34;
+      ctx.fillStyle = fx.flashColor || '#fde047';
+      ctx.fillRect(cardX, cardY, cardW, archH);
+      ctx.restore();
+    }
+
+    // Energy pulse beams
+    for (let i = 0; i < fx.beams.length; i++) {
+      const b = fx.beams[i];
+      const alpha = Math.max(0, b.life / b.maxLife);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = b.color;
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.lineWidth = 10 * alpha + 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 3 * alpha + 0.8;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Jagged electric lightning bolts
+    for (let i = 0; i < fx.bolts.length; i++) {
+      const b = fx.bolts[i];
+      const alpha = Math.max(0, b.life / b.maxLife);
+      const segs = 7;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const drawPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        for (let s = 1; s < segs; s++) {
+          const t = s / segs;
+          const jitter = Math.sin(s * 12.7 + b.seed + this.animTime * 45) * 10 * alpha;
+          const dx = b.x2 - b.x1;
+          const dy = b.y2 - b.y1;
+          const len = Math.max(1, Math.hypot(dx, dy));
+          ctx.lineTo(b.x1 + dx * t - (dy / len) * jitter, b.y1 + dy * t + (dx / len) * jitter);
+        }
+        ctx.lineTo(b.x2, b.y2);
+      };
+      ctx.strokeStyle = b.color;
+      ctx.globalAlpha = alpha * 0.72;
+      ctx.lineWidth = (b.width || 2.5) * 3.1;
+      drawPath();
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = b.width || 2.2;
+      drawPath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Expanding artistic shock / snowflake / mandala / ripple rings
+    for (let i = 0; i < fx.rings.length; i++) {
+      const rg = fx.rings[i];
+      const p = 1 - rg.life / rg.maxLife;
+      const alpha = Math.max(0, (1 - p) * (1 - p * 0.25));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
+      ctx.translate(rg.x, rg.y);
+      ctx.rotate(rg.rot || 0);
+      ctx.strokeStyle = rg.color;
+      ctx.lineWidth = Math.max(0.8, (rg.width || 2.4) * (1 - p * 0.55));
+      if (rg.kind === 'snowflake') {
+        for (let k = 0; k < 6; k++) {
+          const ang = (k * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * rg.r * 0.3, Math.sin(ang) * rg.r * 0.3);
+          ctx.lineTo(Math.cos(ang) * rg.r, Math.sin(ang) * rg.r);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const ang = (k * Math.PI) / 3;
+          const px = Math.cos(ang) * rg.r * 0.72;
+          const py = Math.sin(ang) * rg.r * 0.72;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      } else if (rg.kind === 'mandala') {
+        ctx.beginPath();
+        ctx.arc(0, 0, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * Math.PI) / 4;
+          const rr = k % 2 === 0 ? rg.r * 1.08 : rg.r * 0.68;
+          if (k === 0) ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+          else ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      } else if (rg.kind === 'double') {
+        ctx.beginPath();
+        ctx.arc(0, 0, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, rg.r * 0.76, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Multi-shape artistic particles (embers, frost crystals, 4-point sparkles, flame petals)
+    for (let i = 0; i < fx.particles.length; i++) {
+      const pt = fx.particles[i];
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(1, alpha * 1.2);
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.rot || 0);
+      ctx.fillStyle = pt.color;
+      const sz = pt.size * (0.45 + alpha * 0.7);
+      if (pt.kind === 'crystal') {
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 1.35);
+        ctx.lineTo(sz * 0.72, 0);
+        ctx.lineTo(0, sz * 1.35);
+        ctx.lineTo(-sz * 0.72, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (pt.kind === 'star') {
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * Math.PI) / 4;
+          const rr = k % 2 === 0 ? sz * 1.5 : sz * 0.42;
+          if (k === 0) ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+          else ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (pt.kind === 'petal') {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, sz * 0.58, sz * 1.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, sz, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Floating calligraphic activation banners
+    for (let i = 0; i < fx.callouts.length; i++) {
+      const c = fx.callouts[i];
+      const p = 1 - c.life / c.maxLife;
+      const alpha = p < 0.14 ? p / 0.14 : Math.max(0, 1 - (p - 0.14) / 0.86);
+      const pop = p < 0.16 ? 0.72 + (p / 0.16) * 0.36 : 1.08 - Math.min(0.08, (p - 0.16) * 0.3);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(c.x, c.y);
+      ctx.scale(pop, pop);
+      ctx.font = `900 13px ${FONT_STACK}`;
+      const bw = Math.min(cardW - 36, Math.max(128, Math.round(ctx.measureText(c.text).width + 32)));
+      const bh = c.sub ? 36 : 26;
+      ctx.fillStyle = 'rgba(28, 16, 8, 0.88)';
+      ctx.strokeStyle = c.color || '#fde047';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
+      ctx.fill();
+      ctx.stroke();
+      drawOutlinedText(ctx, c.text, 0, c.sub ? -5 : 0.5, {
+        font: `900 12px ${FONT_STACK}`,
+        fill: c.color || '#fef08a',
+        stroke: c.stroke || '#241206',
+        lineWidth: 2.6,
+        maxWidth: bw - 14,
+      });
+      if (c.sub) {
+        drawOutlinedText(ctx, c.sub, 0, 9.5, {
+          font: `800 8.8px ${FONT_STACK}`,
+          fill: '#fffbeb',
+          stroke: '#160b04',
+          lineWidth: 1.8,
+          maxWidth: bw - 16,
+        });
+      }
+      ctx.restore();
+    }
   }
 
   _inlayRuneAtNode(rune, node) {
@@ -2100,6 +3118,7 @@ class AltarSanctuaryScreen {
       });
       return { ...prev, altarPlacements: nextPlacements };
     });
+    this._triggerMatrixInlayFx(node.id, rune);
     this.selectedNodeId = node.id;
     this.selectedRuneId = rune.id;
     this.matrixSubTab = 'stats';
@@ -2305,6 +3324,7 @@ class AltarSanctuaryScreen {
     const placements = Array.isArray(this.save.altarPlacements) ? this.save.altarPlacements : [];
     const dust = this.save.altarDust || 0;
     const cores = this.save.altarCores || 0;
+    const coins = this.save.coins || 0;
     const shards = this.save.altarShards || { red: 0, blue: 0, gold: 0 };
     const guideStep = this._getGuideStep();
     const nodeMap = this._getConstellationMap(runes, placements);
@@ -2367,8 +3387,8 @@ class AltarSanctuaryScreen {
     const parchY = bottomBarY - parchH;
     const archH = parchY - cardY;
 
-    // Tapping any non-slot area on the stained-glass arch acts like tapping the center star (returns to Overview!)
-    hits.add(cardX, cardY, cardW, archH, () => {
+    // Tapping any non-slot area on the Q-style sanctuary arch spawns an artistic starlight ripple & returns to Overview
+    hits.add(cardX, cardY, cardW, archH, (pt) => {
       if (this.showSetStatusModal) {
         soundFX.playClick();
         this.showSetStatusModal = false;
@@ -2379,6 +3399,21 @@ class AltarSanctuaryScreen {
         this.showMatrixInfo = false;
         return;
       }
+      if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+        const fx = this.matrixFx;
+        fx.rings.push({
+          x: pt.x, y: pt.y, r: 4, startR: 4, maxR: 52,
+          color: '#fde68a', life: 0.56, maxLife: 0.56, kind: 'double', rot: 0, vRot: 0, width: 1.8,
+        });
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2 + Math.random() * 0.4;
+          fx.particles.push({
+            x: pt.x, y: pt.y, vx: Math.cos(ang) * (24 + Math.random() * 24), vy: Math.sin(ang) * (24 + Math.random() * 24) - 8,
+            size: 2.6 + Math.random() * 1.6, color: k % 2 === 0 ? '#fef08a' : '#bae6fd',
+            life: 0.52, maxLife: 0.52, kind: 'star', rot: Math.random() * Math.PI, vRot: 4, gravity: -8,
+          });
+        }
+      }
       if (this.selectedNodeId !== null) {
         soundFX.playClick();
         this.selectedNodeId = null;
@@ -2386,78 +3421,142 @@ class AltarSanctuaryScreen {
       }
     });
 
-    // 1. Stained-Glass Sacred Tree Arch Artwork (Screenshot 1 + Game Style hybrid!)
+    // Subtle celebration shake inside arch when sets / core / star awaken
+    const archShakeX = this.matrixFx.shake > 0.1 ? Math.sin(this.animTime * 68) * this.matrixFx.shake : 0;
+    const archShakeY = this.matrixFx.shake > 0.1 ? Math.cos(this.animTime * 57) * this.matrixFx.shake * 0.65 : 0;
+    ctx.save();
+    ctx.translate(archShakeX, archShakeY);
+
+    // 1. Q-Style Rounded Stone Sanctuary Arch Background (matching Rune Forge aesthetic!)
     if (archImg && archImg.width && archImg.height) {
-      drawCoverImage(ctx, archImg, cardX, cardY, cardW, archH + 22, 1.0);
+      drawCoverImage(ctx, archImg, cardX, cardY, cardW, archH + 14, 1.0);
     } else {
       const bgGrad = ctx.createLinearGradient(0, cardY, 0, parchY);
       bgGrad.addColorStop(0, '#3a220e');
-      bgGrad.addColorStop(0.55, '#8c561e');
+      bgGrad.addColorStop(0.55, '#464160');
       bgGrad.addColorStop(1, '#2a1809');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(cardX, cardY, cardW, archH);
     }
 
-    // Soft top & bottom gradient scrims so header, base text, and node labels read razor-sharp
-    const topScrim = ctx.createLinearGradient(0, cardY, 0, cardY + 62);
-    topScrim.addColorStop(0, 'rgba(20, 11, 4, 0.86)');
-    topScrim.addColorStop(1, 'rgba(20, 11, 4, 0)');
+    // Gentle living breathing glow over upper-left & upper-right golden pedestal braziers
+    const bPulse = 0.5 + 0.5 * Math.sin(this.animTime * 3.1);
+    const bLeftX = cardX + cardW * 0.085;
+    const bRightX = cardX + cardW * 0.915;
+    const bY = cardY + archH * 0.24;
+    [bLeftX, bRightX].forEach((bx) => {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const br = 36 + bPulse * 14;
+      const bg = ctx.createRadialGradient(bx, bY, 2, bx, bY, br);
+      bg.addColorStop(0, 'rgba(255, 245, 180, 0.55)');
+      bg.addColorStop(0.5, 'rgba(251, 191, 36, 0.22)');
+      bg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(bx, bY, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Soft top & bottom gradient scrims so header, base text, and node labels pop without hiding the stone art
+    const topScrim = ctx.createLinearGradient(0, cardY, 0, cardY + 54);
+    topScrim.addColorStop(0, 'rgba(20, 12, 6, 0.68)');
+    topScrim.addColorStop(1, 'rgba(20, 12, 6, 0)');
     ctx.fillStyle = topScrim;
-    ctx.fillRect(cardX, cardY, cardW, 62);
+    ctx.fillRect(cardX, cardY, cardW, 54);
 
-    const botScrim = ctx.createLinearGradient(0, parchY - 72, 0, parchY);
-    botScrim.addColorStop(0, 'rgba(20, 11, 4, 0)');
-    botScrim.addColorStop(0.45, 'rgba(24, 14, 6, 0.72)');
-    botScrim.addColorStop(1, 'rgba(24, 14, 6, 0.94)');
+    const botScrim = ctx.createLinearGradient(0, parchY - 64, 0, parchY);
+    botScrim.addColorStop(0, 'rgba(24, 15, 8, 0)');
+    botScrim.addColorStop(0.5, 'rgba(28, 17, 9, 0.58)');
+    botScrim.addColorStop(1, 'rgba(28, 17, 9, 0.84)');
     ctx.fillStyle = botScrim;
-    ctx.fillRect(cardX, parchY - 72, cardW, 72);
+    ctx.fillRect(cardX, parchY - 64, cardW, 64);
 
-    // 2. Triangle Constellation Stage + Rotating Golden Astrolabe Ring (Screenshot 2 fused in!)
-    const triX = cardX + cardW * 0.10;
-    const triW = cardW * 0.80;
-    const triY = cardY + (guideStep > 0 ? 106 : 62);
-    const triH = Math.max(210, parchY - 58 - triY);
+    // Ambient drifting firefly / elemental starlight motes behind the constellation
+    for (let ai = 0; ai < (this.matrixFx.ambients || []).length; ai++) {
+      const a = this.matrixFx.ambients[ai];
+      const tw = 0.45 + 0.55 * Math.sin(a.phase);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a.alpha * tw;
+      ctx.fillStyle = a.color;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Spacious Enlarged Triangle Constellation Stage + Rotating Golden Astrolabe Ring
+    const triX = cardX + cardW * 0.075;
+    const triW = cardW * 0.85;
+    const triY = cardY + (guideStep > 0 ? 100 : 54);
+    const triH = Math.max(230, parchY - 52 - triY);
     const triCx = triX + triW * CONSTELLATION_CENTER_STAR.nx;
     const triCy = triY + triH * CONSTELLATION_CENTER_STAR.ny;
 
-    // Gentle dark amber circular halo behind the astrolabe so glowing runes pop against golden glass!
-    const auraR = Math.max(triW, triH) * 0.56;
-    const backVig = ctx.createRadialGradient(triCx, triCy, auraR * 0.12, triCx, triCy, auraR);
-    backVig.addColorStop(0, 'rgba(34, 18, 6, 0.52)');
-    backVig.addColorStop(0.65, 'rgba(34, 18, 6, 0.28)');
-    backVig.addColorStop(1, 'rgba(34, 18, 6, 0)');
+    // Gentle glowing center halo tinted subtly by Central Star Set color!
+    const coreSets = matrix.coreSets || {};
+    const centerStarSet = matrix.centerStarSet || { key: 'none', name: '星坛待启', shortName: '待启', haloColor: '#facc15', starFill: '#fef08a', starStroke: '#7c4314', coreFill: '#ffffff', summary: '点亮任意圣核 + 2颗邻位灵珠激活套装' };
+    const auraR = Math.max(triW, triH) * 0.54;
+    const backVig = ctx.createRadialGradient(triCx, triCy, auraR * 0.08, triCx, triCy, auraR);
+    backVig.addColorStop(0, centerStarSet.key !== 'none' ? `${centerStarSet.haloColor}38` : 'rgba(253, 224, 71, 0.16)');
+    backVig.addColorStop(0.55, 'rgba(30, 22, 48, 0.24)');
+    backVig.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = backVig;
     ctx.beginPath();
     ctx.arc(triCx, triCy, auraR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Softly rotating golden astrolabe rune mandala (additive blend over stained glass!)
+    // Softly rotating golden astrolabe rune mandala (additive blend over indigo sanctuary dome!)
     if (mandalaImg && mandalaImg.width && mandalaImg.height) {
-      const mSz = Math.min(cardW * 0.94, triH * 1.18);
+      const mSz = Math.min(cardW * 0.90, triH * 1.12);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.34;
+      ctx.globalAlpha = centerStarSet.key !== 'none' ? 0.42 : 0.28;
       ctx.translate(triCx, triCy);
-      ctx.rotate(this.animTime * 0.06);
+      ctx.rotate(this.animTime * (centerStarSet.key !== 'none' ? 0.09 : 0.055));
       ctx.drawImage(mandalaImg, -mSz / 2, -mSz / 2, mSz, mSz);
       ctx.restore();
     }
 
-    // Compute pixel coordinates for all 9 constellation nodes
+    // Compute pixel coordinates for all 9 ENLARGED constellation sockets
     const nodePos = {};
     const nodeRects = [];
     RUNE_CONSTELLATION_NODES.forEach((n) => {
       const cx = Math.round(triX + n.nx * triW);
       const cy = Math.round(triY + n.ny * triH);
-      const r = n.kind === 'major' ? Math.min(25, Math.max(20, Math.round(triH * 0.088))) : Math.min(18, Math.max(15, Math.round(triH * 0.064)));
+      const r = n.kind === 'major'
+        ? Math.min(34, Math.max(27, Math.round(triH * 0.108)))
+        : Math.min(26, Math.max(21, Math.round(triH * 0.082)));
       nodePos[n.id] = { cx, cy, r, node: n };
       nodeRects.push({ node: n, cx, cy, r, hitR: r + 18 });
     });
     this.constellationNodeRects = nodeRects;
 
-    // Draw Energy Edges connecting the 9 nodes (linked directly to Core Set activation!)
-    const coreSets = matrix.coreSets || {};
-    const centerStarSet = matrix.centerStarSet || { key: 'none', name: '星坛待启', shortName: '待启', haloColor: '#facc15', starFill: '#fef08a', starStroke: '#7c4314', coreFill: '#ffffff', summary: '点亮任意圣核 + 2颗邻位灵珠激活套装' };
+    // Cache live geometry & active set nodes for continuous artistic VFX
+    const activeSetNodes = [];
+    const activeElementColorSet = new Set();
+    const activeNamedIdSet = new Set((matrix.activeNamedSets || []).map((ns) => ns.def.id));
+    RUNE_CONSTELLATION_NODES.forEach((n) => {
+      const entry = nodeMap[n.id];
+      if (!entry) return;
+      const def = getRuneSetDefFromItem(entry.rune);
+      const cSet = n.kind === 'major' ? coreSets[n.id] : null;
+      if ((def && activeNamedIdSet.has(def.id)) || (cSet && cSet.active)) {
+        activeSetNodes.push({ id: n.id, cx: nodePos[n.id].cx, cy: nodePos[n.id].cy, r: nodePos[n.id].r, color: entry.rune.color });
+        activeElementColorSet.add(ALTAR_COLOR_META[entry.rune.color]?.color || '#fde047');
+      }
+    });
+    this.matrixFx.lastGeom = {
+      cardX, cardY, cardW, archH, triCx, triCy, nodePos,
+      activeSetNodes,
+      activeElementColors: Array.from(activeElementColorSet),
+    };
+    this._detectMatrixStateTransitions(matrix, nodePos, nodeMap, triCx, triCy);
+
+    // Draw Energy Edges connecting the 9 nodes (with interactive drag-hover & selection spotlight!)
+    const dragInfo = this.dragRune && this.dragRune.active ? this.dragRune : null;
     CONSTELLATION_EDGES.forEach(([aId, bId], edgeIdx) => {
       const a = nodePos[aId];
       const b = nodePos[bId];
@@ -2466,6 +3565,9 @@ class AltarSanctuaryScreen {
       const eB = nodeMap[bId];
       const bothLit = Boolean(eA && eB);
       const oneLit = Boolean(eA || eB);
+      const isHoverEdge = Boolean(dragInfo && (dragInfo.hoverNodeId === aId || dragInfo.hoverNodeId === bId));
+      const isSelEdge = Boolean(this.selectedNodeId && (this.selectedNodeId === aId || this.selectedNodeId === bId));
+
       // Detect whether this edge powers an active Core Set or links two active Cores
       let setEdgeColor = null;
       let isFullSetEdge = false;
@@ -2482,51 +3584,55 @@ class AltarSanctuaryScreen {
         isFullSetEdge = aSet.tier === 2 && bSet.tier === 2;
       }
       const sameColor = bothLit && eA.rune.color === eB.rune.color;
-      const beamColor = setEdgeColor
-        ? setEdgeColor
-        : sameColor
-          ? ALTAR_COLOR_META[eA.rune.color].color
-          : bothLit
-            ? '#fde047'
-            : '#f5d07a';
+      const beamColor = isHoverEdge
+        ? '#4ade80'
+        : setEdgeColor
+          ? setEdgeColor
+          : sameColor
+            ? ALTAR_COLOR_META[eA.rune.color].color
+            : bothLit
+              ? '#fde047'
+              : '#f5d07a';
 
       ctx.save();
-      if (bothLit) {
+      if (bothLit || isHoverEdge) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.strokeStyle = beamColor;
-        ctx.globalAlpha = setEdgeColor ? (isFullSetEdge ? 0.56 : 0.44) : 0.34;
-        ctx.lineWidth = setEdgeColor ? (isFullSetEdge ? 8.2 : 7.0) : 6.0;
+        ctx.globalAlpha = isHoverEdge ? 0.65 : setEdgeColor ? (isFullSetEdge ? 0.60 : 0.48) : isSelEdge ? 0.46 : 0.34;
+        ctx.lineWidth = isHoverEdge ? 8.5 : setEdgeColor ? (isFullSetEdge ? 9.5 : 8.0) : 6.5;
         ctx.beginPath();
         ctx.moveTo(a.cx, a.cy);
         ctx.lineTo(b.cx, b.cy);
         ctx.stroke();
 
         ctx.globalAlpha = 0.96;
-        ctx.lineWidth = setEdgeColor ? 2.7 : 2.2;
+        ctx.lineWidth = isHoverEdge ? 2.8 : setEdgeColor ? 3.0 : 2.3;
         ctx.strokeStyle = '#fffbeb';
         ctx.beginPath();
         ctx.moveTo(a.cx, a.cy);
         ctx.lineTo(b.cx, b.cy);
         ctx.stroke();
 
-        // Travelling light pulse along energized constellation edge
-        const speed = isFullSetEdge ? 0.85 : setEdgeColor ? 0.68 : 0.50;
+        // Travelling light pearls along energized constellation edges
+        const speed = isHoverEdge ? 1.15 : isFullSetEdge ? 0.92 : setEdgeColor ? 0.72 : 0.52;
         const t = (this.animTime * speed + edgeIdx * 0.17) % 1;
-        const px = a.cx + (b.cx - a.cx) * t;
-        const py = a.cy + (b.cy - a.cy) * t;
         ctx.fillStyle = beamColor;
         ctx.beginPath();
-        ctx.arc(px, py, setEdgeColor ? 3.8 : 3.0, 0, Math.PI * 2);
+        ctx.arc(a.cx + (b.cx - a.cx) * t, a.cy + (b.cy - a.cy) * t, setEdgeColor || isHoverEdge ? 4.4 : 3.3, 0, Math.PI * 2);
         ctx.fill();
-        if (isFullSetEdge) {
+        if (isFullSetEdge || isHoverEdge) {
           const t2 = (t + 0.5) % 1;
           ctx.beginPath();
-          ctx.arc(a.cx + (b.cx - a.cx) * t2, a.cy + (b.cy - a.cy) * t2, 3.0, 0, Math.PI * 2);
+          ctx.arc(a.cx + (b.cx - a.cx) * t2, a.cy + (b.cy - a.cy) * t2, 3.4, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
-        ctx.strokeStyle = oneLit ? 'rgba(253, 224, 71, 0.58)' : 'rgba(245, 208, 122, 0.34)';
-        ctx.lineWidth = oneLit ? 1.8 : 1.3;
+        ctx.strokeStyle = isSelEdge
+          ? 'rgba(253, 224, 71, 0.72)'
+          : oneLit
+            ? 'rgba(253, 224, 71, 0.54)'
+            : 'rgba(235, 210, 152, 0.28)';
+        ctx.lineWidth = isSelEdge ? 2.2 : oneLit ? 1.8 : 1.3;
         ctx.beginPath();
         ctx.moveTo(a.cx, a.cy);
         ctx.lineTo(b.cx, b.cy);
@@ -2535,7 +3641,7 @@ class AltarSanctuaryScreen {
       ctx.restore();
     });
 
-    // Center 8-Pointed Sacred Star — transforms color, halo & bonus tag based on activated Core Sets!
+    // Center 8-Pointed Sacred Star — enlarged, rotating filigree reticle & reactive set aura!
     const totalLv = Object.values(nodeMap).reduce((sum, it) => sum + (it.rune.level || 1), 0);
     const starSelected = this.selectedNodeId === null;
     const starPulse = 0.5 + 0.5 * Math.sin(this.animTime * 3.2);
@@ -2547,12 +3653,12 @@ class AltarSanctuaryScreen {
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const haloR = (hasAnySet ? 40 : 33) + starPulse * (isAllActive ? 11 : 8);
-    const sGlow = ctx.createRadialGradient(triCx, triCy, 3, triCx, triCy, haloR);
+    const haloR = (hasAnySet ? 52 : 42) + starPulse * (isAllActive ? 13 : 9);
+    const sGlow = ctx.createRadialGradient(triCx, triCy, 4, triCx, triCy, haloR);
     sGlow.addColorStop(0, 'rgba(255, 255, 240, 0.96)');
     sGlow.addColorStop(0.42, dynamicHaloColor);
     sGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.globalAlpha = hasAnySet ? 0.82 : 0.62;
+    ctx.globalAlpha = hasAnySet ? 0.85 : 0.65;
     ctx.fillStyle = sGlow;
     ctx.beginPath();
     ctx.arc(triCx, triCy, haloR, 0, Math.PI * 2);
@@ -2561,35 +3667,37 @@ class AltarSanctuaryScreen {
 
     if (starSelected || hasAnySet) {
       ctx.save();
+      ctx.translate(triCx, triCy);
+      ctx.rotate(this.animTime * (hasAnySet ? 0.45 : 0.25));
       ctx.strokeStyle = hasAnySet ? centerStarSet.starFill : '#fef08a';
       ctx.lineWidth = hasAnySet ? 2.2 : 1.8;
-      if (starSelected) ctx.setLineDash([4, 3]);
+      if (starSelected) ctx.setLineDash([5, 4]);
       ctx.beginPath();
-      ctx.arc(triCx, triCy, 24 + starPulse * 2.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, 31 + starPulse * 2.5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
-    drawEightPointStar(ctx, triCx, triCy, hasAnySet ? 21 : 19, hasAnySet ? 12.5 : 11.5, centerStarSet.starFill, centerStarSet.starStroke);
-    drawEightPointStar(ctx, triCx, triCy, 11.5, 7, centerStarSet.coreFill, null);
+    drawEightPointStar(ctx, triCx, triCy, hasAnySet ? 26 : 23, hasAnySet ? 15.5 : 13.8, centerStarSet.starFill, centerStarSet.starStroke);
+    drawEightPointStar(ctx, triCx, triCy, 14, 8.5, centerStarSet.coreFill, null);
 
     // Compact level + active Central Set plaque right below center star!
     const lvTag = hasAnySet ? `${totalLv}级·${centerStarSet.shortName}` : `${totalLv}级`;
-    ctx.font = `900 9px ${FONT_STACK}`;
-    const tagW = Math.max(38, Math.round(ctx.measureText(lvTag).width + 14));
+    ctx.font = `900 9.5px ${FONT_STACK}`;
+    const tagW = Math.max(44, Math.round(ctx.measureText(lvTag).width + 16));
     ctx.fillStyle = hasAnySet ? 'rgba(32, 18, 8, 0.94)' : 'rgba(28, 17, 8, 0.90)';
     ctx.strokeStyle = starSelected ? '#fde047' : hasAnySet ? centerStarSet.haloColor : '#d4a346';
-    ctx.lineWidth = hasAnySet ? 1.7 : 1.4;
+    ctx.lineWidth = hasAnySet ? 1.8 : 1.5;
     ctx.beginPath();
-    ctx.roundRect(triCx - tagW / 2, triCy + 17, tagW, 16, 6);
+    ctx.roundRect(triCx - tagW / 2, triCy + 22, tagW, 17, 8.5);
     ctx.fill();
     ctx.stroke();
-    drawOutlinedText(ctx, lvTag, triCx, triCy + 25, {
-      font: `900 9px ${FONT_STACK}`,
+    drawOutlinedText(ctx, lvTag, triCx, triCy + 30.5, {
+      font: `900 9.5px ${FONT_STACK}`,
       fill: hasAnySet ? centerStarSet.starFill : '#fef3c7',
       stroke: '#120a04',
       lineWidth: 2,
     });
-    hits.add(triCx - 28, triCy - 24, 56, 58, () => {
+    hits.add(triCx - 32, triCy - 30, 64, 68, () => {
       if (this.selectedNodeId !== null) {
         soundFX.playClick();
         this.selectedNodeId = null;
@@ -2597,8 +3705,7 @@ class AltarSanctuaryScreen {
       }
     });
 
-    // Draw the 9 Constellation Nodes (3 Major Glowing Shield Cores + 6 Outer Circular Runes)
-    const dragInfo = this.dragRune && this.dragRune.active ? this.dragRune : null;
+    // Draw the 9 Enlarged Constellation Nodes (3 Major Glowing Shield Cores + 6 Outer Circular Runes)
     RUNE_CONSTELLATION_NODES.forEach((n) => {
       const { cx, cy, r } = nodePos[n.id];
       const entry = nodeMap[n.id];
@@ -2615,24 +3722,58 @@ class AltarSanctuaryScreen {
       const cSet = n.kind === 'major' ? coreSets[n.id] : null;
       const setActive = Boolean(cSet && cSet.active);
       const setFull = Boolean(cSet && cSet.tier === 2);
+      const inNamedSet = Boolean(runeSetDef && activeNamedIdSet.has(runeSetDef.id));
+      const popAmt = this.matrixFx.nodePop[n.id] || 0;
+      const popScale = popAmt > 0 ? 1 + Math.sin(popAmt * Math.PI) * 0.16 : 1;
 
       // Colored ambient halo behind lit / hovered / selected / set-activated node
       if (rune || isSel || isHover || setActive || (guideStep === 4 && !rune && unlocked && n.id === this.selectedNodeId)) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        const gr = r * (isHover ? 2.25 : setFull ? 2.4 : setActive ? 2.15 : rune ? 1.95 : 1.7);
+        const gr = r * (isHover ? 2.25 : setFull ? 2.3 : setActive || inNamedSet ? 2.05 : rune ? 1.85 : 1.65);
         const halo = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, gr);
         const colHex = isHover ? '#4ade80' : setActive ? cSet.def.edgeColor : rune ? runeAccent : '#fde047';
         halo.addColorStop(0, colHex);
         halo.addColorStop(0.5, setActive ? `${cSet.def.glowColor}88` : rune ? `${runeAccent}66` : 'rgba(253, 224, 71, 0.25)');
         halo.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = setFull ? 0.78 + pulse * 0.18 : setActive ? 0.68 + pulse * 0.16 : rune ? 0.60 + pulse * 0.16 : 0.48 + pulse * 0.20;
+        ctx.globalAlpha = setFull ? 0.78 + pulse * 0.18 : setActive || inNamedSet ? 0.68 + pulse * 0.16 : rune ? 0.58 + pulse * 0.16 : 0.48 + pulse * 0.20;
         ctx.fillStyle = halo;
         ctx.beginPath();
         ctx.arc(cx, cy, gr, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
+
+      // Live rotating filigree / crystalline frost / thunder orbit ring around active Named Set runes!
+      if (inNamedSet && rune) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(this.animTime * (rune.color === 'blue' ? 0.55 : rune.color === 'gold' ? 1.2 : -0.7));
+        if (rune.color === 'blue') {
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
+          ctx.lineWidth = 1.6;
+          for (let k = 0; k < 6; k++) {
+            const ang = (k * Math.PI) / 3;
+            ctx.beginPath();
+            ctx.arc(Math.cos(ang) * (r + 5), Math.sin(ang) * (r + 5), 2.1, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else {
+          ctx.strokeStyle = rune.color === 'gold' ? 'rgba(254, 240, 138, 0.85)' : 'rgba(251, 146, 60, 0.82)';
+          ctx.lineWidth = 1.7;
+          ctx.setLineDash(rune.color === 'gold' ? [6, 5] : [10, 6]);
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(popScale, popScale);
+      ctx.translate(-cx, -cy);
 
       if (n.kind === 'major') {
         // Set Active Crown Ring behind shield core
@@ -2703,11 +3844,13 @@ class AltarSanctuaryScreen {
           const pipLit = Boolean(neighborId && nodeMap[neighborId]);
           const pipMatched = pipLit && matchedPipIds.includes(neighborId);
           if (pipMatched) {
-            drawDiamondBtn(ctx, px, py, 4.9, {
-              fill: runeAccent,
-              stroke: '#fef08a',
-              strokeWidth: 1.5,
-            });
+            ctx.fillStyle = runeAccent;
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(px, py, 4.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
           } else {
             const nSetDef = pipLit ? getRuneSetDefFromItem(nodeMap[neighborId].rune) : null;
             ctx.fillStyle = pipLit ? (nSetDef ? nSetDef.accent : pipColor) : 'rgba(30, 22, 16, 0.86)';
@@ -2788,25 +3931,26 @@ class AltarSanctuaryScreen {
 
       // Crisp Dark-Bronze Floating Node Label Plaque (shows set short name when inlaid!)
       const lbl = rune && runeSetDef ? `${runeSetDef.shortName}·${rune.name.slice(-2)}` : rune ? rune.name.slice(0, 4) : n.name;
-      ctx.font = `800 8.6px ${FONT_STACK}`;
-      const lw = Math.min(78, Math.max(46, Math.round(ctx.measureText(lbl).width + 12)));
-      const lh = 16;
+      ctx.font = `800 9px ${FONT_STACK}`;
+      const lw = Math.min(82, Math.max(48, Math.round(ctx.measureText(lbl).width + 13)));
+      const lh = 16.5;
       const lx = Math.round(cx - lw / 2);
       const ly = n.kind === 'major' ? cy + r + 11 : cy + r + 4;
       ctx.fillStyle = isSel ? 'rgba(66, 38, 12, 0.96)' : 'rgba(22, 14, 8, 0.88)';
-      ctx.strokeStyle = isSel ? '#fde047' : rune ? runeAccent : 'rgba(217, 169, 108, 0.62)';
-      ctx.lineWidth = isSel ? 1.5 : 1.1;
+      ctx.strokeStyle = isSel ? '#fde047' : rune ? runeAccent : 'rgba(217, 169, 108, 0.68)';
+      ctx.lineWidth = isSel ? 1.6 : 1.2;
       ctx.beginPath();
-      ctx.roundRect(lx, ly, lw, lh, 5);
+      ctx.roundRect(lx, ly, lw, lh, 6);
       ctx.fill();
       ctx.stroke();
       drawOutlinedText(ctx, lbl, cx, ly + lh / 2, {
-        font: `800 8.4px ${FONT_STACK}`,
+        font: `800 8.8px ${FONT_STACK}`,
         fill: rune ? '#fffbeb' : unlocked ? '#f5e1b8' : '#cbd5e1',
         stroke: '#100904',
         lineWidth: 1.8,
         maxWidth: lw - 6,
       });
+      ctx.restore();
 
       // Interaction: drag inlaid rune off/onto another node OR tap to select!
       if (rune) {
@@ -2873,12 +4017,17 @@ class AltarSanctuaryScreen {
       { kind: 'gold', text: `${shards.gold || 0}`, color: '#fde047' },
       { kind: 'dust', text: `${dust}`, color: '#e9d5ff' },
       { kind: 'core', text: `${cores}`, color: '#5eead4' },
+      { kind: 'coin', text: `${coins}`, color: '#fef08a' },
     ];
     drawIconValueRow(ctx, resItems, centerX, parchY - 14, {
-      iconSz: 14,
-      gap: 10,
-      fontSize: 10,
+      iconSz: 13.5,
+      gap: 7,
+      fontSize: 9.5,
     });
+
+    // Artistic set-activation / extra-affix / inlay FX overlay rendered crisply over the sanctuary arch
+    this._renderMatrixFxOverlay(ctx, cardX, cardY, cardW, archH);
+    ctx.restore();
 
     // 4. Warm Sunlit Ivory Parchment Attribute Panel (Screenshot 1 exact parchment aesthetic!)
     const pGrad = ctx.createLinearGradient(0, parchY, 0, parchY + parchH);
@@ -2905,8 +4054,19 @@ class AltarSanctuaryScreen {
       ctx.beginPath();
       ctx.roundRect(ribX, parchY + 10, ribW, 22, 11);
       ctx.fill();
-      drawDiamondBtn(ctx, ribX + 10, parchY + 21, 4.5, { fill: activeCount > 0 ? centerStarSet.haloColor : '#b47b34', stroke: '#fef08a', strokeWidth: 1 });
-      drawDiamondBtn(ctx, ribX + ribW - 10, parchY + 21, 4.5, { fill: activeCount > 0 ? centerStarSet.haloColor : '#b47b34', stroke: '#fef08a', strokeWidth: 1 });
+      const drawSmallDot = (dx, dy) => {
+        ctx.save();
+        ctx.fillStyle = activeCount > 0 ? centerStarSet.haloColor : '#d9a441';
+        ctx.strokeStyle = '#fffbeb';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawSmallDot(ribX + 11, parchY + 21);
+      drawSmallDot(ribX + ribW - 11, parchY + 21);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = `900 10.5px ${FONT_STACK}`;
@@ -2922,23 +4082,22 @@ class AltarSanctuaryScreen {
       const sbX = cardX + cardW - sbW - 12;
       const sbY = parchY + 10;
       const hasAnyActiveSet = activeCount > 0 || (matrix.activeNamedSets || []).length > 0;
-      drawAltarCrystalPill(ctx, sbX, sbY, sbW, sbH, {
-        radius: 7,
+      this._drawCuteCandyPill(ctx, sbX, sbY, sbW, sbH, {
         tone: this.showSetStatusModal ? 'gold' : hasAnyActiveSet ? 'amber' : 'bronze',
       });
       drawOutlinedText(ctx, '套装', sbX + sbW / 2 - (hasAnyActiveSet ? 3 : 0), sbY + sbH / 2 + 0.5, {
         font: `900 9.5px ${FONT_STACK}`,
-        fill: '#fef3c7',
-        stroke: '#241407',
-        lineWidth: 2,
+        fill: '#fffbeb',
+        stroke: '#5c2d08',
+        lineWidth: 1.9,
       });
       if (hasAnyActiveSet) {
         ctx.save();
         ctx.fillStyle = '#4ade80';
         ctx.strokeStyle = '#14532d';
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.arc(sbX + sbW - 9, sbY + sbH / 2, 3.2, 0, Math.PI * 2);
+        ctx.arc(sbX + sbW - 9, sbY + sbH / 2, 3.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
@@ -3026,6 +4185,7 @@ class AltarSanctuaryScreen {
             if (!canStarUp) return this.showToast(`升星需同色闲置符文或${starCoreCost}古石 + ${starDustCost}粉尘`);
             soundFX.playChestUnlock?.() || soundFX.playClick();
             this._emitSparks(21, 66, '#fde047', 12);
+            this._triggerMatrixActionFx('starup', selNode.id, '#fde047', `★ 晋升 ${stars + 1}★ ★`, selRune.name);
             this.onUpdateSave((prev) => ({
               ...prev,
               altarDust: Math.max(0, (prev.altarDust || 0) - starDustCost),
@@ -3045,6 +4205,8 @@ class AltarSanctuaryScreen {
             if (!canReforge) return this.showToast(`洗炼需同色碎片8 + 粉尘20`);
             soundFX.playUpgrade?.() || soundFX.playClick();
             const nextAffix = rollAltarAffix(selRune.rarity);
+            const affixLabel = ALTAR_AFFIX_META[nextAffix.affixType].format(nextAffix.affixValue);
+            this._triggerMatrixActionFx('reforge', selNode.id, '#c4b5fd', '✦ 词条重铸 ✦', affixLabel);
             this.onUpdateSave((prev) => {
               const ps = prev.altarShards || { red: 0, blue: 0, gold: 0 };
               return {
@@ -3056,7 +4218,7 @@ class AltarSanctuaryScreen {
                 ),
               };
             });
-            this.showToast(`新词条：${ALTAR_AFFIX_META[nextAffix.affixType].format(nextAffix.affixValue)}`);
+            this.showToast(`新词条：${affixLabel}`);
           },
         });
         actions.push({
@@ -3079,16 +4241,15 @@ class AltarSanctuaryScreen {
         const aw = 39;
         ax -= aw;
         const ay = parchY + 8;
-        drawAltarCrystalPill(ctx, ax, ay, aw, 21, {
-          radius: 6,
-          tone: act.tone,
+        this._drawCuteCandyPill(ctx, ax, ay, aw, 21, {
+          tone: act.tone === 'blue' ? 'cyan' : act.tone,
           disabled: act.tone === 'slate',
         });
         drawOutlinedText(ctx, act.label, ax + aw / 2, ay + 10.5, {
           font: `900 9px ${FONT_STACK}`,
-          fill: '#ffffff',
-          stroke: '#1f160a',
-          lineWidth: 1.8,
+          fill: act.tone === 'slate' ? '#f1f5f9' : '#fffbeb',
+          stroke: act.tone === 'slate' ? '#475569' : '#5c2d08',
+          lineWidth: 1.7,
         });
         hits.add(ax - 1, ay - 2, aw + 2, 25, act.fn);
         ax -= 4;
@@ -3281,11 +4442,32 @@ class AltarSanctuaryScreen {
     ctx.fillStyle = barGrad;
     ctx.fillRect(cardX, bottomBarY, cardW, bottomBarH);
 
-    // Left Return Diamond Button
+    // Left Return Round Button
     const retCx = cardX + 34;
     const retCy = bottomBarY + bottomBarH / 2;
-    drawDiamondBtn(ctx, retCx, retCy, 20, { fill: '#4e2e14', stroke: '#f5d07a', strokeWidth: 2 });
-    drawVectorIcon(ctx, 'arrowLeft', retCx, retCy, 15, '#fef3c7', 2.4);
+    this._drawCuteRoundIconBtn(ctx, retCx, retCy, 19, { tone: 'gold' });
+    ctx.save();
+    ctx.strokeStyle = '#633712';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(retCx + 5, retCy);
+    ctx.lineTo(retCx - 5, retCy);
+    ctx.moveTo(retCx - 1, retCy - 4.5);
+    ctx.lineTo(retCx - 5.5, retCy);
+    ctx.lineTo(retCx - 1, retCy + 4.5);
+    ctx.stroke();
+    ctx.strokeStyle = '#fffbeb';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(retCx + 5, retCy);
+    ctx.lineTo(retCx - 5, retCy);
+    ctx.moveTo(retCx - 1, retCy - 4.5);
+    ctx.lineTo(retCx - 5.5, retCy);
+    ctx.lineTo(retCx - 1, retCy + 4.5);
+    ctx.stroke();
+    ctx.restore();
     hits.add(retCx - 24, retCy - 24, 48, 48, () => {
       soundFX.playClick();
       this.activeStation = null;
@@ -3293,14 +4475,15 @@ class AltarSanctuaryScreen {
       this.showSetStatusModal = false;
     });
 
-    // Center Iconic Cyan-Turquoise Faceted Crystal Button (`升级`!)
-    const upW = Math.min(182, cardW - 144);
+    // Center Iconic Cyan-Turquoise Cushion Button (`强化` / `升级` with inline icon+number costs!)
+    const upW = Math.min(224, cardW - 118);
     const upH = 38;
     const upX = Math.round(centerX - upW / 2);
     const upY = Math.round(bottomBarY + (bottomBarH - upH) / 2);
 
     const unplaced = runes.filter((r) => !placements.some((p) => p.runeId === r.id));
     let upText = '升级';
+    let upCosts = null;
     let upDisabled = false;
     let upAlert = false;
     let upAmber = false;
@@ -3309,23 +4492,35 @@ class AltarSanctuaryScreen {
     if (selRune) {
       const lv = Math.max(1, selRune.level || 1);
       const upCost = 18 * lv;
+      const upCoinCost = 60 * lv;
       if (lv >= 8) {
         upText = '已满级 L8';
         upDisabled = true;
       } else {
-        upText = `升级 (${upCost}粉尘)`;
-        upDisabled = dust < upCost;
-        upAlert = dust >= upCost;
+        const canAfford = dust >= upCost && coins >= upCoinCost;
+        upText = '升级';
+        upCosts = [
+          { kind: 'dust', amount: upCost, color: dust >= upCost ? '#fffbeb' : '#fca5a5' },
+          { kind: 'coin', amount: upCoinCost, color: coins >= upCoinCost ? '#fef08a' : '#fca5a5' },
+        ];
+        upDisabled = !canAfford;
+        upAlert = canAfford;
         upAction = () => {
           if (dust < upCost) {
-            this.showToast(`粉尘不足（需 ${upCost}）`);
+            this.showToast(`星纹粉尘不足（需 ${upCost}）`);
+            return;
+          }
+          if (coins < upCoinCost) {
+            this.showToast(`金币不足（需 ${upCoinCost}）`);
             return;
           }
           soundFX.playUpgrade?.() || soundFX.playClick();
           this._emitSparks(21, 66, '#38bdf8', 12);
+          this._triggerMatrixActionFx('upgrade', selNode.id, '#38bdf8', `✦ 升级至 L${lv + 1}`, selRune.name);
           this.onUpdateSave((prev) => ({
             ...prev,
             altarDust: (prev.altarDust || 0) - upCost,
+            coins: Math.max(0, (prev.coins || 0) - upCoinCost),
             altarRunes: (prev.altarRunes || []).map((r) =>
               r.id === selRune.id ? { ...r, level: Math.min(8, (r.level || 1) + 1) } : r
             ),
@@ -3363,24 +4558,39 @@ class AltarSanctuaryScreen {
         const lowestEntry = Object.values(nodeMap).sort((a, b) => (a.rune.level || 1) - (b.rune.level || 1))[0];
         const lLv = lowestEntry ? Math.max(1, lowestEntry.rune.level || 1) : 1;
         const lCost = 18 * lLv;
-        upText = lLv >= 8 ? '全坛满级' : `强化 (${lCost}粉尘)`;
-        upDisabled = lLv >= 8 || dust < lCost;
-        upAlert = lLv < 8 && dust >= lCost;
+        const lCoinCost = 60 * lLv;
+        const canAfford = lLv < 8 && dust >= lCost && coins >= lCoinCost;
+        upText = lLv >= 8 ? '全坛满级' : '强化';
+        upCosts =
+          lLv >= 8
+            ? null
+            : [
+                { kind: 'dust', amount: lCost, color: dust >= lCost ? '#fffbeb' : '#fca5a5' },
+                { kind: 'coin', amount: lCoinCost, color: coins >= lCoinCost ? '#fef08a' : '#fca5a5' },
+              ];
+        upDisabled = !canAfford;
+        upAlert = canAfford;
         upAction = () => {
           if (lLv >= 8) {
             this.showToast('全坛符文已达满级 L8');
             return;
           }
           if (dust < lCost) {
-            this.showToast(`粉尘不足（强化「${lowestEntry.rune.name}」需 ${lCost} 粉尘）`);
+            this.showToast(`星纹粉尘不足（需 ${lCost}）`);
+            return;
+          }
+          if (coins < lCoinCost) {
+            this.showToast(`金币不足（需 ${lCoinCost}）`);
             return;
           }
           const hitNode = RUNE_CONSTELLATION_NODES.find((n) => nodeMap[n.id]?.rune.id === lowestEntry.rune.id);
           soundFX.playUpgrade?.() || soundFX.playClick();
           this._emitSparks(21, 66, '#38bdf8', 12);
+          this._triggerMatrixActionFx('upgrade', hitNode ? hitNode.id : null, '#38bdf8', `✦ 强化至 L${lLv + 1}`, lowestEntry.rune.name);
           this.onUpdateSave((prev) => ({
             ...prev,
             altarDust: (prev.altarDust || 0) - lCost,
+            coins: Math.max(0, (prev.coins || 0) - lCoinCost),
             altarRunes: (prev.altarRunes || []).map((r) =>
               r.id === lowestEntry.rune.id ? { ...r, level: Math.min(8, (r.level || 1) + 1) } : r
             ),
@@ -3405,29 +4615,51 @@ class AltarSanctuaryScreen {
       }
     }
 
-    drawFacetedCyanButton(ctx, upX, upY, upW, upH, {
+    this._drawCuteCandyPill(ctx, upX, upY + 1, upW, upH - 2, {
       disabled: upDisabled,
-      alertDot: upAlert,
-      amber: upAmber,
+      tone: upAmber ? 'amber' : 'cyan',
     });
-    drawOutlinedText(ctx, upText, upX + upW / 2, upY + upH / 2, {
-      font: `900 12.5px ${FONT_STACK}`,
-      fill: upDisabled ? '#e5e7eb' : '#ffffff',
-      stroke: upAmber ? '#78350f' : '#083344',
-      lineWidth: 2.6,
-    });
+    if (upCosts && upCosts.length > 0) {
+      drawAltarCostButtonContent(ctx, upText, upCosts, upX, upY, upW, upH, {
+        fill: upDisabled ? '#f1f5f9' : '#ffffff',
+        stroke: upDisabled ? '#475569' : upAmber ? '#633712' : '#0b3c5d',
+        labelSize: 13,
+        costSize: 11,
+        iconSz: 14.5,
+        costGap: 7,
+        midGap: 9,
+      });
+    } else {
+      drawOutlinedText(ctx, upText, upX + upW / 2, upY + upH / 2, {
+        font: `900 12.5px ${FONT_STACK}`,
+        fill: upDisabled ? '#f1f5f9' : '#ffffff',
+        stroke: upDisabled ? '#475569' : upAmber ? '#633712' : '#0b3c5d',
+        lineWidth: 2.1,
+      });
+    }
+    if (upAlert && !upDisabled) {
+      ctx.save();
+      ctx.fillStyle = '#f87171';
+      ctx.strokeStyle = '#fffbeb';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(upX + upW - 9, upY + 6, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     hits.add(upX, upY, upW, upH, upAction);
     this._guideTargets.matrix_upgrade = { x: upX, y: upY, w: upW, h: upH };
 
-    // Right Shortcut Diamond Button (`总览` when node selected, `铸炉` when in overview!)
+    // Right Shortcut Round Button (`总览` when node selected, `铸炉` when in overview)
     const rCx = cardX + cardW - 34;
     const rCy = bottomBarY + bottomBarH / 2;
-    drawDiamondBtn(ctx, rCx, rCy, 20, { fill: '#4e2e14', stroke: '#f5d07a', strokeWidth: 2 });
+    this._drawCuteRoundIconBtn(ctx, rCx, rCy, 19, { tone: 'gold' });
     drawOutlinedText(ctx, selNode ? '总览' : '铸炉', rCx, rCy + 0.5, {
-      font: `900 9.5px ${FONT_STACK}`,
-      fill: '#fef08a',
-      stroke: '#1b1006',
-      lineWidth: 2,
+      font: `900 10px ${FONT_STACK}`,
+      fill: '#fffbeb',
+      stroke: '#5c2d08',
+      lineWidth: 2.0,
     });
     hits.add(rCx - 24, rCy - 24, 48, 48, () => {
       soundFX.playClick();
@@ -3439,7 +4671,7 @@ class AltarSanctuaryScreen {
       }
     });
 
-    // 6. Top Header Bar (Centered title + Diamond Info & Diamond Close on Right!)
+    // 6. Top Header Bar (Centered title + Round Info & Close on Right)
     const hdrY = cardY + 26;
     drawOutlinedText(ctx, '共鸣圣坛', centerX, hdrY, {
       font: `900 15px ${FONT_STACK}`,
@@ -3448,11 +4680,21 @@ class AltarSanctuaryScreen {
       lineWidth: 3.4,
     });
 
-    // Top-right Close Diamond Button
+    // Top-right Close Round Coral Button
     const closeCx = cardX + cardW - 28;
     const infoCx = closeCx - 38;
-    drawDiamondBtn(ctx, closeCx, hdrY, 15, { fill: 'rgba(42, 26, 14, 0.88)', stroke: '#e5b869', strokeWidth: 1.7 });
-    drawVectorIcon(ctx, 'close', closeCx, hdrY, 10, '#fef3c7', 2.2);
+    this._drawCuteRoundIconBtn(ctx, closeCx, hdrY, 14.5, { tone: 'coral' });
+    ctx.save();
+    ctx.strokeStyle = '#fff8f6';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(closeCx - 4.6, hdrY - 4.6);
+    ctx.lineTo(closeCx + 4.6, hdrY + 4.6);
+    ctx.moveTo(closeCx + 4.6, hdrY - 4.6);
+    ctx.lineTo(closeCx - 4.6, hdrY + 4.6);
+    ctx.stroke();
+    ctx.restore();
     hits.add(closeCx - 18, hdrY - 20, 38, 40, () => {
       soundFX.playClick();
       this.activeStation = null;
@@ -3460,17 +4702,15 @@ class AltarSanctuaryScreen {
       this.showSetStatusModal = false;
     });
 
-    // Info Diamond Button (`i`) placed directly to the left of Close
-    drawDiamondBtn(ctx, infoCx, hdrY, 15, {
-      fill: this.showMatrixInfo ? '#b47b34' : 'rgba(42, 26, 14, 0.88)',
-      stroke: '#f5d07a',
-      strokeWidth: 1.7,
+    // Info Round Button (`i`) placed directly to the left of Close
+    this._drawCuteRoundIconBtn(ctx, infoCx, hdrY, 14.5, {
+      tone: this.showMatrixInfo ? 'amber' : 'gold',
     });
     drawOutlinedText(ctx, 'i', infoCx, hdrY + 0.5, {
-      font: `900 12px ${FONT_STACK}`,
-      fill: '#fef3c7',
-      stroke: '#1b1006',
-      lineWidth: 1.8,
+      font: `900 12.5px ${FONT_STACK}`,
+      fill: '#fffbeb',
+      stroke: '#5c2d08',
+      lineWidth: 1.9,
     });
     hits.add(infoCx - 18, hdrY - 20, 36, 40, () => {
       soundFX.playClick();
@@ -3557,8 +4797,18 @@ class AltarSanctuaryScreen {
       });
       const mcX = mx + mw - 24;
       const mcY = my + 22;
-      drawDiamondBtn(ctx, mcX, mcY, 12, { fill: 'rgba(42, 26, 14, 0.92)', stroke: '#e5b869', strokeWidth: 1.5 });
-      drawVectorIcon(ctx, 'close', mcX, mcY, 8.5, '#fef3c7', 2);
+      this._drawCuteRoundIconBtn(ctx, mcX, mcY, 12, { tone: 'coral' });
+      ctx.save();
+      ctx.strokeStyle = '#fff8f6';
+      ctx.lineWidth = 2.1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mcX - 3.8, mcY - 3.8);
+      ctx.lineTo(mcX + 3.8, mcY + 3.8);
+      ctx.moveTo(mcX + 3.8, mcY - 3.8);
+      ctx.lineTo(mcX - 3.8, mcY + 3.8);
+      ctx.stroke();
+      ctx.restore();
       hits.add(mcX - 18, mcY - 18, 36, 36, () => {
         soundFX.playClick();
         this.showSetStatusModal = false;
@@ -3746,45 +4996,35 @@ class AltarSanctuaryScreen {
 
       const isActive = this.activeStation === lm.id;
       const isGuideTarget = guideFocusLmId === lm.id;
-      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 4 + lm.xPct);
-      ctx.save();
-      ctx.strokeStyle = isGuideTarget ? '#fde047' : lm.accent;
-      ctx.globalAlpha = isActive || isGuideTarget ? 0.85 + pulse * 0.15 : 0.4 + pulse * 0.3;
-      ctx.lineWidth = isGuideTarget ? 3.2 : isActive ? 2.8 : 1.8;
-      ctx.beginPath();
-      ctx.arc(lx, ly + 8, ((isGuideTarget ? 28 : 24) + pulse * (isGuideTarget ? 10 : 6)) * zoom, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 3.8 + lm.xPct);
+      const bob = Math.sin(this.animTime * 2.4 + lm.yPct * 0.15) * 2.2;
+      const btnImgKey =
+        lm.id === 'matrix'
+          ? GAME_IMAGES.altarBtnMatrix
+          : lm.id === 'forge'
+            ? GAME_IMAGES.altarBtnForge
+            : lm.id === 'trial'
+              ? GAME_IMAGES.altarBtnTrial
+              : GAME_IMAGES.altarBtnWell;
+      const btnR = 22;
+      const btnCy = ly - 2;
 
-      const labelText =
-        lm.id === 'matrix' && matrix?.dmgPct > 0
-          ? `${lm.name} · 伤+${matrix.dmgPct}%`
-          : `${lm.name} · ${lm.tag}`;
-      ctx.font = `900 11px ${FONT_STACK}`;
-      const pillW = Math.max(106, Math.round(ctx.measureText(labelText).width + 34));
-      const pillH = 28;
-      const px = lx - pillW / 2;
-      const py = ly - 28;
-
-      drawAltarBarPanel(ctx, px, py, pillW, pillH, {
-        radius: 9,
-        borderColor: isActive || isGuideTarget ? '#fde047' : lm.accent,
-        borderWidth: isActive || isGuideTarget ? 2.4 : 1.5,
-      });
-      drawVectorIcon(ctx, lm.icon, px + 16, py + pillH / 2, 12.5, lm.accent, 2.2);
-      drawOutlinedText(ctx, labelText, px + 26, py + pillH / 2, {
-        font: `900 10.5px ${FONT_STACK}`,
-        fill: '#fef3c7',
-        stroke: '#1b1006',
-        lineWidth: 2.3,
-        align: 'left',
+      drawAltarQMedallionBtn(ctx, getArt(btnImgKey), lx, btnCy, btnR, {
+        pulse,
+        active: isActive,
+        guideTarget: isGuideTarget,
+        accent: lm.accent,
+        time: this.animTime,
+        bob,
+        fallbackIcon: lm.icon,
       });
 
-      if (lm.id === 'forge') this._guideTargets.map_forge = { x: px, y: py, w: pillW, h: pillH };
-      if (lm.id === 'matrix') this._guideTargets.map_matrix = { x: px, y: py, w: pillW, h: pillH };
+      const hitBox = { x: lx - btnR, y: btnCy - btnR, w: btnR * 2, h: btnR * 2 };
+      if (lm.id === 'forge') this._guideTargets.map_forge = hitBox;
+      if (lm.id === 'matrix') this._guideTargets.map_matrix = hitBox;
 
       if (!this.trialBoss) {
-        hits.add(px - 6, py - 6, pillW + 12, pillH + 24, () => {
+        hits.add(lx - btnR - 9, btnCy - btnR - 9, btnR * 2 + 18, btnR * 2 + 18, () => {
           soundFX.playClick();
           this._resetForgeSession();
           this.lastForgedRune = null;
@@ -3795,18 +5035,120 @@ class AltarSanctuaryScreen {
             this._setGuideStep(4);
           }
           this._focusCameraOn(lm.xPct, lm.yPct, lm.id === 'matrix' ? 0.9 : 0.88);
-          this._walkHeroTo(lm.standXPct, lm.standYPct, () => {
-            this.activeStation = lm.id;
-            if (lm.id === 'forge' && this._getGuideStep() <= 2 && this._getGuideStep() > 0) {
-              this.forgeColor = 'red';
-              this._setGuideStep(2);
-            } else if (lm.id === 'matrix' && this._getGuideStep() === 3) {
-              this._setGuideStep(4);
-            }
-          });
+          this.activeStation = lm.id;
+          if (lm.id === 'forge' && this._getGuideStep() <= 2 && this._getGuideStep() > 0) {
+            this.forgeColor = 'red';
+            this._setGuideStep(2);
+          } else if (lm.id === 'matrix' && this._getGuideStep() === 3) {
+            this._setGuideStep(4);
+          }
         });
       }
     });
+
+    // Q-Style Rounded Return-to-Village (回村) button placed right on the east entrance stepping-stone trail
+    if (!this.trialBoss) {
+      const ex = ox + 0.89 * mapW;
+      const ey = oy + 0.465 * mapH;
+      const viewW = this.pan.viewW || 420;
+      const viewH = this.pan.viewH || 820;
+      if (ex > -80 && ex < viewW + 80 && ey > -60 && ey < viewH + 60) {
+        const bob = Math.sin(this.animTime * 2.5 + 1.2) * 1.6;
+        const ew = 58;
+        const eh = 28;
+        const bx = ex - ew / 2;
+        const by = ey - eh / 2 + bob;
+
+        // Soft ground shadow directly on the sandy road
+        ctx.save();
+        ctx.fillStyle = 'rgba(38, 20, 8, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(ex, ey + eh * 0.56, ew * 0.44, 5.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        drawAltarCrystalPill(ctx, bx, by, ew, eh, {
+          tone: 'amber',
+          radius: 14,
+        });
+        drawOutlinedText(ctx, '回村', bx + 11, by + eh / 2 + 0.5, {
+          font: `900 11px ${FONT_STACK}`,
+          fill: '#fffbeb',
+          stroke: '#3b2110',
+          lineWidth: 2.5,
+          align: 'left',
+        });
+        drawVectorIcon(ctx, 'arrowRight', bx + ew - 13, by + eh / 2, 12, '#fffbeb', 2.6);
+
+        hits.add(bx - 8, by - 8, ew + 16, eh + 16, () => {
+          soundFX.playClick();
+          if (this.onExitToHomeland) this.onExitToHomeland();
+        });
+      }
+
+      // Independent removable roadblock barricade objects (cleared automatically once unlocked via save.altarUnlockedExits)
+      BLOCKED_EXITS.forEach((exit) => {
+        if (this.isExitUnlocked(exit.id)) return;
+        const ex = ox + (exit.xPct / 100) * mapW;
+        const ey = oy + (exit.yPct / 100) * mapH;
+        const hw = (exit.wPct / 100) * mapW;
+        const hh = (exit.hPct / 100) * mapH;
+        if (ex + hw < -60 || ex - hw > viewW + 60 || ey + hh < -60 || ey - hh > viewH + 60) return;
+
+        const pulse = this._blockedPulse?.[exit.id] || 0;
+        const shakeX = pulse > 0 ? Math.sin(pulse * 48) * 5.2 * (pulse / 0.7) : 0;
+        const shakeRot = pulse > 0 ? Math.sin(pulse * 42) * 0.06 * (pulse / 0.7) : 0;
+
+        const spr = getImage(exit.spritePath);
+        const drawW = (exit.drawWPct / 100) * mapW;
+        const drawH = spr && spr.width > 0 ? drawW * (spr.height / spr.width) : drawW * 0.72;
+
+        ctx.save();
+        // Soft grounded contact shadow directly on the sandy dirt road
+        ctx.fillStyle = 'rgba(38, 20, 8, 0.30)';
+        ctx.beginPath();
+        ctx.ellipse(ex + shakeX * 0.5, ey + drawH * 0.36, drawW * 0.44, Math.max(5, drawH * 0.14), (exit.rotationDeg * Math.PI) / 180, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (spr && spr.complete && spr.width > 0) {
+          ctx.translate(ex + shakeX, ey);
+          ctx.rotate((exit.rotationDeg * Math.PI) / 180 + shakeRot);
+          ctx.drawImage(spr, -drawW / 2, -drawH / 2, drawW, drawH);
+        }
+        ctx.restore();
+
+        if (pulse > 0) {
+          const p = 1 - pulse / 0.7;
+          ctx.save();
+          ctx.strokeStyle = `rgba(248, 113, 113, ${(1 - p) * 0.95})`;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.arc(ex, ey, (18 + p * 34) * zoom, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = `rgba(220, 38, 38, ${(1 - p) * 0.20})`;
+          ctx.beginPath();
+          ctx.arc(ex, ey, (18 + p * 26) * zoom, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        hits.add(ex - hw / 2, ey - hh / 2, hw, hh, () => {
+          soundFX.playDamage?.() || soundFX.playClick();
+          const idx = this._blockedWarnIdx[exit.id] || 0;
+          const msg = exit.warnings[idx % exit.warnings.length];
+          this._blockedWarnIdx[exit.id] = (idx + 1) % exit.warnings.length;
+          this._blockedPulse[exit.id] = 0.7;
+          this.showToast(msg, 'danger');
+          this.floaters.push({
+            text: '危险 · 无法前往',
+            color: '#fca5a5',
+            xPct: exit.xPct,
+            yPct: exit.yPct - 4,
+            life: 1.35,
+          });
+        });
+      });
+    }
   }
 
   _renderActiveStationWorkbench(ctx, W, H, safeTop, safeBottom, hits, matrix) {
@@ -3817,6 +5159,10 @@ class AltarSanctuaryScreen {
     }
     if (station === 'forge') {
       this._renderForgeSanctuaryModal(ctx, W, H, safeTop, safeBottom, hits);
+      return;
+    }
+    if (station === 'well') {
+      this._renderWellSanctuaryModal(ctx, W, H, safeTop, safeBottom, hits);
       return;
     }
 
@@ -3849,7 +5195,6 @@ class AltarSanctuaryScreen {
     const titleMap = {
       forge: '符文铸炉 · 灵纹锻造',
       trial: '守卫圣门 · 试炼挑战',
-      well: '祈愿圣泉 · 涌泉炼化',
     };
     const hdrY = cardY + 25;
     drawOutlinedText(ctx, titleMap[station] || '古迹工坊', cardX + cardW / 2, hdrY, {
@@ -3859,14 +5204,20 @@ class AltarSanctuaryScreen {
       lineWidth: 3.2,
     });
 
-    // Close diamond button (top-right, matching 共鸣圣坛!)
+    // Close round coral button (top-right, matching 符文铸炉 & 共鸣圣坛)
     const closeCx = cardX + cardW - 28;
-    drawDiamondBtn(ctx, closeCx, hdrY, 14.5, {
-      fill: 'rgba(42, 26, 14, 0.9)',
-      stroke: '#f5d07a',
-      strokeWidth: 1.7,
-    });
-    drawVectorIcon(ctx, 'close', closeCx, hdrY, 10, '#fef3c7', 2.2);
+    this._drawCuteRoundIconBtn(ctx, closeCx, hdrY, 14.5, { tone: 'coral' });
+    ctx.save();
+    ctx.strokeStyle = '#fff8f6';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(closeCx - 4.6, hdrY - 4.6);
+    ctx.lineTo(closeCx + 4.6, hdrY + 4.6);
+    ctx.moveTo(closeCx + 4.6, hdrY - 4.6);
+    ctx.lineTo(closeCx - 4.6, hdrY + 4.6);
+    ctx.stroke();
+    ctx.restore();
     hits.add(closeCx - 20, hdrY - 20, 40, 40, () => {
       soundFX.playClick();
       this.forgeHammering = null;
@@ -3877,8 +5228,6 @@ class AltarSanctuaryScreen {
       this._renderForgeWorkbenchBody(ctx, cardX, cardY, cardW, cardH, hits);
     } else if (station === 'trial') {
       this._renderTrialWorkbenchBody(ctx, cardX, cardY, cardW, cardH, hits);
-    } else if (station === 'well') {
-      this._renderWellWorkbenchBody(ctx, cardX, cardY, cardW, cardH, hits);
     }
   }
 
@@ -4255,6 +5604,7 @@ class AltarSanctuaryScreen {
         ...prev,
         altarDust: Math.max(0, (prev.altarDust || 0) - rec.dustCost),
         altarCores: Math.max(0, (prev.altarCores || 0) - rec.coreCost),
+        coins: Math.max(0, (prev.coins || 0) - (rec.coinCost || 0)),
         altarShards: { ...ps, [fh.color]: Math.max(0, (ps[fh.color] || 0) - rec.shardCost) },
         altarRunes: [...(prev.altarRunes || []), newRune],
       };
@@ -4488,10 +5838,119 @@ class AltarSanctuaryScreen {
     ctx.restore();
   }
 
+  _drawCuteCandyPill(ctx, x, y, w, h, opts = {}) {
+    const tone = opts.tone || 'amber';
+    const disabled = Boolean(opts.disabled);
+    const radius = opts.radius ?? Math.round(h / 2);
+    const alpha = opts.alpha ?? 1;
+    const pal = disabled
+      ? { top: '#cbd5e1', mid: '#9aa8bc', bot: '#7e8da3', rim: '#f8fafc', outline: '#475569' }
+      : tone === 'crimson' || tone === 'rose'
+        ? { top: '#ff9696', mid: '#ef4d4d', bot: '#cc2e2e', rim: '#fff0f0', outline: '#691c1c' }
+        : tone === 'cyan'
+          ? { top: '#8ee3ff', mid: '#29b6f6', bot: '#0c8fd1', rim: '#e0f7ff', outline: '#144466' }
+          : tone === 'bronze'
+            ? { top: '#dfbd82', mid: '#c49650', bot: '#a17335', rim: '#fff6de', outline: '#5c3c16' }
+            : tone === 'gold'
+              ? { top: '#fff09c', mid: '#ffc436', bot: '#eb9a14', rim: '#fffbeb', outline: '#633712' }
+              : { top: '#ffd87e', mid: '#ffa733', bot: '#e87e12', rim: '#fff7e0', outline: '#633712' };
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // Subtle soft drop shadow (no thick 3D side lip)
+    ctx.fillStyle = 'rgba(26, 12, 4, 0.2)';
+    ctx.beginPath();
+    ctx.roundRect(x, y + 1.8, w, h, radius);
+    ctx.fill();
+
+    // Sleek glossy candy pill body
+    const bodyGrad = ctx.createLinearGradient(x, y, x, y + h);
+    bodyGrad.addColorStop(0, pal.top);
+    bodyGrad.addColorStop(0.55, pal.mid);
+    bodyGrad.addColorStop(1, pal.bot);
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fill();
+
+    // Subtle soft top shine
+    if (!disabled) {
+      ctx.globalAlpha = alpha * 0.34;
+      ctx.fillStyle = '#ffffff';
+      const shineW = Math.max(14, w - radius * 1.15);
+      ctx.beginPath();
+      ctx.roundRect(x + (w - shineW) / 2, y + 3, shineW, Math.max(3, h * 0.16), 4);
+      ctx.fill();
+      ctx.globalAlpha = alpha;
+    }
+
+    // Fine inner highlight rim
+    ctx.strokeStyle = opts.active ? '#fffbeb' : pal.rim;
+    ctx.globalAlpha = alpha * (disabled ? 0.32 : opts.active ? 0.72 : 0.44);
+    ctx.lineWidth = opts.active ? 1.2 : 1;
+    ctx.beginPath();
+    ctx.roundRect(x + 1.2, y + 1.2, w - 2.4, h - 2.4, Math.max(4, radius - 1.2));
+    ctx.stroke();
+
+    // Crisp thin warm-dark outline (or bright cream outline when active tab)
+    ctx.globalAlpha = alpha * (disabled ? 0.65 : 0.9);
+    ctx.strokeStyle = opts.active ? '#fffbeb' : pal.outline;
+    ctx.lineWidth = opts.active ? 1.7 : 1.45;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawCuteRoundIconBtn(ctx, cx, cy, r, opts = {}) {
+    const pal = opts.tone === 'coral'
+      ? { top: '#ff9e9e', mid: '#f25c54', bot: '#d43535', rim: '#ffe3e3', outline: '#611f1f' }
+      : { top: '#fff2b2', mid: '#ffc94d', bot: '#e6981e', rim: '#fffbeb', outline: '#633712' };
+    const a = opts.alpha ?? 1;
+    ctx.save();
+    ctx.globalAlpha = a;
+    // Soft shadow only (flat-cute, no thick puck extrusion)
+    ctx.fillStyle = 'rgba(26, 12, 4, 0.2)';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 1.8, r, 0, Math.PI * 2);
+    ctx.fill();
+    // Clean circular gradient face
+    const grad = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+    grad.addColorStop(0, pal.top);
+    grad.addColorStop(0.55, pal.mid);
+    grad.addColorStop(1, pal.bot);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    // Subtle top-left candy shine
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = a * 0.45;
+    ctx.beginPath();
+    ctx.ellipse(cx - r * 0.22, cy - r * 0.44, r * 0.3, r * 0.13, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    // Fine inner cream rim
+    ctx.strokeStyle = pal.rim;
+    ctx.globalAlpha = a * 0.48;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 1.2, 0, Math.PI * 2);
+    ctx.stroke();
+    // Crisp thin outline
+    ctx.strokeStyle = pal.outline;
+    ctx.globalAlpha = a * 0.88;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   _renderForgeSanctuaryModal(ctx, W, H, safeTop, safeBottom, hits) {
     const shards = this.save.altarShards || { red: 0, blue: 0, gold: 0 };
     const dust = this.save.altarDust || 0;
     const cores = this.save.altarCores || 0;
+    const coins = this.save.coins || 0;
     const curShards = shards[this.forgeColor] || 0;
     const activeColMeta = ALTAR_COLOR_META[this.forgeColor];
     const hammerSpr = getSprite('ruins_forge_hammer');
@@ -5148,13 +6607,19 @@ class AltarSanctuaryScreen {
       lineWidth: 3.4,
     });
     const closeCx = cardX + cardW - 28;
-    drawDiamondBtn(ctx, closeCx, hdrY, 14.5, {
-      fill: 'rgba(30, 18, 9, 0.85)',
-      stroke: '#f5d07a',
-      strokeWidth: 1.7,
-    });
-    drawVectorIcon(ctx, 'close', closeCx, hdrY, 10, '#fef3c7', 2.2);
-    hits.add(closeCx - 20, hdrY - 20, 40, 40, () => {
+    this._drawCuteRoundIconBtn(ctx, closeCx, hdrY - 1, 14.5, { tone: 'coral' });
+    ctx.save();
+    ctx.strokeStyle = '#fff8f6';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(closeCx - 4.8, hdrY - 5.8);
+    ctx.lineTo(closeCx + 4.8, hdrY + 3.8);
+    ctx.moveTo(closeCx + 4.8, hdrY - 5.8);
+    ctx.lineTo(closeCx - 4.8, hdrY + 3.8);
+    ctx.stroke();
+    ctx.restore();
+    hits.add(closeCx - 22, hdrY - 22, 44, 44, () => {
       soundFX.playClick();
       this._resetForgeSession();
       this.activeStation = null;
@@ -5202,23 +6667,25 @@ class AltarSanctuaryScreen {
     const arrowY = cardY + Math.round(cardH * 0.415);
     const arrowOffset = Math.min(Math.round(cardW * 0.42), Math.floor(cardW / 2 - 26));
     const drawForgeArrow = (ax, dir) => {
+      const a = canSwitch ? 1 : 0.45;
+      this._drawCuteRoundIconBtn(ctx, ax, arrowY, 18.5, { tone: 'gold', alpha: a });
       ctx.save();
-      ctx.globalAlpha = canSwitch ? 0.94 : 0.35;
-      ctx.fillStyle = 'rgba(24, 14, 7, 0.78)';
-      ctx.strokeStyle = '#d9a441';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(ax, arrowY, 19, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#fef3c7';
-      ctx.lineWidth = 2.8;
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = '#633712';
+      ctx.lineWidth = 3.4;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(ax - dir * 3.5, arrowY - 7);
-      ctx.lineTo(ax + dir * 4.5, arrowY);
-      ctx.lineTo(ax - dir * 3.5, arrowY + 7);
+      ctx.moveTo(ax - dir * 3.4, arrowY - 6.2);
+      ctx.lineTo(ax + dir * 4.2, arrowY);
+      ctx.lineTo(ax - dir * 3.4, arrowY + 6.2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fffbeb';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(ax - dir * 3.4, arrowY - 6.2);
+      ctx.lineTo(ax + dir * 4.2, arrowY);
+      ctx.lineTo(ax - dir * 3.4, arrowY + 6.2);
       ctx.stroke();
       ctx.restore();
     };
@@ -5259,47 +6726,40 @@ class AltarSanctuaryScreen {
         lineWidth: 2.6,
       });
 
-      const btnY = cardY + cardH - 68;
+      const btnY = cardY + cardH - 64;
       const btnW = Math.min(138, Math.floor((cardW - 56) / 2));
       const againX = cx - btnW - 8;
       const inlayX = cx + 8;
 
-      drawAltarCrystalPill(ctx, againX, btnY, btnW, 44, {
-        tone: 'amber',
-        faceted: true,
-      });
-      drawOutlinedText(ctx, '再铸一枚', againX + btnW / 2, btnY + 22, {
-        font: `900 13px ${FONT_STACK}`,
+      this._drawCuteCandyPill(ctx, againX, btnY, btnW, 38, { tone: 'amber' });
+      drawOutlinedText(ctx, '再铸一枚', againX + btnW / 2, btnY + 19, {
+        font: `900 13.5px ${FONT_STACK}`,
         fill: '#fffbeb',
-        stroke: '#451a03',
-        lineWidth: 2.8,
+        stroke: '#5c2800',
+        lineWidth: 2.3,
       });
-      hits.add(againX, btnY, btnW, 46, () => {
+      hits.add(againX, btnY - 2, btnW, 44, () => {
         soundFX.playClick();
         this.lastForgedRune = null;
         fx.phase = 'idle';
         fx.revealTime = 0;
       });
 
-      drawAltarCrystalPill(ctx, inlayX, btnY, btnW, 44, {
-        tone: 'cyan',
-        faceted: true,
-      });
-      drawOutlinedText(ctx, '去镶嵌', inlayX + btnW / 2, btnY + 22, {
-        font: `900 13px ${FONT_STACK}`,
+      this._drawCuteCandyPill(ctx, inlayX, btnY, btnW, 38, { tone: 'cyan' });
+      drawOutlinedText(ctx, '去镶嵌', inlayX + btnW / 2, btnY + 19, {
+        font: `900 13.5px ${FONT_STACK}`,
         fill: '#ffffff',
-        stroke: '#083344',
-        lineWidth: 2.8,
+        stroke: '#0b3c5d',
+        lineWidth: 2.3,
       });
-      this._guideTargets.forge_go_matrix = { x: inlayX, y: btnY, w: btnW, h: 44 };
-      hits.add(inlayX, btnY, btnW, 46, () => {
+      this._guideTargets.forge_go_matrix = { x: inlayX, y: btnY, w: btnW, h: 42 };
+      hits.add(inlayX, btnY, btnW, 48, () => {
         soundFX.playClick();
         const lm = LANDMARKS[0];
         this._resetForgeSession();
         this.activeStation = 'matrix';
         if (this._getGuideStep() === 3) this._setGuideStep(4);
         this._focusCameraOn(lm.xPct, lm.yPct, 0.9);
-        this._walkHeroTo(lm.standXPct, lm.standYPct, null);
       });
     } else if (fx.phase === 'infusing' || (fx.phase === 'hammering' && this.forgeHammering)) {
       const fh = this.forgeHammering;
@@ -5342,19 +6802,19 @@ class AltarSanctuaryScreen {
       if (!isInf) {
         const strikeW = Math.min(220, cardW - 60);
         const strikeX = Math.round(cx - strikeW / 2);
-        const strikeY = cardY + cardH - 66;
-        drawFacetedCyanButton(ctx, strikeX, strikeY, strikeW, 46, {
-          amber: true,
+        const strikeY = cardY + cardH - 62;
+        this._drawCuteCandyPill(ctx, strikeX, strikeY, strikeW, 38, {
+          tone: fh.tier === 4 ? 'crimson' : 'gold',
         });
-        drawOutlinedText(ctx, `挥锤淬火 (${fh.strikes}/${fh.maxStrikes})`, cx, strikeY + 23, {
+        drawOutlinedText(ctx, `挥锤淬火 (${fh.strikes}/${fh.maxStrikes})`, cx, strikeY + 19, {
           font: `900 14px ${FONT_STACK}`,
           fill: '#fffbeb',
-          stroke: '#78350f',
-          lineWidth: 2.9,
+          stroke: fh.tier === 4 ? '#5a1010' : '#5c2d08',
+          lineWidth: 2.3,
         });
-        this._guideTargets.forge_strike = { x: strikeX, y: strikeY, w: strikeW, h: 46 };
+        this._guideTargets.forge_strike = { x: strikeX, y: strikeY, w: strikeW, h: 44 };
         hits.add(cx - 88, anvilY - 76, 176, 152, () => this._triggerForgeHammerSwing());
-        hits.add(strikeX, strikeY, strikeW, 46, () => this._triggerForgeHammerSwing());
+        hits.add(strikeX, strikeY - 2, strikeW, 44, () => this._triggerForgeHammerSwing());
       }
     } else {
       // Idle State: Quality Hint + Material Row + 4 Sculpted Floating Crystal Tier Seals + Ritual Trigger
@@ -5368,7 +6828,11 @@ class AltarSanctuaryScreen {
         { top: '#fef9c3', mid: '#facc15', bot: '#a16207', glow: '#fde047' },
         { top: '#fecaca', mid: '#ef4444', bot: '#7f1d1d', glow: '#ff3b3b' },
       ];
-      const ok = curShards >= selRec.shardCost && dust >= selRec.dustCost && cores >= selRec.coreCost;
+      const ok =
+        curShards >= selRec.shardCost &&
+        dust >= selRec.dustCost &&
+        cores >= selRec.coreCost &&
+        coins >= (selRec.coinCost || 0);
 
       drawOutlinedText(ctx, `${selRec.name.slice(0, 4)}  ·  ${tierOddsLabel[selTier - 1]}`, cx, ledgeTopY - 26, {
         font: `900 ${selTier === 4 ? 13 : 12}px ${FONT_STACK}`,
@@ -5384,10 +6848,11 @@ class AltarSanctuaryScreen {
           { kind: this.forgeColor, text: `${curShards}`, color: '#fef3c7', stroke: '#160c05' },
           { kind: 'dust', text: `${dust}`, color: '#e9d5ff', stroke: '#160c05' },
           { kind: 'core', text: `${cores}`, color: '#99f6e4', stroke: '#160c05' },
+          { kind: 'coin', text: `${coins}`, color: '#fef08a', stroke: '#160c05' },
         ],
         cx,
         ledgeTopY - 4,
-        { iconSz: 16, gap: 14, fontSize: 10.5 }
+        { iconSz: 15, gap: 11, fontSize: 10.2 }
       );
 
       // Subtle engraved luminous groove across the carved stone ledge uniting all 4 gemstone seals
@@ -5409,102 +6874,150 @@ class AltarSanctuaryScreen {
       ctx.stroke();
       ctx.restore();
 
-      // 4 Sculpted Floating Faceted Crystal Gemstone Tier Seals (NO plain circles!)
+      // 4 Sleek Rounded Q-Style Tier Pill Badges (light, clean, zero thick extrusion!)
       ALTAR_FORGE_RECIPES.forEach((rec, idx) => {
         const sx = cx + (idx - 1.5) * sigilGap;
         const isSel = selTier === rec.tier;
         const pal = tierGemPal[idx];
-        const canRec = curShards >= rec.shardCost && dust >= rec.dustCost && cores >= rec.coreCost;
-        const floatY = isSel ? -4 + Math.sin(this.animTime * 3.8 + idx) * 2.2 : 0;
-        const gy = sigilY + floatY;
-        const gw = isSel ? 17.5 : 13.5;
-        const gh = isSel ? 23 : 17.5;
+        const mutedPal = [
+          { top: '#b8dcf0', mid: '#7cb7d9', bot: '#5a97ba' },
+          { top: '#dfd0f0', mid: '#a78bc9', bot: '#8569a8' },
+          { top: '#f0dfae', mid: '#d1b05e', bot: '#b38d3c' },
+          { top: '#f0c0be', mid: '#cc7c78', bot: '#a85a56' },
+        ][idx];
+        const outlinePal = ['#164b6e', '#4c2473', '#6e4710', '#691919'][idx];
+        const canRec =
+          curShards >= rec.shardCost &&
+          dust >= rec.dustCost &&
+          cores >= rec.coreCost &&
+          coins >= (rec.coinCost || 0);
+        const floatY = isSel ? -3 + Math.sin(this.animTime * 4.2 + idx) * 1.8 : 0;
+        const bw = isSel ? 50 : 44;
+        const bh = isSel ? 28 : 24;
+        const bx = sx - bw / 2;
+        const by = sigilY + floatY - bh / 2;
+        const br = Math.round(bh / 2);
 
-        // Rising volumetric crystal aura under selected gemstone
+        // Soft aura behind selected badge
         if (isSel) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
-          const sg = ctx.createRadialGradient(sx, gy, 3, sx, gy, idx === 3 ? 42 : 34);
-          sg.addColorStop(0, `${pal.glow}aa`);
-          sg.addColorStop(0.55, `${pal.mid}44`);
+          const sg = ctx.createRadialGradient(sx, by + bh / 2, 4, sx, by + bh / 2, idx === 3 ? 36 : 30);
+          sg.addColorStop(0, `${pal.glow}77`);
+          sg.addColorStop(0.55, `${pal.mid}2a`);
           sg.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = sg;
           ctx.beginPath();
-          ctx.arc(sx, gy, idx === 3 ? 42 : 34, 0, Math.PI * 2);
+          ctx.arc(sx, by + bh / 2, idx === 3 ? 36 : 30, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
 
-        // Antique gold filigree cradle bracket sitting under the crystal
+        const cTop = isSel ? pal.top : canRec ? pal.top : mutedPal.top;
+        const cMid = isSel ? pal.mid : canRec ? pal.mid : mutedPal.mid;
+        const cBot = isSel ? pal.bot : canRec ? pal.bot : mutedPal.bot;
+
         ctx.save();
-        ctx.strokeStyle = isSel ? '#fde047' : canRec ? 'rgba(217, 164, 65, 0.65)' : 'rgba(120, 113, 108, 0.45)';
-        ctx.lineWidth = isSel ? 2 : 1.3;
+        // Subtle shadow
+        ctx.fillStyle = 'rgba(26, 12, 4, 0.2)';
         ctx.beginPath();
-        ctx.moveTo(sx - gw * 1.05, sigilY + 4);
-        ctx.lineTo(sx - gw * 0.55, sigilY + 11);
-        ctx.lineTo(sx + gw * 0.55, sigilY + 11);
-        ctx.lineTo(sx + gw * 1.05, sigilY + 4);
-        ctx.stroke();
-
-        // Faceted Diamond Crystal Body
-        const gg = ctx.createLinearGradient(sx, gy - gh, sx, gy + gh);
-        gg.addColorStop(0, canRec || isSel ? pal.top : '#9ca3af');
-        gg.addColorStop(0.45, canRec || isSel ? pal.mid : '#6b7280');
-        gg.addColorStop(1, canRec || isSel ? pal.bot : '#374151');
-
+        ctx.roundRect(bx, by + 1.6, bw, bh, br);
+        ctx.fill();
+        // Sleek gradient pill body
+        const gg = ctx.createLinearGradient(sx, by, sx, by + bh);
+        gg.addColorStop(0, cTop);
+        gg.addColorStop(0.55, cMid);
+        gg.addColorStop(1, cBot);
         ctx.fillStyle = gg;
-        ctx.strokeStyle = isSel ? '#fffbeb' : 'rgba(24, 14, 7, 0.9)';
-        ctx.lineWidth = isSel ? 2.1 : 1.4;
         ctx.beginPath();
-        ctx.moveTo(sx, gy - gh);
-        ctx.lineTo(sx + gw, gy);
-        ctx.lineTo(sx, gy + gh * 0.85);
-        ctx.lineTo(sx - gw, gy);
-        ctx.closePath();
+        ctx.roundRect(bx, by, bw, bh, br);
         ctx.fill();
-        ctx.stroke();
-
-        // Inner specular facet highlight
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+        // Soft top highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
         ctx.beginPath();
-        ctx.moveTo(sx, gy - gh + 2.5);
-        ctx.lineTo(sx - gw * 0.46, gy - 1);
-        ctx.lineTo(sx, gy - 3);
-        ctx.closePath();
+        ctx.roundRect(bx + 8, by + 3, bw - 16, Math.max(3, bh * 0.18), 4);
         ctx.fill();
-
-        // Golden sovereign crown tip above tier 4 Crimson crystal!
-        if (idx === 3) {
-          ctx.fillStyle = '#fde047';
+        // Fine inner cream rim on active badge
+        if (isSel) {
+          ctx.strokeStyle = 'rgba(255, 251, 235, 0.65)';
+          ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.arc(sx, gy - gh - 4.5, isSel ? 3.2 : 2.3, 0, Math.PI * 2);
+          ctx.roundRect(bx + 1.2, by + 1.2, bw - 2.4, bh - 2.4, Math.max(4, br - 1.2));
+          ctx.stroke();
+        }
+        // Crisp thin outline
+        ctx.strokeStyle = isSel ? '#fffbeb' : outlinePal;
+        ctx.globalAlpha = isSel ? 0.92 : 0.72;
+        ctx.lineWidth = isSel ? 1.5 : 1.15;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, br);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // Cute light mini golden 3-bump crown perched on top of Tier 4 Crimson badge
+        if (idx === 3) {
+          const cyC = by - 2.5;
+          const bumps = [
+            [sx - 5, cyC - 1.2, 2.3],
+            [sx, cyC - 3.2, 2.7],
+            [sx + 5, cyC - 1.2, 2.3],
+          ];
+          ctx.fillStyle = '#633712';
+          for (const [bxC, byC, brC] of bumps) {
+            ctx.beginPath();
+            ctx.arc(bxC, byC, brC + 1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.beginPath();
+          ctx.roundRect(sx - 7.8, cyC - 1.8, 15.6, 5.6, 2.6);
+          ctx.fill();
+
+          ctx.fillStyle = '#fde047';
+          for (const [bxC, byC, brC] of bumps) {
+            ctx.beginPath();
+            ctx.arc(bxC, byC, brC, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.beginPath();
+          ctx.roundRect(sx - 6.8, cyC - 0.8, 13.6, 3.6, 1.8);
           ctx.fill();
         }
         ctx.restore();
 
-        // Crisp unboxed tier title directly on crystal face/base
-        drawOutlinedText(ctx, tierShort[idx], sx, gy + 1, {
-          font: `900 ${isSel ? 10.5 : 9}px ${FONT_STACK}`,
-          fill: isSel ? '#fffbeb' : canRec ? '#fef3c7' : '#d6d3d1',
-          stroke: '#160c05',
-          lineWidth: 2.6,
+        // Crisp rounded label centered on badge
+        drawOutlinedText(ctx, tierShort[idx], sx, by + bh / 2 + 0.5, {
+          font: `900 ${isSel ? 11.5 : 10.2}px ${FONT_STACK}`,
+          fill: '#fffbeb',
+          stroke: '#3f200c',
+          lineWidth: 2.1,
         });
 
-        // Compact unboxed cost line underneath cradle
-        const costs = [
+        // Compact icon-only cost rows underneath tier badge (no crowding!)
+        const row1 = [
           { kind: this.forgeColor, text: `${rec.shardCost}`, color: curShards >= rec.shardCost ? '#fef3c7' : '#f87171', stroke: '#160c05' },
           { kind: 'dust', text: `${rec.dustCost}`, color: dust >= rec.dustCost ? '#e9d5ff' : '#f87171', stroke: '#160c05' },
         ];
+        const row2 = [];
         if (rec.coreCost > 0) {
-          costs.push({ kind: 'core', text: `${rec.coreCost}`, color: cores >= rec.coreCost ? '#99f6e4' : '#f87171', stroke: '#160c05' });
+          row2.push({ kind: 'core', text: `${rec.coreCost}`, color: cores >= rec.coreCost ? '#99f6e4' : '#f87171', stroke: '#160c05' });
         }
-        drawIconValueRow(ctx, costs, sx, sigilY + 26, {
-          iconSz: 11,
-          gap: 2.5,
+        if ((rec.coinCost || 0) > 0) {
+          row2.push({ kind: 'coin', text: `${rec.coinCost}`, color: coins >= rec.coinCost ? '#fef08a' : '#f87171', stroke: '#160c05' });
+        }
+        drawIconValueRow(ctx, row1, sx, sigilY + 23, {
+          iconSz: 10.5,
+          gap: 3.5,
           fontSize: 8.2,
         });
+        if (row2.length > 0) {
+          drawIconValueRow(ctx, row2, sx, sigilY + 35, {
+            iconSz: 10.5,
+            gap: 3.5,
+            fontSize: 8.2,
+          });
+        }
 
-        hits.add(sx - sigilGap * 0.48, sigilY - 28, sigilGap * 0.96, 68, () => {
+        hits.add(sx - sigilGap * 0.48, sigilY - 28, sigilGap * 0.96, 76, () => {
           soundFX.playClick();
           this.forgeSelectedTier = rec.tier;
           fx.rings.push({
@@ -5533,29 +7046,52 @@ class AltarSanctuaryScreen {
         });
       });
 
-      // Dominant Ritual Forge Trigger (also clickable straight on the glowing anvil!)
-      const forgeBtnW = Math.min(220, cardW - 60);
+      // Dominant Sleek Rounded Q-Style Ritual Forge Trigger with inline icon+number costs (zero text names!)
+      const forgeBtnW = Math.min(cardW - 36, 304);
       const forgeBtnX = Math.round(cx - forgeBtnW / 2 + errOff);
-      const forgeBtnY = cardY + cardH - 62;
-      drawAltarCrystalPill(ctx, forgeBtnX, forgeBtnY, forgeBtnW, 44, {
+      const forgeBtnY = cardY + cardH - 56;
+      const forgeCosts = [
+        { kind: this.forgeColor, amount: selRec.shardCost, color: curShards >= selRec.shardCost ? '#fffbeb' : '#fca5a5' },
+        { kind: 'dust', amount: selRec.dustCost, color: dust >= selRec.dustCost ? '#f3e8ff' : '#fca5a5' },
+      ];
+      if (selRec.coreCost > 0) {
+        forgeCosts.push({ kind: 'core', amount: selRec.coreCost, color: cores >= selRec.coreCost ? '#99f6e4' : '#fca5a5' });
+      }
+      if ((selRec.coinCost || 0) > 0) {
+        forgeCosts.push({ kind: 'coin', amount: selRec.coinCost, color: coins >= selRec.coinCost ? '#fef08a' : '#fca5a5' });
+      }
+      this._drawCuteCandyPill(ctx, forgeBtnX, forgeBtnY, forgeBtnW, 38, {
         tone: selTier === 4 ? 'crimson' : selTier === 3 ? 'gold' : selTier === 2 ? 'cyan' : 'amber',
         disabled: !ok,
-        faceted: true,
-        active: selTier === 4 && ok,
       });
-      drawOutlinedText(ctx, ok ? (selTier === 4 ? '赤霄开炉' : '开炉锻造') : '材料不足', cx + errOff, forgeBtnY + 22, {
-        font: `900 14px ${FONT_STACK}`,
-        fill: ok ? '#fffbeb' : '#cbd5e1',
-        stroke: !ok ? '#1e293b' : selTier === 4 ? '#450a0a' : selTier === 2 ? '#083344' : '#451a03',
-        lineWidth: 2.9,
-      });
+      drawAltarCostButtonContent(
+        ctx,
+        selTier === 4 ? '赤霄开炉' : '开炉锻造',
+        forgeCosts,
+        forgeBtnX,
+        forgeBtnY,
+        forgeBtnW,
+        38,
+        {
+          fill: ok ? '#fffbeb' : '#f1f5f9',
+          stroke: !ok ? '#334155' : selTier === 4 ? '#5a1010' : selTier === 2 ? '#0b3c5d' : '#5c2d08',
+          labelSize: 13,
+          costSize: 10.5,
+          iconSz: 14,
+          costGap: 5.5,
+          midGap: 8,
+        }
+      );
 
       const tryForge = () => {
         if (!ok) {
           fx.errorShake = 1.0;
-          this.showToast(
-            `材料不足：需 ${activeColMeta.name.slice(0, 2)}碎${selRec.shardCost} · 尘${selRec.dustCost}${selRec.coreCost ? ` · 古石${selRec.coreCost}` : ''}`
-          );
+          const miss = [];
+          if (curShards < selRec.shardCost) miss.push(`${activeColMeta.name.slice(0, 2)}碎片${selRec.shardCost}`);
+          if (dust < selRec.dustCost) miss.push(`星纹粉尘${selRec.dustCost}`);
+          if (selRec.coreCost > 0 && cores < selRec.coreCost) miss.push(`星刻古石${selRec.coreCost}`);
+          if ((selRec.coinCost || 0) > 0 && coins < selRec.coinCost) miss.push(`金币${selRec.coinCost}`);
+          this.showToast(`材料不足：需 ${miss.join(' · ')}`);
           return;
         }
         this._startForgeRitual(selTier, this.forgeColor);
@@ -5608,6 +7144,25 @@ class AltarSanctuaryScreen {
 
     // Scenic Guardian Arch Artwork Backdrop
     this._renderWorkbenchScenicBackdrop(ctx, guardianImg, stageX, stageY, innerW, stageH, colMeta.color);
+
+    // Floating rounded Q-style Stone Guardian Boss preview
+    const bossSpr = getSprite('guardian_boss_stone');
+    if (bossSpr) {
+      const bob = Math.sin(this.animTime * 2.4) * 3.5;
+      const bSz = Math.min(138, stageH * 0.78);
+      const bx = stageX + innerW / 2;
+      const by = stageY + stageH * 0.56 + bob;
+      ctx.save();
+      const aura = ctx.createRadialGradient(bx, by, 10, bx, by, bSz * 0.62);
+      aura.addColorStop(0, 'rgba(253, 224, 71, 0.36)');
+      aura.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(bx, by, bSz * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(bossSpr, bx - bSz / 2, by - bSz / 2, bSz, bSz);
+      ctx.restore();
+    }
 
     // Floor Selector Bar cleanly across top of scenic showcase
     const navH = 34;
@@ -5772,16 +7327,24 @@ class AltarSanctuaryScreen {
       ctx.restore();
     });
 
-    const btnH = 44;
-    const btnY = Math.max(rCardY + rCardH + 8, Math.min(deckY + deckH - btnH - 8, deckY + deckH - 52));
+    const btnH = 42;
+    const btnY = Math.max(rCardY + rCardH + 8, Math.min(deckY + deckH - btnH - 8, deckY + deckH - 50));
     const sumOk = isUnlocked && dailyLeft > 0;
+    const launchTrial = () => {
+      if (typeof this.onStartTrial === 'function') {
+        this.activeStation = null;
+        this.onStartTrial(floorCfg, costStamina, costGems);
+      } else {
+        this._summonTrialBoss(floorCfg);
+      }
+    };
     if (isCleared) {
       const gap = 10;
       const bw = (innerW - 24 - gap) / 2;
       const bx1 = stageX + 12;
       const bx2 = bx1 + bw + gap;
-      drawFacetedCyanButton(ctx, bx1, btnY, bw, btnH, {
-        amber: true,
+      this._drawCuteCandyPill(ctx, bx1, btnY, bw, btnH, {
+        tone: 'amber',
         disabled: !sumOk,
       });
       drawOutlinedText(
@@ -5789,11 +7352,11 @@ class AltarSanctuaryScreen {
         !dailyLeft
           ? '今日已满(0/4)'
           : costGems > 0
-            ? `召唤(${costGems}钻)`
-            : `召唤(${costStamina}体)`,
+            ? `挑战(${costGems}钻)`
+            : `挑战(${costStamina}体)`,
         bx1 + bw / 2,
-        btnY + btnH / 2,
-        { font: `900 12px ${FONT_STACK}`, fill: '#fffbeb', stroke: '#78350f', lineWidth: 2.5 }
+        btnY + btnH / 2 + 0.5,
+        { font: `900 12px ${FONT_STACK}`, fill: '#fffbeb', stroke: sumOk ? '#633712' : '#475569', lineWidth: 2.2 }
       );
       hits.add(bx1, btnY, bw, btnH + 2, () => {
         if (!sumOk) {
@@ -5809,10 +7372,11 @@ class AltarSanctuaryScreen {
           return;
         }
         soundFX.playClick();
-        this._summonTrialBoss(floorCfg);
+        launchTrial();
       });
 
-      drawFacetedCyanButton(ctx, bx2, btnY, bw, btnH, {
+      this._drawCuteCandyPill(ctx, bx2, btnY, bw, btnH, {
+        tone: 'cyan',
         disabled: dailyLeft <= 0,
       });
       drawOutlinedText(
@@ -5823,8 +7387,8 @@ class AltarSanctuaryScreen {
             ? `圣门扫荡(${costGems}钻)`
             : `圣门扫荡(${costStamina}体)`,
         bx2 + bw / 2,
-        btnY + btnH / 2,
-        { font: `900 12px ${FONT_STACK}`, fill: '#fffbeb', stroke: '#083344', lineWidth: 2.5 }
+        btnY + btnH / 2 + 0.5,
+        { font: `900 12px ${FONT_STACK}`, fill: '#fffbeb', stroke: dailyLeft > 0 ? '#144466' : '#475569', lineWidth: 2.2 }
       );
       hits.add(bx2, btnY, bw, btnH + 2, () => {
         if (dailyLeft <= 0) {
@@ -5849,8 +7413,8 @@ class AltarSanctuaryScreen {
     } else {
       const bw = Math.min(220, innerW - 24);
       const bx1 = stageX + Math.round((innerW - bw) / 2);
-      drawFacetedCyanButton(ctx, bx1, btnY, bw, btnH, {
-        amber: true,
+      this._drawCuteCandyPill(ctx, bx1, btnY, bw, btnH, {
+        tone: 'amber',
         disabled: !sumOk,
       });
       drawOutlinedText(
@@ -5858,11 +7422,11 @@ class AltarSanctuaryScreen {
         !dailyLeft
           ? '今日已满(0/4)'
           : costGems > 0
-            ? `召唤守卫(${costGems}钻)`
-            : `召唤守卫(${costStamina}体)`,
+            ? `开始挑战(${costGems}钻)`
+            : `开始挑战(${costStamina}体)`,
         bx1 + bw / 2,
-        btnY + btnH / 2,
-        { font: `900 12.5px ${FONT_STACK}`, fill: '#fffbeb', stroke: '#78350f', lineWidth: 2.6 }
+        btnY + btnH / 2 + 0.5,
+        { font: `900 12.5px ${FONT_STACK}`, fill: '#fffbeb', stroke: sumOk ? '#633712' : '#475569', lineWidth: 2.3 }
       );
       hits.add(bx1, btnY, bw, btnH + 2, () => {
         if (!sumOk) {
@@ -5878,208 +7442,791 @@ class AltarSanctuaryScreen {
           return;
         }
         soundFX.playClick();
-        this._summonTrialBoss(floorCfg);
+        launchTrial();
       });
     }
   }
 
-  _renderWellWorkbenchBody(ctx, cardX, cardY, cardW, cardH, hits) {
+  _ensureWellAmbients() {
+    const wf = this.wellFx;
+    if (wf.ambients.length === 0) {
+      for (let i = 0; i < 24; i++) {
+        wf.ambients.push({
+          nx: 0.14 + Math.random() * 0.72,
+          ny: 0.12 + Math.random() * 0.62,
+          vy: 0.025 + Math.random() * 0.045,
+          swayAmp: 0.012 + Math.random() * 0.02,
+          swayFreq: 0.8 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2,
+          r: 1.4 + Math.random() * 2.4,
+          alpha: 0.35 + Math.random() * 0.5,
+          kind: i % 5 === 0 ? 'petal' : i % 3 === 0 ? 'gold' : 'aqua',
+        });
+      }
+    }
+    if (wf.wisps.length === 0) {
+      wf.wisps = [
+        { ang: 0.3, speed: 0.72, radScale: 0.52, color: '#67e8f9', core: '#ffffff', trail: [], curNx: 0.5, curNy: 0 },
+        { ang: 3.4, speed: -0.58, radScale: 0.68, color: '#fde68a', core: '#fffbeb', trail: [], curNx: 0.5, curNy: 0 },
+      ];
+    }
+  }
+
+  _spawnWellRipple(px, py, { color = '#b5f7ff', maxR = 48, life = 1.05, lineWidth = 2.0, droplets = 0, attract = false } = {}) {
+    const wf = this.wellFx;
+    const pool = wf.pool;
+    // Gently clamp ripple center inside the elliptical water surface if near it
+    let rx = px;
+    let ry = py;
+    if (pool) {
+      const dx = (px - pool.cx) / pool.rx;
+      const dy = (py - pool.cy) / pool.ry;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.86) {
+        const s = 0.86 / d;
+        rx = pool.cx + dx * s * pool.rx;
+        ry = pool.cy + dy * s * pool.ry;
+      }
+    }
+    wf.ripples.push({
+      x: rx,
+      y: ry,
+      r: 4,
+      maxR,
+      life,
+      maxLife: life,
+      color,
+      lineWidth,
+    });
+    if (wf.ripples.length > 26) wf.ripples.shift();
+
+    if (droplets > 0) {
+      const colors = ['#e0faff', '#7eeeff', '#fef3c7', '#fbcfe8'];
+      for (let i = 0; i < droplets; i++) {
+        const ang = -Math.PI * (0.12 + Math.random() * 0.76);
+        const spd = 48 + Math.random() * 88;
+        const isPetal = i % 4 === 0;
+        wf.particles.push({
+          x: rx + (Math.random() - 0.5) * 14,
+          y: ry + (Math.random() - 0.5) * 5,
+          vx: Math.cos(ang) * spd * 0.65,
+          vy: Math.sin(ang) * spd - 12,
+          gravity: isPetal ? 28 : 165,
+          r: isPetal ? 3.2 + Math.random() * 1.8 : 1.6 + Math.random() * 2.2,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 4,
+          color: colors[i % colors.length],
+          life: isPetal ? 1.15 + Math.random() * 0.45 : 0.45 + Math.random() * 0.35,
+          maxLife: isPetal ? 1.6 : 0.8,
+          kind: isPetal ? 'petal' : 'drop',
+        });
+      }
+      if (wf.particles.length > 120) wf.particles.splice(0, wf.particles.length - 120);
+    }
+
+    if (attract && pool) {
+      wf.attract = { x: rx, y: ry, timer: 2.2 };
+    }
+  }
+
+  _startWellBlessRitual(startX, startY) {
+    const wf = this.wellFx;
+    const pool = wf.pool;
+    const tx = pool ? pool.cx : startX;
+    const ty = pool ? pool.cy : startY - 120;
+    const colors = ['red', 'blue', 'gold'];
+    const pick = colors[Math.floor(Math.random() * 3)];
+
+    // Commit reward immediately so closing modal mid-animation never loses daily rewards
+    this.onUpdateSave((prev) => {
+      const ps = prev.altarShards || { red: 0, blue: 0, gold: 0 };
+      return {
+        ...prev,
+        altarWellBlessedDate: this.todayKey,
+        altarDust: (prev.altarDust || 0) + 18,
+        altarShards: { ...ps, [pick]: (ps[pick] || 0) + 3 },
+      };
+    });
+
+    this._emitSparks(81, 73, '#2dd4bf', 12);
+    soundFX.playClick();
+    wf.coin = {
+      sx: startX,
+      sy: startY,
+      tx,
+      ty,
+      t: 0,
+      dur: 0.52,
+      pick,
+      trail: [],
+    };
+  }
+
+  _updateWellFx(dt) {
+    if (this.activeStation !== 'well') return;
+    const wf = this.wellFx;
+    const pool = wf.pool;
+    wf.petalRotation += dt * 0.45;
+    if (wf.bloom > 0) wf.bloom = Math.max(0, wf.bloom - dt * 0.55);
+    if (wf.flash > 0) wf.flash = Math.max(0, wf.flash - dt * 1.6);
+    if (wf.attract) {
+      wf.attract.timer -= dt;
+      if (wf.attract.timer <= 0) wf.attract = null;
+    }
+
+    // Idle gentle breathing ripple inside the pool
+    wf.idleRippleTimer -= dt;
+    if (wf.idleRippleTimer <= 0 && pool) {
+      wf.idleRippleTimer = 1.65 + Math.random() * 0.9;
+      this._spawnWellRipple(
+        pool.cx + (Math.random() - 0.5) * pool.rx * 0.5,
+        pool.cy + (Math.random() - 0.5) * pool.ry * 0.35,
+        { color: Math.random() < 0.5 ? '#c8fbff' : '#fef3c7', maxR: pool.rx * (0.42 + Math.random() * 0.28), life: 1.85, lineWidth: 1.3 }
+      );
+    }
+
+    // Update ambient drifting motes & petals
+    for (const a of wf.ambients) {
+      a.ny -= a.vy * dt;
+      a.phase += a.swayFreq * dt;
+      if (a.ny < 0.08) {
+        a.ny = 0.63 + Math.random() * 0.06;
+        a.nx = 0.2 + Math.random() * 0.6;
+      }
+    }
+
+    // Update spirit wisps gliding inside the pool ellipse
+    if (pool) {
+      for (const w of wf.wisps) {
+        w.ang += w.speed * dt;
+        let targetX = pool.cx + Math.cos(w.ang) * pool.rx * w.radScale;
+        let targetY = pool.cy + Math.sin(w.ang) * pool.ry * w.radScale;
+        if (wf.attract) {
+          const pull = Math.min(0.62, wf.attract.timer * 0.4);
+          targetX += (wf.attract.x - targetX) * pull;
+          targetY += (wf.attract.y - targetY) * pull;
+        }
+        const curX = w.curX ?? targetX;
+        const curY = w.curY ?? targetY;
+        const lerp = Math.min(1, dt * (wf.attract ? 3.8 : 2.2));
+        w.curX = curX + (targetX - curX) * lerp;
+        w.curY = curY + (targetY - curY) * lerp;
+        w.trail.unshift({ x: w.curX, y: w.curY });
+        if (w.trail.length > 9) w.trail.pop();
+      }
+    }
+
+    // Update coin parabola flight & grand splashdown bloom
+    if (wf.coin) {
+      const c = wf.coin;
+      c.t += dt;
+      const p = Math.min(1, c.t / c.dur);
+      const arcH = 128;
+      const x = c.sx + (c.tx - c.sx) * p;
+      const y = c.sy + (c.ty - c.sy) * p - Math.sin(p * Math.PI) * arcH;
+      c.curX = x;
+      c.curY = y;
+      c.trail.unshift({ x, y });
+      if (c.trail.length > 10) c.trail.pop();
+      if (Math.random() < 0.75) {
+        wf.particles.push({
+          x: x + (Math.random() - 0.5) * 6,
+          y: y + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 28,
+          vy: 15 + Math.random() * 25,
+          gravity: 35,
+          r: 1.5 + Math.random() * 2,
+          rot: 0,
+          vrot: 0,
+          color: Math.random() < 0.6 ? '#fef08a' : '#a5f3fc',
+          life: 0.42,
+          maxLife: 0.42,
+          kind: 'spark',
+        });
+      }
+      if (p >= 1) {
+        const pickMeta = ALTAR_COLOR_META[c.pick];
+        soundFX.playChestUnlock?.() || soundFX.playClick();
+        wf.bloom = 1.0;
+        wf.flash = 0.55;
+        wf.callout = {
+          text: '祈福灵泽！',
+          sub: `粉尘 +18  ·  ${pickMeta.name.slice(0, 2)}碎片 +3`,
+          color: pickMeta.color,
+          life: 2.3,
+          maxLife: 2.3,
+          y: c.ty - 32,
+        };
+        const rBase = pool ? pool.rx : 90;
+        this._spawnWellRipple(c.tx, c.ty, { color: '#fef08a', maxR: rBase * 1.08, life: 1.45, lineWidth: 3.2 });
+        this._spawnWellRipple(c.tx, c.ty, { color: '#7eeeff', maxR: rBase * 0.92, life: 1.25, lineWidth: 2.6, droplets: 28, attract: true });
+        this._spawnWellRipple(c.tx, c.ty, { color: '#ffffff', maxR: rBase * 0.64, life: 0.9, lineWidth: 2.2 });
+
+        // Floating reward spirit orbs & pastel blossom fountain
+        const orbCols = ['#e9d5ff', '#fef08a', pickMeta.color, '#99f6e4'];
+        for (let i = 0; i < 16; i++) {
+          const ang = -Math.PI * (0.1 + Math.random() * 0.8);
+          const spd = 85 + Math.random() * 125;
+          wf.particles.push({
+            x: c.tx + (Math.random() - 0.5) * 18,
+            y: c.ty,
+            vx: Math.cos(ang) * spd * 0.55,
+            vy: Math.sin(ang) * spd - 20,
+            gravity: i < 4 ? 18 : 65,
+            r: i < 4 ? 5.2 : 2.8 + Math.random() * 2.2,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 5,
+            color: i < 4 ? orbCols[i] : i % 2 === 0 ? '#fef3c7' : '#fbcfe8',
+            life: i < 4 ? 1.55 : 1.2 + Math.random() * 0.5,
+            maxLife: 1.65,
+            kind: i < 4 ? 'orb' : 'petal',
+          });
+        }
+        wf.coin = null;
+      }
+    }
+
+    // Update water ripples
+    for (let i = wf.ripples.length - 1; i >= 0; i--) {
+      const rg = wf.ripples[i];
+      rg.life -= dt;
+      if (rg.life <= 0) {
+        wf.ripples.splice(i, 1);
+        continue;
+      }
+      const p = 1 - rg.life / rg.maxLife;
+      rg.r = 4 + (rg.maxR - 4) * (1 - Math.pow(1 - p, 2.2));
+    }
+
+    // Update burst particles
+    for (let i = wf.particles.length - 1; i >= 0; i--) {
+      const pt = wf.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        wf.particles.splice(i, 1);
+        continue;
+      }
+      pt.vy += (pt.gravity ?? 80) * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.rot += (pt.vrot || 0) * dt;
+      if (pt.kind === 'petal') pt.vx += Math.sin(this.animTime * 4 + pt.rot) * 18 * dt;
+    }
+
+    if (wf.callout) {
+      wf.callout.life -= dt;
+      wf.callout.y -= dt * 24;
+      if (wf.callout.life <= 0) wf.callout = null;
+    }
+  }
+
+  _renderWellSanctuaryModal(ctx, W, H, safeTop, safeBottom, hits) {
     const shards = this.save.altarShards || { red: 0, blue: 0, gold: 0 };
+    const dust = this.save.altarDust || 0;
     const blessedToday = this.save.altarWellBlessedDate === this.todayKey;
     const wellBg = getArt(GAME_IMAGES.ruinsWellSpring);
+    const wf = this.wellFx;
+    this._ensureWellAmbients();
 
-    const padX = 16;
-    const innerW = cardW - padX * 2;
-    const stageX = cardX + padX;
-    const stageY = cardY + 48;
-    const stageH = Math.min(182, Math.round(cardH * 0.42));
+    // Full-screen atmospheric scrim
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 20, 22, 0.78)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
 
-    // Scenic Wishing Fountain Artwork Backdrop
-    this._renderWorkbenchScenicBackdrop(ctx, wellBg, stageX, stageY, innerW, stageH, '#2dd4bf');
+    const cardW = Math.min(W - 14, 384);
+    const availH = Math.max(440, H - safeTop - safeBottom - 26);
+    const cardH = Math.min(Math.round(cardW * 1.46), availH);
+    const cardX = Math.round((W - cardW) / 2);
+    const cardY = Math.round(safeTop + 13 + Math.max(0, (availH - cardH) / 2));
+    const cx = cardX + cardW / 2;
 
-    if (this.wellRipple > 0) {
-      const p = 1 - this.wellRipple / 0.9;
-      ctx.save();
-      ctx.strokeStyle = `rgba(45, 212, 191, ${1 - p})`;
-      ctx.lineWidth = 3;
+    // Outside tap closes modal
+    hits.add(0, 0, W, H, () => {
+      soundFX.playClick();
+      this.activeStation = null;
+    });
+    // Swallow taps inside modal body
+    hits.add(cardX, cardY, cardW, cardH, () => {});
+
+    // Compute exact image-to-canvas coordinate map (matches drawCoverImage)
+    const imgRatio = wellBg && wellBg.width && wellBg.height ? wellBg.width / wellBg.height : 896 / 1200;
+    const targetRatio = cardW / cardH;
+    const drawnW = imgRatio > targetRatio ? cardH * imgRatio : cardW;
+    const drawnH = imgRatio > targetRatio ? cardH : cardW / imgRatio;
+    const drawnOx = cardX + (cardW - drawnW) / 2;
+    const drawnOy = cardY + (cardH - drawnH) / 2;
+    const imgX = (nx) => drawnOx + nx * drawnW;
+    const imgY = (ny) => drawnOy + ny * drawnH;
+
+    // Exact turquoise water ellipse measured on wishing_spring_bg (896x1200)
+    const poolCx = imgX(0.5);
+    const poolCy = imgY(0.618);
+    const poolRx = drawnW * 0.325;
+    const poolRy = drawnH * 0.088;
+    wf.pool = { cx: poolCx, cy: poolCy, rx: poolRx, ry: poolRy, cardX, cardY, cardW, cardH };
+
+    // 1. Full-Bleed Wishing Spring Artwork (rounded card clip)
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 22);
+    ctx.clip();
+
+    if (wellBg && wellBg.width && wellBg.height) {
+      drawCoverImage(ctx, wellBg, cardX, cardY, cardW, cardH, 1.0);
+    } else {
+      const bgGrad = ctx.createLinearGradient(0, cardY, 0, cardY + cardH);
+      bgGrad.addColorStop(0, '#c8f5ea');
+      bgGrad.addColorStop(0.6, '#38bdf8');
+      bgGrad.addColorStop(1, '#1e3a3a');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+    }
+
+    // 2. Gentle Volumetric Golden Sunbeams slanting down to the fountain
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      const sway = Math.sin(this.animTime * (0.45 + i * 0.12) + i * 1.9) * 14;
+      const topX = cardX + cardW * (0.16 + i * 0.18) + sway * 0.4;
+      const beamW = 48 + i * 16;
+      const botX = poolCx + (i - 1) * 44 + sway;
+      const pulse = 0.065 + 0.03 * Math.sin(this.animTime * 1.1 + i * 2.1);
+      const bGrad = ctx.createLinearGradient(topX, cardY, botX, poolCy + 20);
+      bGrad.addColorStop(0, `rgba(255, 249, 204, ${pulse * 1.5})`);
+      bGrad.addColorStop(0.55, `rgba(186, 255, 242, ${pulse})`);
+      bGrad.addColorStop(1, 'rgba(186, 255, 242, 0)');
+      ctx.fillStyle = bGrad;
       ctx.beginPath();
-      ctx.arc(stageX + innerW / 2, stageY + stageH * 0.54, 18 + p * 44, 0, Math.PI * 2);
+      ctx.moveTo(topX, cardY);
+      ctx.lineTo(topX + beamW, cardY);
+      ctx.lineTo(botX + beamW * 1.25, poolCy + 16);
+      ctx.lineTo(botX - beamW * 0.35, poolCy + 16);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Soft Water Surface Caustic Breathing Glow + Clipped Pool VFX
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(poolCx, poolCy, poolRx * 1.03, poolRy * 1.04, 0, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Breathing turquoise-gold caustic shimmer
+    const causticAlpha = 0.16 + 0.09 * Math.sin(this.animTime * 2.2) + wf.bloom * 0.35;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const cGrad = ctx.createRadialGradient(poolCx, poolCy, 6, poolCx, poolCy, poolRx * 0.92);
+    cGrad.addColorStop(0, `rgba(255, 253, 219, ${causticAlpha})`);
+    cGrad.addColorStop(0.45, `rgba(103, 232, 249, ${causticAlpha * 0.85})`);
+    cGrad.addColorStop(1, 'rgba(45, 212, 191, 0)');
+    ctx.fillStyle = cGrad;
+    ctx.beginPath();
+    ctx.ellipse(poolCx, poolCy, poolRx, poolRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Graceful glowing spirit wisps swimming inside the pool
+    for (const w of wf.wisps) {
+      if (w.trail.length > 1) {
+        for (let ti = w.trail.length - 1; ti >= 1; ti--) {
+          const tp = w.trail[ti];
+          const frac = 1 - ti / w.trail.length;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = frac * 0.48;
+          ctx.fillStyle = w.color;
+          ctx.beginPath();
+          ctx.ellipse(tp.x, tp.y, 4.2 * frac + 1, 2.3 * frac + 0.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      if (w.curX !== undefined) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = w.color;
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath();
+        ctx.arc(w.curX, w.curY, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = w.core;
+        ctx.globalAlpha = 0.95;
+        ctx.beginPath();
+        ctx.arc(w.curX, w.curY, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Expanding elliptical perspective water ripples
+    const aspectY = poolRy / Math.max(1, poolRx);
+    for (const rg of wf.ripples) {
+      const a = Math.max(0, rg.life / rg.maxLife);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = rg.color;
+      ctx.globalAlpha = a * 0.85;
+      ctx.lineWidth = rg.lineWidth * (0.4 + 0.6 * a);
+      ctx.beginPath();
+      ctx.ellipse(rg.x, rg.y, rg.r, rg.r * aspectY, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Daily Blessing Button integrated cleanly at bottom of Wishing Fountain stage
-    const blessW = Math.min(230, innerW - 28);
-    const blessX = Math.round(stageX + (innerW - blessW) / 2);
-    const blessY = stageY + stageH - 46;
-    drawFacetedCyanButton(ctx, blessX, blessY, blessW, 36, {
-      disabled: blessedToday,
-    });
-    if (blessedToday) {
-      drawOutlinedText(ctx, '今日已祈福 · 明日重置', stageX + innerW / 2, blessY + 18, {
-        font: `900 11px ${FONT_STACK}`,
+    // Sacred blooming water-lotus ring during daily blessing!
+    if (wf.bloom > 0.02) {
+      const bp = wf.bloom;
+      const lotusR = poolRx * (0.36 + (1 - bp) * 0.45);
+      ctx.save();
+      ctx.translate(poolCx, poolCy);
+      ctx.scale(1, aspectY * 1.15);
+      ctx.rotate(wf.petalRotation);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = bp * 0.85;
+      for (let k = 0; k < 8; k++) {
+        ctx.save();
+        ctx.rotate((Math.PI * 2 * k) / 8);
+        ctx.fillStyle = k % 2 === 0 ? '#fef08a' : '#a5f3fc';
+        ctx.beginPath();
+        ctx.ellipse(lotusR * 0.56, 0, lotusR * 0.42, lotusR * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.restore(); // end pool clip
+
+    // 4. Grand Blessing Aurora Mist Pillar rising from pool center
+    if (wf.bloom > 0.02) {
+      const bp = wf.bloom;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const pillarW = poolRx * (0.58 + (1 - bp) * 0.25);
+      const pGrad = ctx.createLinearGradient(poolCx, poolCy + 8, poolCx, cardY + 56);
+      pGrad.addColorStop(0, `rgba(186, 255, 245, ${bp * 0.68})`);
+      pGrad.addColorStop(0.42, `rgba(254, 240, 138, ${bp * 0.36})`);
+      pGrad.addColorStop(1, 'rgba(186, 255, 245, 0)');
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.moveTo(poolCx - pillarW * 0.55, poolCy + 8);
+      ctx.lineTo(poolCx + pillarW * 0.55, poolCy + 8);
+      ctx.lineTo(poolCx + pillarW * 0.9, cardY + 52);
+      ctx.lineTo(poolCx - pillarW * 0.9, cardY + 52);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 5. Ambient Floating Starlight Motes & Pastel Petals
+    for (const a of wf.ambients) {
+      const px = imgX(a.nx + Math.sin(a.phase) * a.swayAmp);
+      const py = imgY(a.ny);
+      const twinkle = 0.6 + 0.4 * Math.sin(this.animTime * 3 + a.phase);
+      ctx.save();
+      if (a.kind === 'petal') {
+        ctx.translate(px, py);
+        ctx.rotate(a.phase * 0.9);
+        ctx.globalAlpha = a.alpha * twinkle;
+        ctx.fillStyle = '#fde2e4';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, a.r * 1.65, a.r * 0.85, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = a.alpha * twinkle;
+        ctx.fillStyle = a.kind === 'gold' ? '#fef08a' : '#a5f3fc';
+        ctx.beginPath();
+        ctx.arc(px, py, a.r * 1.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px, py, a.r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 6. Interactive Burst Droplets, Sparks, Petals & Floating Reward Orbs
+    for (const pt of wf.particles) {
+      const a = Math.max(0, Math.min(1, pt.life / pt.maxLife));
+      ctx.save();
+      if (pt.kind === 'petal') {
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot);
+        ctx.globalAlpha = a * 0.9;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pt.r * 1.45, pt.r * 0.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pt.kind === 'orb') {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = a * 0.95;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = a * 0.9;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * (0.45 + 0.55 * a), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 7. Arcing Golden Wish Coin with Sparkling Ribbon Trail
+    if (wf.coin && wf.coin.curX !== undefined) {
+      const c = wf.coin;
+      if (c.trail.length > 1) {
+        for (let ti = c.trail.length - 1; ti >= 1; ti--) {
+          const tp = c.trail[ti];
+          const frac = 1 - ti / c.trail.length;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = frac * 0.65;
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(tp.x, tp.y, 4.5 * frac + 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.save();
+      ctx.translate(c.curX, c.curY);
+      ctx.rotate(this.animTime * 11);
+      ctx.fillStyle = '#633712';
+      ctx.beginPath();
+      ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      const cGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, 9.5);
+      cGrad.addColorStop(0, '#fffbeb');
+      cGrad.addColorStop(0.55, '#fde047');
+      cGrad.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = cGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fffbeb';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Soft aqua bloom flash on splashdown
+    if (wf.flash > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(186, 255, 245, ${wf.flash * 0.45})`;
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+      ctx.restore();
+    }
+
+    // Floating artistic reward callout
+    if (wf.callout) {
+      const ca = wf.callout;
+      const alpha = Math.min(1, ca.life / 0.5, (ca.maxLife - ca.life + 0.1) / 0.25);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      drawOutlinedText(ctx, ca.text, poolCx, ca.y - 16, {
+        font: `900 18px ${FONT_STACK}`,
+        fill: '#fef08a',
+        stroke: '#1e3a3a',
+        lineWidth: 3.4,
+      });
+      drawOutlinedText(ctx, ca.sub, poolCx, ca.y + 9, {
+        font: `900 12.5px ${FONT_STACK}`,
         fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.5,
-        maxWidth: blessW - 14,
+        stroke: '#16354d',
+        lineWidth: 2.6,
+      });
+      ctx.restore();
+    }
+
+    // Soft subtle top & bottom scrims so title & bottom button read effortlessly
+    const topScrim = ctx.createLinearGradient(0, cardY, 0, cardY + 88);
+    topScrim.addColorStop(0, 'rgba(18, 42, 46, 0.48)');
+    topScrim.addColorStop(1, 'rgba(18, 42, 46, 0)');
+    ctx.fillStyle = topScrim;
+    ctx.fillRect(cardX, cardY, cardW, 88);
+
+    const botScrim = ctx.createLinearGradient(0, cardY + cardH - 102, 0, cardY + cardH);
+    botScrim.addColorStop(0, 'rgba(20, 36, 28, 0)');
+    botScrim.addColorStop(1, 'rgba(18, 32, 24, 0.52)');
+    ctx.fillStyle = botScrim;
+    ctx.fillRect(cardX, cardY + cardH - 102, cardW, 102);
+
+    // 8. Top Header: Title + Unboxed Resource Row + Light Coral Round Close Button
+    const hdrY = cardY + 29;
+    drawOutlinedText(ctx, '祈愿圣泉', cx, hdrY, {
+      font: `900 17px ${FONT_STACK}`,
+      fill: '#fffbeb',
+      stroke: '#1d3c40',
+      lineWidth: 3.0,
+    });
+    const closeCx = cardX + cardW - 28;
+    this._drawCuteRoundIconBtn(ctx, closeCx, hdrY - 1, 14.5, { tone: 'coral' });
+    ctx.save();
+    ctx.strokeStyle = '#fff8f6';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(closeCx - 4.6, hdrY - 5.6);
+    ctx.lineTo(closeCx + 4.6, hdrY + 3.6);
+    ctx.moveTo(closeCx + 4.6, hdrY - 5.6);
+    ctx.lineTo(closeCx - 4.6, hdrY + 3.6);
+    ctx.stroke();
+    ctx.restore();
+    hits.add(closeCx - 22, hdrY - 22, 44, 44, () => {
+      soundFX.playClick();
+      this.activeStation = null;
+    });
+
+    // Clean translucent unboxed material balance strip below title
+    drawIconValueRow(
+      ctx,
+      [
+        { kind: 'dust', text: `${dust}`, color: '#f5f3ff', stroke: '#1d3c40' },
+        { kind: 'red', text: `${shards.red || 0}`, color: '#ffe4e6', stroke: '#1d3c40' },
+        { kind: 'blue', text: `${shards.blue || 0}`, color: '#e0f2fe', stroke: '#1d3c40' },
+        { kind: 'gold', text: `${shards.gold || 0}`, color: '#fef9c3', stroke: '#1d3c40' },
+      ],
+      cx,
+      cardY + 56,
+      { iconSz: 15, gap: 11, fontSize: 10.5 }
+    );
+
+    // Subtle poetic interaction hint floating gently just beneath the pool rim
+    const hintAlpha = 0.62 + 0.25 * Math.sin(this.animTime * 2.1);
+    ctx.save();
+    ctx.globalAlpha = hintAlpha;
+    drawOutlinedText(ctx, '轻触或滑动泉面 · 泛起星澜', cx, Math.min(cardY + cardH - 86, poolCy + poolRy + 32), {
+      font: `800 10.5px ${FONT_STACK}`,
+      fill: '#ecfeff',
+      stroke: '#163d42',
+      lineWidth: 2.2,
+    });
+    ctx.restore();
+
+    // Interactive touch & drag zone over the arch & wishing pool (excludes top header & bottom button)
+    const zoneY = cardY + 74;
+    const zoneH = Math.max(120, cardH - 160);
+    hits.addDrag(cardX + 8, zoneY, cardW - 16, zoneH, {
+      onStart: (pt) => {
+        wf.lastDragAt = this.animTime;
+        wf.lastDragPt = { x: pt.x, y: pt.y };
+        soundFX.playClick();
+        this._spawnWellRipple(pt.x, pt.y, {
+          color: '#b5f7ff',
+          maxR: poolRx * 0.62,
+          life: 1.1,
+          lineWidth: 2.4,
+          droplets: 9,
+          attract: true,
+        });
+      },
+      onMove: (pt) => {
+        const last = wf.lastDragPt;
+        const dist = last ? Math.hypot(pt.x - last.x, pt.y - last.y) : 99;
+        if (this.animTime - wf.lastDragAt > 0.085 && dist > 10) {
+          wf.lastDragAt = this.animTime;
+          wf.lastDragPt = { x: pt.x, y: pt.y };
+          this._spawnWellRipple(pt.x, pt.y, {
+            color: Math.random() < 0.45 ? '#fef08a' : '#a5f3fc',
+            maxR: poolRx * 0.34,
+            life: 0.78,
+            lineWidth: 1.6,
+            droplets: 2,
+            attract: true,
+          });
+        }
+      },
+      onEnd: () => {
+        wf.lastDragPt = null;
+      },
+    });
+
+    // 9. Bottom Sleek Flat-Cute Rounded Blessing Button resting on the mossy stone path
+    const blessW = Math.min(238, cardW - 64);
+    const blessH = 40;
+    const blessX = Math.round(cx - blessW / 2);
+    const blessY = cardY + cardH - 60;
+    const isCasting = Boolean(wf.coin);
+
+    this._drawCuteCandyPill(ctx, blessX, blessY, blessW, blessH, {
+      tone: 'cyan',
+      disabled: blessedToday && !isCasting,
+    });
+    if (isCasting) {
+      drawOutlinedText(ctx, '星愿升腾中...', cx, blessY + blessH / 2 + 0.5, {
+        font: `900 12.5px ${FONT_STACK}`,
+        fill: '#fffbeb',
+        stroke: '#0b3c5d',
+        lineWidth: 2.2,
+      });
+    } else if (blessedToday) {
+      drawOutlinedText(ctx, '今日已祈福 · 明日重置', cx, blessY + blessH / 2 + 0.5, {
+        font: `900 12px ${FONT_STACK}`,
+        fill: '#f1f5f9',
+        stroke: '#475569',
+        lineWidth: 2.0,
       });
     } else {
       drawIconValueRow(
         ctx,
         [
-          { prefix: '投泉祈福', kind: 'dust', text: '+18', color: '#fef08a' },
-          { kind: 'gold', text: '+3随机', color: '#fffbeb' },
+          { prefix: '投泉祈福', kind: 'dust', text: '+18', color: '#fef08a', stroke: '#0b3c5d' },
+          { kind: 'gold', text: '+3随机', color: '#fffbeb', stroke: '#0b3c5d' },
         ],
-        stageX + innerW / 2,
-        blessY + 18,
-        { iconSz: 16, gap: 6, fontSize: 10.5 }
+        cx,
+        blessY + blessH / 2 + 0.5,
+        { iconSz: 16, gap: 6, fontSize: 11.5 }
       );
     }
-    hits.add(blessX, blessY, blessW, 38, () => {
+
+    hits.add(blessX, blessY - 2, blessW, blessH + 4, () => {
+      if (isCasting) return;
       if (blessedToday) {
-        this.showToast('今日已祈福，明日再来！');
+        soundFX.playClick();
+        this._spawnWellRipple(poolCx, poolCy, {
+          color: '#b5f7ff',
+          maxR: poolRx * 0.72,
+          life: 1.15,
+          lineWidth: 2.2,
+          droplets: 10,
+          attract: true,
+        });
+        this.showToast('今日已祈福，明日再来！轻触泉面可泛起星澜');
         return;
       }
-      const colors = ['red', 'blue', 'gold'];
-      const pick = colors[Math.floor(Math.random() * 3)];
-      this.wellRipple = 0.9;
-      this._emitSparks(81, 73, '#2dd4bf', 12);
-      soundFX.playChestUnlock?.() || soundFX.playClick();
-      this.onUpdateSave((prev) => {
-        const ps = prev.altarShards || { red: 0, blue: 0, gold: 0 };
-        return {
-          ...prev,
-          altarWellBlessedDate: this.todayKey,
-          altarDust: (prev.altarDust || 0) + 18,
-          altarShards: { ...ps, [pick]: (ps[pick] || 0) + 3 },
-        };
-      });
-      this.showToast(`圣泉祈福：粉尘+18 · ${ALTAR_COLOR_META[pick].name.slice(0, 2)}碎+3`);
+      this._startWellBlessRitual(cx, blessY + 8);
     });
 
-    // Bottom Transmutation Deck: Target Element Selector + 2 Conversion Cards
-    const deckY = stageY + stageH + 10;
-    const deckH = cardY + cardH - deckY - 12;
-    drawAltarParchmentCard(ctx, stageX, deckY, innerW, deckH, {
-      radius: 12,
-    });
+    ctx.restore(); // end rounded card clip
 
-    drawOutlinedText(ctx, '碎片等价炼化 · 选择目标属性', stageX + innerW / 2, deckY + 17, {
-      font: `900 11px ${FONT_STACK}`,
-      fill: '#43240e',
-      stroke: '#fffbeb',
-      lineWidth: 2.1,
-    });
-
-    const tgtW = 94;
-    const tgtGap = 8;
-    const tgtStartX = stageX + Math.round((innerW - (tgtW * 3 + tgtGap * 2)) / 2);
-    ['red', 'blue', 'gold'].forEach((cid, i) => {
-      const px = tgtStartX + i * (tgtW + tgtGap);
-      const py = deckY + 30;
-      const act = this.wellConvertTarget === cid;
-      const meta = ALTAR_COLOR_META[cid];
-      drawAltarCrystalPill(ctx, px, py, tgtW, 30, {
-        tone: cid === 'red' ? 'rose' : cid === 'blue' ? 'cyan' : 'gold',
-        active: act,
-        faceted: true,
-      });
-      drawAltarIcon(ctx, cid, px + 16, py + 15, 20);
-      drawOutlinedText(ctx, `${shards[cid] || 0}`, px + 31, py + 15.5, {
-        font: `900 11.5px ${FONT_NUM}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.3,
-        align: 'left',
-      });
-      drawOutlinedText(ctx, meta.name.slice(0, 2), px + tgtW - 8, py + 15.5, {
-        font: `800 9.5px ${FONT_STACK}`,
-        fill: act ? '#fef08a' : '#e2e8f0',
-        stroke: '#291708',
-        lineWidth: 2,
-        align: 'right',
-      });
-      hits.add(px, py, tgtW, 32, () => {
-        soundFX.playClick();
-        this.wellConvertTarget = cid;
-      });
-    });
-
-    const others = ['red', 'blue', 'gold'].filter((c) => c !== this.wellConvertTarget);
-    const cvGap = 10;
-    const cvW = (innerW - 24 - cvGap) / 2;
-    const cvY = deckY + 68;
-    const cvH = Math.max(54, deckH - 76);
-
-    others.forEach((src, i) => {
-      const cx = stageX + 12 + i * (cvW + cvGap);
-      const ok = (shards[src] || 0) >= 6;
-      const srcMeta = ALTAR_COLOR_META[src];
-      const tgtMeta = ALTAR_COLOR_META[this.wellConvertTarget];
-
-      drawAltarParchmentCard(ctx, cx, cvY, cvW, cvH, {
-        radius: 10,
-        borderColor: ok ? '#d97706' : '#bfa77a',
-        borderWidth: 1.5,
-      });
-
-      const midY = cvY + Math.round(cvH * 0.36);
-      drawAltarIcon(ctx, src, cx + cvW / 2 - 34, midY, 24);
-      drawOutlinedText(ctx, '6', cx + cvW / 2 - 17, midY + 0.5, {
-        font: `900 11px ${FONT_NUM}`,
-        fill: ok ? '#43240e' : '#b91c1c',
-        stroke: '#fffbeb',
-        lineWidth: 2,
-      });
-      drawOutlinedText(ctx, '→', cx + cvW / 2, midY + 0.5, {
-        font: `900 12px ${FONT_STACK}`,
-        fill: ok ? '#92400e' : '#b91c1c',
-        stroke: '#fffbeb',
-        lineWidth: 2,
-      });
-      drawAltarIcon(ctx, this.wellConvertTarget, cx + cvW / 2 + 19, midY, 24);
-      drawOutlinedText(ctx, '4', cx + cvW / 2 + 36, midY + 0.5, {
-        font: `900 11px ${FONT_NUM}`,
-        fill: '#15803d',
-        stroke: '#fffbeb',
-        lineWidth: 2,
-      });
-
-      const btnH = 26;
-      const btnY = cvY + cvH - btnH - 6;
-      drawAltarCrystalPill(ctx, cx + 10, btnY, cvW - 20, btnH, {
-        tone: 'amber',
-        disabled: !ok,
-        faceted: true,
-      });
-      drawOutlinedText(ctx, `${srcMeta.name.slice(0, 1)}炼${tgtMeta.name.slice(0, 1)}`, cx + cvW / 2, btnY + btnH / 2, {
-        font: `900 10.5px ${FONT_STACK}`,
-        fill: ok ? '#fffbeb' : '#cbd5e1',
-        stroke: '#291708',
-        lineWidth: 2.3,
-      });
-
-      hits.add(cx, cvY, cvW, cvH, () => {
-        if (!ok) {
-          this.showToast(`${srcMeta.name.slice(0, 2)}碎片不足（需 6 枚）`);
-          return;
-        }
-        this.wellRipple = 0.9;
-        soundFX.playUpgrade?.() || soundFX.playClick();
-        this.onUpdateSave((prev) => {
-          const ps = prev.altarShards || { red: 0, blue: 0, gold: 0 };
-          return {
-            ...prev,
-            altarShards: {
-              ...ps,
-              [src]: Math.max(0, (ps[src] || 0) - 6),
-              [this.wellConvertTarget]: (ps[this.wellConvertTarget] || 0) + 4,
-            },
-          };
-        });
-        this.showToast(`炼化成功：+4 枚${tgtMeta.name.slice(0, 2)}碎片`);
-      });
-    });
+    // Soft light rounded outer border matching Forge Sanctuary
+    ctx.save();
+    ctx.strokeStyle = '#7eeeff';
+    ctx.globalAlpha = 0.28 + wf.bloom * 0.45;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 22);
+    ctx.stroke();
+    ctx.globalAlpha = 0.92;
+    ctx.strokeStyle = '#e5c176';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 22);
+    ctx.stroke();
+    ctx.restore();
   }
 
   _renderTrialBossOnMap(ctx, ox, oy, mapW, mapH, zoom) {
@@ -6723,182 +8870,44 @@ class AltarSanctuaryScreen {
           soundFX.playClick();
           this.activeStation = null;
           this.forgeHammering = null;
-          this._walkHeroTo(node.xPct, node.yPct + 4, () => {
-            this._beginNodeEncounter(node);
-          });
+          this._beginNodeEncounter(node);
         });
       }
     });
   }
 
   _renderMapHud(ctx, W, H, safeTop, safeBottom, hits, mapW, mapH, matrix) {
-    const shards = this.save.altarShards || { red: 0, blue: 0, gold: 0 };
-    const dust = this.save.altarDust || 0;
-    const cores = this.save.altarCores || 0;
     const expLeft = Math.max(0, ALTAR_DAILY_EXPLORE_LIMIT - (this.save.altarExploreUsedToday || 0));
-    // Top Unified Dark-Bronze & Antique Gold Altar HUD Bar
-    const barX = 14;
-    const barY = safeTop + 14;
-    const barW = W - 28;
-    const barH = 60;
-    drawAltarBarPanel(ctx, barX, barY, barW, barH, {
-      radius: 14,
-      borderColor: '#d9a441',
-      borderWidth: 2,
-      cornerDiamonds: true,
-    });
+    this._topResOffset = 0;
 
-    const exitX = barX + 10;
-    const exitW = 64;
-    drawAltarCrystalPill(ctx, exitX, barY + 13, exitW, 34, {
-      tone: 'bronze',
-      faceted: true,
+    // Unified Homeland Top Bar (Avatar + Stamina / Coins / Gems / Tickets)
+    const { topBarY, bottomY } = drawHomelandTopBar(ctx, W, safeTop, hits, this.save, {
+      showStaminaCountdown: this.showStaminaCountdown,
+      blockPopover: this.hasBlockingModal(),
+      onSetStaminaCountdown: (val) => { this.showStaminaCountdown = val; },
+      onToast: (msg) => this.showToast(msg),
+      onTapCoin: () => {
+        soundFX.playClick();
+        this.showStaminaCountdown = false;
+        this.showToast('当前金币 · 用于符文锻造、强化与家园升级');
+      },
     });
-    drawVectorIcon(ctx, 'arrowLeft', exitX + 14, barY + 30, 12.5, '#fef3c7', 2.4);
-    drawOutlinedText(ctx, '回村', exitX + 24, barY + 30, {
-      font: `900 11.5px ${FONT_STACK}`,
-      fill: '#fef3c7',
-      stroke: '#1b1006',
-      lineWidth: 2.5,
-      align: 'left',
-    });
-    hits.add(exitX, barY + 12, exitW, 36, () => {
-      soundFX.playClick();
-      if (this.onExitToHomeland) this.onExitToHomeland();
-    });
-
-    // Top HUD: Title + Live Combat Power Pill + Explore Counter
-    const contentX = exitX + exitW + 8;
-    const contentRight = barX + barW - 10;
-    const curPow = Math.round(
-      this._displayPower !== null ? this._displayPower : getTeamCombatFromSave(this.save).combatPower
-    );
-    const powTxt = `${curPow.toLocaleString()}`;
-    const powGlow = this._powerPulse > 0;
-    drawOutlinedText(ctx, '古老祭坛', contentX, barY + 21, {
-      font: `900 11.5px ${FONT_STACK}`,
-      fill: '#fef3c7',
-      stroke: '#1b1006',
-      lineWidth: 2.4,
-      align: 'left',
-    });
-
-    const expW = 46;
-    const expX = contentRight - expW;
-    const powX = contentX + 52;
-    const powW = Math.max(60, expX - powX - 6);
-    ctx.save();
-    ctx.fillStyle = powGlow ? 'rgba(20, 83, 45, 0.92)' : 'rgba(52, 30, 12, 0.86)';
-    ctx.strokeStyle = powGlow ? '#4ade80' : 'rgba(245, 198, 92, 0.9)';
-    ctx.lineWidth = powGlow ? 2.0 : 1.2;
-    ctx.beginPath();
-    ctx.roundRect(powX, barY + 11, powW, 19, 9.5);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, 'swords', powX + 11, barY + 20.5, 11, powGlow ? '#86efac' : '#fde047', 2.1);
-    drawOutlinedText(ctx, powGlow ? `${powTxt}▲` : powTxt, powX + 21, barY + 21, {
-      font: `900 9.5px ${FONT_NUM}`,
-      fill: powGlow ? '#86efac' : '#fef08a',
-      stroke: '#1c1008',
-      lineWidth: 2.1,
-      align: 'left',
-      maxWidth: Math.max(24, powW - 24),
-    });
-    ctx.restore();
-
-    ctx.save();
-    ctx.fillStyle = 'rgba(42, 24, 10, 0.84)';
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.roundRect(expX, barY + 11, expW, 19, 9.5);
-    ctx.fill();
-    ctx.stroke();
-    drawVectorIcon(ctx, 'compass', expX + 10, barY + 20.5, 10.5, '#7dd3fc', 2);
-    drawOutlinedText(ctx, `${expLeft}/${ALTAR_DAILY_EXPLORE_LIMIT}`, expX + 20, barY + 21, {
-      font: `900 9.2px ${FONT_NUM}`,
-      fill: '#e0f2fe',
-      stroke: '#1c1008',
-      lineWidth: 2,
-      align: 'left',
-    });
-    ctx.restore();
-
-    // 5 crisp glossy item icons with numeric counts along bottom row of HUD bar
-    const hudItems = [
-      { kind: 'dust', val: dust },
-      { kind: 'core', val: cores },
-      { kind: 'red', val: shards.red || 0 },
-      { kind: 'blue', val: shards.blue || 0 },
-      { kind: 'gold', val: shards.gold || 0 },
-    ];
-    const availW = contentRight - contentX;
-    const hGap = 4;
-    const hPillW = Math.floor((availW - hGap * 4) / 5);
-    hudItems.forEach((hi, idx) => {
-      drawAltarItemPill(
-        ctx,
-        hi.kind,
-        `${hi.val}`,
-        contentX + idx * (hPillW + hGap),
-        barY + 34,
-        hPillW,
-        18,
-        {
-          iconSz: 13.5,
-          fontSize: 9.2,
-          bg: 'rgba(42, 24, 10, 0.78)',
-          borderWidth: 1.0,
-        }
-      );
-    });
-
-    // Top Resonance Bonus Pill cleanly beneath the top HUD bar
-    const showResPill = matrix.equippedCount > 0 && !this.activeStation && !this.trialBoss;
-    this._topResOffset = showResPill ? 28 : 0;
-    if (showResPill) {
-      const resTxt = `石坛共鸣：伤+${matrix.dmgPct}% · 盾+${matrix.shieldDmgPct}% · 血+${matrix.maxHp}`;
-      ctx.save();
-      ctx.font = `900 10.5px ${FONT_NUM}`;
-      const resW = Math.min(W - 32, Math.ceil(ctx.measureText(resTxt).width + 24));
-      const resH = 22;
-      const resX = Math.round((W - resW) / 2);
-      const resY = barY + barH + 6;
-      ctx.fillStyle = 'rgba(27, 15, 6, 0.9)';
-      ctx.strokeStyle = '#d9a441';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(resX, resY, resW, resH, 11);
-      ctx.fill();
-      ctx.stroke();
-      drawOutlinedText(ctx, resTxt, W / 2, resY + resH / 2 + 0.5, {
-        font: `900 10.5px ${FONT_NUM}`,
-        fill: '#fef3c7',
-        stroke: '#1b1006',
-        lineWidth: 2.2,
-        maxWidth: resW - 14,
-      });
-      ctx.restore();
-    }
 
     const aliveCount = this.mapNodes.filter((n) => !n.cleared).length;
     if (aliveCount < 3 && expLeft > 0 && !this.activeEncounter && !this.trialBoss && !this.activeStation) {
       const guideOpen = this._getGuideStep() > 0;
-      const rfW = 56;
-      const rfH = 26;
-      const rfX = barX + barW - rfW;
-      const rfY = (guideOpen ? safeTop + 128 : barY + barH + 6) + this._topResOffset;
-      drawAltarCrystalPill(ctx, rfX, rfY, rfW, rfH, {
-        tone: 'cyan',
-        faceted: true,
+      const rfR = 16;
+      const rfCx = W - 14 - rfR - 4;
+      const rfCy = (guideOpen ? safeTop + 112 : bottomY + 10) + rfR * 0.65;
+      const pulse = 0.5 + 0.5 * Math.sin(this.animTime * 3.6);
+      drawAltarQMedallionBtn(ctx, getArt(GAME_IMAGES.altarBtnSearch), rfCx, rfCy, rfR, {
+        pulse,
+        accent: '#38bdf8',
+        time: this.animTime,
+        bob: Math.sin(this.animTime * 2.8) * 1.4,
+        fallbackIcon: 'compass',
       });
-      drawOutlinedText(ctx, '搜寻', rfX + rfW / 2, rfY + rfH / 2, {
-        font: `900 10.5px ${FONT_STACK}`,
-        fill: '#fffbeb',
-        stroke: '#291708',
-        lineWidth: 2.3,
-      });
-      hits.add(rfX, rfY, rfW, rfH + 2, () => {
+      hits.add(rfCx - rfR - 10, rfCy - rfR - 10, rfR * 2 + 20, rfR * 2 + 20, () => {
         soundFX.playClick();
         this._spawnMapNodes();
         this.showToast('重新搜寻遗迹，发现新探索点！');
@@ -7000,7 +9009,7 @@ class AltarSanctuaryScreen {
     const progress = 1 - pg.timer / pg.maxTimer;
     const alpha = progress < 0.14 ? progress / 0.14 : progress > 0.78 ? (1 - progress) / 0.22 : 1;
     const guideOpen = this._getGuideStep() > 0 && !this.trialBoss && !this.activeEncounter;
-    const y = safeTop + (guideOpen ? 128 : 80) + (this._topResOffset || 0) - Math.min(1, progress * 6) * 2;
+    const y = safeTop + (guideOpen ? 106 : 58) - Math.min(1, progress * 6) * 2;
     const txt = `战力飙升！ ${pg.from.toLocaleString()} → ${pg.to.toLocaleString()}  (+${pg.delta} ▲)`;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -7133,7 +9142,7 @@ class AltarSanctuaryScreen {
     const inMatrixModal = this.activeStation === 'matrix';
     const inForgeModal = this.activeStation === 'forge';
     const bx = inMatrixModal || inForgeModal ? 18 : 12;
-    const by = inForgeModal ? safeTop + 10 : inMatrixModal ? safeTop + 56 : safeTop + 80 + (this._topResOffset || 0);
+    const by = inForgeModal ? safeTop + 10 : inMatrixModal ? safeTop + 56 : safeTop + 58;
     const bw = inMatrixModal || inForgeModal ? W - 36 : W - 24;
     const bh = inMatrixModal || inForgeModal ? 34 : 42;
     ctx.save();
@@ -7338,7 +9347,7 @@ class AltarSanctuaryScreen {
     const loopY = pcY + pcH + 74;
     const loops = [
       { icon: 'swords', color: '#0284c7', text: '守卫圣门：刷碎片与古石（主线关卡解锁星阵槽位）' },
-      { icon: 'gem', color: '#0f766e', text: '祈愿圣泉：每日领粉尘，可将多余碎片炼化转换' },
+      { icon: 'gem', color: '#0f766e', text: '祈愿圣泉：每日投泉祈福，领粉尘与随机元素碎片' },
       { icon: 'compass', color: '#b45309', text: '遗迹探索：击退巡逻傀儡、晶脉与铭文匣拿材料' },
     ];
     loops.forEach((lp, i) => {
@@ -7377,7 +9386,6 @@ class AltarSanctuaryScreen {
       const lm = LANDMARKS[2];
       this.activeStation = 'trial';
       this._focusCameraOn(lm.xPct, lm.yPct, 0.9);
-      this._walkHeroTo(lm.standXPct, lm.standYPct, null);
     });
 
     drawFacetedCyanButton(ctx, mx + 14 + bW + bGap, btnY, bW, 38, {

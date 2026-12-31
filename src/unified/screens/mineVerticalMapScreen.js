@@ -21,6 +21,7 @@ import {
 import { createCanvasElement, getTodayKey } from '../utils/adapter';
 import { soundFX } from '../utils/sound';
 import { spendBattleStamina } from '../utils/staminaSystem';
+import { drawHomelandBackPill, drawHomelandTopBar } from '../utils/homelandTopBar';
 import {
   getFlashSprite,
   getHeroClassAvatarImage,
@@ -175,6 +176,7 @@ class MineVerticalMapScreen {
     this.animTime = 0;
     this.toastMsg = null;
     this.toastTimer = 0;
+    this.showStaminaCountdown = false;
 
     // On-map surface stations & active vertical digging run (ZERO popup modals!)
     this.activeStation = null; // null | 'forge' | 'lift' | 'camp'
@@ -3928,35 +3930,15 @@ class MineVerticalMapScreen {
   }
 
   _renderMapHud(ctx, W, H, safeTop, safeBottom, hits) {
-    const quota = getDailyMineQuotaStatus(this.save, this.todayKey);
-    const mineHudSprite = getSprite('activity_hud_mine');
-    if (!mineHudSprite) getArt(GAME_IMAGES.activityHudMine);
-
-    const barX = 16;
-    const barY = safeTop + 18;
-    const barW = W - 32;
-    const barH = this.digRun ? 64 : 56;
-    drawActivityHudBanner(ctx, mineHudSprite, 'mine', barX, barY, barW, barH);
-
-    const exitBtnW = this.digRun ? 58 : 68;
-    const exitBtnH = this.digRun ? 42 : 34;
-    const exitBtnX = barX + 10;
-    const exitBtnY = barY + Math.round((barH - exitBtnH) / 2);
-    drawActivityActionButton(ctx, exitBtnX, exitBtnY, exitBtnW, exitBtnH, {
-      radius: 9,
-      tone: 'bronze',
-      faceted: true,
-      lipDepth: 1.5,
+    const topBar = drawHomelandTopBar(ctx, W, safeTop, hits, this.save, {
+      showStaminaCountdown: this.showStaminaCountdown,
+      blockPopover: Boolean(this.activeStation || this.digRun),
+      onSetStaminaCountdown: (val) => { this.showStaminaCountdown = val; },
+      onToast: (msg) => this.showToast(msg),
     });
-    drawVectorIcon(ctx, 'arrowLeft', exitBtnX + 14, exitBtnY + exitBtnH / 2, 12, '#fef3c7', 2.4);
-    drawOutlinedText(ctx, this.digRun ? '撤离' : '回村', exitBtnX + 25, exitBtnY + exitBtnH / 2, {
-      font: `900 11px ${FONT_STACK}`,
-      fill: '#fef3c7',
-      stroke: '#1b1006',
-      lineWidth: 2.2,
-      align: 'left',
-    });
-    hits.add(exitBtnX, exitBtnY, exitBtnW, exitBtnH + 2, () => {
+
+    const subY = topBar.bottomY + 8;
+    drawHomelandBackPill(ctx, 12, subY, this.digRun ? '撤离' : '回村', hits, () => {
       soundFX.playClick();
       if (this.digRun) {
         this._extractShaftRun('已乘坐升降篮安全回到营地，收获全部入库！');
@@ -3967,23 +3949,31 @@ class MineVerticalMapScreen {
 
     if (this.digRun) {
       const run = this.digRun;
-      const hudX = exitBtnX + exitBtnW + 8;
-      const hudW = barX + barW - 10 - hudX;
+      const barX = 82;
+      const barY = subY - 2;
+      const barW = W - barX - 12;
+      const barH = 54;
+      const mineHudSprite = getSprite('activity_hud_mine');
+      if (!mineHudSprite) getArt(GAME_IMAGES.activityHudMine);
+      drawActivityHudBanner(ctx, mineHudSprite, 'mine', barX, barY, barW, barH);
+
+      const hudX = barX + 10;
+      const hudW = barW - 20;
 
       // Top Row: Tier + Depth on left, Energy Bar + Bolt on right (tracked in hudSlots.energy)
-      drawOutlinedText(ctx, `${run.tier.name.slice(0, 4)} · B${run.maxFloorReached}F`, hudX, barY + 20, {
-        font: `900 11.5px ${FONT_STACK}`,
+      drawOutlinedText(ctx, `${run.tier.name.slice(0, 4)} · B${run.maxFloorReached}F`, hudX, barY + 17, {
+        font: `900 11px ${FONT_STACK}`,
         fill: '#fef3c7',
         stroke: '#1b1006',
-        lineWidth: 2.4,
+        lineWidth: 2.3,
         align: 'left',
-        maxWidth: Math.max(82, hudW - 122),
+        maxWidth: Math.max(76, hudW - 116),
       });
 
       const ePulse = this.hudPulse.energy || 0;
-      const eBarW = Math.min(126, Math.max(88, hudW * 0.46));
+      const eBarW = Math.min(118, Math.max(80, hudW * 0.45));
       const eBarX = hudX + hudW - eBarW;
-      const eBarY = barY + 11;
+      const eBarY = barY + 8;
       const eBarH = 18;
       this.hudSlots.energy = { x: eBarX + 12, y: eBarY + eBarH / 2 };
 
@@ -4033,7 +4023,7 @@ class MineVerticalMapScreen {
       ctx.restore();
 
       const dm = run.materialDrops;
-      const slotY = barY + 45;
+      const slotY = barY + 39;
       const slots = [
         { key: 'green', type: 'mat', val: dm.green || 0, col: '#86efac' },
         { key: 'blue', type: 'mat', val: dm.blue || 0, col: '#7dd3fc' },
@@ -4050,44 +4040,19 @@ class MineVerticalMapScreen {
         const iconCx = sx + 8;
         this.hudSlots[sl.key] = { x: iconCx, y: slotY };
         if (sl.type === 'mat') {
-          drawMaterialIcon(ctx, sl.key, iconCx, slotY, Math.round(14 * sc));
+          drawMaterialIcon(ctx, sl.key, iconCx, slotY, Math.round(13 * sc));
         } else {
-          drawResourceIcon(ctx, sl.key, iconCx, slotY, Math.round(14 * sc));
+          drawResourceIcon(ctx, sl.key, iconCx, slotY, Math.round(13 * sc));
         }
-        drawOutlinedText(ctx, `${sl.val}`, sx + 17, slotY + 0.5, {
-          font: `900 ${Math.round(10 * (1 + p * 0.14))}px ${FONT_NUM}`,
+        drawOutlinedText(ctx, `${sl.val}`, sx + 16, slotY + 0.5, {
+          font: `900 ${Math.round(9.5 * (1 + p * 0.14))}px ${FONT_NUM}`,
           fill: sl.val > 0 ? sl.col : '#a89274',
           stroke: '#1b1006',
           lineWidth: 2.2,
           align: 'left',
-          maxWidth: Math.max(18, slotW - 18),
+          maxWidth: Math.max(16, slotW - 17),
         });
       });
-    } else {
-      const hudX = exitBtnX + exitBtnW + 8;
-      const maxHudW = barX + barW - 12 - hudX;
-      drawOutlinedText(ctx, '垂直矿井 · 地表工坊与竖井', hudX, barY + 20, {
-        font: `900 12px ${FONT_STACK}`,
-        fill: '#fef3c7',
-        stroke: '#1b1006',
-        lineWidth: 2.5,
-        align: 'left',
-        maxWidth: maxHudW,
-      });
-      drawOutlinedText(
-        ctx,
-        `${quota.pickaxe.name} · 今日${quota.remaining}/${quota.limit}次 · 深B${this.save.mineDeepestFloor || 0}F · 矿点${this.save.minePoints || 0}`,
-        hudX,
-        barY + 38,
-        {
-          font: `800 10px ${FONT_NUM}`,
-          fill: '#fde68a',
-          stroke: '#1b1006',
-          lineWidth: 2.2,
-          align: 'left',
-          maxWidth: maxHudW,
-        }
-      );
     }
 
     if (this.digRun) {
